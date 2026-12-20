@@ -1,0 +1,149 @@
+using System.Text.Json.Serialization;
+using static Singularity.Race.Calendar;
+namespace Singularity.Race;
+
+public sealed class World {
+    public int Seed {get;set;}=73;
+    public int Now {get;set;}
+    public int Period {get;set;}
+    public List<Firm> Firms {get;set;}=new();
+    public List<Line> Log {get;set;}=new();
+    public List<Result> Results {get;set;}=new();
+    [JsonIgnore] public Firm Me=>Firms[0];
+    [JsonIgnore] public bool Over=>Me.Closed||Now>=Month(37);
+    [JsonIgnore] public bool Victory=>Over&&!Me.Closed&&Me.Wins>=18&&Me.Revenue>Firms.Skip(1).Max(f=>f.Revenue);
+    [JsonIgnore] public IEnumerable<Request> Market=>Enumerable.Range(Period*3,Period>=36?0:Period>=18?3:2).Select(i=>Order(i,Seed));
+    public static World Start(int seed=73){
+        var w=new World{Seed=seed};
+        w.Firms.Add(new Firm{Name="Ваша студия"});
+        w.Enter("OpenAI");w.Announce("Начало гонки. Цель — 18 заказов и лидерство по продажам.");
+        return w;
+    }
+    void Enter(string name){
+        var f=new Firm{Name=name,Ask=name=="OpenAI"?.66:name=="AI21"?.57:.61};
+        Firms.Add(f);Bot.Act(this,f);
+    }
+    void Announce(string message)=>Log.Add(new(Now,0,message));
+    void Book(Firm f,int sum,string reason){
+        f.Cash+=sum;f.Ledger.Add(new(Now,sum,reason));
+    }
+    public Estimate Price(Firm f,Proposal p){
+        var o=Order(p.RequestId,Seed);var s=p.Spec;var node=Nodes[p.Node];
+        var old=f.Models.FirstOrDefault(m=>m.Spec==s&&m.Field==o.Field);
+        bool reuse=old!=null;
+        int start=f.Available(p.Node,Now);
+        // One minute clock, dense transformer, eight V100, effective aggregate 75 TFLOP/s.
+        double tokens=reuse?.15:s.Public?.6:s.Tokens;
+        int compute=(int)Math.Ceiling(6*s.Size*1e6*tokens*1e9/75e12/60);
+        int finish=start+compute+180;
+        int cost=(int)Math.Ceiling((compute+180)/60.0*node.Hourly)+(reuse?500:s.Public?1100:2200)+(o.Id%3==2?1800:0);
+        double score=old?.Quality??Math.Clamp((s.Public?75:77)+4.2*Math.Log(s.Size/124.0)+3*Math.Log(s.Tokens/10.0),65,94);
+        double forecast=score-Period/18.0;
+        int cash=f.Cash-cost;
+        string block=Over||f.Closed?"Компания закрыта":Period>=36||p.RequestId/3!=Period||p.RequestId%3==2&&Period<18||o.Due<=Now?"Приём закрыт":
+            f.Jobs.Any(j=>j.Plan.RequestId==o.Id)?"Заявка уже есть":
+            !Available(s,Now)?"Веса ещё не открыты":s.Layers<8||s.Layers>36||s.Width is not (768 or 1024 or 1280)||s.Tokens<5||s.Tokens>40?"Недопустимая схема":
+            s.Size>o.MaxSize?"Превышен лимит параметров":
+            finish>o.Due?"Не успеете к приёмке":cash<0?"Недостаточно средств":
+            p.Price<1000||p.Price>o.Limit?"Цена вне бюджета":"";
+        return new(start,finish,cost,compute,forecast,reuse,cash,block);
+    }
+    public bool Submit(Firm f,Proposal p){
+        if(!Firms.Contains(f)||p.RequestId<0||p.Node<0||p.Node>1)return false;
+        var q=Price(f,p);
+        if(q.Block.Length!=0)return false;
+        var o=Order(p.RequestId,Seed);
+        var s=p.Spec;
+        var rnd=new Random(unchecked(Seed*701+s.Layers*73+s.Width+s.Tokens*11+o.Field*37));
+        double skill=q.Forecast+Period/18.0+(q.Reuse?0:(rnd.NextDouble()-.5)*4);
+        f.Jobs.Add(new(p,q,skill));
+        int hardware=(int)Math.Ceiling((q.Compute+180)/60.0*Nodes[p.Node].Hourly);
+        int api=o.Id%3==2?1800:0;
+        Book(f,-hardware,(p.Node==0?"Энергия · ":"Аренда P3 · ")+o.Name);
+        Book(f,-(q.Cost-hardware-api),"Подготовка данных · "+o.Name);
+        if(api>0)Book(f,-api,"Внедрение API · "+o.Name);
+        if(f==Me)Announce(o.Name+" · заявка принята, готовность "+Date(q.Finish));
+        return true;
+    }
+    public double Actual(Job j){
+        // Same client split for all firms. Difficulty drifts as newer batches arrive.
+        return Math.Round(Math.Clamp(j.Quality-j.Plan.RequestId/3/18.0+(new Random(Seed+j.Plan.RequestId*311).NextDouble()-.5)*3,1,99),2);
+    }
+    void Accept(Request o){
+        var offers=new List<Offer>();
+        foreach(var f in Firms){
+            var j=f.Jobs.FirstOrDefault(x=>x.Plan.RequestId==o.Id);
+            if(j==null||f.Closed)continue;
+            double a=Actual(j);int loss=(int)Math.Round((100-a)*o.ErrorCost);
+            offers.Add(new(f.Name,j.Plan.Price,loss,a,a<o.Pass?"качество":loss+j.Plan.Price>o.Limit?"бюджет":"допуск"));
+            f.Jobs.Remove(j);
+        }
+        var win=offers.Where(x=>x.Status=="допуск").OrderBy(x=>x.Total).ThenByDescending(x=>x.Quality).ThenBy(x=>(Firms.FindIndex(f=>f.Name==x.Name)+o.Id)%Firms.Count).FirstOrDefault();
+        Results.Add(new(o.Id,win?.Name??"Нет победителя",offers.ToArray()));
+        if(win!=null){
+            var f=Firms.Single(f=>f.Name==win.Name);
+            f.Wins++;f.Revenue+=win.Bid;f.Pending.Add(new(o.Id,o.Pay,win.Bid));
+        }
+        foreach(var f in Firms.Skip(1).Where(f=>offers.Any(x=>x.Name==f.Name)))
+            f.Ask=Math.Clamp(f.Ask+(win?.Name==f.Name?.035:-.04),.35,.86);
+        Announce(o.Name+" · "+(win==null?"нет подходящих заявок":win.Name+" · "+win.Bid+" $"));
+    }
+    [JsonIgnore] public int Next {
+        get{
+            int next=Month(Period+1);
+            void Consider(int time){if(time>Now&&time<next)next=time;}
+            foreach(var n in News)Consider(n.Time);
+            foreach(var o in Market)Consider(o.Due);
+            foreach(var f in Firms.Where(f=>!f.Closed)){
+                foreach(var j in f.Jobs)Consider(j.Quote.Finish);
+                foreach(var i in f.Pending)Consider(i.Due);
+            }
+            return next;
+        }
+    }
+    public void Advance(int target){
+        while(!Over&&Now<target){
+            int next=Next;
+            Now=Math.Min(next,target);
+            if(Now<next)return;
+            foreach(var f in Firms.Where(f=>!f.Closed)){
+                foreach(var j in f.Jobs.Where(j=>j.Quote.Finish==Now)){
+                    var o=Order(j.Plan.RequestId,Seed);
+                    if(!j.Quote.Reuse)f.Models.Add(new(j.Plan.Spec,o.Field,j.Quality));
+                    if(f==Me)Announce(o.Name+" · готово, проверка "+Actual(j).ToString("F1")+"%");
+                }
+                foreach(var i in f.Pending.Where(x=>x.Due==Now).ToArray()){
+                    Book(f,i.Amount,"Оплата · "+Order(i.Id,Seed).Name);f.Pending.Remove(i);
+                    if(f==Me)Announce("На счёт поступило "+i.Amount+" $");
+                }
+            }
+            foreach(var o in Market.Where(o=>o.Due==Now))Accept(o);
+            if(Now==Month(Period+1)){
+                Period++;
+                if(Period<=36)foreach(var f in Firms.Where(f=>!f.Closed)){
+                    Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");
+                    if(f.Cash<0){f.Closed=true;Announce(f.Name+" · кассовый разрыв, выход из сегмента");}
+                }
+                if(!Me.Closed&&Period<36)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
+                if(Period==36)Announce("Последние платежи поступят в январе.");
+            }
+            foreach(var n in News.Where(n=>n.Time==Now)){
+                Announce(n.Text);
+                if(n.Entry!="")Enter(n.Entry);
+            }
+        }
+    }
+    // Do not leak rival compute schedules through the time controls.
+    public void NextPublicEvent(){
+        int month=Period,log=Log.Count;
+        do{Advance(Next);}while(!Over&&Period==month&&Log.Count==log);
+    }
+    public void NextDecision(){
+        int month=Period,news=News.Count(x=>x.Time<=Now);
+        do{Advance(Next);}while(!Over&&Period==month&&News.Count(x=>x.Time<=Now)==news);
+    }
+}
+
+
+
+

@@ -1,36 +1,70 @@
-using Singularity;
-void Assert(bool b){if(!b)throw new Exception();}
-var a=new Campaign();var b=new Campaign();
-foreach(var c in Campaign.Kits){
-    var q=a.Plan(a.You,c);var probe=new Run(Library.Default(),c);probe.Advance(200);
-    Console.WriteLine($"{c} {probe.Score:F2} {q.Minutes} min {q.Cost}$");
-}
-string k=Campaign.Kits[1];
-Assert(a.Train(a.You,k,20)&&a.Train(a.You,k,200)&&b.Train(b.You,k,200));
-Assert(a.You.Cash==b.You.Cash&&a.You.Minutes==b.You.Minutes);
-Assert(!a.Train(a.You,k,200)&&!a.Train(a.You,Campaign.Kits[3],200));
-while(!a.Finished){
-    var choice=a.Index==1?Campaign.Kits[4]:a.Index==3?Campaign.Kits[0]:k;
-    if(a.You.Epoch(choice)<200)Assert(a.Train(a.You,choice,200));
-    var r=a.Submit(choice,new[]{200,140,200,120,180}[a.Index]);
-    Console.WriteLine($"{r.Reason} {r.Player.Total} vs {r.Rival.Total}, {a.You.Cash}");
-}
-Assert(a.Victory);
-while(!b.Finished)b.Submit(null,100);
-Assert(!b.Victory);
-var json=System.Text.Json.JsonSerializer.Serialize(a);
-var loaded=System.Text.Json.JsonSerializer.Deserialize<Campaign>(json);
-Assert(loaded.Victory&&loaded.History.Count==5&&loaded.You.Cash==a.You.Cash);
-Assert(new Cell("0000000").F[0]==0);
-Assert(new Run(Library.Default(),"3311313").Experimental);
-for(int seed=73;seed<90;seed++){
-    var c=new Campaign{Seed=seed};
-    while(!c.Finished){
-        var k2=Campaign.Kits[seed%5];
-        if(c.Train(c.You,k2,200)||c.You.Epoch(k2)==200)c.Submit(k2,180);else c.Submit(null,100);
+using Singularity.Race;
+using static Singularity.Race.Calendar;
+Legacy.Check();
+static void Check(bool ok,string name){if(!ok)throw new Exception(name);}
+var first=World.Start();
+var p1=new Proposal(0,Presets[1],0,9000);
+var p2=new Proposal(1,Presets[1],0,9000);
+Check(first.Submit(first.Me,p1),"first");
+Check(first.Price(first.Me,p2).Block=="Не успеете к приёмке","deadline");
+Check(first.Submit(first.Me,p2 with{Node=1}),"parallel");
+Check(!first.Submit(first.Me,p1),"duplicate");
+Check(!first.Submit(first.Me,new(2,Presets[1],1,10000)),"no early API");
+first.Advance(2*Day);
+string Encode(World w)=>new Session(2,w,0,Presets[1],0,9000,"").Encode();
+var loaded=Session.Decode(Encode(first)).Race;
+var jump=Session.Decode(Encode(first)).Race;
+var stepped=Session.Decode(Encode(first)).Race;
+first.Advance(10*Day);
+Check(first.Results.Count==2,"two decisions");
+foreach(var f in first.Results){foreach(var a in f.Bids) Console.WriteLine($"{f.Id} {a.Name} {a.Total} {a.Quality} {a.Status}");}
+Check(first.Me.Pending.Count==2&&first.Me.Wins==2&&first.Me.Pending[1].Amount>first.Me.Ledger.Skip(2).Sum(l=>-l.Sum),"receivables");
+Check(first.Me.Cash==300000+first.Me.Ledger.Sum(l=>l.Sum),"balance");
+first.Advance(Month(2));
+loaded.Advance(Month(2));
+while(jump.Period<2)jump.NextDecision();
+while(stepped.Now<Month(2))stepped.Advance(Math.Min(stepped.Now+77,Month(2)));
+Check(Encode(loaded)==Encode(first)&&Encode(first)==Encode(stepped)&&Encode(first)==Encode(jump),"replay");
+Check(first.Me.Pending.Count==0,"invoice");
+Check(first.Firms.Count==2,"duopoly");
+var repeat=new Proposal(7,Presets[1],0,11000);
+Check(first.Price(first.Me,repeat).Reuse,"reuse");
+var legacy=Session.New(73,System.Text.Json.JsonSerializer.Serialize(new{Game=new Singularity.Campaign()}));
+Check(legacy.Legacy.Contains("0.2"),"legacy");
+var poor=World.Start();poor.Advance(Month(37));Check(poor.Me.Closed&&!poor.Victory,"insolvency");
+foreach(int ask in new[]{9000,12000,15000,18000,21000}){
+ var w=World.Start();
+ for(int m=0;m<37&&!w.Over;m++){
+    foreach(var o in w.Market.ToArray()){
+        var choices= new[]{new Spec(24,1024,40),new Spec(12,768,40),Presets[1],new Spec(20,1024,20),Presets[0]};
+        foreach(var spec in choices){
+            var p=new Proposal(o.Id,spec,0,ask);
+            if(w.Submit(w.Me,p)||w.Submit(w.Me,p with{Node=1}))break;
+        }
     }
-    Assert(c.You.Cash==550+c.History.Sum(r=>r.Delta));
+    w.Advance(Month(m+1));
+    if(m==23)Check(w.Firms.Count==2,"two years");
+    if(m==31)Check(w.Firms.Count==3,"AI21 entry");
+    if(m==34)Check(w.Firms.Count==4,"Cohere entry");
+ }
+ foreach(var f in w.Firms){
+    Check(f.Cash==300000+f.Ledger.Sum(x=>x.Sum),"ledger");
+    Check(f.Revenue==f.Ledger.Where(x=>x.Sum>0).Sum(x=>x.Sum)+f.Pending.Sum(x=>x.Amount),"unpaid");
+ }
+ Check(w.Victory==(ask<21000),"expected season outcome");
+ Check(w.Results.Count==90 && w.Firms.Count==4 && w.Me.Pending.Count==0,"whole season");
+ Console.WriteLine($"{ask} {w.Victory} {string.Join(" / ",w.Firms.Select(x=>$"{x.Name} {x.Wins} {x.Revenue} {x.Cash}"))}");
 }
-Console.WriteLine("Simulation checks OK");
 
+var single=World.Start();
+Check(single.Submit(single.Me,p1 with{Spec=Presets[0]})&&single.Submit(single.Me,p2 with{Spec=Presets[0]}),"own node queue");
+Check(single.Me.Jobs[0].Quote.Finish==single.Me.Jobs[1].Quote.Start,"no overlap");
+var publicModel=Presets[0] with{Public=true};
+Check(!Available(publicModel,At(2019,2,13))&&Available(publicModel,At(2019,2,14)),"public date");
+var next=World.Start();next.NextPublicEvent();
+Check(next.Log.Count>1,"public clock");
+var reuse=World.Start();reuse.Submit(reuse.Me,p1);reuse.Advance(Month(2));
+var cheap=reuse.Price(reuse.Me,repeat);
+Check(cheap.Reuse&&cheap.Compute<World.Start().Price(new Firm(),p1).Compute/10,"cheap transfer");
+Console.WriteLine("0.3 all checks passed");
 

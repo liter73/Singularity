@@ -1,0 +1,27 @@
+using System.Text.Json;
+using static Singularity.Race.Calendar;
+namespace Singularity.Race;
+
+public record Snapshot(int Clock,int Cash,int Receivable,int Wins,int Revenue,int OwnFree,int CloudFree,string Latest);
+public static class Readout {
+    public static Snapshot View(this World w)=>new(w.Now,w.Me.Cash,w.Me.Pending.Sum(x=>x.Amount),w.Me.Wins,w.Me.Revenue,
+        w.Me.Available(0,w.Now),w.Me.Available(1,w.Now),w.Log.LastOrDefault()?.Text??"");
+}
+public record Session(int Version,World Race,int Slot,Spec Model,int Node,int Bid,string Legacy){
+    static readonly JsonSerializerOptions Options=new(){MaxDepth=64};
+    public string Encode()=>JsonSerializer.Serialize(this,Options);
+    public static Session Decode(string json){
+        var s=JsonSerializer.Deserialize<Session>(json,Options);
+        if(s?.Version!=2||s.Race?.Firms.Count<2||s.Race==null||s.Model==null||s.Slot is <0 or >2||s.Node is <0 or >1)throw new FormatException();
+        return s;
+    }
+    public static Session New(int seed,string oldJson=null){
+        string summary="";
+        if(oldJson!=null)try{
+            using var d=JsonDocument.Parse(oldJson);
+            var old=d.RootElement.GetProperty("Game").Deserialize<Campaign>();
+            summary=$"Архив 0.2 · {old.Index} раундов · {old.You.Wins} побед · {old.You.Cash} $ · сетей {old.You.Models.Count}";
+        }catch(Exception){summary="Старое сохранение оставлено без изменений";}
+        return new(2,World.Start(seed),0,Presets[1],0,12000,summary);
+    }
+}
