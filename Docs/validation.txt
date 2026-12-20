@@ -1,0 +1,5 @@
+Connected rows 15284, path groups 4119
+Grouped: train 2481, cal 786, test 852, MAE 0.813 pp, median baseline 2.707, radius 2.188, coverage 93.31 %, max error 18.60
+Individual rows n=2540, MAE 1.713, coverage 89.33 %, max error 20.27
+All non-conv3 held out: train 2088, cal 668, test 648, MAE 4.402 pp, median baseline 7.897, radius 1.487, coverage 26.85 %, max error 45.85
+Individual rows n=5163, MAE 5.247, coverage 26.84 %, max error 56.74
