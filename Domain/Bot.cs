@@ -18,7 +18,6 @@ public static class Bot {
             }
             if(best!=null)w.Submit(f,best);
         }
+        Portfolio.Decide(w,f);
     }
 }
-
-

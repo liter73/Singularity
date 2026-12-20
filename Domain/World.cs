@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 using static Singularity.Race.Calendar;
 namespace Singularity.Race;
 
-public sealed class World {
+public sealed partial class World {
     public int Seed {get;set;}=73;
     public int Now {get;set;}
     public int Period {get;set;}
@@ -11,12 +11,15 @@ public sealed class World {
     public List<Result> Results {get;set;}=new();
     [JsonIgnore] public Firm Me=>Firms[0];
     [JsonIgnore] public bool Over=>Me.Closed||Now>=Month(37);
-    [JsonIgnore] public bool Victory=>Over&&!Me.Closed&&Me.Wins>=18&&Me.Revenue>Firms.Skip(1).Max(f=>f.Revenue);
+    [JsonIgnore] public bool SalesLead=>Me.Wins>=18&&Me.Revenue>Firms.Skip(1).Max(f=>f.Revenue);
+    public int Quarter(Firm f)=>f.Reports.Where(r=>r.Month>=Math.Min(36,Period)-3).Sum(r=>r.Profit);
+    [JsonIgnore] public bool ProductLead=>Me.Products.Sum(p=>p.Accounts.Count)>=100&&Quarter(Me)>36000&&Quarter(Me)>Firms.Skip(1).Max(Quarter);
+    [JsonIgnore] public bool Victory=>Over&&!Me.Closed&&(SalesLead||ProductLead);
     [JsonIgnore] public IEnumerable<Request> Market=>Enumerable.Range(Period*3,Period>=36?0:Period>=18?3:2).Select(i=>Order(i,Seed));
     public static World Start(int seed=73){
         var w=new World{Seed=seed};
         w.Firms.Add(new Firm{Name="Ваша студия"});
-        w.Enter("OpenAI");w.Announce("Начало гонки. Цель — 18 заказов и лидерство по продажам.");
+        w.Enter("OpenAI");w.Announce("Начало гонки. Два пути к победе · условия во вкладке «Гонка».");
         return w;
     }
     void Enter(string name){
@@ -95,6 +98,8 @@ public sealed class World {
             foreach(var n in News)Consider(n.Time);
             foreach(var o in Market)Consider(o.Due);
             foreach(var f in Firms.Where(f=>!f.Closed)){
+                int known=f.Models.Count;
+                foreach(var study in f.Research)Consider(study.End);
                 foreach(var j in f.Jobs)Consider(j.Quote.Finish);
                 foreach(var i in f.Pending)Consider(i.Due);
             }
@@ -107,11 +112,17 @@ public sealed class World {
             Now=Math.Min(next,target);
             if(Now<next)return;
             foreach(var f in Firms.Where(f=>!f.Closed)){
+                int known=f.Models.Count;
+                foreach(var study in f.Research.Where(x=>x.End==Now).ToArray()){
+                    f.Models.Add(new(study.Model,study.Field,study.Skill));f.Research.Remove(study);
+                    if(f==Me)Announce("Сеть готова · "+Areas[study.Field]+" · откройте «Продукты»");
+                }
                 foreach(var j in f.Jobs.Where(j=>j.Quote.Finish==Now)){
                     var o=Order(j.Plan.RequestId,Seed);
-                    if(!j.Quote.Reuse)f.Models.Add(new(j.Plan.Spec,o.Field,j.Quality));
+                    if(!j.Quote.Reuse&&!f.Models.Any(x=>x.Spec==j.Plan.Spec&&x.Field==o.Field))f.Models.Add(new(j.Plan.Spec,o.Field,j.Quality));
                     if(f==Me)Announce(o.Name+" · готово, проверка "+Actual(j).ToString("F1")+"%");
                 }
+                if(f!=Me&&known==0&&f.Models.Count>0&&Now!=Month(Period+1))Portfolio.Decide(this,f);
                 foreach(var i in f.Pending.Where(x=>x.Due==Now).ToArray()){
                     Book(f,i.Amount,"Оплата · "+Order(i.Id,Seed).Name);f.Pending.Remove(i);
                     if(f==Me)Announce("На счёт поступило "+i.Amount+" $");
@@ -121,9 +132,11 @@ public sealed class World {
             if(Now==Month(Period+1)){
                 Period++;
                 if(Period<=36)foreach(var f in Firms.Where(f=>!f.Closed)){
+                    Settle(f);
                     Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");
                     if(f.Cash<0){f.Closed=true;Announce(f.Name+" · кассовый разрыв, выход из сегмента");}
                 }
+                if(Period<36&&!Me.Closed)OpenMarket();
                 if(!Me.Closed&&Period<36)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
                 if(Period==36)Announce("Последние платежи поступят в январе.");
             }
@@ -143,7 +156,3 @@ public sealed class World {
         do{Advance(Next);}while(!Over&&Period==month&&News.Count(x=>x.Time<=Now)==news);
     }
 }
-
-
-
-

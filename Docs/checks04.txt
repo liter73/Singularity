@@ -1,0 +1,39 @@
+2211210 87,34 20 min 15$
+3311310 89,79 116 min 74$
+3311313 84,53 152 min 98$
+3333330 88,55 223 min 143$
+1300210 88,59 48 min 31$
+Контракт ваш 292 vs 314, 576
+Контракт ваш 345 vs 388, 585
+Контракт ваш 527 vs 527, 685
+Контракт ваш 272 vs 292, 690
+Контракт ваш 670 vs 4800, 770
+Simulation checks OK
+0 Ваша студия 26199 84,78 допуск
+0 OpenAI 28699 84,78 допуск
+1 Ваша студия 24635 84,52 допуск
+1 OpenAI 29635 84,52 допуск
+Product sales: 0,1265435,2521,0
+9000 False Ваша студия 63 567000 346565 / OpenAI 15 1401935 960948 / AI21 0 2521 208066 / Cohere 0 0 269640
+Product sales: 0,1250060,2521,0
+12000 False Ваша студия 47 564000 343565 / OpenAI 31 1590060 1150298 / AI21 0 2521 208066 / Cohere 0 0 269640
+Product sales: 0,1250060,2521,0
+15000 False Ваша студия 38 570000 349565 / OpenAI 38 1723060 1283298 / AI21 2 30021 235566 / Cohere 0 0 269640
+Product sales: 0,1250060,2521,0
+18000 False Ваша студия 35 630000 409565 / OpenAI 41 1844560 1404794 / AI21 2 25521 231066 / Cohere 0 0 269640
+Product sales: 0,1250060,2521,0
+21000 False Ваша студия 33 693000 472565 / OpenAI 41 1948060 1508296 / AI21 4 67021 272566 / Cohere 0 0 269640
+Calendar checks passed
+High volume: revenue 7200, review 13200, GPU 211, support 990, net -7201
+Statement { Month = 29, Key = 3, Clients = 141, Joined = 141, Lost = 0, Refused = 5, Volume = 2880, Sales = 2880, Inference = 522, Labor = 0, Service = 744, Profit = 1614 }
+False 4 victory=True peak=354 sales=708552 cash=264132 quarter=45131 rivalQ=2981 total=708552 rival=1870336
+False 7 victory=True peak=234 sales=856086 cash=464192 quarter=63245 rivalQ=14565 total=856086 rival=2000807
+False 10 victory=False peak=182 sales=723380 cash=383545 quarter=30631 rivalQ=51358 total=723380 rival=2309183
+True 4 victory=True peak=354 sales=705136 cash=735607 quarter=45131 rivalQ=2981 total=1270636 rival=516777
+True 7 victory=True peak=216 sales=846755 cash=930157 quarter=63245 rivalQ=14565 total=1412255 rival=649761
+True 10 victory=True peak=163 sales=674690 cash=813834 quarter=27946 rivalQ=49938 total=1240190 rival=958337
+ResNet: per 100k examples, one dollar per error: 6030 vs 29140
+REA mean: per 100k examples, one dollar per error: 6080 vs 28160
+GPT: per 100k examples, one dollar per error: 12600 vs 8700
+BERT base: per 100k examples, one dollar per error: 9500 vs 6500
+0.4 all checks passed

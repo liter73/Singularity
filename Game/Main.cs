@@ -14,23 +14,30 @@ public partial class Main:Node2D {
     bool expert,reset,preview,library;
     float t;
     string note="",legacy="";
-    string Path=>OS.GetEnvironment("SINGULARITY_SANDBOX")=="isolated"?"user://test-03.json":"user://campaign-v2.json";
+    string Path=>OS.GetEnvironment("SINGULARITY_SANDBOX")=="isolated"?"user://test-04.json":"user://campaign-v3.json";
     static readonly Color ink=new("edf4ff"),dim=new("acbdd3"),cyan=new("68ebc6"),gold=new("ffc07c"),navy=new("101726"),panel=new("19253a"),edge=new("30425c");
     readonly List<(Rect2 box,Action action)> hit=new();
     Vector2 pointer;
     Font f=>ThemeDB.FallbackFont;
-    Session State()=>new(2,w,slot,spec,node,price,legacy);
-    void Restore(Session s){w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=page=0;reset=library=expert=false;}
+    Session State()=>new(3,w,slot,spec,node,price,legacy);
+    void Restore(Session s){w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=page=0;reset=library=expert=false;Choose(0,0);}
     public override void _Ready(){
         Engine.MaxFps=30;
         var args=OS.GetCmdlineUserArgs();preview=args.Contains("preview");
         string old="user://campaign-v1.json";
         Restore(Session.New(73,!preview&&FileAccess.FileExists(old)?FileAccess.GetFileAsString(old):null));
         if(!preview){
-            foreach(string path in new[]{Path,Path+".bak"})if(FileAccess.FileExists(path)){
+            foreach(string path in new[]{Path,Path+".bak","user://campaign-v2.json","user://campaign-v2.json.bak"})if(FileAccess.FileExists(path)){
                 try{Restore(Session.Decode(FileAccess.GetFileAsString(path)));break;}catch(Exception){note="Ошибка сохранения · проверена резервная копия";}
             }
         }else{
+            if(args.Contains("product")||args.Contains("lab")||args.Contains("analysis")){
+                if(!args.Contains("lab")){
+                    w.Develop(w.Me,spec,0,0);w.Advance(10*Day);
+                    w.Publish(w.Me,new Plan(0,0,spec,6,0,1));w.Advance(Month(6));
+                }
+                page=4;Choose(0,0);analysis=args.Contains("analysis");
+            }
             if(args.Contains("round")){w.Submit(w.Me,new(0,spec,0,9000));w.Submit(w.Me,new(1,spec,1,9000));w.Advance(10*Day);page=2;}
             if(args.Contains("shelf")){w.Submit(w.Me,new(0,spec,0,9000));w.Advance(Month(2));slot=1;library=true;}
             if(args.Contains("io")){SmokeSave();return;}
@@ -38,7 +45,7 @@ public partial class Main:Node2D {
                 var p=new Proposal(o.Id,o.MaxSize==150?Presets[0]:Presets[1],0,12000);
                 if(!w.Submit(w.Me,p))w.Submit(w.Me,p with{Node=1});
             }w.Advance(Month(m+1));}page=3;}
-            if(args.Contains("finance"))page=1;
+            if(args.Contains("finance")){w.Develop(w.Me,spec,0,0);w.Advance(10*Day);w.Publish(w.Me,new Plan(0,0,spec,6,5,1));w.Advance(Month(3));page=1;}
             if(args.Contains("custom"))expert=true;
             if(args.Contains("queue"))w.Submit(w.Me,new(0,spec,0,price));
             Preview();
@@ -46,10 +53,10 @@ public partial class Main:Node2D {
     }
     void SmokeSave(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated") { GetTree().Quit(1);return; }
-        preview=false;w.Submit(w.Me,new(0,spec,0,9000));Save();w.Advance(2*Day);Save();
+        preview=false;w.Submit(w.Me,new(0,spec,0,9000));Save();w.Advance(10*Day);w.Publish(w.Me,new Plan(0,0,spec,6,5,1));w.Advance(Month(1));Save();
         var last=Session.Decode(FileAccess.GetFileAsString(Path));
         var prev=Session.Decode(FileAccess.GetFileAsString(Path+".bak"));
-        preview=true;GetTree().Quit(last.Race.Now==2*Day&&prev.Race.Now==0&&last.Race.Me.Jobs.Count==1?0:1);
+        preview=true;GetTree().Quit(last.Race.Now==Month(1)&&prev.Race.Now==0&&last.Race.Me.Products.Single().Bill!=null?0:1);
     }
     async void Preview(){
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
@@ -153,14 +160,14 @@ public partial class Main:Node2D {
         hit.Clear();R(0,0,1280,768,navy);
         var v=w.View();
         T("S I N G U L A R I T Y",32,43,21,cyan);
-        T("ГОНКА ЯЗЫКОВЫХ МОДЕЛЕЙ    /    0.3",33,66,12,dim);
+        T("РЫНОК ЯЗЫКОВЫХ МОДЕЛЕЙ    /    0.4",33,66,12,dim);
         T(Origin.AddMinutes(v.Clock).ToString("dd.MM.yyyy   HH:mm"),340,50,22,ink);
         Button("Пауза",609,20,93,44,()=>pace=0,pace==0);
         Button("1×",710,20,58,44,()=>pace=360,pace==360,!w.Over);
         Button("8×",776,20,58,44,()=>pace=2880,pace==2880,!w.Over);
         Button("К событию",843,20,147,44,()=>Move(-2),false,!w.Over);
         Button("До новостей / месяца",1000,20,248,44,()=>Move(-1),false,!w.Over);
-        Studio();
+        if(page!=4){Studio();
         R(32,375,482,322,panel);
         T("КАССА СТУДИИ",54,408,15,dim);T(Cash(v.Cash),54,450,30,ink);
         T("К ПОЛУЧЕНИЮ",308,408,15,dim);T(Cash(v.Receivable),308,447,22,cyan);
@@ -168,17 +175,18 @@ public partial class Main:Node2D {
         R(54,504,438,1,edge);
         for(int n=0;n<2;n++){
             int y=539+n*56,free=n==0?v.OwnFree:v.CloudFree;
-            var jobs=w.Me.Jobs.Where(x=>x.Plan.Node==n&&x.Quote.Finish>w.Now).OrderBy(x=>x.Quote.Start).ToArray();
+            var jobs=w.Me.Jobs.Where(x=>x.Plan.Node==n&&x.Quote.Finish>w.Now).Select(x=>(x.Quote.Start,x.Quote.Finish)).Concat(w.Me.Research.Where(s=>s.Node==n).Select(s=>(s.Start,Finish:s.End))).OrderBy(x=>x.Start).ToArray();
             T(n==0?"Свой · 8 × V100":"P3 · 24,48 $/ч",54,y,16,ink);
             T(free==w.Now?"Свободен":$"{jobs.Length} в очереди · до "+Stamp(free),247,y,15,free==w.Now?cyan:gold);
             R(54,y+12,438,5,edge);
-            if(jobs.Length>0){var q=jobs[0].Quote;R(54,y+12,438f*(w.Now-q.Start)/(q.Finish-q.Start),5,cyan);}
+            if(jobs.Length>0){var q=jobs[0];R(54,y+12,438f*(w.Now-q.Start)/(q.Finish-q.Start),5,cyan);}
         }
         T($"Контракты   {v.Wins} / 18    •    Продажи   {Cash(v.Revenue)}",54,651,17,cyan);
-        T("К 2022 году обгоните соперников по продажам.",54,678,15,dim);
-        for(int i=0;i<4;i++){int tab=i;Button(new[]{"Заявки","Финансы","Итоги","Гонка"}[i],535+i*180,95,173,44,()=>{page=tab;scroll=0;expert=library=false;},page==i);}
+        T("Второй путь — лидерство по доходу продуктов.",54,678,15,dim);
+        }
+        for(int i=0;i<5;i++){int tab=new[]{0,4,1,2,3}[i];Button(new[]{"Заявки","Продукты","Финансы","Итоги","Гонка"}[i],535+i*144,95,137,44,()=>{page=tab;if(page==4)Choose(segment,channel);scroll=0;expert=library=false;},page==tab);}
         R(535,151,713,546,panel);
-        if(page==0)Market();else if(page==1)Finance();else if(page==2)Results();else Race();
+        if(page==4)Catalog();else if(page==0)Market();else if(page==1)Finance();else if(page==2)Results();else Race();
         Fit(note==""?v.Latest:note,33,741,969,18,note==""?ink:gold);
         Button("Новая кампания",1042,712,206,40,()=>reset=true);
         if(reset){
@@ -275,11 +283,11 @@ public partial class Main:Node2D {
     }
     void Finance(){
         T("Движение денег",559,195,23,ink);
-        T("Старт   300 000 $    /    расходы каждое 1-е число",559,228,17,dim);
+        Fit("Касса "+Cash(w.Me.Cash)+"  /  из продаж продуктов "+Cash(w.Me.ProductSales),559,228,650,17,dim);
         var entries=w.Me.Pending.Select(i=>new Line(i.Due,i.Amount,"Ожидается · "+Order(i.Id,w.Seed).Name)).OrderBy(x=>x.At).Concat(w.Me.Ledger.AsEnumerable().Reverse()).ToArray();
         Paging(entries.Length,9);int y=277;
         foreach(var l in entries.Skip(scroll*9).Take(9)){
-            T(Date(l.At),559,y,16,dim);T(l.Text,677,y,16,ink);T(Cash(l.Sum),1080,y,16,l.Sum>0?cyan:gold);y+=39;
+            T(Date(l.At),559,y,16,dim);Fit(l.Text,677,y,384,16,ink);Fit(Cash(l.Sum),1080,y,140,16,l.Sum>0?cyan:gold);y+=39;
         }
         if(entries.Length==0)T("Здесь появятся затраты на запуск и выплаты клиентов.",559,290,17,dim);
     }
@@ -302,21 +310,22 @@ public partial class Main:Node2D {
         ShowResult(r,299);
     }
     void Race(){
-        string title=w.Me.Closed?"Кассовый разрыв · студия закрыта":w.Over?w.Victory?"Победа · вы лидируете на рынке":"Сезон окончен · цель не достигнута":"Рынок   /   январь 2019 — декабрь 2021";
+        string title=w.Me.Closed?"Кассовый разрыв · студия закрыта":w.Over?w.Victory?(w.ProductLead?"Победа · лидер продуктов":"Победа · лидер продаж"):"Сезон окончен · цель не достигнута":"Рынок   /   январь 2019 — декабрь 2021";
         T(title,559,195,22,ink);
-        int y=237;
+        int y=253;
+        T("Компания",559,221,16,dim);T("Продажи",741,221,16,dim);T("Клиенты",902,221,16,dim);T("Продукты · 3 мес.",1050,221,16,dim);
         foreach(var company in w.Firms.OrderByDescending(x=>x.Revenue)){
             T(company.Name,559,y,17,company==w.Me?cyan:ink);
-            T(company.Closed?"Вне рынка":company.Wins+" побед",762,y,16,dim);
-            T(Cash(company.Revenue),966,y,18,gold);y+=32;
+            T(Cash(company.Revenue),741,y,16,dim);T(company.Closed?"Вышла":company.Products.Sum(p=>p.Accounts.Count).ToString(),902,y,16,dim);
+            T(Cash(w.Quarter(company)),1050,y,16,gold);y+=27;
         }
-        T(legacy!=""?legacy:"Цель · 18 контрактов и первое место по сумме продаж",559,366,16,dim);
-        R(559,383,658,1,edge);
-        Paging(w.Log.Count,6);y=415;
-        foreach(var l in w.Log.AsEnumerable().Reverse().Skip(scroll*6).Take(6)){
+        T("1. Стать лидером продаж и выиграть 18 тендеров.",559,374,16,w.SalesLead?cyan:dim);
+        T("2. Удержать 100 клиентов и лидировать по итогу продуктов",559,397,16,w.ProductLead?cyan:dim);
+        T("за октябрь–декабрь 2021 с результатом выше 36 000 $.",580,419,16,w.ProductLead?cyan:dim);
+        R(559,436,658,1,edge);
+        Paging(w.Log.Count,5);y=466;
+        foreach(var l in w.Log.AsEnumerable().Reverse().Skip(scroll*5).Take(5)){
             T(Date(l.At),559,y,15,dim);Fit(l.Text,653,y,563,16,ink);y+=35;
         }
     }
 }
-
-

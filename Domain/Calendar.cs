@@ -28,8 +28,13 @@ public sealed class Firm {
     public List<Weights> Models {get;set;}=new();
     public List<Invoice> Pending {get;set;}=new();
     public List<Line> Ledger {get;set;}=new();
+    public List<Product> Products {get;set;}=new();
+    public List<Statement> Reports {get;set;}=new();
+    public List<Study> Research {get;set;}=new();
+    public int ProductSales {get;set;}
+    public int BestAudience {get;set;}
     public bool Closed {get;set;}
-    public int Available(int node,int now)=>Jobs.Where(x=>x.Plan.Node==node).Select(x=>x.Quote.Finish).Append(now).Max();
+    public int Available(int node,int now)=>Jobs.Where(x=>x.Plan.Node==node).Select(x=>x.Quote.Finish).Concat(Research.Where(x=>x.Node==node).Select(x=>x.End)).Append(now).Max();
 }
 public static class Calendar {
     public const int Day=1440;
@@ -62,7 +67,3 @@ public static class Calendar {
             (limit==150?76:month==0?81:78+year+rng.Next(7)),limit);
     }
 }
-
-
-
-

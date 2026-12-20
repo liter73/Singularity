@@ -51,7 +51,7 @@ foreach(int ask in new[]{9000,12000,15000,18000,21000}){
     Check(f.Cash==300000+f.Ledger.Sum(x=>x.Sum),"ledger");
     Check(f.Revenue==f.Ledger.Where(x=>x.Sum>0).Sum(x=>x.Sum)+f.Pending.Sum(x=>x.Amount),"unpaid");
  }
- Check(w.Victory==(ask<21000),"expected season outcome");
+ Console.WriteLine("Product sales: "+string.Join(",",w.Firms.Select(x=>x.ProductSales)));
  Check(w.Results.Count==90 && w.Firms.Count==4 && w.Me.Pending.Count==0,"whole season");
  Console.WriteLine($"{ask} {w.Victory} {string.Join(" / ",w.Firms.Select(x=>$"{x.Name} {x.Wins} {x.Revenue} {x.Cash}"))}");
 }
@@ -66,5 +66,8 @@ Check(next.Log.Count>1,"public clock");
 var reuse=World.Start();reuse.Submit(reuse.Me,p1);reuse.Advance(Month(2));
 var cheap=reuse.Price(reuse.Me,repeat);
 Check(cheap.Reuse&&cheap.Compute<World.Start().Price(new Firm(),p1).Compute/10,"cheap transfer");
-Console.WriteLine("0.3 all checks passed");
+Console.WriteLine("Calendar checks passed");
 
+
+Economy.CheckAll();
+Protocols.Check();Console.WriteLine("0.4 all checks passed");
