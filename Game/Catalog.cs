@@ -22,10 +22,10 @@ public partial class Main {
         var item=ProductHere;
         var last=w.Me.Reports.LastOrDefault(x=>x.Key==ProductKey);
         var bill=item?.Bill??last;
-        R(32,95,482,602,panel);
-        T("СТУДИЯ   /   "+Cash(w.Me.Cash),54,131,18,cyan);
-        T("Продажи продуктов  "+Cash(w.Me.ProductSales),54,166,19,ink);
-        T($"Клиенты   {w.Me.Products.Sum(x=>x.Accounts.Count)} / 100    ·    Рекорд   {w.Me.BestAudience}",54,199,17,dim);
+        Panel(32,151,482,546);
+
+        T("Продажи продуктов  "+Cash(w.Me.ProductSales),54,180,18,ink);
+        T($"Клиенты   {w.Me.Products.Sum(x=>x.Accounts.Count)} / 100    ·    Рекорд   {w.Me.BestAudience}",54,204,16,dim);
         R(54,218,438,1,edge);
         T(Areas[segment]+"   /   "+Names[channel],54,254,21,ink);
         if(bill!=null){
@@ -107,16 +107,16 @@ public partial class Main {
         design=Math.Clamp(design,0,designs.Length-1);
         var m=designs[design];var q=w.StudyQuote(w.Me,m,segment,labNode);
         T("Разработка   /   "+Tasks[segment],556,295,21,ink);
-        T("Свою конфигурацию можно задать в разделе «Заявки» → «Схема».",556,332,16,dim);
+        T("Свою конфигурацию можно задать в разделе «Тендеры» → «Схема».",556,332,16,dim);
         Button("‹",556,356,64,43,()=>design=(design+designs.Length-1)%designs.Length);
         T(m.Label+"    /    "+m.Layers+" × "+m.Width,666,384,18,cyan);
         Button("›",1159,356,62,43,()=>design=(design+1)%designs.Length);
-        Button("Свой сервер",556,422,320,43,()=>labNode=0,labNode==0);
-        Button("Облако P3",890,422,331,43,()=>labNode=1,labNode==1);
+        RouteButton(556,422,665,labNode,m,m.Public?.6:m.Tokens,i=>labNode=i);
         T($"Старт {Stamp(q.Start)}   →   готовность {Stamp(q.End)}",556,504,18,ink);
         var pending=w.Me.Research.FirstOrDefault(x=>x.Field==segment&&x.Model==m);
         bool known=LibraryHere.Any(x=>x.Spec==m);
         string error=w.Me.Trials.Any(x=>x.Field==segment&&x.Model==m&&x.Percent<100)?"Продолжите опыт в лаборатории":known?"Уже в библиотеке":pending!=null?"В работе до "+Stamp(pending.End):w.Me.Jobs.Any(j=>j.Plan.Spec==m&&Order(j.Plan.RequestId,w.Seed).Field==segment)?"Эта сеть уже обучается для тендера":q.Cost>w.Me.Cash?"Не хватает средств":q.End>=Month(35)||w.Over?"Нет времени на выпуск":"";
+        if(error=="")error=w.Me.Hardware.Get(labNode,w.Now).Problem(m);
         Fit(error==""?$"Прогноз ≈ {q.Skill:F1}%   ·   обучение без обязательств по тендеру":error,556,547,665,17,gold);
         T("После завершения выберите модель и опубликуйте тариф.",556,580,16,dim);
         Button("Обучить за "+Cash(q.Cost),556,606,411,58,()=>{if(w.Develop(w.Me,m,segment,labNode))note="Сеть поставлена в общую очередь.";},true,error=="");

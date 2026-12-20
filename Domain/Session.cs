@@ -12,8 +12,8 @@ public record Session(int Version,World Race,int Slot,Spec Model,int Node,int Bi
     public string Encode()=>JsonSerializer.Serialize(this,Options);
     public static Session Decode(string json){
         var s=JsonSerializer.Deserialize<Session>(json,Options);
-        if(s?.Version is not(2 or 3 or 4)||s.Race?.Firms.Count<2||s.Race==null||s.Model==null||s.Slot is <0 or >2||s.Node is <0 or >1)throw new FormatException();
-        return s with{Version=4};
+        if(s?.Version is not(2 or 3 or 4 or 5)||s.Race?.Firms.Count<2||s.Race==null||s.Model==null||s.Slot is <0 or >2||s.Node is <0 or >4)throw new FormatException();
+        return s with{Version=5};
     }
     public static Session New(int seed,string oldJson=null){
         string summary="";
@@ -22,6 +22,6 @@ public record Session(int Version,World Race,int Slot,Spec Model,int Node,int Bi
             var old=d.RootElement.GetProperty("Game").Deserialize<Campaign>();
             summary=$"Архив 0.2 · {old.Index} раундов · {old.You.Wins} побед · {old.You.Cash} $ · сетей {old.You.Models.Count}";
         }catch(Exception){summary="Старое сохранение оставлено без изменений";}
-        return new(4,World.Start(seed),0,Presets[1],0,12000,summary);
+        return new(5,World.Start(seed),0,Presets[1],0,12000,summary);
     }
 }

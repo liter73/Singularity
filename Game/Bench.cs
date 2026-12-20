@@ -6,13 +6,12 @@ using System;
 using System.Linq;
 public partial class Main {
     void Engineering(){
-        T("Лаборатория",32,126,24,ink);
-        Button(history?"Конструктор":"Журнал · "+w.Me.Trials.Count,229,95,170,44,()=>{history=!history;historyIndex=0;});
-        Button("Подсказка",407,95,117,44,()=>help=!help,help);
+        Button(history?"В конструктор":"Журнал · "+w.Me.Trials.Count,795,712,220,40,()=>{history=!history;help=false;historyIndex=0;});
+        Button("Как собрать сеть",1025,712,223,40,()=>help=!help,help);
         if(help){Guide();return;}
         if(history){Journal();return;}
         Canvas();var s=Blueprint;var trial=Selected;Curve(trial);
-        R(754,151,494,546,panel);
+        Panel(754,151,494,546,true);
         for(int i=0;i<3;i++){int k=i;Button(Areas[k],768+i*156,162,150,35,()=>D.Field=k,D.Field==k);}
         void Picker(int x,string title,int value,Action minus,Action plus){
             T(title,x,222,14,dim);
@@ -22,9 +21,10 @@ public partial class Main {
         Picker(924,"Ширина",D.Width,()=>D.Width=Math.Max(768,D.Width-256),()=>D.Width=Math.Min(1280,D.Width+256));
         Picker(1080,"Млрд токенов",D.Tokens,()=>D.Tokens=Math.Max(5,D.Tokens-5),()=>D.Tokens=Math.Min(40,D.Tokens+5));
         string error=Check(s.Graph);
-        if(trial!=null)D.Node=trial.Node;
+        bool locked=trial!=null&&(w.Me.Research.Any(x=>x.TrialId==trial.Id)||w.Me.Matches.Any(x=>x.Active&&(x.A==trial.Id||x.B==trial.Id)));
+        if(locked)D.Node=trial.Node;
         var q=w.PlanStage(w.Me,s,D.Field,D.Node);
-        if(error==""&&Memory(s)>16)error="Пик памяти выше 16 ГБ на карту";
+
         if(error!=""){
             Fit(error,772,311,452,20,gold);
             T("Проверьте связи и параметры сети.",772,361,18,dim);
@@ -37,12 +37,11 @@ public partial class Main {
         string predict=trial?.Percent==100?$"Итог задачи   {forecast:F1}%":
             (Novel(s)?"Экстраполяция":"Ориентир")+$"   {forecast-margin:F1}–{forecast+margin:F1}%";
         Fit(predict,769,320,463,17,Novel(s)?gold:ink);
-        Button("Свой · 8 V100",769,338,217,36,()=>D.Node=0,D.Node==0,trial==null||D.Node==0);
-        Button("P3 · 24,48 $/ч",994,338,236,36,()=>D.Node=1,D.Node==1,trial==null||D.Node==1);
+        RouteButton(769,338,461,D.Node,s,s.Tokens,i=>D.Node=i,!locked);
         int paid=trial?.Paid??0;
         var active=trial==null?null:w.Me.Research.Find(x=>x.TrialId==trial.Id);
         var match=trial==null?null:w.Me.Matches.Find(m=>m.Active&&(m.A==trial.Id||m.B==trial.Id));
-        double days=(Minutes(s,s.Tokens)+180)/1440d;
+        double days=(w.Me.Hardware.Get(D.Node,w.Now).Minutes(s,s.Tokens)+180)/1440d;
         Fit($"Цикл {days:F1} д.  ·  {Cash(q.Total)}   /   внесено {Cash(paid)}",769,401,464,17,ink);
         Fit($"Касса {Cash(w.Me.Cash)}    ·    {(trial==null?"Новый опыт":"Опыт №"+trial.Id+"  ·  "+trial.Percent+"%")}",769,428,464,16,dim);
         if(active!=null||match!=null){
@@ -66,7 +65,7 @@ public partial class Main {
             Button("Использовать в продукте",769,505,460,58,()=>{
                 page=4;Choose(D.Field,0);modelIndex=Array.FindIndex(LibraryHere,x=>x.Spec==s);
             },true);
-            Button("Перейти к заявкам",769,578,460,55,()=>{
+            Button("Перейти к тендерам",769,578,460,55,()=>{
                 page=0;spec=s;slot=Math.Max(0,Array.FindIndex(w.Market.ToArray(),o=>o.Field==D.Field));
             });return;
         }
@@ -98,12 +97,12 @@ public partial class Main {
         T("Как проверить идею и не потратить весь бюджет",58,202,26,ink);
         string[] lines={
             "1. Выберите шаблон или соберите повторяемую ячейку. Клик по блоку меняет операцию.",
-            "2. Тяните линию от зелёного порта к жёлтому. Номера должны расти. Повторный жест убирает связь.",
+            "2. Тяните линию от зелёного порта к медному. Номера должны расти. Повторный жест убирает связь.",
             "3. Входы складываются. Для обхода слоя оставьте прямой путь от входа к выходу.",
-            "4. Выберите задачу и узел. Проба оплачивает подготовку данных один раз. Узел сохраняется за опытом.",
+            "4. Выберите задачу и узел. Проба оплачивает подготовку данных один раз. Между этапами можно сменить узел.",
             "5. Автопилот останавливается, если верхняя оценка ниже цели или следующий шаг дороже остатка.",
             "6. Сравнение проверяет две новые сети до 20%. При близком прогнозе выигрывает более дешёвая.",
-            "7. В журнале закрепите один опыт и откройте другой. Бирюзовый — текущий, жёлтый — закреплённый.",
+            "7. В журнале закрепите один опыт и откройте другой. Зелёный — текущий, медный — закреплённый.",
             "8. После 100% сеть можно использовать в тендере или собственном продукте.",
             "Кривые — симуляция по измерениям Pythia. Прогноз заказчика условный. Интервалы не гарантируют успех."
         };

@@ -67,24 +67,25 @@ public static class Science {
 public sealed partial class World {
     public static readonly int[] Milestones={5,10,20,40,60,80,100};
     public Stage PlanStage(Firm f,Spec s,int field,int node){
+        var route=f.Hardware.Get(node,Now);
         string problem=Check(s.Graph);
-        if(problem!=""||Normal(s.Graph)!=s.Graph||!Valid(s)||s.Public||node is <0 or >1||field is <0 or >2)
+        if(problem=="")problem=route.Problem(s);
+        if(problem!=""||Normal(s.Graph)!=s.Graph||!Valid(s,route.GB)||s.Public||field is <0 or >2)
             return new(0,Now,Now,0,0,problem!=""?problem:"Схема выходит за пределы узла");
         var t=f.Trials.Find(x=>x.Model==s&&x.Field==field);
         int current=t?.Percent??0;
         int next=Milestones.FirstOrDefault(x=>x>current,100);
         int begin=f.Available(node,Now);
-        int compute=Minutes(s,s.Tokens);
+        int compute=route.Minutes(s,s.Tokens);
         int Elapsed(int pct)=>(int)Math.Ceiling(compute*pct/100d)+(pct==0?0:180);
-        int Bill(int pct)=>pct==0?0:2200+(int)Math.Ceiling(Elapsed(pct)*Nodes[node].Hourly/60);
+        int Bill(int pct)=>pct==0?0:2200+(int)Math.Ceiling(Elapsed(pct)*route.Hourly/60);
         int end=begin+Elapsed(next)-Elapsed(current);
         int cost=Bill(next)-Bill(current);
         string reason=f.Closed||Over?"Компания закрыта":
             current==100||f.Models.Any(m=>m.Spec==s&&m.Field==field)?"Готовая сеть в библиотеке":
             f.Research.Any(x=>x.Model==s&&x.Field==field)||f.Jobs.Any(j=>j.Plan.Spec==s&&Order(j.Plan.RequestId,Seed).Field==field)?"Уже в работе":
-            t!=null&&t.Node!=node?"Продолжите на исходном узле":
             end>=Month(35)?"До конца кампании мало времени":cost>f.Cash?"Не хватает средств":"";
-        return new(next,begin,end,cost,Bill(100),reason);
+        return new(next,begin,end,cost,(t?.Paid??0)+Bill(100)-Bill(current),reason);
     }
     public bool Experiment(Firm f,Spec s,int field,int node,int cap,bool auto,int target=0)=>Experiment(f,s,field,node,cap,auto,target,false);
     bool Experiment(Firm f,Spec s,int field,int node,int cap,bool auto,int target,bool inMatch){
@@ -98,6 +99,8 @@ public sealed partial class World {
             trial=new(){Id=f.Trials.Count+1,Model=s,Field=field,Node=node};
             f.Trials.Add(trial);
         }
+        trial.Node=node;
+        f.Hardware.Meter(node,Now,quote.End-quote.Start,quote.Cost-(trial.Paid==0?2200:0));
         trial.Auto=auto;trial.Limit=cap;trial.Target=target;
         trial.Paid+=quote.Cost;trial.Status="В очереди";
         f.Research.Add(new(s,field,node,quote.Start,quote.End,quote.Cost,0,trial.Id));

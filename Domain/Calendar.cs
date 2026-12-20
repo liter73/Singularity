@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+using Machines=Singularity.Race.Hardware;
 
 namespace Singularity.Race;
 
@@ -7,7 +7,6 @@ public record Spec(int Layers,int Width,int Tokens,bool Public=false,string Grap
     public int Size=>CellGraph.Parameters(this);
     public string Label=>(Graph==null?"":"◆ ")+Size+"M · "+(Public?"GPT-2":Tokens+"B");
 }
-public record Machine(int Id,string Name,double Hourly);
 public record Proposal(int RequestId,Spec Spec,int Node,int Price);
 public record Estimate(int Start,int Finish,int Cost,int Compute,double Forecast,bool Reuse,int FreeCash,string Block);
 public record Job(Proposal Plan,Estimate Quote,double Quality);
@@ -20,6 +19,7 @@ public record Offer(string Name,int Bid,int Loss,double Quality,string Status){
 public record Result(int Id,string Winner,Offer[] Bids);
 public sealed class Firm {
     public string Name {get;set;}
+    public Fleet Hardware {get;set;}=new();
     public int Cash {get;set;}=300000;
     public int Wins {get;set;}
     public int Revenue {get;set;}
@@ -37,7 +37,7 @@ public sealed class Firm {
     public int ProductSales {get;set;}
     public int BestAudience {get;set;}
     public bool Closed {get;set;}
-    public int Available(int node,int now)=>Jobs.Where(x=>x.Plan.Node==node).Select(x=>x.Quote.Finish).Concat(Research.Where(x=>x.Node==node).Select(x=>x.End)).Append(now).Max();
+    public int Available(int node,int now)=>Jobs.Where(x=>Machines.Conflicts(x.Plan.Node,node)).Select(x=>x.Quote.Finish).Concat(Research.Where(x=>Machines.Conflicts(x.Node,node)).Select(x=>x.End)).Append(now).Max();
 }
 public static class Calendar {
     public const int Day=1440;
@@ -49,13 +49,15 @@ public static class Calendar {
     public static readonly string[] Tasks={"Маршрутизация обращений","Рубрикация новостей","Классификация товаров"};
     public static readonly Spec[] Presets={new(12,768,10),new(24,1024,22),new(36,1280,32)};
     public static bool Available(Spec s,int now)=>!s.Public||s==Presets[0] with{Public=true}&&now>=At(2019,2,14)||s==Presets[1] with{Public=true}&&now>=At(2019,5,31); 
-    public static readonly Machine[] Nodes={new(0,"Свой DGX",.45),new(1,"Облако P3",24.48)};
     public static readonly (int Time,string Text,string Entry)[] News={
         (At(2019,2,14),"OpenAI представила GPT-2. Начат поэтапный выпуск.",""),
         (At(2019,5,31),"Май · GPT-2 Medium теперь доступна для адаптации.",""),
         (At(2019,11,5),"Опубликованы веса GPT-2 на 1,5 млрд параметров.",""),
+        (At(2020,5,14),"DGX A100 в продаже · 40 ГБ на карту. Первые поставки замедлены.",""),
         (At(2020,5,28),"Опубликована работа о GPT-3 · 175 млрд параметров.",""),
         (At(2020,6,11),"OpenAI запускает API. С июля доступны заказы на API.",""),
+        (At(2020,11,2),"В облаке открыт P4d · 8 × A100 за 32,77 $/ч.",""),
+        (At(2021,4,12),"Поставщик предлагает DGX Station A100 с четырьмя GPU.",""),
         (At(2021,8,4),"AI21 Studio и Jurassic-1 вышли на рынок.","AI21"),
         (At(2021,11,15),"Открыт общий доступ к платформе Cohere.","Cohere")};
     public static Request Order(int id,int seed){

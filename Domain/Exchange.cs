@@ -4,19 +4,20 @@ namespace Singularity.Race;
 public sealed partial class World {
     public Study StudyQuote(Firm f,Spec s,int field,int node){
         int begin=f.Available(node,Now);
-        int minutes=CellGraph.Minutes(s,s.Public?.6:s.Tokens)+180;
-        int cost=(int)Math.Ceiling(minutes/60d*Nodes[node].Hourly)+(s.Public?1100:2200);
+        int minutes=f.Hardware.Get(node,Now).Minutes(s,s.Public?.6:s.Tokens)+180;
+        int cost=(int)Math.Ceiling(minutes/60d*f.Hardware.Get(node,Now).Hourly)+(s.Public?1100:2200);
         double quality=Science.Base(s,field);
         return new(s,field,node,begin,begin+minutes,cost,quality);
     }
     public bool Develop(Firm f,Spec s,int field,int node){
-        if(!Firms.Contains(f)||!CellGraph.Valid(s)||s.Graph!=null||f.Trials.Any(t=>t.Model==s&&t.Field==field)||Over||f.Closed||field is <0 or >2||node is <0 or >1||
+        if(!Firms.Contains(f)||f.Hardware.Get(node,Now).Problem(s)!=""||!CellGraph.Valid(s,f.Hardware.Get(node,Now).GB)||s.Graph!=null||f.Trials.Any(t=>t.Model==s&&t.Field==field)||Over||f.Closed||field is <0 or >2||node is <0 or >4||
            !Available(s,Now)||s.Layers is <8 or >36||s.Width is not (768 or 1024 or 1280)||s.Tokens is <5 or >40||
            f.Models.Any(m=>m.Field==field&&m.Spec==s)||f.Research.Any(x=>x.Model==s&&x.Field==field)||
            f.Jobs.Any(j=>j.Plan.Spec==s&&Order(j.Plan.RequestId,Seed).Field==field))return false;
         var q=StudyQuote(f,s,field,node);
         if(q.Cost>f.Cash||q.End>=Month(35))return false;
         var rng=new Random(unchecked(Seed*701+s.Layers*73+s.Width+s.Tokens*11+field*37));
+        f.Hardware.Meter(node,Now,q.End-q.Start);
         f.Research.Add(q with{Skill=q.Skill+(rng.NextDouble()-.5)*4});
         Book(f,-q.Cost,"Разработка · "+Areas[field]);return true;
     }

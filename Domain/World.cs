@@ -19,7 +19,7 @@ public sealed partial class World {
     public static World Start(int seed=73){
         var w=new World{Seed=seed};
         w.Firms.Add(new Firm{Name="Ваша студия"});
-        w.Enter("OpenAI");w.Announce("Начало гонки. Два пути к победе · условия во вкладке «Гонка».");
+        w.Enter("OpenAI");w.Announce("Начало гонки. Два пути к победе · условия во вкладке «Рынок».");
         return w;
     }
     void Enter(string name){
@@ -31,13 +31,12 @@ public sealed partial class World {
         f.Cash+=sum;f.Ledger.Add(new(Now,sum,reason));
     }
     public Estimate Price(Firm f,Proposal p){
-        var o=Order(p.RequestId,Seed);var s=p.Spec;var node=Nodes[p.Node];
+        var o=Order(p.RequestId,Seed);var s=p.Spec;var node=f.Hardware.Get(p.Node,Now);
         var old=f.Models.FirstOrDefault(m=>m.Spec==s&&m.Field==o.Field);
         bool reuse=old!=null;
         int start=f.Available(p.Node,Now);
-        // One minute clock, dense transformer, eight V100, effective aggregate 75 TFLOP/s.
         double tokens=reuse?.15:s.Public?.6:s.Tokens;
-        int compute=CellGraph.Minutes(s,tokens);
+        int compute=node.Minutes(s,tokens);
         int finish=start+compute+180;
         int cost=(int)Math.Ceiling((compute+180)/60.0*node.Hourly)+(reuse?500:s.Public?1100:2200)+(o.Id%3==2?1800:0);
         double score=old?.Quality??Science.Base(s,o.Field);
@@ -45,16 +44,17 @@ public sealed partial class World {
         int cash=f.Cash-cost;
         string block=Over||f.Closed?"Компания закрыта":Period>=36||p.RequestId/3!=Period||p.RequestId%3==2&&Period<18||o.Due<=Now?"Приём закрыт":
             f.Jobs.Any(j=>j.Plan.RequestId==o.Id)?"Заявка уже есть":
+            Hardware.Private(o.Id,Seed)&&p.Node is 1 or 4?"Закрытые данные · нужен свой сервер":
             !Available(s,Now)?"Веса ещё не открыты":s.Layers<8||s.Layers>36||s.Width is not (768 or 1024 or 1280)||s.Tokens<5||s.Tokens>40?"Недопустимая схема":
             (!reuse&&s.Graph!=null)?"Сначала завершите опыт в лаборатории":
             !reuse&&f.Trials.Any(t=>t.Model==s&&t.Field==o.Field)?"Продолжите начатый опыт":
-            !CellGraph.Valid(s)?"Сеть не помещается на узле":s.Size>o.MaxSize?"Превышен лимит параметров":
+            node.Problem(s)!=""?node.Problem(s):!CellGraph.Valid(s,node.GB)?"Сеть не помещается на узле":s.Size>o.MaxSize?"Превышен лимит параметров":
             finish>o.Due?"Не успеете к приёмке":cash<0?"Недостаточно средств":
             p.Price<1000||p.Price>o.Limit?"Цена вне бюджета":"";
         return new(start,finish,cost,compute,forecast,reuse,cash,block);
     }
     public bool Submit(Firm f,Proposal p){
-        if(!Firms.Contains(f)||p.RequestId<0||p.Node<0||p.Node>1)return false;
+        if(!Firms.Contains(f)||p.RequestId<0||p.Node<0||p.Node>4)return false;
         var q=Price(f,p);
         if(q.Block.Length!=0)return false;
         var o=Order(p.RequestId,Seed);
@@ -62,9 +62,10 @@ public sealed partial class World {
         var rnd=new Random(unchecked(Seed*701+s.Layers*73+s.Width+s.Tokens*11+o.Field*37));
         double skill=q.Forecast+Period/18.0+(q.Reuse?0:(rnd.NextDouble()-.5)*4);
         f.Jobs.Add(new(p,q,skill));
-        int hardware=(int)Math.Ceiling((q.Compute+180)/60.0*Nodes[p.Node].Hourly);
+        int hardware=(int)Math.Ceiling((q.Compute+180)/60.0*f.Hardware.Get(p.Node,Now).Hourly);
         int api=o.Id%3==2?1800:0;
-        Book(f,-hardware,(p.Node==0?"Энергия · ":"Аренда P3 · ")+o.Name);
+        f.Hardware.Meter(p.Node,Now,q.Compute+180);
+        Book(f,-hardware,(p.Node is 1 or 4?"Аренда · ":"Энергия · ")+f.Hardware.Get(p.Node,Now).Name+" / "+o.Name);
         Book(f,-(q.Cost-hardware-api),"Подготовка данных · "+o.Name);
         if(api>0)Book(f,-api,"Внедрение API · "+o.Name);
         if(f==Me)Announce(o.Name+" · заявка принята, готовность "+Date(q.Finish));
@@ -100,6 +101,7 @@ public sealed partial class World {
             foreach(var n in News)Consider(n.Time);
             foreach(var o in Market)Consider(o.Due);
             foreach(var f in Firms.Where(f=>!f.Closed)){
+                foreach(var d in f.Hardware.Orders)Consider(d.Due);
                 foreach(var study in f.Research)Consider(study.End);
                 foreach(var j in f.Jobs)Consider(j.Quote.Finish);
                 foreach(var i in f.Pending)Consider(i.Due);
@@ -113,6 +115,7 @@ public sealed partial class World {
             Now=Math.Min(next,target);
             if(Now<next)return;
             foreach(var f in Firms.Where(f=>!f.Closed)){
+                Deliver(f);
                 int known=f.Models.Count;
                 foreach(var study in f.Research.Where(x=>x.End==Now).ToArray()){
                     f.Research.Remove(study);

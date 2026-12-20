@@ -93,6 +93,6 @@ public static class CellGraph {
     public static bool Novel(Spec s)=>s.Graph!=null&&s.Graph!=Standard;
     public static int Mixers(Spec s)=>(s.Graph??Standard)[..4].Count(c=>c is 'A' or 'L' or 'C');
     public static bool Residual(Spec s)=>Has(s.Graph??Standard,0,5);
-    public static bool Valid(Spec s)=>s.Layers is >=8 and <=36&&s.Width is 768 or 1024 or 1280&&s.Tokens is >=5 and <=40&&
-        Check(s.Graph)==""&&Memory(s)<=16;
+    public static bool Valid(Spec s,int gb=16)=>s.Layers is >=8 and <=36&&s.Width is 768 or 1024 or 1280&&s.Tokens is >=5 and <=40&&
+        Check(s.Graph)==""&&Memory(s)<=gb;
 }
