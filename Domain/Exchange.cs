@@ -4,13 +4,13 @@ namespace Singularity.Race;
 public sealed partial class World {
     public Study StudyQuote(Firm f,Spec s,int field,int node){
         int begin=f.Available(node,Now);
-        int minutes=(int)Math.Ceiling(6*s.Size*1e6*(s.Public?.6:s.Tokens)*1e9/75e12/60)+180;
+        int minutes=CellGraph.Minutes(s,s.Public?.6:s.Tokens)+180;
         int cost=(int)Math.Ceiling(minutes/60d*Nodes[node].Hourly)+(s.Public?1100:2200);
-        double quality=Math.Clamp((s.Public?75:77)+4.2*Math.Log(s.Size/124d)+3*Math.Log(s.Tokens/10d),65,94);
+        double quality=Science.Base(s,field);
         return new(s,field,node,begin,begin+minutes,cost,quality);
     }
     public bool Develop(Firm f,Spec s,int field,int node){
-        if(!Firms.Contains(f)||Over||f.Closed||field is <0 or >2||node is <0 or >1||
+        if(!Firms.Contains(f)||!CellGraph.Valid(s)||s.Graph!=null||f.Trials.Any(t=>t.Model==s&&t.Field==field)||Over||f.Closed||field is <0 or >2||node is <0 or >1||
            !Available(s,Now)||s.Layers is <8 or >36||s.Width is not (768 or 1024 or 1280)||s.Tokens is <5 or >40||
            f.Models.Any(m=>m.Field==field&&m.Spec==s)||f.Research.Any(x=>x.Model==s&&x.Field==field)||
            f.Jobs.Any(j=>j.Plan.Spec==s&&Order(j.Plan.RequestId,Seed).Field==field))return false;

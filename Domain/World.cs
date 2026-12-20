@@ -37,16 +37,18 @@ public sealed partial class World {
         int start=f.Available(p.Node,Now);
         // One minute clock, dense transformer, eight V100, effective aggregate 75 TFLOP/s.
         double tokens=reuse?.15:s.Public?.6:s.Tokens;
-        int compute=(int)Math.Ceiling(6*s.Size*1e6*tokens*1e9/75e12/60);
+        int compute=CellGraph.Minutes(s,tokens);
         int finish=start+compute+180;
         int cost=(int)Math.Ceiling((compute+180)/60.0*node.Hourly)+(reuse?500:s.Public?1100:2200)+(o.Id%3==2?1800:0);
-        double score=old?.Quality??Math.Clamp((s.Public?75:77)+4.2*Math.Log(s.Size/124.0)+3*Math.Log(s.Tokens/10.0),65,94);
+        double score=old?.Quality??Science.Base(s,o.Field);
         double forecast=score-Period/18.0;
         int cash=f.Cash-cost;
         string block=Over||f.Closed?"Компания закрыта":Period>=36||p.RequestId/3!=Period||p.RequestId%3==2&&Period<18||o.Due<=Now?"Приём закрыт":
             f.Jobs.Any(j=>j.Plan.RequestId==o.Id)?"Заявка уже есть":
             !Available(s,Now)?"Веса ещё не открыты":s.Layers<8||s.Layers>36||s.Width is not (768 or 1024 or 1280)||s.Tokens<5||s.Tokens>40?"Недопустимая схема":
-            s.Size>o.MaxSize?"Превышен лимит параметров":
+            (!reuse&&s.Graph!=null)?"Сначала завершите опыт в лаборатории":
+            !reuse&&f.Trials.Any(t=>t.Model==s&&t.Field==o.Field)?"Продолжите начатый опыт":
+            !CellGraph.Valid(s)?"Сеть не помещается на узле":s.Size>o.MaxSize?"Превышен лимит параметров":
             finish>o.Due?"Не успеете к приёмке":cash<0?"Недостаточно средств":
             p.Price<1000||p.Price>o.Limit?"Цена вне бюджета":"";
         return new(start,finish,cost,compute,forecast,reuse,cash,block);
@@ -98,7 +100,6 @@ public sealed partial class World {
             foreach(var n in News)Consider(n.Time);
             foreach(var o in Market)Consider(o.Due);
             foreach(var f in Firms.Where(f=>!f.Closed)){
-                int known=f.Models.Count;
                 foreach(var study in f.Research)Consider(study.End);
                 foreach(var j in f.Jobs)Consider(j.Quote.Finish);
                 foreach(var i in f.Pending)Consider(i.Due);
@@ -114,7 +115,9 @@ public sealed partial class World {
             foreach(var f in Firms.Where(f=>!f.Closed)){
                 int known=f.Models.Count;
                 foreach(var study in f.Research.Where(x=>x.End==Now).ToArray()){
-                    f.Models.Add(new(study.Model,study.Field,study.Skill));f.Research.Remove(study);
+                    f.Research.Remove(study);
+                    if(study.TrialId>0){FinishStage(f,study);continue;}
+                    if(!f.Models.Any(x=>x.Spec==study.Model&&x.Field==study.Field))f.Models.Add(new(study.Model,study.Field,study.Skill));
                     if(f==Me)Announce("Сеть готова · "+Areas[study.Field]+" · откройте «Продукты»");
                 }
                 foreach(var j in f.Jobs.Where(j=>j.Quote.Finish==Now)){

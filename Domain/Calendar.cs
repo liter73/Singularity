@@ -3,9 +3,9 @@ using System.Text.Json.Serialization;
 namespace Singularity.Race;
 
 public record Request(int Id,string Name,int Field,int Due,int Pay,int Limit,int ErrorCost,int Pass,int MaxSize);
-public record Spec(int Layers,int Width,int Tokens,bool Public=false){
-    public int Size=>(int)Math.Round((50257.0*Width+1024.0*Width+12.0*Layers*Width*Width)/1e6);
-    public string Label=>Size+"M · "+(Public?"GPT-2":Tokens+"B");
+public record Spec(int Layers,int Width,int Tokens,bool Public=false,string Graph=null){
+    public int Size=>CellGraph.Parameters(this);
+    public string Label=>(Graph==null?"":"◆ ")+Size+"M · "+(Public?"GPT-2":Tokens+"B");
 }
 public record Machine(int Id,string Name,double Hourly);
 public record Proposal(int RequestId,Spec Spec,int Node,int Price);
@@ -30,6 +30,9 @@ public sealed class Firm {
     public List<Line> Ledger {get;set;}=new();
     public List<Product> Products {get;set;}=new();
     public List<Statement> Reports {get;set;}=new();
+    public Draft Blueprint {get;set;}=new();
+    public List<Match> Matches {get;set;}=new();
+    public List<Trial> Trials {get;set;}=new();
     public List<Study> Research {get;set;}=new();
     public int ProductSales {get;set;}
     public int BestAudience {get;set;}

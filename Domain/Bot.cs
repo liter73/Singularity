@@ -19,5 +19,12 @@ public static class Bot {
             if(best!=null)w.Submit(f,best);
         }
         Portfolio.Decide(w,f);
+        if(w.Period<33&&f.Cash>60000&&f.Available(0,w.Now)<=w.Now+10*Calendar.Day&&!f.Research.Any()&&f.Trials.Count<6){
+            var weakest=f.Models.OrderBy(x=>x.Quality).FirstOrDefault(m=>!f.Trials.Any(t=>t.Field==m.Field));
+            if(weakest!=null&&weakest.Quality<87){
+                var s=new Spec(20,1024,30,false,CellGraph.Normal(weakest.Field==1?CellGraph.Hybrid:CellGraph.Local));
+                if(!w.Compare(f,s,weakest.Field,0,5500))w.Experiment(f,s,weakest.Field,0,3000,true,82);
+            }
+        }
     }
 }

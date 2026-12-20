@@ -103,7 +103,7 @@ public partial class Main {
         },false,can&&edit&&!item.Retire);
     }
     void Lab(bool back){
-        var designs=Presets.Concat(Presets.Take(2).Select(x=>x with{Public=true}).Where(x=>Available(x,w.Now))).Append(spec).Distinct().ToArray();
+        var designs=Presets.Concat(Presets.Take(2).Select(x=>x with{Public=true}).Where(x=>Available(x,w.Now))).Append(spec.Graph==null?spec:Presets[1]).Distinct().ToArray();
         design=Math.Clamp(design,0,designs.Length-1);
         var m=designs[design];var q=w.StudyQuote(w.Me,m,segment,labNode);
         T("Разработка   /   "+Tasks[segment],556,295,21,ink);
@@ -116,7 +116,7 @@ public partial class Main {
         T($"Старт {Stamp(q.Start)}   →   готовность {Stamp(q.End)}",556,504,18,ink);
         var pending=w.Me.Research.FirstOrDefault(x=>x.Field==segment&&x.Model==m);
         bool known=LibraryHere.Any(x=>x.Spec==m);
-        string error=known?"Уже в библиотеке":pending!=null?"В работе до "+Stamp(pending.End):w.Me.Jobs.Any(j=>j.Plan.Spec==m&&Order(j.Plan.RequestId,w.Seed).Field==segment)?"Эта сеть уже обучается для тендера":q.Cost>w.Me.Cash?"Не хватает средств":q.End>=Month(35)||w.Over?"Нет времени на выпуск":"";
+        string error=w.Me.Trials.Any(x=>x.Field==segment&&x.Model==m&&x.Percent<100)?"Продолжите опыт в лаборатории":known?"Уже в библиотеке":pending!=null?"В работе до "+Stamp(pending.End):w.Me.Jobs.Any(j=>j.Plan.Spec==m&&Order(j.Plan.RequestId,w.Seed).Field==segment)?"Эта сеть уже обучается для тендера":q.Cost>w.Me.Cash?"Не хватает средств":q.End>=Month(35)||w.Over?"Нет времени на выпуск":"";
         Fit(error==""?$"Прогноз ≈ {q.Skill:F1}%   ·   обучение без обязательств по тендеру":error,556,547,665,17,gold);
         T("После завершения выберите модель и опубликуйте тариф.",556,580,16,dim);
         Button("Обучить за "+Cash(q.Cost),556,606,411,58,()=>{if(w.Develop(w.Me,m,segment,labNode))note="Сеть поставлена в общую очередь.";},true,error=="");

@@ -71,3 +71,4 @@ Console.WriteLine("Calendar checks passed");
 
 Economy.CheckAll();
 Protocols.Check();Console.WriteLine("0.4 all checks passed");
+ScienceTests.Run();

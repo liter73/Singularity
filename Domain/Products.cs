@@ -1,6 +1,6 @@
 using static Singularity.Race.Calendar;
 namespace Singularity.Race;
-public record Study(Spec Model,int Field,int Node,int Start,int End,int Cost,double Skill);
+public record Study(Spec Model,int Field,int Node,int Start,int End,int Cost,double Skill,int TrialId=0);
 public record Plan(int Field,int Channel,Spec Model,int Price,int Review,int Capacity){
     public int Key=>Field*3+Channel;
 }
@@ -26,7 +26,7 @@ public static class Products {
     public static int Launch(int channel)=>Setup[channel];
     public static int Charge(Plan p,int units)=>p.Channel==0?p.Price*units:p.Price;
     public static int MaxUnits(Plan p)=>p.Channel==2?int.MaxValue:
-        (int)(p.Capacity*720*3600*.22*4e12/(2*p.Model.Size*1e6*Length[p.Field]*1000));
+        (int)(p.Capacity*720*3600*.22*4e12/(2*CellGraph.Work(p.Model,Length[p.Field])*Length[p.Field]*1000));
     // Units are thousands of documents. Human review catches a disproportionate
     // share of mistakes, bounded by the number of items actually inspected.
     public static Metrics Audit(Weights m,int period,int review){
@@ -58,7 +58,7 @@ public static class Products {
     }
     public static Statement Report(Plan p,int period,int clients,int units,int joined=0,int lost=0,int refused=0){
         int sales=p.Price*(p.Channel==0?units:clients);
-        double seconds=2*p.Model.Size*1e6*Length[p.Field]*units*1000/4e12;
+        double seconds=2*CellGraph.Work(p.Model,Length[p.Field])*Length[p.Field]*units*1000/4e12;
         int inference=p.Channel==2?0:(int)Math.Ceiling(3.06*(seconds/3600+12*p.Capacity));
         int labor=units*p.Review*10*6/100;
         int support=(p.Channel==2?400:180)+clients*(p.Channel==2?105:p.Channel==1?9:4);

@@ -1,0 +1,127 @@
+using static Singularity.Race.Calendar;
+using static Singularity.Race.CellGraph;
+namespace Singularity.Race;
+
+public record Checkpoint(int Percent,int Clock,Probe Tests,double Validation,double Forecast,double Width);
+public sealed class Trial {
+    public int Id {get;set;}
+    public Spec Model {get;set;}
+    public int Field {get;set;}
+    public int Node {get;set;}
+    public int Paid {get;set;}
+    public int Elapsed {get;set;}
+    public int Limit {get;set;}
+    public int Target {get;set;}
+    public bool Auto {get;set;}
+    public string Status {get;set;}="";
+    public List<Checkpoint> Points {get;set;}=new();
+    public int Percent=>Points.LastOrDefault()?.Percent??0;
+}
+public record Stage(int Percent,int Start,int End,int Cost,int Total,string Block);
+
+public static class Science {
+    public static double Base(Spec s,int field){
+        double ordinary=(s.Public?75:77)+4.2*Math.Log(s.Size/124d)+3*Math.Log(s.Tokens/10d);
+        if(!Novel(s))return Math.Clamp(ordinary,65,94);
+        double seen=Math.Min(1,Span(s)/(double)Products.Length[field]);
+        double effective=Math.Min(1,Span(s)/1024d);
+        double risk=!Residual(s)?s.Layers/4d:0;
+        double missingFfn=s.Graph[..4].Contains('F')?0:3;
+        // A task-dependent inductive-bias prior, not an empirical accuracy law.
+        double prior=ordinary-risk-missingFfn-12*(1-seen)-1.5*(1-effective);
+        return Math.Clamp(prior,40,94);
+    }
+    static double Noise(int seed){
+        var r=new Random(seed);
+        return (r.NextDouble()+r.NextDouble()+r.NextDouble()-1.5)/1.5;
+    }
+    public static double Truth(Spec s,int field,int seed){
+        double center=Base(s,field);
+        int key=unchecked(seed*701+s.Layers*73+s.Width+s.Tokens*11+field*37);
+        if(!Novel(s))return center+(new Random(key).NextDouble()-.5)*4;
+        // Features, not arbitrary graph IDs: permuting equivalent parallel nodes
+        // does not buy a new draw. Nearby widths and budgets share family effects.
+        int family=unchecked(seed*443+field*117+Mixers(s)*7+Depth(s)*193+Span(s)/64*13+
+            (Residual(s)?0:601)+s.Graph[..4].Count(x=>x=='F')*99);
+        double bias=Noise(family)*6+Noise(seed+field*39+s.Width)*1.5;
+        return Math.Clamp(center+bias,30,97);
+    }
+    public static Checkpoint Observe(Spec s,int field,int seed,int percent,int clock){
+        double t=percent/100d;
+        double prior=Base(s,field),actual=Truth(s,field,seed);
+        var refPoint=Curves.At(s.Size,s.Tokens*t*1e9);
+        var anchor=Curves.At(s.Size,s.Tokens*1e9);
+        double disturbance=Noise(unchecked(seed*31+field*313+percent*17+s.Width+s.Layers))*Math.Sqrt(1-t);
+        double deviation=(actual-prior)*Math.Sqrt(t)+disturbance;
+        double penalty=(1-Math.Min(1,Span(s)/1024d))*1.6;
+        var tests=new Probe(Math.Max(.1,refPoint.Loss+penalty-deviation*.045),
+            Math.Clamp(refPoint.Completion-penalty*4+deviation*.65,0,100),
+            Math.Clamp(refPoint.Reasoning-penalty+deviation*.28,0,100));
+        double gap=Math.Max(-.6,refPoint.Loss-anchor.Loss);
+        double observed=Math.Clamp(prior-2.6*gap+(actual-prior)*t+disturbance*2,0,100);
+        double forecast=percent==100?actual:prior+(observed+2.6*gap-prior)*(.5+.5*t);
+        double spread=percent==100?0:(Novel(s)?7.5:3.0)*Math.Sqrt(1-t);
+        return new(percent,clock,tests,observed,forecast,spread);
+    }
+}
+public sealed partial class World {
+    public static readonly int[] Milestones={5,10,20,40,60,80,100};
+    public Stage PlanStage(Firm f,Spec s,int field,int node){
+        string problem=Check(s.Graph);
+        if(problem!=""||Normal(s.Graph)!=s.Graph||!Valid(s)||s.Public||node is <0 or >1||field is <0 or >2)
+            return new(0,Now,Now,0,0,problem!=""?problem:"Схема выходит за пределы узла");
+        var t=f.Trials.Find(x=>x.Model==s&&x.Field==field);
+        int current=t?.Percent??0;
+        int next=Milestones.FirstOrDefault(x=>x>current,100);
+        int begin=f.Available(node,Now);
+        int compute=Minutes(s,s.Tokens);
+        int Elapsed(int pct)=>(int)Math.Ceiling(compute*pct/100d)+(pct==0?0:180);
+        int Bill(int pct)=>pct==0?0:2200+(int)Math.Ceiling(Elapsed(pct)*Nodes[node].Hourly/60);
+        int end=begin+Elapsed(next)-Elapsed(current);
+        int cost=Bill(next)-Bill(current);
+        string reason=f.Closed||Over?"Компания закрыта":
+            current==100||f.Models.Any(m=>m.Spec==s&&m.Field==field)?"Готовая сеть в библиотеке":
+            f.Research.Any(x=>x.Model==s&&x.Field==field)||f.Jobs.Any(j=>j.Plan.Spec==s&&Order(j.Plan.RequestId,Seed).Field==field)?"Уже в работе":
+            t!=null&&t.Node!=node?"Продолжите на исходном узле":
+            end>=Month(35)?"До конца кампании мало времени":cost>f.Cash?"Не хватает средств":"";
+        return new(next,begin,end,cost,Bill(100),reason);
+    }
+    public bool Experiment(Firm f,Spec s,int field,int node,int cap,bool auto,int target=0)=>Experiment(f,s,field,node,cap,auto,target,false);
+    bool Experiment(Firm f,Spec s,int field,int node,int cap,bool auto,int target,bool inMatch){
+        if(!Firms.Contains(f)||s==null||target is <0 or >100)return false;
+        var quote=PlanStage(f,s,field,node);
+        if(quote.Block!="")return false;
+        var trial=f.Trials.Find(x=>x.Model==s&&x.Field==field);
+        if(!inMatch&&trial!=null&&f.Matches.Any(m=>m.Active&&(m.A==trial.Id||m.B==trial.Id)))return false;
+        if((trial?.Paid??0)+quote.Cost>cap)return false;
+        if(trial==null){
+            trial=new(){Id=f.Trials.Count+1,Model=s,Field=field,Node=node};
+            f.Trials.Add(trial);
+        }
+        trial.Auto=auto;trial.Limit=cap;trial.Target=target;
+        trial.Paid+=quote.Cost;trial.Status="В очереди";
+        f.Research.Add(new(s,field,node,quote.Start,quote.End,quote.Cost,0,trial.Id));
+        Book(f,-quote.Cost,$"Опыт {trial.Id} · {quote.Percent}% · "+Areas[field]);
+        return true;
+    }
+    void FinishStage(Firm f,Study study){
+        var trial=f.Trials.Single(x=>x.Id==study.TrialId);
+        int percent=Milestones[trial.Points.Count];
+        var point=Science.Observe(study.Model,study.Field,Seed,percent,Now);
+        trial.Points.Add(point);trial.Elapsed+=study.End-study.Start;
+        if(percent==100){
+            trial.Status="Готово";
+            f.Models.Add(new(study.Model,study.Field,point.Validation));
+        }else if(!trial.Auto)trial.Status="На паузе";
+        else if(point.Forecast+point.Width<trial.Target)trial.Status="Цель маловероятна";
+        else if(Experiment(f,study.Model,study.Field,study.Node,trial.Limit,true,trial.Target))return;
+        else{
+            var plan=PlanStage(f,study.Model,study.Field,study.Node);
+            trial.Status=plan.Block!=""?plan.Block:"Лимит расходов";
+        }
+        trial.Auto=false;
+        var match=f.Matches.Find(m=>m.Active&&(m.A==trial.Id||m.B==trial.Id));
+        if(match!=null){AdvanceMatch(f,match);return;}
+        if(f==Me)Announce($"Опыт {trial.Id} · {percent}% · {trial.Status} · проверка {point.Validation:F1}%");
+    }
+}
