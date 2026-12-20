@@ -17,7 +17,7 @@ public record Offer(string Name,int Bid,int Loss,double Quality,string Status){
     public int Total=>Bid+Loss;
 }
 public record Result(int Id,string Winner,Offer[] Bids);
-public sealed class Firm {
+public sealed partial class Firm {
     public string Name {get;set;}
     public Fleet Hardware {get;set;}=new();
     public int Cash {get;set;}=300000;
@@ -37,7 +37,14 @@ public sealed class Firm {
     public int ProductSales {get;set;}
     public int BestAudience {get;set;}
     public bool Closed {get;set;}
-    public int Available(int node,int now)=>Jobs.Where(x=>Machines.Conflicts(x.Plan.Node,node)).Select(x=>x.Quote.Finish).Concat(Research.Where(x=>Machines.Conflicts(x.Node,node)).Select(x=>x.End)).Append(now).Max();
+    // A short job can fit before a reserved series. A future tenancy cannot be sold.
+    public int StartFor(int node,int now,int duration){
+        var study=Active();
+        int free=RegularFree(node,now);
+        return study!=null&&Machines.Conflicts(study.Node,node)&&free+duration>study.Plan.Start?Math.Max(free,study.Plan.ComputeEnd):free;
+    }
+    public int Available(int node,int now)=>StartFor(node,now,10000000);
+    int RegularFree(int node,int now)=>Jobs.Where(x=>Machines.Conflicts(x.Plan.Node,node)).Select(x=>x.Quote.Finish).Concat(Research.Where(x=>Machines.Conflicts(x.Node,node)).Select(x=>x.End)).Append(now).Max();
 }
 public static class Calendar {
     public const int Day=1440;

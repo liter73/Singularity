@@ -132,7 +132,9 @@ public partial class Main {
         if(values.Count==0){
             T("Здесь появится кривая после первых 5% обучения.",56,557,20,ink);
             T("Проба сохранит прогресс. Автопилот проверит цель на каждом этапе.",56,601,16,dim);
-            T("Для сравнения с базовой сетью выберите другую схему.",56,642,16,cyan);return;
+            if(Blueprint.Graph==null)T("Для серии парных проб выберите другую схему.",56,642,16,cyan);
+            else Button("Проверить схему в серии опытов   ›",56,619,646,46,()=>{Go(8);scienceTab=2;useDraft=true;studyField=D.Field;studyNode=D.Node;});
+            return;
         }
         double low=Math.Max(0,Math.Floor(values.Min())-1),high=Math.Ceiling(values.Max())+1;
         for(int i=0;i<3;i++){R(106,524+51*i,606,1,edge);T((high-(high-low)*i/2).ToString("F1"),51,530+51*i,14,dim);}

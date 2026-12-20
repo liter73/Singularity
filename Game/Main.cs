@@ -14,19 +14,19 @@ public partial class Main:Node2D {
     bool expert,reset,preview,library;
     float t;
     string note="",legacy="";
-    string Path=>OS.GetEnvironment("SINGULARITY_SANDBOX")=="isolated"?"user://test-06.json":"user://campaign-v5.json";
+    string Path=>OS.GetEnvironment("SINGULARITY_SANDBOX")=="isolated"?"user://test-07.json":"user://campaign-v6.json";
     readonly List<(Rect2 box,Action action)> hit=new();
     Vector2 pointer;
     Font f=>ThemeDB.FallbackFont;
-    Session State()=>new(5,w,slot,spec,node,price,legacy);
-    void Restore(Session s){w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=0;page=7;picker=null;confirm="";bay=1;selectedServer=0;reset=library=expert=false;Choose(0,0);RestoreBench();}
+    Session State()=>new(6,w,slot,spec,node,price,legacy);
+    void Restore(Session s){w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=0;page=7;picker=null;confirm="";bay=1;selectedServer=0;ResetScience();reset=library=expert=false;Choose(0,0);RestoreBench();}
     public override void _Ready(){
         Engine.MaxFps=30;
         var args=OS.GetCmdlineUserArgs();preview=args.Contains("preview");
         string old="user://campaign-v1.json";
         Restore(Session.New(73,!preview&&FileAccess.FileExists(old)?FileAccess.GetFileAsString(old):null));
         if(!preview){
-            foreach(string path in new[]{Path,Path+".bak","user://campaign-v4.json","user://campaign-v4.json.bak","user://campaign-v3.json","user://campaign-v3.json.bak","user://campaign-v2.json","user://campaign-v2.json.bak"})if(FileAccess.FileExists(path)){
+            foreach(string path in new[]{Path,Path+".bak","user://campaign-v5.json","user://campaign-v5.json.bak","user://campaign-v4.json","user://campaign-v4.json.bak","user://campaign-v3.json","user://campaign-v3.json.bak","user://campaign-v2.json","user://campaign-v2.json.bak"})if(FileAccess.FileExists(path)){
                 try{Restore(Session.Decode(FileAccess.GetFileAsString(path)));break;}catch(Exception){note="Ошибка сохранения · проверена резервная копия";}
             }
         }else{
@@ -66,8 +66,39 @@ public partial class Main:Node2D {
                 if(args.Contains("rack")){selectedServer=1;w.Buy(w.Me,1,1);w.Advance(19*Day);w.Develop(w.Me,spec,0,3);}
             }
             if(args.Contains("routes")){page=0;Pick(spec,spec.Tokens,node,i=>node=i);}
+            if(args.Contains("staff")||args.Contains("paper")||args.Contains("protocol")||args.Contains("crew")||args.Contains("public")){
+                Go(8);
+                if(args.Contains("protocol"))scienceTab=2;
+                if(args.Contains("crew")){
+                    var person=w.Applicants[0];w.OfferJob(w.Me,person.Id,person.Ask+3000);
+                    w.Advance(Month(1));scienceTab=1;
+                }
+                if(args.Contains("paper")||args.Contains("public")){
+                    w.Investigate(w.Me,Subject(),0,5,0);w.Advance(w.Me.Active().Plan.End);scienceTab=3;
+                    if(args.Contains("public")){w.Release(w.Me,1);w.Advance(w.Now+World.Writing);scienceTab=4;}
+                }
+            }
+            if(args.Contains("archive")){w.Advance(Month(6));Go(9);}
+            if(args.Contains("career")){CareerTest();return;}
             Preview();
         }
+    }
+    async void CareerTest(){
+        if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
+        async System.Threading.Tasks.Task Click(int x,int y){
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            _Input(new InputEventMouseButton{Position=new(x,y),ButtonIndex=MouseButton.Left,Pressed=true});
+        }
+        await Click(480,110);await Click(1195,430);await Click(1040,599);
+        bool ok=w.Me.Bids.Count==1;
+        await Click(422,187);await Click(1030,629);
+        if(w.Me.Active()==null){GD.Print("No project");GetTree().Quit(1);return;}
+        Move(w.Me.Active().Plan.End);await Click(572,192);
+        await Click(1024,638);await Click(1024,638);
+        w.Advance(w.Now+World.Writing);ok&=w.Me.Studies.Single().Released>0;
+        await Click(1035,460);ok&=page==5&&Blueprint.Graph==CellGraph.Normal(CellGraph.Local);
+        GD.Print("Job bid, study, publish, load cell: "+ok);
+        GetTree().Quit(ok?0:1);
     }
     async void ServerTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
@@ -135,7 +166,7 @@ public partial class Main:Node2D {
         int before=w.Period,log=w.Log.Count;
         if(target==-2)w.NextPublicEvent();else if(target<0)w.NextDecision();else w.Advance(target);
         confirm="";
-        if(w.Period!=before){if(w.Period>=36)page=3;slot=0;scroll=0;node=0;library=expert=false;}
+        if(w.Period!=before){personIndex=plus=0;if(w.Period>=36)page=3;slot=0;scroll=0;node=0;library=expert=false;}
         if(log!=w.Log.Count||before!=w.Period||w.Over){pace=0;Save();}
         if(w.Over){confirm="";page=3;}
     }
@@ -172,7 +203,7 @@ public partial class Main:Node2D {
     }
     public override void _Draw(){
         hit.Clear();Frame();
-        if(page==7)Home();
+        if(page==9)Archive();else if(page==8)Community();else if(page==7)Home();
         else if(page==6)ServerRoom();
         else if(page==5)Engineering();
         else{
@@ -231,7 +262,7 @@ public partial class Main:Node2D {
         Button("+",744,522,47,40,()=>price=Math.Min(60000,price+1000));
         int total=price+(int)Math.Round((100-plan.Forecast)*o.ErrorCost);
         T($"С ошибками ≈ {Cash(total)}",819,549,17,total>o.Limit?gold:ink);
-        string risk=plan.Block!=""?plan.Block:plan.FreeCash<12000?"Риск нехватки денег на зарплаты":total>o.Limit?"Риск отказа по бюджету":plan.Forecast<o.Pass+2?"Риск отказа по качеству":"Клиент сравнит цену и потери от ошибок.";
+        string risk=plan.Block!=""?plan.Block:plan.FreeCash<12000+w.Me.Payroll()?"Риск нехватки денег на зарплаты":total>o.Limit?"Риск отказа по бюджету":plan.Forecast<o.Pass+2?"Риск отказа по качеству":"Клиент сравнит цену и потери от ошибок.";
         Fit(risk,559,596,654,17,gold);
         Button("Подать заявку на "+Cash(price),559,616,658,54,()=>{if(w.Submit(w.Me,p))note="Заявка зафиксирована. Выберите следующий заказ или событие.";},true,plan.Block=="");
     }

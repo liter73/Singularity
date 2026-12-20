@@ -75,10 +75,10 @@ public sealed partial class World {
         var t=f.Trials.Find(x=>x.Model==s&&x.Field==field);
         int current=t?.Percent??0;
         int next=Milestones.FirstOrDefault(x=>x>current,100);
-        int begin=f.Available(node,Now);
         int compute=route.Minutes(s,s.Tokens);
         int Elapsed(int pct)=>(int)Math.Ceiling(compute*pct/100d)+(pct==0?0:180);
         int Bill(int pct)=>pct==0?0:2200+(int)Math.Ceiling(Elapsed(pct)*route.Hourly/60);
+        int begin=f.StartFor(node,Now,Elapsed(next)-Elapsed(current));
         int end=begin+Elapsed(next)-Elapsed(current);
         int cost=Bill(next)-Bill(current);
         string reason=f.Closed||Over?"Компания закрыта":
@@ -111,6 +111,10 @@ public sealed partial class World {
         var trial=f.Trials.Single(x=>x.Id==study.TrialId);
         int percent=Milestones[trial.Points.Count];
         var point=Science.Observe(study.Model,study.Field,Seed,percent,Now);
+        if(percent<100&&Novel(study.Model)){
+            var prior=Prior(f,study.Model,study.Field);
+            point=point with{Forecast=point.Forecast+(prior.Score-Science.Base(study.Model,study.Field))*(1-percent/100d),Width=point.Width*prior.Width/7.5};
+        }
         trial.Points.Add(point);trial.Elapsed+=study.End-study.Start;
         if(percent==100){
             trial.Status="Готово";

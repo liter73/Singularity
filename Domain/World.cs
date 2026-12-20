@@ -19,12 +19,12 @@ public sealed partial class World {
     public static World Start(int seed=73){
         var w=new World{Seed=seed};
         w.Firms.Add(new Firm{Name="Ваша студия"});
-        w.Enter("OpenAI");w.Announce("Начало гонки. Два пути к победе · условия во вкладке «Рынок».");
+        w.Record(w.Me,"Стартовый капитал 300 000 $ · один DGX-1");w.RefreshMarket();w.Enter("OpenAI");w.Announce("Начало гонки. Два пути к победе · условия во вкладке «Рынок».");
         return w;
     }
     void Enter(string name){
         var f=new Firm{Name=name,Ask=name=="OpenAI"?.66:name=="AI21"?.57:.61};
-        Firms.Add(f);Bot.Act(this,f);
+        Firms.Add(f);Record(f,"Стартовый капитал 300 000 $ · один DGX-1",true);Bot.Act(this,f);
     }
     void Announce(string message)=>Log.Add(new(Now,0,message));
     void Book(Firm f,int sum,string reason){
@@ -34,9 +34,9 @@ public sealed partial class World {
         var o=Order(p.RequestId,Seed);var s=p.Spec;var node=f.Hardware.Get(p.Node,Now);
         var old=f.Models.FirstOrDefault(m=>m.Spec==s&&m.Field==o.Field);
         bool reuse=old!=null;
-        int start=f.Available(p.Node,Now);
         double tokens=reuse?.15:s.Public?.6:s.Tokens;
         int compute=node.Minutes(s,tokens);
+        int start=f.StartFor(p.Node,Now,compute+180);
         int finish=start+compute+180;
         int cost=(int)Math.Ceiling((compute+180)/60.0*node.Hourly)+(reuse?500:s.Public?1100:2200)+(o.Id%3==2?1800:0);
         double score=old?.Quality??Science.Base(s,o.Field);
@@ -101,6 +101,8 @@ public sealed partial class World {
             foreach(var n in News)Consider(n.Time);
             foreach(var o in Market)Consider(o.Due);
             foreach(var f in Firms.Where(f=>!f.Closed)){
+                if(f.Active() is Project p){Consider(p.Plan.ComputeEnd);Consider(p.Plan.End);}
+                foreach(var pending in f.Studies.Where(x=>x.Submitted>0&&x.Released==0))Consider(pending.Submitted);
                 foreach(var d in f.Hardware.Orders)Consider(d.Due);
                 foreach(var study in f.Research)Consider(study.End);
                 foreach(var j in f.Jobs)Consider(j.Quote.Finish);
@@ -115,7 +117,8 @@ public sealed partial class World {
             Now=Math.Min(next,target);
             if(Now<next)return;
             foreach(var f in Firms.Where(f=>!f.Closed)){
-                Deliver(f);
+                Deliver(f);FinishProject(f);PostPapers(f);
+                if(f==Me&&f.Active()?.Plan.ComputeEnd==Now)Announce("Серия · расчёты завершены, начался анализ.");
                 int known=f.Models.Count;
                 foreach(var study in f.Research.Where(x=>x.End==Now).ToArray()){
                     f.Research.Remove(study);
@@ -139,10 +142,14 @@ public sealed partial class World {
                 Period++;
                 if(Period<=36)foreach(var f in Firms.Where(f=>!f.Closed)){
                     Settle(f);
-                    Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");
-                    if(f.Cash<0){f.Closed=true;Announce(f.Name+" · кассовый разрыв, выход из сегмента");}
+                    int payroll=f.Payroll();PayTeam(f);Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");
+                    if(f.Cash<0){
+                        f.Closed=true;
+                        Record(f,$"Банкротство · дефицит {-f.Cash} $ после выплат {12000+payroll} $ и расчётов по продуктам",true);
+                        Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();
+                    }
                 }
-                if(Period<36&&!Me.Closed)OpenMarket();
+                if(Period<36&&!Me.Closed){Recruit();OpenMarket();}
                 if(!Me.Closed&&Period<36)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
                 if(Period==36)Announce("Последние платежи поступят в январе.");
             }

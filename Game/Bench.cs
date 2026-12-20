@@ -32,10 +32,11 @@ public partial class Main {
         }
         Fit($"{s.Size}M весов   ·   {Memory(s):F1} ГБ/карту   ·   охват {Span(s)} ток.",769,292,462,17,cyan);
         var point=trial?.Points.LastOrDefault();
-        double forecast=point?.Forecast??Science.Base(s,D.Field);
-        double margin=point?.Width??(Novel(s)?7.5:3);
+        var prior=w.Prior(w.Me,s,D.Field);
+        double forecast=point?.Forecast??prior.Score;
+        double margin=point?.Width??prior.Width;
         string predict=trial?.Percent==100?$"Итог задачи   {forecast:F1}%":
-            (Novel(s)?"Экстраполяция":"Ориентир")+$"   {forecast-margin:F1}–{forecast+margin:F1}%";
+            (Novel(s)?prior.Width<7.5?"По сериям":"Экстраполяция":"Ориентир")+$"   {forecast-margin:F1}–{forecast+margin:F1}%";
         Fit(predict,769,320,463,17,Novel(s)?gold:ink);
         RouteButton(769,338,461,D.Node,s,s.Tokens,i=>D.Node=i,!locked);
         int paid=trial?.Paid??0;

@@ -26,8 +26,9 @@ public partial class Main {
         T("Узел",166,244,15,dim);T("Начало",452,244,15,dim);T("Готовность",612,244,15,dim);T("Вычисления",785,244,15,dim);
         int y=261;
         foreach(int n in H.Routes(w.Now)){
-            var c=H.Get(n,w.Now);int start=w.Me.Available(n,w.Now);
+            var c=H.Get(n,w.Now);
             int minutes=c.Minutes(workload,tokens)+180;
+            int start=w.Me.StartFor(n,w.Now,minutes);
             Box(158,y,958,55,n==route?new("e6f0e9"):navy,edge);
             T(c.Name,173,y+34,17,ink);string why=c.Problem(workload);
             if(page==0&&Hardware.Private(w.Period*3+slot,w.Seed)&&n is 1 or 4)why="Закрытые данные клиента";
@@ -135,7 +136,7 @@ public partial class Main {
                 "link"=>new[]{"Ускоряет обмен градиентами","между двумя DGX-1 или A100.","Для Station предел 10 Гбит/с."},
                 _=>new[]{"Установка "+Date(w.Now+Lead(selectedServer,w.Now)*Day),"Заказ нельзя отменить."}};
             for(int i=0;i<details.Length;i++)T(details[i],909,427+i*26,16,dim);
-            if(w.Me.Cash-amount<24000)T("Запас меньше двух зарплат",909,525,16,gold);
+            if(w.Me.Cash-amount<2*(12000+w.Me.Payroll()))T("Запас меньше двух зарплат",909,525,16,gold);
             Button("Подтвердить",909,553,316,51,()=>{
                 bool ok=confirm switch{"sale"=>w.Sell(w.Me,bay),"power"=>w.Upgrade(w.Me,true),"link"=>w.Upgrade(w.Me,false),_=>w.Buy(w.Me,bay,selectedServer)};
                 note=ok?"Операция проведена. Запись добавлена в финансы.":"Условия изменились. Проверьте узел.";confirm="";

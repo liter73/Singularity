@@ -3,8 +3,8 @@ using static Singularity.Race.Products;
 namespace Singularity.Race;
 public sealed partial class World {
     public Study StudyQuote(Firm f,Spec s,int field,int node){
-        int begin=f.Available(node,Now);
         int minutes=f.Hardware.Get(node,Now).Minutes(s,s.Public?.6:s.Tokens)+180;
+        int begin=f.StartFor(node,Now,minutes);
         int cost=(int)Math.Ceiling(minutes/60d*f.Hardware.Get(node,Now).Hourly)+(s.Public?1100:2200);
         double quality=Science.Base(s,field);
         return new(s,field,node,begin,begin+minutes,cost,quality);

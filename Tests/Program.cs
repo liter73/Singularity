@@ -1,5 +1,6 @@
 using Singularity.Race;
 using static Singularity.Race.Calendar;
+if(args.Contains("--community")){CommunityTests.Run();return;}
 Legacy.Check();
 static void Check(bool ok,string name){if(!ok)throw new Exception(name);}
 var first=World.Start();
@@ -75,3 +76,6 @@ ScienceTests.Run();
 
 
 HardwareTests.Run();
+
+
+CommunityTests.Run();
