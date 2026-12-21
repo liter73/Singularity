@@ -18,7 +18,7 @@ static class Economy {
         var b=me.Products[0].Bill;
         Check(b.Clients>0&&me.Cash==cash-12000,"unsettled");
         Check(w.Publish(me,p with{Price=30})&&me.Products[0].Live.Price==5,"locked");
-        var checkpoint=new Session(6,w,0,p.Model,0,9000,"");
+        var checkpoint=new Session(7,w,0,p.Model,0,9000,"");
         var loaded=Session.Decode(checkpoint.Encode());
         w.Advance(Month(2)); loaded.Race.Advance(Month(2));
         Check(checkpoint.Encode()==loaded.Encode(),"replay products");
@@ -37,7 +37,7 @@ static class Economy {
         Check(Products.MaxUnits(p with{Capacity=2})>=2*Products.MaxUnits(p),"replicas scale");
         Check(double.IsPositiveInfinity(BuyerCost(p,a,new Customer(0,1,true,.5,20,20,1))),"privacy barrier");
         var migrated=Session.Decode(new Session(2,w,0,p.Model,0,12000,"").Encode());
-        Check(migrated.Version==6&&migrated.Race.Now==w.Now,"migration");
+        Check(migrated.Version==7&&migrated.Race.Now==w.Now,"migration");
         var stressSeed=Enumerable.Range(1,100).MaxBy(s=>Audience(s,29,1).Where(c=>!c.Private).Sum(c=>c.Units));
         var switcher=new World{Seed=stressSeed,Now=Month(28),Period=28,Firms=new(){new Firm{Name="A"},new Firm{Name="B"}}};
         var other=switcher.Firms[1];
@@ -54,7 +54,7 @@ static class Economy {
         switcher.Advance(Month(30));
         Check(other.Products.First(x=>x.Key==low.Key).Accounts.Any(original.Contains),"real switch");
         foreach(bool mixed in new[]{false,true})foreach(int rate in new[]{4,7,10}){
-            w=World.Start();me=w.Me;
+            w=World.Start(months:36);me=w.Me;
             for(int month=0;month<37&&!w.Over;month++){
                 if(mixed)foreach(var o in w.Market.ToArray()){
                     foreach(var spec in new[]{new Spec(24,1024,40),new Spec(12,768,40),Presets[1],Presets[0]}){
@@ -62,9 +62,10 @@ static class Economy {
                         if(w.Submit(me,proposal)||w.Submit(me,proposal with{Node=1}))break;
                     }
                 }
+                if(!mixed&&month is >=23 and <=25)w.Develop(me,new(36,1280,40),month-23,0);
                 for(int i=0;i<3;i++){
                     if(!me.Models.Any(x=>x.Field==i))w.Develop(me,new(24,1024,40),i,i%2);
-                    var m=me.Models.Where(x=>x.Field==i).OrderByDescending(x=>x.Quality).FirstOrDefault();
+                    var m=me.Models.Where(x=>x.Field==i).OrderByDescending(x=>x.AtMonth(month)).FirstOrDefault();
                     if(m==null)continue;
                     for(int j=0;j<3;j++)w.Publish(me,new(i,j,m.Spec,rate*Step[j],0,2));
                 }

@@ -1,5 +1,6 @@
 using Singularity.Race;
 using static Singularity.Race.Calendar;
+if(args.Contains("--history")){HistoryTests.Run();if(args.Contains("--season"))HistoryTests.Season();return;}
 if(args.Contains("--community")){CommunityTests.Run();return;}
 Legacy.Check();
 static void Check(bool ok,string name){if(!ok)throw new Exception(name);}
@@ -34,7 +35,7 @@ var legacy=Session.New(73,System.Text.Json.JsonSerializer.Serialize(new{Game=new
 Check(legacy.Legacy.Contains("0.2"),"legacy");
 var poor=World.Start();poor.Advance(Month(37));Check(poor.Me.Closed&&!poor.Victory,"insolvency");
 foreach(int ask in new[]{9000,12000,15000,18000,21000}){
- var w=World.Start();
+ var w=World.Start(months:36);
  for(int m=0;m<37&&!w.Over;m++){
     foreach(var o in w.Market.ToArray()){
         var choices= new[]{new Spec(24,1024,40),new Spec(12,768,40),Presets[1],new Spec(20,1024,20),Presets[0]};
@@ -79,3 +80,6 @@ HardwareTests.Run();
 
 
 CommunityTests.Run();
+
+
+HistoryTests.Run();

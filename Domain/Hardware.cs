@@ -2,26 +2,33 @@ using static Singularity.Race.Calendar;
 namespace Singularity.Race;
 
 public record Server(string Name,string Gpu,int Cards,int GB,double KW,int Price,int Release,int Days){
-    public double Peak=>Cards*(Gpu=="V100"?125:312);
+    public double Peak=>Cards*(Gpu=="V100"?125:Gpu=="A100"?312:989.5);
     public double Speed=>Peak*.075;
     public string Label=>$"{Cards} × {Gpu} · {GB} ГБ";
 }
 public record Installation(int Model,int Paid,int Since);
 public record Delivery(int Slot,int Model,int Cost,int Due);
 public record Compute(string Name,int GB,double Speed,double Hourly,double KW,string Block=""){
+    public int Tools {get;init;}
+    public bool Ampere=>GB>=40;
+    public bool Flash=>Ampere&&(Tools&2)!=0;
+    public bool Adapter(Spec s)=>s.Public&&(Tools&1)!=0;
+    public double Memory(Spec s)=>CellGraph.Memory(s,Flash,Adapter(s));
     public int Minutes(Spec s,double billions){
-        double seconds=6*CellGraph.Work(s,1024)*billions/Math.Max(1,Speed)/1000;
+        double seconds=(Adapter(s)?4.2:6)*CellGraph.Work(s,s.Context)*billions/Math.Max(1,Speed)/1000;
         return (int)Math.Ceiling(seconds/60);
     }
-    public string Problem(Spec s)=>Block!=""?Block:CellGraph.Memory(s)>GB?$"Нужно {CellGraph.Memory(s):F1} ГБ на карту · доступно {GB} ГБ":"";
+    public string Problem(Spec s)=>Block!=""?Block:s.Graph?.Contains('G')==true&&(Tools&4)==0?"Сначала внедрите GQA во вкладке «Эпоха»":Memory(s)>GB?$"Нужно {Memory(s):F1} ГБ на карту · доступно {GB} ГБ":"";
 }
 public static class Hardware {
     public static readonly Server[] Catalog={
         new("DGX Station","V100",4,16,1.5,69000,At(2017,10,1),10),
         new("DGX-1","V100",8,16,3.5,149000,At(2017,10,1),18),
         new("DGX A100","A100",8,40,6.5,199000,At(2020,5,14),35),
-        new("Station A100","A100",4,40,1.5,99000,At(2021,4,12),21)
+        new("Station A100","A100",4,40,1.5,99000,At(2021,4,12),21),
+        new("DGX H100","H100",8,80,10.2,400000,At(2023,5,1),60)
     };
+    public static readonly int P5=At(2023,7,26);
     public static readonly int P4=At(2020,11,2);
     public const double Kwh=.10,Pue=1.5,Load=6d/7;
     public const int PowerCost=14000,LinkCost=8500;
@@ -49,7 +56,10 @@ public sealed class Fleet {
         var unit=Bays[slot];
         return unit==null?0:(int)(Math.Min(unit.Paid,Hardware.Price(unit.Model,now))*.64*Math.Pow(.78,(now-unit.Since)/(365d*Day))/100)*100;
     }
-    public Compute Get(int node,int now){
+    public int Tools {get;set;}
+    public Compute Get(int node,int now)=>Raw(node,now) with{Tools=Tools};
+    Compute Raw(int node,int now){
+        if(node==5&&now>=Hardware.P5)return new("P5 · облако",80,593.7,98.32,0);
         if(node==1)return new("P3 · облако",16,75,24.48,0);
         if(node==4&&now>=Hardware.P4)return new("P4d · облако",40,187.2,32.77,0);
         Compute Fail(string why)=>new("Недоступно",0,1,0,0,why);
@@ -70,7 +80,7 @@ public sealed class Fleet {
         double kw=s.KW*Hardware.Load*Hardware.Pue;
         return new((slot==0?"A":"B")+" · "+s.Name,s.GB,s.Speed,Math.Round(kw*Hardware.Kwh,5),kw);
     }
-    public IEnumerable<int> Routes(int now)=>new[]{0,2,3,1,4}.Where(i=>Get(i,now).Block=="");
+    public IEnumerable<int> Routes(int now)=>new[]{0,2,3,1,4,5}.Where(i=>Get(i,now).Block=="");
     public void Meter(int node,int now,int minutes,int? billed=null){
         var c=Get(node,now);double hours=minutes/60d;
         if(c.KW>0){LocalHours+=hours;Kwh+=hours*c.KW;}
@@ -84,7 +94,7 @@ public sealed partial class World {
         if(s.Release>Now)return "В продаже с "+Date(s.Release);
         if(h.Bays[slot]!=null||h.Orders.Any(x=>x.Slot==slot))return "Выберите свободное место";
         if(h.Reserved()+s.KW>h.Limit())return "Сначала увеличьте лимит питания";
-        if(Now+Hardware.Lead(model,Now)*Day>=Month(36))return "Поставка после конца сезона";
+        if(Now+Hardware.Lead(model,Now)*Day>=Month(Months))return "Поставка после конца сезона";
         return f.Cash<Hardware.Price(model,Now)?"Недостаточно денег":"";
     }
     public bool Buy(Firm f,int slot,int model){
@@ -103,7 +113,7 @@ public sealed partial class World {
     }
     public bool Upgrade(Firm f,bool power){
         int cost=power?Hardware.PowerCost:Hardware.LinkCost;
-        if(!Firms.Contains(f)||Over||f.Closed||Period>=36||f.Cash<cost||(power?f.Hardware.Power:f.Hardware.Fabric))return false;
+        if(!Firms.Contains(f)||Over||f.Closed||Period>=Months||f.Cash<cost||(power?f.Hardware.Power:f.Hardware.Fabric))return false;
         Book(f,-cost,power?"Электропитание 14 кВт":"Межузловая сеть 100 Гбит/с");
         Record(f,(power?"Расширение питания":"Сеть 100 Гбит/с")+" · "+cost+" $",true);
         if(power)f.Hardware.Power=true;else f.Hardware.Fabric=true;

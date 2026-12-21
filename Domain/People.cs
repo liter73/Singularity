@@ -22,7 +22,7 @@ public sealed partial class World {
     public List<Specialist> Applicants {get;set;}=new();
     public List<Specialist> Alumni {get;set;}=new();
     public void RefreshMarket(){
-        if(Applicants.Count>0||Period>=35)return;
+        if(Applicants.Count>0||Period>=Months-1)return;
         string[] names={"Анна","Майя","Дэвид","Самир","Илья","Алиса","Нина","Марк","София","Ли","Ян","Кира","Эрик","Лена","Кай","Мира","Лука","Алекс"};
         string[] family={"Ким","Ли","Чен","Форд","Пак","Мур","Сато","Миллер","Коэн","Вонг","Рид","Брукс","Грин","Чжан","Сингх","Мартин","Лопес","Кларк"};
         Applicants.AddRange(Alumni.Take(2));Alumni.RemoveRange(0,Applicants.Count);
@@ -31,7 +31,7 @@ public sealed partial class World {
             var rng=new Random(unchecked(Seed*31+id*197));
             int role=i==3?rng.Next(3):i,years=rng.Next(1,10);
             int index=(int)(((uint)Seed+id*73)%324);
-            int median=new[]{122840,126830,131490}[Period/12];
+            int median=new[]{122840,126830,131490,136620,145080,140910}[Period/12];
             int ask=100*(int)Math.Round(median/1200d*(.66+.069*years)*(role==0?1:role==1?.96:.85));
             Applicants.Add(new(id,names[index%18]+" "+family[index/18],role,years,ask,rng.Next(3)));
         }
@@ -42,7 +42,7 @@ public sealed partial class World {
     }
     public bool OfferJob(Firm f,int id,int salary){
         var person=Applicants.Find(a=>a.Id==id);
-        if(!Firms.Contains(f)||f.Closed||Over||Period>=35||person==null||salary<person.Ask||salary>2*person.Ask)return false;
+        if(!Firms.Contains(f)||f.Closed||Over||Period>=Months-1||person==null||salary<person.Ask||salary>2*person.Ask)return false;
         int previous=f.Bids.Find(x=>x.Id==id)?.Salary??0;
         if(f.Cash<12000+f.Committed()-previous+salary)return false;
         f.Bids.RemoveAll(x=>x.Id==id);f.Bids.Add(new(id,salary));
@@ -51,7 +51,7 @@ public sealed partial class World {
     public bool CancelOffer(Firm f,int id)=>Firms.Contains(f)&&!f.Closed&&!Over&&f.Bids.RemoveAll(x=>x.Id==id)>0;
     public bool Notice(Firm f,int id){
         var c=f.Team.Find(x=>x.Person.Id==id);
-        if(!Firms.Contains(f)||Over||f.Closed||c==null||f.Active()?.Crew.Contains(id)==true)return false;
+        if(!Firms.Contains(f)||Over||f.Closed||c==null||f.Active()?.Crew.Contains(id)==true||f.Build?.Crew.Contains(id)==true)return false;
         f.Team[f.Team.IndexOf(c)]=c with{Leaving=!c.Leaving};
         Record(f,c.Person.Name+(c.Leaving?" · контракт продлён":" · уходит в конце месяца"));return true;
     }

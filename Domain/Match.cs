@@ -15,7 +15,7 @@ public sealed partial class World {
         if(!Firms.Contains(f)||candidate.Graph==null||candidate.Graph==CellGraph.Standard||candidate.Public)return false;
         if(f.Trials.Any(t=>t.Field==field&&(t.Model==candidate||t.Model==control)))return false;
         var a=PlanStage(f,control,field,node);var b=PlanStage(f,candidate,field,node);
-        if(a.Block!=""||b.Block!=""||a.Cost+b.Cost>Math.Min(f.Cash,cap)||a.End+b.End-b.Start>=Month(35))return false;
+        if(a.Block!=""||b.Block!=""||a.Cost+b.Cost>Math.Min(f.Cash,cap)||a.End+b.End-b.Start>=Month(Months-1))return false;
         if(!Experiment(f,control,field,node,cap,false))return false;
         if(!Experiment(f,candidate,field,node,cap,false))throw new InvalidOperationException("Inconsistent quote");
         f.Matches.Add(new(){A=f.Trials[^2].Id,B=f.Trials[^1].Id,Cap=cap});

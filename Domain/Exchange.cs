@@ -10,19 +10,19 @@ public sealed partial class World {
         return new(s,field,node,begin,begin+minutes,cost,quality);
     }
     public bool Develop(Firm f,Spec s,int field,int node){
-        if(!Firms.Contains(f)||f.Hardware.Get(node,Now).Problem(s)!=""||!CellGraph.Valid(s,f.Hardware.Get(node,Now).GB)||s.Graph!=null||f.Trials.Any(t=>t.Model==s&&t.Field==field)||Over||f.Closed||field is <0 or >2||node is <0 or >4||
-           !Available(s,Now)||s.Layers is <8 or >36||s.Width is not (768 or 1024 or 1280)||s.Tokens is <5 or >40||
+        if(!Firms.Contains(f)||f.Hardware.Get(node,Now).Problem(s)!=""||!CellGraph.Shape(s)||s.Graph!=null||f.Trials.Any(t=>t.Model==s&&t.Field==field)||Over||f.Closed||field is <0 or >2||node is <0 or >5||
+           !Available(s,Now)||
            f.Models.Any(m=>m.Field==field&&m.Spec==s)||f.Research.Any(x=>x.Model==s&&x.Field==field)||
            f.Jobs.Any(j=>j.Plan.Spec==s&&Order(j.Plan.RequestId,Seed).Field==field))return false;
         var q=StudyQuote(f,s,field,node);
-        if(q.Cost>f.Cash||q.End>=Month(35))return false;
+        if(q.Cost>f.Cash||q.End>=Month(Months-1))return false;
         var rng=new Random(unchecked(Seed*701+s.Layers*73+s.Width+s.Tokens*11+field*37));
         f.Hardware.Meter(node,Now,q.End-q.Start);
         f.Research.Add(q with{Skill=q.Skill+(rng.NextDouble()-.5)*4});
         Book(f,-q.Cost,"Разработка · "+Areas[field]);return true;
     }
     public bool Publish(Firm f,Plan p){
-        if(!Firms.Contains(f)||Over||f.Closed||Period>=35||p.Channel is <0 or >2||p.Field is <0 or >2||
+        if(!Firms.Contains(f)||Over||f.Closed||Period>=Months-1||p.Channel is <0 or >2||p.Field is <0 or >2||
            p.Price<Step[p.Channel]||p.Price>Step[p.Channel]*30||p.Review is not(0 or 5 or 10)||
            p.Capacity is <1 or >4||p.Channel==2&&p.Review!=0||
            !f.Models.Any(m=>m.Spec==p.Model&&m.Field==p.Field))return false;
@@ -37,7 +37,7 @@ public sealed partial class World {
     }
     public bool Withdraw(Firm f,int key){
         var item=f.Products.FirstOrDefault(x=>x.Key==key);
-        if(!Firms.Contains(f)||Over||f.Closed||item==null||Period>=35)return false;
+        if(!Firms.Contains(f)||Over||f.Closed||item==null||Period>=Months-1)return false;
         item.Retire=true;item.Draft=null;
         if(item.Live==null)f.Products.Remove(item);
         return true;

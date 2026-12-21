@@ -30,7 +30,7 @@ public static class Products {
     // Units are thousands of documents. Human review catches a disproportionate
     // share of mistakes, bounded by the number of items actually inspected.
     public static Metrics Audit(Weights m,int period,int review){
-        double err=Math.Clamp((100-m.Quality+period/18d)/100,.02,.40);
+        double err=Math.Clamp((100-m.AtMonth(period))/100,.02,.40);
         double skew=Math.Clamp((m.Spec.Width-1024)/1150d+(m.Spec.Layers-20)/100d,-.34,.34);
         double checkedPart=review/100d;
         double correction=Math.Min(.85,Math.Min(checkedPart*4,checkedPart/(err*(1+Math.Abs(skew)))));

@@ -3,6 +3,8 @@ using static Singularity.Race.Calendar;
 namespace Singularity.Race;
 
 public sealed partial class World {
+    public int Months {get;set;}=72;
+    [JsonIgnore] public int LastYear=>Origin.AddMonths(Months-1).Year;
     public int Seed {get;set;}=73;
     public int Now {get;set;}
     public int Period {get;set;}
@@ -10,20 +12,20 @@ public sealed partial class World {
     public List<Line> Log {get;set;}=new();
     public List<Result> Results {get;set;}=new();
     [JsonIgnore] public Firm Me=>Firms[0];
-    [JsonIgnore] public bool Over=>Me.Closed||Now>=Month(37);
+    [JsonIgnore] public bool Over=>Me.Closed||Now>=Month(Months+1);
     [JsonIgnore] public bool SalesLead=>Me.Wins>=18&&Me.Revenue>Firms.Skip(1).Max(f=>f.Revenue);
-    public int Quarter(Firm f)=>f.Reports.Where(r=>r.Month>=Math.Min(36,Period)-3).Sum(r=>r.Profit);
+    public int Quarter(Firm f)=>f.Reports.Where(r=>r.Month>=Math.Min(Months,Period)-3).Sum(r=>r.Profit);
     [JsonIgnore] public bool ProductLead=>Me.Products.Sum(p=>p.Accounts.Count)>=100&&Quarter(Me)>36000&&Quarter(Me)>Firms.Skip(1).Max(Quarter);
     [JsonIgnore] public bool Victory=>Over&&!Me.Closed&&(SalesLead||ProductLead);
-    [JsonIgnore] public IEnumerable<Request> Market=>Enumerable.Range(Period*3,Period>=36?0:Period>=18?3:2).Select(i=>Order(i,Seed));
-    public static World Start(int seed=73){
-        var w=new World{Seed=seed};
+    [JsonIgnore] public IEnumerable<Request> Market=>Enumerable.Range(Period*3,Period>=Months?0:Period>=18?3:2).Select(i=>Order(i,Seed));
+    public static World Start(int seed=73,int months=72){
+        var w=new World{Seed=seed,Months=months is 36 or 72?months:throw new ArgumentOutOfRangeException(nameof(months))};
         w.Firms.Add(new Firm{Name="Ваша студия"});
         w.Record(w.Me,"Стартовый капитал 300 000 $ · один DGX-1");w.RefreshMarket();w.Enter("OpenAI");w.Announce("Начало гонки. Два пути к победе · условия во вкладке «Рынок».");
         return w;
     }
     void Enter(string name){
-        var f=new Firm{Name=name,Ask=name=="OpenAI"?.66:name=="AI21"?.57:.61};
+        var f=new Firm{Name=name,Joined=Now,Ask=name=="OpenAI"?.66:name=="AI21"?.57:.61};
         Firms.Add(f);Record(f,"Стартовый капитал 300 000 $ · один DGX-1",true);Bot.Act(this,f);
     }
     void Announce(string message)=>Log.Add(new(Now,0,message));
@@ -39,33 +41,33 @@ public sealed partial class World {
         int start=f.StartFor(p.Node,Now,compute+180);
         int finish=start+compute+180;
         int cost=(int)Math.Ceiling((compute+180)/60.0*node.Hourly)+(reuse?500:s.Public?1100:2200)+(o.Id%3==2?1800:0);
-        double score=old?.Quality??Science.Base(s,o.Field);
-        double forecast=score-Period/18.0;
+        double forecast=old?.AtMonth(Period)??Science.Base(s,o.Field);
         int cash=f.Cash-cost;
-        string block=Over||f.Closed?"Компания закрыта":Period>=36||p.RequestId/3!=Period||p.RequestId%3==2&&Period<18||o.Due<=Now?"Приём закрыт":
+        string block=Over||f.Closed?"Компания закрыта":Period>=Months||p.RequestId/3!=Period||p.RequestId%3==2&&Period<18||o.Due<=Now?"Приём закрыт":
             f.Jobs.Any(j=>j.Plan.RequestId==o.Id)?"Заявка уже есть":
-            Hardware.Private(o.Id,Seed)&&p.Node is 1 or 4?"Закрытые данные · нужен свой сервер":
-            !Available(s,Now)?"Веса ещё не открыты":s.Layers<8||s.Layers>36||s.Width is not (768 or 1024 or 1280)||s.Tokens<5||s.Tokens>40?"Недопустимая схема":
+            Hardware.Private(o.Id,Seed)&&p.Node is 1 or 4 or 5?"Закрытые данные · нужен свой сервер":
+            !Available(s,Now)?"Веса ещё не открыты":!CellGraph.Shape(s)?"Недопустимая схема":
             (!reuse&&s.Graph!=null)?"Сначала завершите опыт в лаборатории":
             !reuse&&f.Trials.Any(t=>t.Model==s&&t.Field==o.Field)?"Продолжите начатый опыт":
-            node.Problem(s)!=""?node.Problem(s):!CellGraph.Valid(s,node.GB)?"Сеть не помещается на узле":s.Size>o.MaxSize?"Превышен лимит параметров":
+            node.Problem(s)!=""?node.Problem(s):CellGraph.Span(s)<o.Context?$"Нужен охват {o.Context} токенов":s.Size>o.MaxSize?"Превышен лимит параметров":
             finish>o.Due?"Не успеете к приёмке":cash<0?"Недостаточно средств":
             p.Price<1000||p.Price>o.Limit?"Цена вне бюджета":"";
         return new(start,finish,cost,compute,forecast,reuse,cash,block);
     }
     public bool Submit(Firm f,Proposal p){
-        if(!Firms.Contains(f)||p.RequestId<0||p.Node<0||p.Node>4)return false;
+        if(!Firms.Contains(f)||p.RequestId<0||p.Node<0||p.Node>5)return false;
         var q=Price(f,p);
         if(q.Block.Length!=0)return false;
         var o=Order(p.RequestId,Seed);
         var s=p.Spec;
         var rnd=new Random(unchecked(Seed*701+s.Layers*73+s.Width+s.Tokens*11+o.Field*37));
-        double skill=q.Forecast+Period/18.0+(q.Reuse?0:(rnd.NextDouble()-.5)*4);
-        f.Jobs.Add(new(p,q,skill));
+        var old=f.Models.Find(m=>m.Spec==s&&m.Field==o.Field);
+        double skill=old?.Quality??q.Forecast+(rnd.NextDouble()-.5)*4;
+        f.Jobs.Add(new(p,q,skill,old?.Vintage??Period));
         int hardware=(int)Math.Ceiling((q.Compute+180)/60.0*f.Hardware.Get(p.Node,Now).Hourly);
         int api=o.Id%3==2?1800:0;
         f.Hardware.Meter(p.Node,Now,q.Compute+180);
-        Book(f,-hardware,(p.Node is 1 or 4?"Аренда · ":"Энергия · ")+f.Hardware.Get(p.Node,Now).Name+" / "+o.Name);
+        Book(f,-hardware,(p.Node is 1 or 4 or 5?"Аренда · ":"Энергия · ")+f.Hardware.Get(p.Node,Now).Name+" / "+o.Name);
         Book(f,-(q.Cost-hardware-api),"Подготовка данных · "+o.Name);
         if(api>0)Book(f,-api,"Внедрение API · "+o.Name);
         if(f==Me)Announce(o.Name+" · заявка принята, готовность "+Date(q.Finish));
@@ -73,7 +75,7 @@ public sealed partial class World {
     }
     public double Actual(Job j){
         // Same client split for all firms. Difficulty drifts as newer batches arrive.
-        return Math.Round(Math.Clamp(j.Quality-j.Plan.RequestId/3/18.0+(new Random(Seed+j.Plan.RequestId*311).NextDouble()-.5)*3,1,99),2);
+        return Math.Round(Math.Clamp(j.Quality-Math.Max(0,j.Plan.RequestId/3-j.Vintage)/18.0+(new Random(Seed+j.Plan.RequestId*311).NextDouble()-.5)*3,1,99),2);
     }
     void Accept(Request o){
         var offers=new List<Offer>();
@@ -98,9 +100,10 @@ public sealed partial class World {
         get{
             int next=Month(Period+1);
             void Consider(int time){if(time>Now&&time<next)next=time;}
-            foreach(var n in News)Consider(n.Time);
+            foreach(var n in News)if(n.Time<Month(Months))Consider(n.Time);
             foreach(var o in Market)Consider(o.Due);
             foreach(var f in Firms.Where(f=>!f.Closed)){
+                if(f.Build!=null)Consider(f.Build.End);
                 if(f.Active() is Project p){Consider(p.Plan.ComputeEnd);Consider(p.Plan.End);}
                 foreach(var pending in f.Studies.Where(x=>x.Submitted>0&&x.Released==0))Consider(pending.Submitted);
                 foreach(var d in f.Hardware.Orders)Consider(d.Due);
@@ -117,18 +120,18 @@ public sealed partial class World {
             Now=Math.Min(next,target);
             if(Now<next)return;
             foreach(var f in Firms.Where(f=>!f.Closed)){
-                Deliver(f);FinishProject(f);PostPapers(f);
+                Deliver(f);CompleteTool(f);FinishProject(f);PostPapers(f);
                 if(f==Me&&f.Active()?.Plan.ComputeEnd==Now)Announce("Серия · расчёты завершены, начался анализ.");
                 int known=f.Models.Count;
                 foreach(var study in f.Research.Where(x=>x.End==Now).ToArray()){
                     f.Research.Remove(study);
                     if(study.TrialId>0){FinishStage(f,study);continue;}
-                    if(!f.Models.Any(x=>x.Spec==study.Model&&x.Field==study.Field))f.Models.Add(new(study.Model,study.Field,study.Skill));
+                    if(!f.Models.Any(x=>x.Spec==study.Model&&x.Field==study.Field))f.Models.Add(new(study.Model,study.Field,study.Skill,Period));
                     if(f==Me)Announce("Сеть готова · "+Areas[study.Field]+" · откройте «Продукты»");
                 }
                 foreach(var j in f.Jobs.Where(j=>j.Quote.Finish==Now)){
                     var o=Order(j.Plan.RequestId,Seed);
-                    if(!j.Quote.Reuse&&!f.Models.Any(x=>x.Spec==j.Plan.Spec&&x.Field==o.Field))f.Models.Add(new(j.Plan.Spec,o.Field,j.Quality));
+                    if(!j.Quote.Reuse&&!f.Models.Any(x=>x.Spec==j.Plan.Spec&&x.Field==o.Field))f.Models.Add(new(j.Plan.Spec,o.Field,j.Quality,j.Vintage));
                     if(f==Me)Announce(o.Name+" · готово, проверка "+Actual(j).ToString("F1")+"%");
                 }
                 if(f!=Me&&known==0&&f.Models.Count>0&&Now!=Month(Period+1))Portfolio.Decide(this,f);
@@ -140,7 +143,7 @@ public sealed partial class World {
             foreach(var o in Market.Where(o=>o.Due==Now))Accept(o);
             if(Now==Month(Period+1)){
                 Period++;
-                if(Period<=36)foreach(var f in Firms.Where(f=>!f.Closed)){
+                if(Period<=Months)foreach(var f in Firms.Where(f=>!f.Closed)){
                     Settle(f);
                     int payroll=f.Payroll();PayTeam(f);Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");
                     if(f.Cash<0){
@@ -149,11 +152,11 @@ public sealed partial class World {
                         Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();
                     }
                 }
-                if(Period<36&&!Me.Closed){Recruit();OpenMarket();}
-                if(!Me.Closed&&Period<36)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
-                if(Period==36)Announce("Последние платежи поступят в январе.");
+                if(Period<Months&&!Me.Closed){Recruit();OpenMarket();}
+                if(!Me.Closed&&Period<Months)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
+                if(Period==Months)Announce("Последние платежи поступят в январе.");
             }
-            foreach(var n in News.Where(n=>n.Time==Now)){
+            foreach(var n in News.Where(n=>n.Time==Now&&Now<Month(Months))){
                 Announce(n.Text);
                 if(n.Entry!="")Enter(n.Entry);
             }

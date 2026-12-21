@@ -5,7 +5,7 @@ namespace Singularity.Race;
 // synthetic demand sample. No access to queued rival price changes or future sales.
 public static class Portfolio {
     public static void Decide(World w,Firm f){
-        if(w.Period>=35||f.Closed)return;
+        if(w.Period>=w.Months-1||f.Closed)return;
         var publicOffers=w.Firms.Where(x=>!x.Closed).SelectMany(x=>x.Products)
             .Where(x=>x.Live!=null).Select(x=>x.Live).ToArray();
         double gain=0;
@@ -20,7 +20,7 @@ public static class Portfolio {
                 var last=f.Reports.Where(x=>x.Key==key).TakeLast(2).ToArray();
                 int best=int.MinValue;
                 Plan candidate=null;
-                foreach(var m in family.OrderByDescending(x=>x.Quality).Take(2))
+                foreach(var m in family.OrderByDescending(x=>x.AtMonth(w.Period)).Take(2))
                 foreach(int review in ch==2?new[]{0}:new[]{0,5})
                 foreach(int factor in new[]{3,5,7,9,12,16}){
                     var p=new Plan(field,ch,m.Spec,Step[ch]*factor,review,1);
@@ -43,8 +43,8 @@ public static class Portfolio {
                     if(value>best){best=value;candidate=p;}
                 }
                 if(current==null){
-                    double value=best*Math.Min(6,35-w.Period)-Setup[ch];
-                    if(value>gain&&f.Cash>=Setup[ch]+12000){gain=value;addition=candidate;}
+                    double value=best*Math.Min(6,w.Months-1-w.Period)-Setup[ch];
+                    if(value>gain&&f.Cash>=Setup[ch]+12000+f.Payroll()){gain=value;addition=candidate;}
                 }else if(last.Length==2&&last.All(r=>r.Profit<0)&&(best<=0||current.Bill?.Profit<0)){
                     w.Withdraw(f,key);
                 }else if(current.Live!=null){
@@ -58,7 +58,7 @@ public static class Portfolio {
         }
         if(addition!=null)w.Publish(f,addition);
         // Missing lines of business can justify an independent R&D run.
-        if(f.Cash>30000&&f.Available(0,w.Now)==w.Now&&w.Period<33){
+        if(f.Cash>30000&&f.Available(0,w.Now)==w.Now&&w.Period<w.Months-3){
             var field=Enumerable.Range(0,3).FirstOrDefault(i=>!f.Models.Any(m=>m.Field==i)
                 &&!f.Jobs.Any(j=>Calendar.Order(j.Plan.RequestId,w.Seed).Field==i),-1);
             if(field>=0)w.Develop(f,Calendar.Presets[1],field,0);

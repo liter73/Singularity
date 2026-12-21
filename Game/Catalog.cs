@@ -92,8 +92,8 @@ public partial class Main {
         Fit(units>MaxUnits(p)?"Текущий объём превышает мощность. Часть клиентов уйдёт.":$"Пример · {count} клиентов, {units} тыс. документов → {Cash(net)} до общих расходов",556,539,661,16,net<0||units>MaxUnits(p)?gold:ink);
         bool edit=item!=null;
         string status=item?.Retire==true?"Снятие в конце месяца":item?.Draft!=null?"В плане с 1-го числа · "+Cash(item.Draft.Price):item?.Live!=null?"Текущий тариф · "+Cash(item.Live.Price):"Запуск с 1-го числа · взнос не возвращается";
-        Fit(w.Period>=35?"Последний период · изменения закрыты":status,556,578,660,17,gold);
-        bool can=!w.Over&&w.Period<35;
+        Fit(w.Period>=w.Months-1?"Последний период · изменения закрыты":status,556,578,660,17,gold);
+        bool can=!w.Over&&w.Period<w.Months-1;
         Button(edit?"Сохранить с 1-го числа":"Запуск за "+Cash(Setup[channel]),556,605,401,61,()=>{
             if(w.Publish(w.Me,p)){Choose(segment,channel);note="Условия вступят в силу с начала следующего месяца.";}
         },true,can&&(edit||w.Me.Cash>=Setup[channel]));
@@ -103,7 +103,7 @@ public partial class Main {
         },false,can&&edit&&!item.Retire);
     }
     void Lab(bool back){
-        var designs=Presets.Concat(Presets.Take(2).Select(x=>x with{Public=true}).Where(x=>Available(x,w.Now))).Append(spec.Graph==null?spec:Presets[1]).Distinct().ToArray();
+        var designs=Presets.Concat(Calendar.Weights.Where(x=>x.Date<=w.Now).Select(x=>x.Model)).Append(spec.Graph==null&&Available(spec,w.Now)?spec:Presets[1]).Distinct().ToArray();
         design=Math.Clamp(design,0,designs.Length-1);
         var m=designs[design];var q=w.StudyQuote(w.Me,m,segment,labNode);
         T("Разработка   /   "+Tasks[segment],556,295,21,ink);
@@ -115,7 +115,7 @@ public partial class Main {
         T($"Старт {Stamp(q.Start)}   →   готовность {Stamp(q.End)}",556,504,18,ink);
         var pending=w.Me.Research.FirstOrDefault(x=>x.Field==segment&&x.Model==m);
         bool known=LibraryHere.Any(x=>x.Spec==m);
-        string error=w.Me.Trials.Any(x=>x.Field==segment&&x.Model==m&&x.Percent<100)?"Продолжите опыт в лаборатории":known?"Уже в библиотеке":pending!=null?"В работе до "+Stamp(pending.End):w.Me.Jobs.Any(j=>j.Plan.Spec==m&&Order(j.Plan.RequestId,w.Seed).Field==segment)?"Эта сеть уже обучается для тендера":q.Cost>w.Me.Cash?"Не хватает средств":q.End>=Month(35)||w.Over?"Нет времени на выпуск":"";
+        string error=w.Me.Trials.Any(x=>x.Field==segment&&x.Model==m&&x.Percent<100)?"Продолжите опыт в лаборатории":known?"Уже в библиотеке":pending!=null?"В работе до "+Stamp(pending.End):w.Me.Jobs.Any(j=>j.Plan.Spec==m&&Order(j.Plan.RequestId,w.Seed).Field==segment)?"Эта сеть уже обучается для тендера":q.Cost>w.Me.Cash?"Не хватает средств":q.End>=Month(w.Months-1)||w.Over?"Нет времени на выпуск":"";
         if(error=="")error=w.Me.Hardware.Get(labNode,w.Now).Problem(m);
         Fit(error==""?$"Прогноз ≈ {q.Skill:F1}%   ·   обучение без обязательств по тендеру":error,556,547,665,17,gold);
         T("После завершения выберите модель и опубликуйте тариф.",556,580,16,dim);

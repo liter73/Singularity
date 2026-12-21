@@ -30,7 +30,8 @@ public partial class Main {
             T("Проверьте связи и параметры сети.",772,361,18,dim);
             Button("Восстановить базовую схему",770,420,460,49,()=>{graph=Standard;D.Width=1024;D.Layers=24;});return;
         }
-        Fit($"{s.Size}M весов   ·   {Memory(s):F1} ГБ/карту   ·   охват {Span(s)} ток.",769,292,462,17,cyan);
+        Fit($"{s.Size}M  ·  {H.Get(D.Node,w.Now).Memory(s):F1} ГБ/карту  ·  охват {Span(s)}",769,292,310,16,cyan);
+        Button("Окно "+D.Context+" ›",1089,273,143,30,()=>D.Context=D.Context==1024?4096:D.Context==4096?8192:1024);
         var point=trial?.Points.LastOrDefault();
         var prior=w.Prior(w.Me,s,D.Field);
         double forecast=point?.Forecast??prior.Score;

@@ -34,14 +34,15 @@ public sealed partial class World {
     public IEnumerable<Project> Evidence(Firm f)=>f.Studies.Where(x=>x.Data!=null).Concat(Papers().Where(x=>x.Author!=f.Name));
     public Protocol Design(Firm f,Spec s,int field,int runs,int node){
         Protocol Fail(string why)=>new(Now,Now,Now,0,0,why);
-        if(!Firms.Contains(f)||Over||f.Closed||Period>=35)return Fail("Исследования закрыты");
+        if(!Firms.Contains(f)||Over||f.Closed||Period>=Months-1)return Fail("Исследования закрыты");
         if(s==null||s.Public||s.Graph==null||field is <0 or >2||runs is not(3 or 5))return Fail("Выберите схему, отличную от базовой");
         var c=f.Hardware.Get(node,Now);
         var control=s with{Graph=null};
         if(Check(s.Graph)!=""||Normal(s.Graph)!=s.Graph)return Fail("Проверьте схему в лаборатории");
         if(c.Block!="")return Fail(c.Block);
-        if(!Valid(s,c.GB)||!Valid(control,c.GB))return Fail("Недостаточно памяти для пары");
-        if(f.Active()!=null)return Fail("Команда уже ведёт исследование");
+        if(c.Problem(s)!="")return Fail(c.Problem(s));
+        if(!Shape(s)||c.Problem(control)!="")return Fail("Недостаточно памяти для пары");
+        if(f.Active()!=null||f.Build!=null)return Fail("Команда уже ведёт исследование");
         if(f.Studies.Any(x=>x.Model==s&&x.Field==field&&x.Runs==runs))return Fail("Эта серия уже есть в отчётах");
         // Small pilots use identical token budgets, varying compute by cell.
         int scientist=f.Experience(0),engineer=f.Experience(1),analyst=f.Experience(2);
@@ -54,7 +55,7 @@ public sealed partial class World {
         int minutes=runs*(c.Minutes(s,.2*s.Tokens)+c.Minutes(control,.2*s.Tokens)+2*setup);
         int cost=(int)Math.Ceiling(minutes*c.Hourly/60)+(reuse?600:2200)+sample/2;
         int end=start+minutes+review;
-        return new(start,start+minutes,end,cost,sample,end>=Month(36)?"До финала не хватит времени":f.Cash<cost?"Не хватает средств":"");
+        return new(start,start+minutes,end,cost,sample,end>=Month(Months)?"До финала не хватит времени":f.Cash<cost?"Не хватает средств":"");
     }
     public bool Investigate(Firm f,Spec model,int field,int runs,int node){
         var q=Design(f,model,field,runs,node);
@@ -101,7 +102,7 @@ public sealed partial class World {
     }
     public bool Release(Firm f,int id){
         var p=f.Studies.Find(x=>x.Id==id);
-        if(!Firms.Contains(f)||f.Closed||Over||Period>=36||p?.Data==null||p.Submitted>0||p.Released>0||Now+Writing>=Month(36)||f.Cash<PaperCost)return false;
+        if(!Firms.Contains(f)||f.Closed||Over||Period>=Months||p?.Data==null||p.Submitted>0||p.Released>0||Now+Writing>=Month(Months)||f.Cash<PaperCost)return false;
         p.Submitted=Now+Writing;
         Book(f,-PaperCost,"Препринт · "+p.Label());
         Record(f,"Подготовка препринта · "+p.Label()+" до "+Date(p.Submitted));

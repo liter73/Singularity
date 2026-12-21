@@ -27,7 +27,7 @@ public partial class Main {
     }
     bool overlay;
     bool Dark(int x,int y)=>!overlay&&y>=151&&y<=697&&
-        ((page==0||page==4)&&x>=535||page==5&&!history&&!help&&x>=754||page==6&&x>=887||page==7&&x>=851||page==8&&x>=822);
+        ((page==0||page==4)&&x>=535||page==5&&!history&&!help&&x>=754||page==6&&x>=887||page==7&&x>=851||(page==8||page==10)&&x>=822);
     void T(string text,int x,int y,int size,Color color){
         if(Dark(x,y))color=color==ink?cream:color==dim?new("cec4b5"):color==cyan?mint:color==gold?peach:color;
         DrawString(f,new(x,y),text,HorizontalAlignment.Left,-1,size,color);
@@ -49,6 +49,7 @@ public partial class Main {
     void Go(int tab){
         page=tab;scroll=0;expert=library=help=history=false;confirm="";picker=null;moving=wire=-1;
         if(page==9)archiveIndex=0;
+        if(page==10){yearView=Math.Min(w.LastYear,Origin.AddMinutes(w.Now).Year);techNode=H.Routes(w.Now).First();if(w.Me.Build!=null)tech=w.Me.Build.Id;}
         if(page==8){scienceTab=w.Me.Active()!=null?2:0;personIndex=reportIndex=0;plus=0;}
         if(page==4)Choose(segment,channel);
         if(page==6)selectedServer=H.Bays[bay]?.Model??H.Orders.Find(d=>d.Slot==bay)?.Model??selectedServer;
@@ -68,7 +69,7 @@ public partial class Main {
         void Key(int x,string name,string val,Color color){
             R(x-16,15,1,42,edge);T(name,x,27,12,dim);Fit(val,x,51,162,18,color);
         }
-        Key(258,"НА СЧЕТУ",Cash(w.Me.Cash),w.Me.Cash<24000?gold:cyan);
+        Key(258,"НА СЧЕТУ",Cash(w.Me.Cash),w.Me.Cash<2*(12000+w.Me.Payroll())?gold:cyan);
         Key(431,"ОЖИДАЕМ ОПЛАТУ",Cash(w.Me.Pending.Sum(i=>i.Amount)),ink);
         Key(615,"КАЛЕНДАРЬ",Origin.AddMinutes(w.Now).ToString("dd.MM.yyyy   HH:mm"),ink);
         Button("Пауза",790,16,74,40,()=>pace=0,pace==0);
@@ -76,13 +77,13 @@ public partial class Main {
         Button("8×",920,16,44,40,()=>pace=2880,pace==2880,!w.Over);
         Button("К событию",975,16,126,40,()=>Move(-2),false,!w.Over);
         Button("До новостей",1107,16,141,40,()=>Move(-1),false,!w.Over);
-        string[] labels={"Студия","Тендеры","Лаборатория","Наука","Серверная","Продукты","Финансы","Итоги торгов","Рынок"};
-        int[] tabs={7,0,5,8,6,4,1,2,3};
-        for(int i=0;i<9;i++){
-            int tab=tabs[i],x=32+i*136;var rect=new Rect2(x,86,128,48);
-            if(page==tab||rect.HasPoint(pointer))Box(x,86,128,48,page==tab?new("e9dac7"):panel,navy);
-            var label=labels[i];T(label,x+(128-(int)f.GetStringSize(label,HorizontalAlignment.Left,-1,16).X)/2,116,16,page==tab?gold:ink);
-            if(page==tab)R(x+16,132,96,3,gold);
+        string[] labels={"Студия","Тендеры","Лаборатория","Наука","Серверная","Продукты","Финансы","Итоги","Рынок","Эпоха"};
+        int[] tabs={7,0,5,8,6,4,1,2,3,10};
+        for(int i=0;i<10;i++){
+            int tab=tabs[i],x=32+i*122;var rect=new Rect2(x,86,116,48);
+            if(page==tab||rect.HasPoint(pointer))Box(x,86,116,48,page==tab?new("e9dac7"):panel,navy);
+            var label=labels[i];T(label,x+(116-(int)f.GetStringSize(label,HorizontalAlignment.Left,-1,16).X)/2,116,16,page==tab?gold:ink);
+            if(page==tab)R(x+16,132,84,3,gold);
             hit.Add((rect,()=>Go(tab)));
         }
         DrawCircle(new(41,733),5,note==""?cyan:gold);
@@ -91,7 +92,7 @@ public partial class Main {
     }
     void Home(){
         Panel(32,151,798,546);Panel(851,151,397,546,true);
-        T("ОБЗОР СТУДИИ     /     "+(Math.Min(36,w.Period+1))+" ИЗ 36 МЕСЯЦЕВ",58,188,14,gold);
+        T("ОБЗОР СТУДИИ     /     "+(Math.Min(w.Months,w.Period+1))+" ИЗ "+w.Months+" МЕСЯЦЕВ",58,188,14,gold);
         T("План на месяц",58,231,32,ink);
         Fit("Команда и офис    "+Cash(12000+w.Me.Payroll())+" / мес.",465,227,328,16,dim);
         var orders=w.Market.ToArray();
@@ -101,7 +102,7 @@ public partial class Main {
             string state=o.Due<=w.Now?"Завершён":job==null?"До "+Date(o.Due):w.Now>=job.Quote.Finish?"На проверке":"Принят";
             Box(56,y,750,75,new("f8f6ef"),edge);
             R(56,y+10,4,55,Open(o)?gold:cyan);
-            T(o.Name,75,y+29,20,ink);Fit(Tasks[o.Field]+(Hardware.Private(o.Id,w.Seed)?" · без облака":""),75,y+56,330,15,dim);
+            T(o.Name,75,y+29,20,ink);Fit(Tasks[o.Field]+(o.Context>1024?$" · {o.Context/1024}K":"")+(Hardware.Private(o.Id,w.Seed)?" · без облака":""),75,y+56,330,15,dim);
             T(Cash(o.Limit),415,y+30,19,ink);T(state,415,y+55,15,Open(o)?gold:cyan);
             Button(Open(o)?"Подготовить заявку":"Подробнее",601,y+15,186,45,()=>{Go(0);slot=k;},Open(o)&&!orders.Take(k).Any(Open));
         }
@@ -123,7 +124,7 @@ public partial class Main {
             T("1-е",76,507,13,dim);T("Конец месяца",683,507,13,dim);
         }
         T("ВЫЧИСЛЕНИЯ",58,550,14,dim);
-        Button(w.Me.Active()!=null?"Серия в работе":"Наука · "+w.Me.Team.Count+" в штате",337,522,312,38,()=>Go(8));
+        Button(w.Me.Build!=null?Methods.All[w.Me.Build.Id].Name+" до "+Date(w.Me.Build.End):w.Me.Active()!=null?"Серия в работе":"Наука · "+w.Me.Team.Count+" в штате",337,522,312,38,()=>Go(w.Me.Build!=null?10:8));
         Button("Все узлы   ›",664,522,140,38,()=>Go(6));
         for(int i=0;i<2;i++){
             int n=i*2,x=56+i*382;var c=H.Get(n,w.Now);int free=w.Me.Available(n,w.Now);
@@ -181,7 +182,10 @@ public partial class Main {
         string[] vals={Cash(w.Me.Cash),Cash(w.Me.Revenue),Cash(H.CloudSpend),$"{H.Kwh:N0} кВт·ч",w.Me.Wins+" / 18"};
         for(int i=0;i<5;i++){int y=262+i*64;R(57,y+20,430,1,edge);T(labels[i],57,y,16,dim);Fit(vals[i],305,y,180,19,ink);}
         Fit("Офис и команда   −"+Cash(12000+w.Me.Payroll())+" в месяц",57,591,426,17,gold);
-        if(page==3)Button("Журнал решений   ›",57,625,430,48,()=>Go(9),true);
+        if(page==3){
+            Button("Журнал решений",57,625,233,48,()=>Go(9),true);
+            Button("Хронология",298,625,189,48,()=>Go(10));
+        }
         else Button("К плану на месяц",57,625,430,48,()=>Go(7));
     }
 }

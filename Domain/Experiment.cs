@@ -24,7 +24,7 @@ public static class Science {
         double ordinary=(s.Public?75:77)+4.2*Math.Log(s.Size/124d)+3*Math.Log(s.Tokens/10d);
         if(!Novel(s))return Math.Clamp(ordinary,65,94);
         double seen=Math.Min(1,Span(s)/(double)Products.Length[field]);
-        double effective=Math.Min(1,Span(s)/1024d);
+        double effective=Math.Min(1,Span(s)/(double)s.Context);
         double risk=!Residual(s)?s.Layers/4d:0;
         double missingFfn=s.Graph[..4].Contains('F')?0:3;
         // A task-dependent inductive-bias prior, not an empirical accuracy law.
@@ -53,7 +53,7 @@ public static class Science {
         var anchor=Curves.At(s.Size,s.Tokens*1e9);
         double disturbance=Noise(unchecked(seed*31+field*313+percent*17+s.Width+s.Layers))*Math.Sqrt(1-t);
         double deviation=(actual-prior)*Math.Sqrt(t)+disturbance;
-        double penalty=(1-Math.Min(1,Span(s)/1024d))*1.6;
+        double penalty=(1-Math.Min(1,Span(s)/(double)s.Context))*1.6;
         var tests=new Probe(Math.Max(.1,refPoint.Loss+penalty-deviation*.045),
             Math.Clamp(refPoint.Completion-penalty*4+deviation*.65,0,100),
             Math.Clamp(refPoint.Reasoning-penalty+deviation*.28,0,100));
@@ -70,7 +70,7 @@ public sealed partial class World {
         var route=f.Hardware.Get(node,Now);
         string problem=Check(s.Graph);
         if(problem=="")problem=route.Problem(s);
-        if(problem!=""||Normal(s.Graph)!=s.Graph||!Valid(s,route.GB)||s.Public||field is <0 or >2)
+        if(problem!=""||Normal(s.Graph)!=s.Graph||!Shape(s)||s.Public||field is <0 or >2)
             return new(0,Now,Now,0,0,problem!=""?problem:"Схема выходит за пределы узла");
         var t=f.Trials.Find(x=>x.Model==s&&x.Field==field);
         int current=t?.Percent??0;
@@ -84,7 +84,7 @@ public sealed partial class World {
         string reason=f.Closed||Over?"Компания закрыта":
             current==100||f.Models.Any(m=>m.Spec==s&&m.Field==field)?"Готовая сеть в библиотеке":
             f.Research.Any(x=>x.Model==s&&x.Field==field)||f.Jobs.Any(j=>j.Plan.Spec==s&&Order(j.Plan.RequestId,Seed).Field==field)?"Уже в работе":
-            end>=Month(35)?"До конца кампании мало времени":cost>f.Cash?"Не хватает средств":"";
+            end>=Month(Months-1)?"До конца кампании мало времени":cost>f.Cash?"Не хватает средств":"";
         return new(next,begin,end,cost,(t?.Paid??0)+Bill(100)-Bill(current),reason);
     }
     public bool Experiment(Firm f,Spec s,int field,int node,int cap,bool auto,int target=0)=>Experiment(f,s,field,node,cap,auto,target,false);
@@ -118,7 +118,7 @@ public sealed partial class World {
         trial.Points.Add(point);trial.Elapsed+=study.End-study.Start;
         if(percent==100){
             trial.Status="Готово";
-            f.Models.Add(new(study.Model,study.Field,point.Validation));
+            f.Models.Add(new(study.Model,study.Field,point.Validation,Period));
         }else if(!trial.Auto)trial.Status="На паузе";
         else if(point.Forecast+point.Width<trial.Target)trial.Status="Цель маловероятна";
         else if(Experiment(f,study.Model,study.Field,study.Node,trial.Limit,true,trial.Target))return;

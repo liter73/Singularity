@@ -4,6 +4,7 @@ public sealed class Draft {
     public int Layers {get;set;}=24;
     public int Width {get;set;}=1024;
     public int Tokens {get;set;}=22;
+    public int Context {get;set;}=1024;
     public int Field {get;set;}
     public int Node {get;set;}
     public int Budget {get;set;}=6000;

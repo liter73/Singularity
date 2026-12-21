@@ -7,7 +7,7 @@ using System.Linq;
 public partial class Main {
     Draft D=>w.Me.Blueprint;
     string graph {get=>D.Layout;set=>D.Layout=value;}
-    Spec Blueprint=>new(D.Layers,D.Width,D.Tokens,false,Normal(graph));
+    Spec Blueprint=>new(D.Layers,D.Width,D.Tokens,false,Normal(graph),D.Context);
     Trial Selected=>w.Me.Trials.Find(x=>x.Field==D.Field&&x.Model==Blueprint);
     int moving=-1,wire=-1,metric,compareId,historyIndex;
     bool history;
@@ -87,6 +87,7 @@ public partial class Main {
         for(int i=1;i<=4;i++)if(Math.Abs(pointer.X-D.X[i])<Half(i)&&Math.Abs(pointer.Y-D.Y[i])<23)
             info=graph[i-1] switch{
                 'A'=>"Внимание · каждый токен видит предшествующую часть контекста.",
+                'G'=>"GQA · одна пара ключей и значений на четыре головы запросов.",
                 'L'=>"Окно 64 · один слой читает до 64 позиций, глубина расширяет охват.",
                 'C'=>"Свёртка · читает текущий токен и два предыдущих.",
                 'F'=>"FFN · расширяет признаки в 4 раза, не связывает позиции.",
@@ -95,7 +96,7 @@ public partial class Main {
     }
     void LoadTrial(Trial x){
         graph=x.Model.Graph??Standard;D.Layers=x.Model.Layers;D.Width=x.Model.Width;
-        D.Tokens=x.Model.Tokens;D.Field=x.Field;D.Node=x.Node;D.Budget=x.Limit;D.Target=x.Target;
+        D.Tokens=x.Model.Tokens;D.Context=x.Model.Context;D.Field=x.Field;D.Node=x.Node;D.Budget=x.Limit;D.Target=x.Target;
         history=false;var resetPos=new Draft();D.X=resetPos.X;D.Y=resetPos.Y;
     }
     void Journal(){

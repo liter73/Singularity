@@ -39,7 +39,7 @@ public partial class Main {
             Fit(a.Name,66,y+31,157,17,ink);Fit(a.Title,232,y+31,178,16,dim);
             T(a.Years+" г.",422,y+31,15,dim);
             T(Cash(bid?.Salary??contract?.Salary??a.Ask),488,y+31,16,ink);
-            Fit(hire?bid==null?"Ожидания":"Предложено":contract.Leaving?"Уходит":me.Active()?.Crew.Contains(a.Id)==true?"В проекте":"В штате",625,y+31,145,15,bid!=null?cyan:dim);
+            Fit(hire?bid==null?"Ожидания":"Предложено":contract.Leaving?"Уходит":me.Active()?.Crew.Contains(a.Id)==true||me.Build?.Crew.Contains(a.Id)==true?"В проекте":"В штате",625,y+31,145,15,bid!=null?cyan:dim);
             hit.Add((box,()=>{personIndex=k;plus=(bid?.Salary??a.Ask)-a.Ask;}));
         }
         if(hire&&list.Length==4){
@@ -87,7 +87,7 @@ public partial class Main {
             },true,!w.Over&&monthly<=me.Cash&&offer?.Salary!=amount);
             Button("Отозвать",846,634,378,39,()=>{w.CancelOffer(me,p.Id);plus=0;},false,offer!=null&&!w.Over);
         }else{
-            var c=me.Team[personIndex];bool locked=me.Active()?.Crew.Contains(p.Id)==true;
+            var c=me.Team[personIndex];bool locked=me.Active()?.Crew.Contains(p.Id)==true||me.Build?.Crew.Contains(p.Id)==true;
             T("С "+Date(c.Since)+"   ·   "+Cash(c.Salary)+" / мес.",846,413,17,ink);
             T("В серию назначается самый опытный",846,464,16,dim);
             T("сотрудник каждой специальности.",846,491,16,dim);
@@ -200,7 +200,7 @@ public partial class Main {
             Button(confirm=="release"?"Подтвердить публикацию":"Препринт за "+Cash(World.PaperCost),846,614,378,48,()=>{
                 if(confirm!="release"){confirm="release";return;}
                 w.Release(w.Me,p.Id);confirm="";
-            },false,!w.Over&&w.Now+World.Writing<Month(36)&&w.Me.Cash>=World.PaperCost);
+            },false,!w.Over&&w.Now+World.Writing<Month(w.Months)&&w.Me.Cash>=World.PaperCost);
         }else T(p.Released>0?"Открыто для воспроизведения":"Выход "+Stamp(p.Submitted),846,623,17,cyan);
     }
     int archiveIndex;
@@ -212,7 +212,7 @@ public partial class Main {
         archiveIndex=Math.Min(archiveIndex,companies.Length-1);
         for(int i=0;i<companies.Length;i++){
             int k=i;
-            Button(companies[i].Name,55+i*186,224,175,40,()=>{archiveIndex=k;scroll=0;},archiveIndex==k);
+            Button(companies[i].Name,55+i*166,224,159,40,()=>{archiveIndex=k;scroll=0;},archiveIndex==k);
         }
         var firm=companies[archiveIndex];
         Fit("Касса "+Cash(firm.Cash)+"  /  Оклады "+Cash(firm.Payroll())+"  /  Серий "+firm.Studies.Count,655,197,380,15,dim);
