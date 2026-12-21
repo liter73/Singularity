@@ -16,12 +16,13 @@ public sealed partial class World {
     [JsonIgnore] public bool SalesLead=>Me.Wins>=18&&Me.Revenue>Firms.Skip(1).Max(f=>f.Revenue);
     public int Quarter(Firm f)=>f.Reports.Where(r=>r.Month>=Math.Min(Months,Period)-3).Sum(r=>r.Profit);
     [JsonIgnore] public bool ProductLead=>Me.Products.Sum(p=>p.Accounts.Count)>=100&&Quarter(Me)>36000&&Quarter(Me)>Firms.Skip(1).Max(Quarter);
-    [JsonIgnore] public bool Victory=>Over&&!Me.Closed&&(SalesLead||ProductLead);
+    [JsonIgnore] public bool CapitalLead=>Me.Books.Count>=3&&Me.Books.TakeLast(3).All(b=>b.Operating>0)&&Me.FounderValue()>=1500000&&Me.FounderValue()>Firms.Skip(1).Max(f=>f.FounderValue());
+    [JsonIgnore] public bool Victory=>Over&&!Sandbox&&!Me.Closed&&(SalesLead||ProductLead||CapitalLead);
     [JsonIgnore] public IEnumerable<Request> Market=>Enumerable.Range(Period*3,Period>=Months?0:Period>=18?3:2).Select(i=>Order(i,Seed));
     public static World Start(int seed=73,int months=72){
         var w=new World{Seed=seed,Months=months is 36 or 72?months:throw new ArgumentOutOfRangeException(nameof(months))};
         w.Firms.Add(new Firm{Name="Ваша студия"});
-        w.Record(w.Me,"Стартовый капитал 300 000 $ · один DGX-1");w.RefreshMarket();w.Enter("OpenAI");w.Announce("Начало гонки. Два пути к победе · условия во вкладке «Рынок».");
+        w.Record(w.Me,"Стартовый капитал 300 000 $ · один DGX-1");w.RefreshMarket();w.Enter("OpenAI");w.Announce("Начало гонки. Три пути к победе · Рынок и Бизнес.");
         return w;
     }
     void Enter(string name){
@@ -29,8 +30,9 @@ public sealed partial class World {
         Firms.Add(f);Record(f,"Стартовый капитал 300 000 $ · один DGX-1",true);Bot.Act(this,f);
     }
     void Announce(string message)=>Log.Add(new(Now,0,message));
-    void Book(Firm f,int sum,string reason){
-        f.Cash+=sum;f.Ledger.Add(new(Now,sum,reason));
+    void Book(Firm f,int sum,string reason,string kind="ops"){
+        if(kind=="capital")f.CapitalIn+=sum;else if(kind=="debt")f.DebtPaid-=sum;else if(kind=="capex")f.Capex-=sum;else if(sum>0)f.Receipts+=sum;
+        f.Cash+=sum;f.Ledger.Add(new(Now,sum,reason,kind));
     }
     public Estimate Price(Firm f,Proposal p){
         var o=Order(p.RequestId,Seed);var s=p.Spec;var node=f.Hardware.Get(p.Node,Now);
@@ -144,15 +146,16 @@ public sealed partial class World {
             if(Now==Month(Period+1)){
                 Period++;
                 if(Period<=Months)foreach(var f in Firms.Where(f=>!f.Closed)){
-                    Settle(f);
+                    Settle(f);SettleGrowth(f);
                     int payroll=f.Payroll();PayTeam(f);Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");
+                    CloseBooks(f);
                     if(f.Cash<0){
                         f.Closed=true;
                         Record(f,$"Банкротство · дефицит {-f.Cash} $ после выплат {12000+payroll} $ и расчётов по продуктам",true);
                         Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();
                     }
                 }
-                if(Period<Months&&!Me.Closed){Recruit();OpenMarket();}
+                if(Period<Months&&!Me.Closed){Recruit();OpenMarket();OpenGrowth();}
                 if(!Me.Closed&&Period<Months)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
                 if(Period==Months)Announce("Последние платежи поступят в январе.");
             }

@@ -6,8 +6,8 @@ using System.Linq;
 using System.Collections.Generic;
 
 public partial class Main {
-    static readonly Color ink=new("292620"),dim=new("726c60"),cyan=new("207565"),gold=new("a25126"),navy=new("f1eee5"),panel=new("fffdf7"),edge=new("ded8cb"),
-        coal=new("292620"),cream=new("fff9ed"),peach=new("f8ba83"),mint=new("97dbc1");
+    static readonly Color ink=new("edf5ff"),dim=new("a3b8cf"),cyan=new("5ae0c0"),gold=new("ffbc6b"),navy=new("0a111d"),panel=new("131f30"),edge=new("30425b"),
+        coal=new("101a29"),cream=new("edf5ff"),peach=new("ffbc6b"),mint=new("5ae0c0");
     readonly Dictionary<(Color,Color,int),StyleBoxFlat> styles=new();
     void Box(float x,float y,float width,float height,Color fill,Color border,int radius=9){
         var key=(fill,border,radius);
@@ -18,7 +18,7 @@ public partial class Main {
         DrawStyleBox(style,new Rect2(x,y,width,height));
     }
     void Panel(int x,int y,int width,int height,bool dark=false){
-        Box(x,y+3,width,height,new("e4dfd4"),new("e4dfd4"),14);
+        Box(x,y+3,width,height,new("070c14"),new("070c14"),14);
         Box(x,y,width,height,dark?coal:panel,dark?coal:edge,14);
     }
     void R(float x,float y,float width,float height,Color c){
@@ -29,25 +29,25 @@ public partial class Main {
     bool Dark(int x,int y)=>!overlay&&y>=151&&y<=697&&
         ((page==0||page==4)&&x>=535||page==5&&!history&&!help&&x>=754||page==6&&x>=887||page==7&&x>=851||(page==8||page==10)&&x>=822);
     void T(string text,int x,int y,int size,Color color){
-        if(Dark(x,y))color=color==ink?cream:color==dim?new("cec4b5"):color==cyan?mint:color==gold?peach:color;
+        if(Dark(x,y))color=color==ink?cream:color==dim?new("a8bcd1"):color==cyan?mint:color==gold?peach:color;
         DrawString(f,new(x,y),text,HorizontalAlignment.Left,-1,size,color);
     }
     void Button(string s,int x,int y,int w,int h,Action a,bool on=false,bool enabled=true){
         Rect2 box=new(x,y,w,h);
-        bool dark=Dark(x,y),hover=enabled&&box.HasPoint(pointer);
-        Color fill=!enabled?(dark?new("35312d"):new("efede7")):on?(dark?peach:coal):dark?new("403a34"):panel;
-        Color border=hover?(dark?peach:gold):on?fill:dark?new("554e44"):edge;
-        if(hover)fill=on?fill.Lightened(.11f):dark?new("52473c"):new("f9ebdc");
-        Box(x,y,w,h,fill,border,7);
+        bool hover=enabled&&box.HasPoint(pointer);
+        Color fill=!enabled?navy:on?cyan:hover?new("28435a"):new("1c2e43");
+        Box(x,y,w,h,fill,hover?gold:on?fill:edge,7);
+        Hint(box,s);
         int size=h>=45?17:15;
         float width=f.GetStringSize(s,HorizontalAlignment.Left,-1,size).X;
         while(size>11&&width>w-12)width=f.GetStringSize(s,HorizontalAlignment.Left,-1,--size).X;
-        Color text=!enabled?(dark?new("aca297"):new("918c83")):on?(dark?coal:cream):dark?cream:ink;
+        Color text=!enabled?new("778aa2"):on?navy:ink;
         DrawString(f,new(x+(w-width)/2,y+h/2+size*.36f),s,HorizontalAlignment.Left,-1,size,text);
         if(enabled)hit.Add((box,a));
     }
     void Go(int tab){
         page=tab;scroll=0;expert=library=help=history=false;confirm="";picker=null;moving=wire=-1;
+        if(page==11)SyncApp();
         if(page==9)archiveIndex=0;
         if(page==10){yearView=Math.Min(w.LastYear,Origin.AddMinutes(w.Now).Year);techNode=H.Routes(w.Now).First();if(w.Me.Build!=null)tech=w.Me.Build.Id;}
         if(page==8){scienceTab=w.Me.Active()!=null?2:0;personIndex=reportIndex=0;plus=0;}
@@ -77,18 +77,22 @@ public partial class Main {
         Button("8×",920,16,44,40,()=>pace=2880,pace==2880,!w.Over);
         Button("К событию",975,16,126,40,()=>Move(-2),false,!w.Over);
         Button("До новостей",1107,16,141,40,()=>Move(-1),false,!w.Over);
-        string[] labels={"Студия","Тендеры","Лаборатория","Наука","Серверная","Продукты","Финансы","Итоги","Рынок","Эпоха"};
-        int[] tabs={7,0,5,8,6,4,1,2,3,10};
-        for(int i=0;i<10;i++){
-            int tab=tabs[i],x=32+i*122;var rect=new Rect2(x,86,116,48);
-            if(page==tab||rect.HasPoint(pointer))Box(x,86,116,48,page==tab?new("e9dac7"):panel,navy);
-            var label=labels[i];T(label,x+(116-(int)f.GetStringSize(label,HorizontalAlignment.Left,-1,16).X)/2,116,16,page==tab?gold:ink);
-            if(page==tab)R(x+16,132,84,3,gold);
-            hit.Add((rect,()=>Go(tab)));
+        string[] labels={"Студия","Тендеры","Лаборатория","Наука","Серверная","Продукты","Финансы","Итоги","Рынок","Эпоха","Бизнес"};
+        int[] tabs={7,0,5,8,6,4,1,2,3,10,11};
+        for(int i=0;i<11;i++){
+            int tab=tabs[i],x=32+i*111;var rect=new Rect2(x,86,108,48);
+            if(page==tab||rect.HasPoint(pointer))Box(x,86,108,48,page==tab?new("243850"):panel,navy);
+            var label=labels[i];int size=tab==5?14:16;T(label,x+(108-(int)f.GetStringSize(label,HorizontalAlignment.Left,-1,size).X)/2,116,size,page==tab?gold:ink);
+            if(page==tab)R(x+16,132,76,3,gold);
+            Hint(rect,label);hit.Add((rect,()=>Go(tab)));
         }
         DrawCircle(new(41,733),5,note==""?cyan:gold);
         Fit(note==""?w.View().Latest:note,57,739,page==5?721:945,16,note==""?dim:gold);
-        if(page!=5)Button("Новая кампания",1042,712,206,40,()=>reset=true);
+        if(page!=5){
+            Button("Помощь  F1",1010,712,116,40,()=>guide=true);
+            Button("Новая игра",1132,712,116,40,()=>reset=true);
+        }
+        if(w.Sandbox)T("ПЕСОЧНИЦА",87,63,11,gold);
     }
     void Home(){
         Panel(32,151,798,546);Panel(851,151,397,546,true);
@@ -100,7 +104,7 @@ public partial class Main {
             var o=orders[i];int y=255+i*86,k=i;
             var job=w.Me.Jobs.Find(j=>j.Plan.RequestId==o.Id);
             string state=o.Due<=w.Now?"Завершён":job==null?"До "+Date(o.Due):w.Now>=job.Quote.Finish?"На проверке":"Принят";
-            Box(56,y,750,75,new("f8f6ef"),edge);
+            Box(56,y,750,75,new("19293b"),edge);
             R(56,y+10,4,55,Open(o)?gold:cyan);
             T(o.Name,75,y+29,20,ink);Fit(Tasks[o.Field]+(o.Context>1024?$" · {o.Context/1024}K":"")+(Hardware.Private(o.Id,w.Seed)?" · без облака":""),75,y+56,330,15,dim);
             T(Cash(o.Limit),415,y+30,19,ink);T(state,415,y+55,15,Open(o)?gold:cyan);
@@ -128,7 +132,7 @@ public partial class Main {
         Button("Все узлы   ›",664,522,140,38,()=>Go(6));
         for(int i=0;i<2;i++){
             int n=i*2,x=56+i*382;var c=H.Get(n,w.Now);int free=w.Me.Available(n,w.Now);
-            Box(x,575,368,98,new("f4f2e9"),edge);
+            Box(x,575,368,98,new("101c2a"),edge);
             DrawCircle(new(x+23,603),6,c.Block!=""?dim:free>w.Now?gold:cyan);
             T(c.Block==""?c.Name:(i==0?"Место A":"Место B"),x+41,609,18,ink);
             hit.Add((new Rect2(x,575,368,98),()=>{Go(6);bay=n/2;selectedServer=H.Bays[bay]?.Model??0;}));
@@ -141,10 +145,13 @@ public partial class Main {
         string[] lines=first?new[]{"Начните с модели на 355 млн весов.","Укажите цену за работу. Клиент учтёт","также стоимость ошибок. Оплата","придёт после победы в торгах."}:pending!=null?new[]{"Проверьте срок и доступность узлов.","Если сервер занят, проверьте","допустимость аренды в облаке.","Готовые сети дешевле применять."}:new[]{"Пока ожидаете результатов, можно","проверить новую схему или выпустить","готовую сеть в виде продукта.","Время идёт только по вашей команде."};
         for(int i=0;i<4;i++)Fit(lines[i],877,278+26*i,345,16,dim);
         Button(pending!=null?"Открыть тендер":"Перейти в лабораторию",877,385,344,50,()=>Go(pending!=null?0:5),true);
-        R(877,464,344,1,new("564d44"));T("ЦЕЛИ СЕЗОНА",877,502,14,gold);
+        R(877,464,344,1,new("304257"));T(w.Sandbox?"ПОКАЗАТЕЛИ":"ЦЕЛИ СЕЗОНА",877,502,14,gold);
         T($"Победы в торгах      {w.Me.Wins} / 18",877,540,18,ink);
         T($"Клиенты продуктов     {w.Me.Products.Sum(p=>p.Accounts.Count)} / 100",877,578,18,ink);
-        Button("Условия победы и соперники",877,618,344,48,()=>Go(3));
+        Meter(877,549,344,w.Me.Wins,18,gold);
+        Meter(877,588,344,w.Me.Products.Sum(p=>p.Accounts.Count),100,cyan);
+        Button("Соперники",877,618,142,48,()=>Go(3));
+        Button("Капитал и ЦОД  ›",1029,618,192,48,()=>Go(11));
     }
     void Brief(){
         Panel(32,151,482,546);

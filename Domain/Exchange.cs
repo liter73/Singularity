@@ -96,7 +96,6 @@ public sealed partial class World {
         foreach(var f in Firms.Where(x=>!x.Closed)){
             int count=f.Products.Sum(x=>x.Accounts.Count);
             f.BestAudience=Math.Max(count,f.BestAudience);
-            if(f==Me&&f.Products.Count>0)Announce($"Продукты · {count} клиентов, ожидаемый итог {f.Products.Sum(x=>x.Bill.Profit):+0;-0;0} $");
         }
     }
 }

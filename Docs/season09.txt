@@ -1,0 +1,10 @@
+0.8 calendar, gates, memory, reservations, migration passed
+Months 73, tenders 198, victory True, cash 741206
+Ваша студия: revenue 1833412, wins 0, tools 0, studies 0, closed False
+OpenAI: revenue 6584336, wins 106, tools 7, studies 19, closed False
+AI21: revenue 2066977, wins 23, tools 7, studies 11, closed False
+Cohere: revenue 1585490, wins 25, tools 7, studies 4, closed False
+Anthropic: revenue 382032, wins 9, tools 7, studies 0, closed False
+Mistral AI: revenue 242785, wins 5, tools 7, studies 0, closed False
+Google: revenue 269345, wins 5, tools 3, studies 3, closed False
+0.8 season passed

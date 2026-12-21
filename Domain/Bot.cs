@@ -3,6 +3,7 @@ namespace Singularity.Race;
 public static class Bot {
     public static void Act(World w,Firm f){
         PlanInfrastructure(w,f);
+        w.GrowBot(f);
         foreach(var o in w.Market.Where(x=>x.Due>w.Now).OrderByDescending(x=>x.Limit)){
             Proposal best=null;double value=0;
             var past=w.Results.Where(r=>r.Winner!="Нет победителя"&&Order(r.Id,w.Seed).Field==o.Field)

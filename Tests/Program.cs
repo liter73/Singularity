@@ -1,5 +1,6 @@
 using Singularity.Race;
 using static Singularity.Race.Calendar;
+if(args.Contains("--tycoon")){TycoonTests.Run();return;}
 if(args.Contains("--history")){HistoryTests.Run();if(args.Contains("--season"))HistoryTests.Season();return;}
 if(args.Contains("--community")){CommunityTests.Run();return;}
 Legacy.Check();
@@ -13,7 +14,7 @@ Check(first.Submit(first.Me,p2 with{Node=1}),"parallel");
 Check(!first.Submit(first.Me,p1),"duplicate");
 Check(!first.Submit(first.Me,new(2,Presets[1],1,10000)),"no early API");
 first.Advance(2*Day);
-string Encode(World w)=>new Session(2,w,0,Presets[1],0,9000,"").Encode();
+string Encode(World w)=>new Session(8,w,0,Presets[1],0,9000,"").Encode();
 var loaded=Session.Decode(Encode(first)).Race;
 var jump=Session.Decode(Encode(first)).Race;
 var stepped=Session.Decode(Encode(first)).Race;
@@ -51,7 +52,7 @@ foreach(int ask in new[]{9000,12000,15000,18000,21000}){
  }
  foreach(var f in w.Firms){
     Check(f.Cash==300000+f.Ledger.Sum(x=>x.Sum),"ledger");
-    Check(f.Revenue==f.Ledger.Where(x=>x.Sum>0).Sum(x=>x.Sum)+f.Pending.Sum(x=>x.Amount),"unpaid");
+    Check(f.Revenue==f.Ledger.Where(x=>x.Sum>0&&x.Kind=="ops").Sum(x=>x.Sum)+f.Pending.Sum(x=>x.Amount),"unpaid");
  }
  Console.WriteLine("Product sales: "+string.Join(",",w.Firms.Select(x=>x.ProductSales)));
  Check(w.Results.Count==90 && w.Firms.Count==4 && w.Me.Pending.Count==0,"whole season");

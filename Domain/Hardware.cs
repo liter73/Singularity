@@ -101,20 +101,20 @@ public sealed partial class World {
         if(PurchaseBlock(f,slot,model)!="")return false;
         int cost=Hardware.Price(model,Now);
         f.Hardware.Orders.Add(new(slot,model,cost,Now+Hardware.Lead(model,Now)*Day));
-        Book(f,-cost,"Поставка · "+Hardware.Catalog[model].Name);
+        Book(f,-cost,"Поставка · "+Hardware.Catalog[model].Name,"capex");
         Record(f,$"Заказ {Hardware.Catalog[model].Name} · {cost} $ · место {(slot==0?"A":"B")}",true);return true;
     }
     public bool Sell(Firm f,int slot){
         if(!Firms.Contains(f)||Over||f.Closed||slot is <0 or >1||f.Hardware.Bays[slot]==null||f.Available(slot*2,Now)>Now)return false;
         var h=f.Hardware;
-        Book(f,h.Resale(slot,Now),"Продажа · "+Hardware.Catalog[h.Bays[slot].Model].Name);
+        Book(f,h.Resale(slot,Now),"Продажа · "+Hardware.Catalog[h.Bays[slot].Model].Name,"capex");
         Record(f,$"Продажа {Hardware.Catalog[h.Bays[slot].Model].Name} · {h.Resale(slot,Now)} $",true);
         h.Bays[slot]=null;return true;
     }
     public bool Upgrade(Firm f,bool power){
         int cost=power?Hardware.PowerCost:Hardware.LinkCost;
         if(!Firms.Contains(f)||Over||f.Closed||Period>=Months||f.Cash<cost||(power?f.Hardware.Power:f.Hardware.Fabric))return false;
-        Book(f,-cost,power?"Электропитание 14 кВт":"Межузловая сеть 100 Гбит/с");
+        Book(f,-cost,power?"Электропитание 14 кВт":"Межузловая сеть 100 Гбит/с","capex");
         Record(f,(power?"Расширение питания":"Сеть 100 Гбит/с")+" · "+cost+" $",true);
         if(power)f.Hardware.Power=true;else f.Hardware.Fabric=true;
         return true;

@@ -76,7 +76,7 @@ public partial class Main {
             int ix=i is 0 or 5?0:Ops.IndexOf(graph[i-1]);
             bool empty=i is >0 and <5&&ix==0;
             var center=Center(i);float half=Half(i);
-            Color tint=empty?navy:i is 0 or 5?new("ebe4d9"):graph[i-1] switch{'A'=>new("dbeee7"),'L'=>new("d9e8ef"),'F'=>new("f6e5d1"),_=>new("e6e1f1")};
+            Color tint=empty?navy:i is 0 or 5?new("203249"):graph[i-1] switch{'A'=>new("17403c"),'L'=>new("21394d"),'F'=>new("433226"),_=>new("373050")};
             Box(center.X-half,center.Y-21,half*2,42,tint,empty?edge:i is 0 or 5?dim:graph[i-1]=='F'?gold:cyan,6);
             string label=i==0?"0 Вход":i==5?"5 Выход":i+"  "+(ix==0?"+ блок":Titles[ix]);
             Fit(label,(int)(center.X-half+12),(int)center.Y+5,(int)(half*2-21),16,empty?dim:ink);

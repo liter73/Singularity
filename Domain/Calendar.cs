@@ -13,7 +13,7 @@ public record Job(Proposal Plan,Estimate Quote,double Quality,int Vintage=0);
 public record Weights(Spec Spec,int Field,double Quality,int Vintage=0){
     public double AtMonth(int period)=>Quality-Math.Max(0,period-Vintage)/18d;
 }
-public record Line(int At,int Sum,string Text);
+public record Line(int At,int Sum,string Text,string Kind="ops");
 public record Invoice(int Id,int Due,int Amount);
 public record Offer(string Name,int Bid,int Loss,double Quality,string Status){
     public int Total=>Bid+Loss;

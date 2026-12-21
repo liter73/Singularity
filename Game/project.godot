@@ -14,3 +14,4 @@ window/stretch/aspect="keep"
 project/assembly_name="Singularity"
 [rendering]
 renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.04,0.07,0.11,1)

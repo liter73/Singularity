@@ -29,7 +29,7 @@ public partial class Main {
             var c=H.Get(n,w.Now);
             int minutes=c.Minutes(workload,tokens)+180;
             int start=w.Me.StartFor(n,w.Now,minutes);
-            Box(158,y,958,50,n==route?new("e6f0e9"):navy,edge);
+            Box(158,y,958,50,n==route?new("163e3c"):navy,edge);
             Fit(c.Name+$" · {c.Memory(workload):F1}/{c.GB} ГБ",173,y+31,265,15,ink);string why=c.Problem(workload);
             if(page==0&&Hardware.Private(w.Period*3+slot,w.Seed)&&n is 1 or 4 or 5)why="Закрытые данные клиента";
             if(why==""){
@@ -53,19 +53,19 @@ public partial class Main {
         var c=H.Get(n,w.Now);int free=w.Me.Available(n,w.Now);
         var s=h==null?null:Hardware.Catalog[h.Model];
         bool active=free>w.Now,chosen=bay==slot;
-        Box(x,y,223,277,chosen?new("f8ecdc"):panel,chosen?gold:edge,12);
+        Box(x,y,223,277,chosen?new("393241"):panel,chosen?gold:edge,12);
         T(slot==0?"УЗЕЛ   A":"УЗЕЛ   B",x+16,y+29,14,chosen?gold:dim);
         DrawCircle(new(x+198,y+23),5,h==null?dim:active?gold:cyan);
         if(h!=null){
             int rows=s.Cards/2,top=y+55+(4-rows)*14;
-            Box(x+23,top,177,rows*27+13,new("383833"),coal,6);
+            Box(x+23,top,177,rows*27+13,new("25354a"),coal,6);
             for(int i=0;i<rows;i++){
                 int yy=top+i*27+7;
-                R(x+29,yy,165,24,new("56564e"));
+                R(x+29,yy,165,24,new("364961"));
                 for(int j=0;j<2;j++){
                     int xx=x+34+70*j;
-                    R(xx,yy+3,66,18,new("272a28"));
-                    for(int k=0;k<12;k++)R(xx+4+5*k,yy+6,2,12,new("4b4c46"));
+                    R(xx,yy+3,66,18,new("101a27"));
+                    for(int k=0;k<12;k++)R(xx+4+5*k,yy+6,2,12,new("344660"));
                     R(xx+1,yy+3,3,18,s.Gpu=="V100"?mint:peach);
                 }
                 DrawCircle(new(x+184,yy+10),3,active&&((int)(t*3)+i)%3==0?peach:mint);
@@ -144,7 +144,7 @@ public partial class Main {
             Button("Отмена",909,616,316,48,()=>confirm="");return;
         }
         T(s.Label,909,265,17,dim);
-        R(909,285,316,1,new("554d41"));
+        R(909,285,316,1,new("33415c"));
         var m=Blueprint;
         if(!CellGraph.Shape(m))m=Presets[1];
         var demo=new Compute(s.Name,s.GB,s.Speed,s.KW*Load*Pue*Kwh,s.KW){Tools=H.Tools};
