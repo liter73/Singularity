@@ -8,7 +8,7 @@ public partial class Main {
     int yearView=2019,tech,techNode;
     void Era(){
         Panel(32,151,774,546);Panel(822,151,426,546,true);
-        T("Хронология отрасли",54,199,26,ink);
+        T("История технологий",54,199,26,ink);
         T("Даты публикаций и поставок",544,197,15,dim);
         for(int i=0;i<6;i++){
             int y=2019+i;
@@ -33,10 +33,10 @@ public partial class Main {
         }
         var method=Methods.All[tech];
         var build=w.Me.Build;
-        string state=w.Now<method.Earliest?"Нет предпосылок":w.Now<method.Paper?"Собственный прототип":w.Now<method.Library?"Реализация по статье":"Доступно внедрение";
+        string state=w.Now<method.Earliest?"Пока не хватает знаний":w.Now<method.Paper?"Разработать своими силами":w.Now<method.Library?"Повторить по статье":"Доступно внедрение";
         if(w.Me.Installed[tech]>0)state="Внедрено "+Date(w.Me.Installed[tech]);
         Fit(state,846,292,375,21,cyan);
-        T("Публикация  "+Date(method.Paper),846,324,16,dim);
+        T("Дата статьи  "+Date(method.Paper),846,324,16,dim);
         void Wrap(string line,int y,Color color){
             string buf="";
             foreach(var part in line.Split(' ')){
@@ -52,15 +52,15 @@ public partial class Main {
             Fit(Methods.All[build.Id].Name+"  ·  "+H.Get(build.Node,w.Now).Name,846,493,375,19,ink);
             T("Проверка   "+Stamp(build.Start),846,538,17,dim);
             T("Готовность   "+Stamp(build.End),846,571,17,cyan);
-            Button("К событию",846,608,377,53,()=>Move(-2),true,!w.Over);return;
+            Button("К следующему событию",846,608,377,53,()=>Move(-2),true,!w.Over);return;
         }
         if(w.Me.Installed[tech]>0){
             string tip=tech switch{
-                0=>"Адаптер включён при выборе открытых весов. В тендере нажмите «Схема».",
+                0=>"Адаптер включён при выборе открытых весов. В тендере нажмите «Настроить».",
                 1=>"На A100 и H100 память пересчитывается автоматически. Попробуйте окно 8K.",
                 _=>"Откройте шаблон GQA. Параметры и связи текущего чертежа заменятся."};
             Wrap(tip,503,cyan);
-            Button(tech==0?"Перейти к тендерам":tech==1?"В лабораторию":"Загрузить схему GQA",846,608,377,53,()=>{
+            Button(tech==0?"Перейти к тендерам":tech==1?"Открыть лабораторию":"Загрузить схему GQA",846,608,377,53,()=>{
                 Go(tech==0?0:5);
                 if(tech==2){graph=CellGraph.Grouped;var fresh=new Draft();D.X=fresh.X;D.Y=fresh.Y;}
             },true);return;
@@ -72,10 +72,10 @@ public partial class Main {
         Fit(H.Get(techNode,w.Now).Name,917,500,237,17,ink);
         Button("›",1179,472,45,42,()=>techNode=routes[(at+1)%routes.Length]);
         var (p,reason)=w.PlanTool(w.Me,tech,techNode);
-        Fit(p!=null?$"{Cash(p.Cost)}  ·  до {Stamp(p.End)}":"Предпосылки с "+Date(method.Earliest),846,550,375,17,ink);
-        Fit(reason==""?"Включены разработка и тест на узле":reason,846,583,375,16,reason==""?cyan:gold);
+        Fit(p!=null?$"{Cash(p.Cost)}  ·  до {Stamp(p.End)}":"Можно начать с "+Date(method.Earliest),846,550,375,17,ink);
+        Fit(reason==""?"В цену входят разработка и тест на сервере":reason,846,583,375,16,reason==""?cyan:gold);
         bool staffing=w.Now>=method.Earliest&&w.Now<method.Library&&p==null&&w.Me.Active()==null;
-        Button(reason==""?"Начать работу":staffing?"К специалистам":"Внедрение недоступно",846,608,377,53,()=>{
+        Button(reason==""?"Внедрить технологию":staffing?"Нанять специалистов":"Внедрение недоступно",846,608,377,53,()=>{
             if(reason!=""){Go(8);return;}
             if(w.Implement(w.Me,tech,techNode))note="Работа началась. Тест зарезервирован в очереди.";
         },true,!w.Over&&(reason==""||staffing));

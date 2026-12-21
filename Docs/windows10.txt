@@ -1,0 +1,8 @@
+Order, confirm, delivery, cluster, trial: True
+Job bid, study, publish, load cell: True
+Sites 51, region 1, app/credit/map True
+Rival layer 1
+Expansion stages 2
+Map and expansion, app, construction, delivery, round and help: True
+Gesture and duel reload: True
+UI integration and GPU gate: True

@@ -83,7 +83,7 @@ public partial class Main {
             if(i>0)DrawCircle(Port(i,-1),5,empty?dim:gold);
             if(i<5)DrawCircle(Port(i,1),6,empty?dim:cyan);
         }
-        string info="Клик меняет блок   •   Тяните за центр или соедините порты по возрастанию номеров";
+        string info="Щелчок меняет блок   •   Тяните блок за центр. Соединяйте точки от меньшего номера к большему";
         for(int i=1;i<=4;i++)if(Math.Abs(pointer.X-D.X[i])<Half(i)&&Math.Abs(pointer.Y-D.Y[i])<23)
             info=graph[i-1] switch{
                 'A'=>"Внимание · каждый токен видит предшествующую часть контекста.",
@@ -102,7 +102,7 @@ public partial class Main {
     void Journal(){
         R(32,151,1216,546,panel);
         T("Журнал экспериментов",54,191,24,ink);
-        T("Выберите опыт для продолжения или закрепите линию на графике.",54,223,16,dim);
+        T("Откройте опыт или добавьте его на график для сравнения.",54,223,16,dim);
         T("№",54,264,16,cyan);T("Задача",100,264,16,cyan);T("Модель",269,264,16,cyan);T("Шаг",454,264,16,cyan);T("Расходы",533,264,16,cyan);T("Состояние",672,264,16,cyan);
         int y=281;
         var all=w.Me.Trials.AsEnumerable().Reverse().ToArray();
@@ -112,18 +112,18 @@ public partial class Main {
             T(x.Model.Label,269,y+26,16,ink);T(x.Percent+"%",454,y+26,16,dim);
             T(Cash(x.Paid),533,y+26,16,gold);
             Fit(active==null?x.Status:"До "+Stamp(active.End),672,y+26,202,15,dim);
-            Button("На график",884,y,159,40,()=>{compareId=compareId==x.Id?0:x.Id;history=false;},compareId==x.Id,x.Points.Count>0);
+            Button("Сравнить",884,y,159,40,()=>{compareId=compareId==x.Id?0:x.Id;history=false;},compareId==x.Id,x.Points.Count>0);
             Button("Открыть",1057,y,164,40,()=>LoadTrial(x));y+=54;
         }
-        if(all.Length==0)T("Запустите первую пробу во вкладке конструктора.",54,333,17,dim);
-        Button("Новые",54,633,153,42,()=>historyIndex--,false,historyIndex>0);
-        Button("Ранее",224,633,153,42,()=>historyIndex++,false,(historyIndex+1)*6<all.Length);
+        if(all.Length==0)T("Вернитесь к схеме модели и запустите пробное обучение.",54,333,17,dim);
+        Button("‹ Новее",54,633,153,42,()=>historyIndex--,false,historyIndex>0);
+        Button("Старее ›",224,633,153,42,()=>historyIndex++,false,(historyIndex+1)*6<all.Length);
         var pair=w.Me.Matches.LastOrDefault();
         if(pair!=null)Fit($"Сравнение №{pair.A} / №{pair.B}  ·  "+(pair.Active?"Идёт":pair.Message),404,659,798,17,cyan);
     }
     void Curve(Trial trial){
         R(32,461,711,236,panel);
-        string[] metrics={"Заказчик","ln PPL","LAMBADA","PIQA"};
+        string[] metrics={"Точность","ln PPL","LAMBADA","PIQA"};
         for(int i=0;i<4;i++){int n=i;Button(metrics[i],46+i*128,472,120,33,()=>metric=n,metric==i);}
         var other=w.Me.Trials.Find(x=>x.Id==compareId);
         if(other==trial)other=null;
@@ -131,10 +131,10 @@ public partial class Main {
         double Value(Checkpoint c)=>metric switch{1=>c.Tests.Loss,2=>c.Tests.Completion,3=>c.Tests.Reasoning,_=>c.Validation};
         var values=new[]{trial,other}.Where(x=>x!=null).SelectMany(x=>x.Points).Select(Value).ToList();
         if(values.Count==0){
-            T("Здесь появится кривая после первых 5% обучения.",56,557,20,ink);
-            T("Проба сохранит прогресс. Автопилот проверит цель на каждом этапе.",56,601,16,dim);
-            if(Blueprint.Graph==null)T("Для серии парных проб выберите другую схему.",56,642,16,cyan);
-            else Button("Проверить схему в серии опытов   ›",56,619,646,46,()=>{Go(8);scienceTab=2;useDraft=true;studyField=D.Field;studyNode=D.Node;});
+            T("После 5% обучения здесь появится график.",56,557,20,ink);
+            T("После пробного запуска можно продолжить с того же места.",56,601,16,dim);
+            if(Blueprint.Graph==null)T("Чтобы сравнить две модели, измените схему выше.",56,642,16,cyan);
+            else Button("Проверить схему в разделе «Наука»   ›",56,619,646,46,()=>{Go(8);scienceTab=2;useDraft=true;studyField=D.Field;studyNode=D.Node;});
             return;
         }
         double low=Math.Max(0,Math.Floor(values.Min())-1),high=Math.Ceiling(values.Max())+1;
@@ -156,7 +156,7 @@ public partial class Main {
         if(other!=null)Plot(other,gold);
         if(trial!=null)Plot(trial,cyan);
         if(hover!=""){T(hover,50,680,16,ink);return;}
-        string description=metric switch{1=>"LAMBADA · ниже лучше",2=>"Последнее слово, %",3=>"Бытовые задачи, %",_=>"Задача студии, %"};
+        string description=metric switch{1=>"LAMBADA · ниже лучше",2=>"Последнее слово, %",3=>"Бытовые задачи, %",_=>"Точность для клиента, %"};
         string Show(Trial x)=>x?.Points.LastOrDefault() is Checkpoint c?$"№{x.Id}   {Value(c):F2}":"";
         T(description,50,680,16,dim);T(Show(trial),330,680,16,cyan);T(Show(other),531,680,16,gold);
     }

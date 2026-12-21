@@ -45,7 +45,7 @@ static class ScienceTests {
         var t=f.Trials.Single();
         Check(t.Percent==5&&t.Paid==q.Cost&&f.Models.Count==0&&t.Status=="Лимит расходов","stop");
         Check(w.Experiment(f,s,0,1,q.Total,true),"continue");
-        string Encode(World x)=>new Session(8,x,0,s,0,9000,"").Encode();
+        string Encode(World x)=>new Session(9,x,0,s,0,9000,"").Encode();
         var copy=Session.Decode(Encode(w)).Race;
         w.Advance(12*Day);
         while(copy.Now<12*Day)copy.Advance(Math.Min(copy.Now+137,12*Day));

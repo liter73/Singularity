@@ -24,7 +24,7 @@ public partial class Main {
         var bill=item?.Bill??last;
         Panel(32,151,482,546);
 
-        T("Продажи продуктов  "+Cash(w.Me.ProductSales),54,180,18,ink);
+        T("Продажи компаниям  "+Cash(w.Me.ProductSales),54,180,18,ink);
         T($"Клиенты   {w.Me.Products.Sum(x=>x.Accounts.Count)} / 100    ·    Рекорд   {w.Me.BestAudience}",54,204,16,dim);
         R(54,218,438,1,edge);
         T(Areas[segment]+"   /   "+Names[channel],54,254,21,ink);
@@ -39,7 +39,7 @@ public partial class Main {
                 T(labels[i],54,392+31*i,16,dim);
                 T(Cash(amounts[i]),340,392+31*i,17,amounts[i]<0?gold:cyan);
             }
-            T("Результат по месяцам",54,554,15,dim);
+            T("Прибыль до общих расходов по месяцам",54,554,15,dim);
             var series=w.Me.Reports.Where(x=>x.Key==ProductKey).TakeLast(12).Select(x=>x.Profit).ToArray();
             int high=series.Select(Math.Abs).Append(1).Max();
             R(54,600,438,1,dim);
@@ -48,11 +48,11 @@ public partial class Main {
                 R(57+i*36,600-Math.Max(h,0),27,Math.Max(1,Math.Abs(h)),h<0?gold:cyan);
             }
         }else{
-            T("Как войти на рынок",54,308,22,ink);
+            T("Как продать модель",54,308,22,ink);
             string[] lines={"1. Обучите свою сеть или возьмите","    готовую из завершённого тендера.","2. Подберите тариф под объём работы.","3. Запустите продукт до начала месяца.","4. В конце месяца придёт оплата.","","У клиента есть выбор. Если сумма","цены и потерь слишком высока, он","останется с ручной обработкой."};
             for(int i=0;i<lines.Length;i++)T(lines[i],54,353+i*30,16,dim);
         }
-        Button(analysis?"К тарифу":"Спрос и конкуренты",54,644,435,38,()=>analysis=!analysis);
+        Button(analysis?"Настроить тариф":"Спрос и конкуренты",54,644,435,38,()=>analysis=!analysis);
         for(int i=0;i<3;i++){
             int ix=i;
             bool exists=w.Me.Products.Any(x=>x.Key/3==i&&!x.Retire);
@@ -69,16 +69,16 @@ public partial class Main {
         Button("‹",556,264,40,36,()=>modelIndex=(modelIndex+options.Length-1)%options.Length,false,options.Length>1);
         Fit(chosen.Spec.Label+"   /   "+(modelIndex+1)+" из "+options.Length,609,289,274,17,ink);
         Button("›",886,264,40,36,()=>modelIndex=(modelIndex+1)%options.Length,false,options.Length>1);
-        Button("Разработка сети",943,264,278,36,()=>lab=true);
+        Button("Обучить новую модель",943,264,278,36,()=>lab=true);
         Fit($"Пропуски {metric.Miss:P1}   ·   ложные тревоги {metric.FalseAlarm:P1}",556,328,665,16,cyan);
-        T(new[]{"Цена за 1 000 запросов","Цена подписки в месяц","Лицензия на месяц"}[channel],556,372,17,ink);
+        T(new[]{"За 1 000 документов","Цена подписки в месяц","Лицензия на месяц"}[channel],556,372,17,ink);
         Button("−",885,342,46,43,()=>rate-=Step[channel],false,rate>Step[channel]);
         T(Cash(rate),979,371,20,ink);
         Button("+",1172,342,48,43,()=>rate+=Step[channel],false,rate<Step[channel]*30);
         if(channel!=2){
-            T("Проверять вручную",556,419,17,ink);
+            T("Доля ручной проверки",556,419,17,ink);
             for(int i=0;i<3;i++){int x=i*5;Button(x+"%",885+i*114,392,106,38,()=>review=x,review==x);}
-            T("Лимит облачных GPU",556,466,17,ink);
+            T("Лимит ускорителей",556,466,17,ink);
             for(int i=0;i<4;i++){int x=i+1;Button(x.ToString(),885+i*85,438,77,38,()=>replicas=x,replicas==x);}
             Fit($"До {MaxUnits(p):N0} тыс. документов в месяц. Проверка — 0,06 $ за документ.",556,503,662,15,dim);
         }else{
@@ -91,13 +91,13 @@ public partial class Main {
         int net=Report(p,w.Period,count,units).Profit;
         Fit(units>MaxUnits(p)?"Текущий объём превышает мощность. Часть клиентов уйдёт.":$"Пример · {count} клиентов, {units} тыс. документов → {Cash(net)} до общих расходов",556,539,661,16,net<0||units>MaxUnits(p)?gold:ink);
         bool edit=item!=null;
-        string status=item?.Retire==true?"Снятие в конце месяца":item?.Draft!=null?"В плане с 1-го числа · "+Cash(item.Draft.Price):item?.Live!=null?"Текущий тариф · "+Cash(item.Live.Price):"Запуск с 1-го числа · взнос не возвращается";
-        Fit(w.Period>=w.Months-1?"Последний период · изменения закрыты":status,556,578,660,17,gold);
+        string status=item?.Retire==true?"Продажи остановятся в конце месяца":item?.Draft!=null?"Тариф со следующего месяца · "+Cash(item.Draft.Price):item?.Live!=null?"Текущий тариф · "+Cash(item.Live.Price):"Продажи с 1-го числа. Стоимость запуска не возвращается.";
+        Fit(w.Period>=w.Months-1?"До конца игры нет полного месяца для продаж":status,556,578,660,17,gold);
         bool can=!w.Over&&w.Period<w.Months-1;
-        Button(edit?"Сохранить с 1-го числа":"Запуск за "+Cash(Setup[channel]),556,605,401,61,()=>{
+        Button(edit?"Изменить тариф с 1-го числа":"Начать продажи за "+Cash(Setup[channel]),556,605,401,61,()=>{
             if(w.Publish(w.Me,p)){Choose(segment,channel);note="Условия вступят в силу с начала следующего месяца.";}
         },true,can&&(edit||w.Me.Cash>=Setup[channel]));
-        Button(stopConfirm?"Подтвердить":"Снять с рынка",970,605,251,61,()=>{
+        Button(stopConfirm?"Подтвердить остановку":"Остановить продажи",970,605,251,61,()=>{
             if(stopConfirm){w.Withdraw(w.Me,ProductKey);Choose(segment,channel);note="Следующий месяц пройдёт без этого продукта.";}
             else stopConfirm=true;
         },false,can&&edit&&!item.Retire);
@@ -107,7 +107,7 @@ public partial class Main {
         design=Math.Clamp(design,0,designs.Length-1);
         var m=designs[design];var q=w.StudyQuote(w.Me,m,segment,labNode);
         T("Разработка   /   "+Tasks[segment],556,295,21,ink);
-        T("Свою конфигурацию можно задать в разделе «Тендеры» → «Схема».",556,332,16,dim);
+        T("Свою конфигурацию можно задать в разделе «Тендеры» → «Настроить».",556,332,16,dim);
         Button("‹",556,356,64,43,()=>design=(design+designs.Length-1)%designs.Length);
         T(m.Label+"    /    "+m.Layers+" × "+m.Width,666,384,18,cyan);
         Button("›",1159,356,62,43,()=>design=(design+1)%designs.Length);
@@ -119,8 +119,8 @@ public partial class Main {
         if(error=="")error=w.Me.Hardware.Get(labNode,w.Now).Problem(m);
         Fit(error==""?$"Прогноз ≈ {q.Skill:F1}%   ·   обучение без обязательств по тендеру":error,556,547,665,17,gold);
         T("После завершения выберите модель и опубликуйте тариф.",556,580,16,dim);
-        Button("Обучить за "+Cash(q.Cost),556,606,411,58,()=>{if(w.Develop(w.Me,m,segment,labNode))note="Сеть поставлена в общую очередь.";},true,error=="");
-        Button("К тарифу",978,606,243,58,()=>lab=false,false,back);
+        Button("Обучить за "+Cash(q.Cost),556,606,411,58,()=>{if(w.Develop(w.Me,m,segment,labNode))note="Обучение добавлено в очередь выбранного сервера.";},true,error=="");
+        Button("Настроить тариф",978,606,243,58,()=>lab=false,false,back);
     }
     void Insights(){
         var clients=Audience(w.Seed,w.Period,segment).Where(c=>c.Private==(channel==2)).ToArray();
@@ -144,6 +144,6 @@ public partial class Main {
         T("Проверка ошибок",556,560,19,ink);
         T("Пропуск — система не заметила важный случай.",556,591,16,dim);
         T("Ложная тревога — она отметила обычный случай как важный.",556,620,16,dim);
-        T("Клиенты оценивают эти ошибки по-разному и учитывают переезд.",556,650,16,dim);
+        T("Клиенты оценивают эти ошибки по-разному и учитывают цену смены поставщика.",556,650,16,dim);
     }
 }

@@ -6,7 +6,7 @@ using System;
 using System.Linq;
 public partial class Main {
     void Engineering(){
-        Button(history?"В конструктор":"Журнал · "+w.Me.Trials.Count,795,712,220,40,()=>{history=!history;help=false;historyIndex=0;});
+        Button(history?"К схеме модели":"Мои опыты · "+w.Me.Trials.Count,795,712,220,40,()=>{history=!history;help=false;historyIndex=0;});
         Button("Как собрать сеть",1025,712,223,40,()=>help=!help,help);
         if(help){Guide();return;}
         if(history){Journal();return;}
@@ -36,28 +36,28 @@ public partial class Main {
         var prior=w.Prior(w.Me,s,D.Field);
         double forecast=point?.Forecast??prior.Score;
         double margin=point?.Width??prior.Width;
-        string predict=trial?.Percent==100?$"Итог задачи   {forecast:F1}%":
-            (Novel(s)?prior.Width<7.5?"По сериям":"Экстраполяция":"Ориентир")+$"   {forecast-margin:F1}–{forecast+margin:F1}%";
+        string predict=trial?.Percent==100?$"Точность на задаче   {forecast:F1}%":
+            (Novel(s)?prior.Width<7.5?"Прогноз по опытам":"Прогноз без опытов":"Прогноз точности")+$"   {forecast-margin:F1}–{forecast+margin:F1}%";
         Fit(predict,769,320,463,17,Novel(s)?gold:ink);
         RouteButton(769,338,461,D.Node,s,s.Tokens,i=>D.Node=i,!locked);
         int paid=trial?.Paid??0;
         var active=trial==null?null:w.Me.Research.Find(x=>x.TrialId==trial.Id);
         var match=trial==null?null:w.Me.Matches.Find(m=>m.Active&&(m.A==trial.Id||m.B==trial.Id));
         double days=(w.Me.Hardware.Get(D.Node,w.Now).Minutes(s,s.Tokens)+180)/1440d;
-        Fit($"Цикл {days:F1} д.  ·  {Cash(q.Total)}   /   внесено {Cash(paid)}",769,401,464,17,ink);
-        Fit($"Касса {Cash(w.Me.Cash)}    ·    {(trial==null?"Новый опыт":"Опыт №"+trial.Id+"  ·  "+trial.Percent+"%")}",769,428,464,16,dim);
+        Fit($"Всё обучение {days:F1} д.  ·  {Cash(q.Total)}   /   оплачено {Cash(paid)}",769,401,464,17,ink);
+        Fit($"На счёте {Cash(w.Me.Cash)}    ·    {(trial==null?"Новый опыт":"Опыт №"+trial.Id+"  ·  "+trial.Percent+"%")}",769,428,464,16,dim);
         if(active!=null||match!=null){
-            string status=active==null?"Ожидание второго опыта":active.Start>w.Now?"Ожидание узла":"Обучение";
+            string status=active==null?"Ожидание второго опыта":active.Start>w.Now?"Сервер пока занят":"Обучение";
             if(active!=null)status+=" до "+Stamp(active.End);
             Fit(status,769,469,462,19,cyan);
             R(769,492,460,9,edge);
             float progress=trial.Percent;
             if(active!=null)progress+=(q.Percent-trial.Percent)*Math.Clamp((w.Now-active.Start)/(float)(active.End-active.Start),0,1);
             R(769,492,4.6f*progress,9,cyan);
-            string mode=match!=null?$"Сравнение · общий лимит {Cash(match.Cap)}":trial.Auto?$"Автопилот · лимит {Cash(trial.Limit)}":"Одна контрольная точка";
+            string mode=match!=null?$"Сравнение · общий лимит {Cash(match.Cap)}":trial.Auto?$"Автопилот · лимит {Cash(trial.Limit)}":"До конца текущего этапа";
             Fit(mode,769,541,461,18,ink);
-            Button("К событию",769,561,460,47,()=>Move(-2));
-            Button(match!=null?"Остановить пару после шага":"Остановиться после шага",769,619,460,47,()=>{
+            Button("К следующему событию",769,561,460,47,()=>Move(-2));
+            Button(match!=null?"Остановить обе модели после этапа":"Завершить текущий этап и остановиться",769,619,460,47,()=>{
                 if(match!=null){match.Active=false;match.Message="Остановлено игроком";}
                 trial.Auto=false;note="Уже начатый этап будет завершён.";
             },false,match!=null||trial.Auto);return;
@@ -74,21 +74,21 @@ public partial class Main {
         void Step(int y,string label,string v,Action minus,Action plus){
             T(label,770,y+23,16,dim);Button("−",997,y,40,34,minus);T(v,1052,y+24,16,ink);Button("+",1190,y,40,34,plus);
         }
-        Step(443,"Лимит на весь опыт",Cash(D.Budget),()=>D.Budget=Math.Max(500,D.Budget-500),()=>D.Budget=Math.Min(60000,D.Budget+500));
-        Step(484,"Цель автопилота",D.Target==0?"До конца":D.Target+"%",()=>D.Target=D.Target<=65?0:D.Target-5,()=>D.Target=D.Target==0?80:Math.Min(95,D.Target+5));
+        Step(443,"Бюджет опыта",Cash(D.Budget),()=>D.Budget=Math.Max(500,D.Budget-500),()=>D.Budget=Math.Min(60000,D.Budget+500));
+        Step(484,"Цель по точности",D.Target==0?"До конца":D.Target+"%",()=>D.Target=D.Target<=65?0:D.Target-5,()=>D.Target=D.Target==0?80:Math.Min(95,D.Target+5));
         bool can=q.Block==""&&paid+q.Cost<=D.Budget;
         var message=q.Block!=""?q.Block:!can?"Увеличьте лимит расходов":$"До {q.Percent}%   ·   {Cash(q.Cost)}   ·   {Stamp(q.End)}";
         Fit(message,770,547,460,17,can?cyan:gold);
         void Do(bool automatic){
             if(w.Experiment(w.Me,s,D.Field,D.Node,D.Budget,automatic,D.Target))note="Этап поставлен в очередь. Перейдите к событию.";
         }
-        Button(trial==null?"Проба 5%":"Один шаг",769,560,216,49,()=>Do(false),false,can);
-        Button("Автопилот",996,560,234,49,()=>Do(true),true,can);
+        Button(trial==null?"Обучить на 5% данных":"Следующий этап",769,560,216,49,()=>Do(false),false,can);
+        Button("Обучать до цели",996,560,234,49,()=>Do(true),true,can);
         var control=w.PlanStage(w.Me,s with{Graph=null},D.Field,D.Node);
         bool duel=can&&s.Graph!=null&&trial==null&&control.Block==""&&control.Cost+q.Cost<=Math.Min(D.Budget,w.Me.Cash);
-        string hint=trial?.Status??(s.Graph==null?"Для пары выберите другую схему":control.Block!=""?"Нужна новая базовая схема. Сравните через журнал.":$"Старт пары {Cash(control.Cost+q.Cost)} · общий лимит · выбор на 20%");
-        Button("Сравнить с базовой",769,618,461,39,()=>{
-            if(w.Compare(w.Me,s,D.Field,D.Node,D.Budget)){compareId=w.Me.Trials[^2].Id;note="Пара запущена. После 20% продолжит одна сеть.";}
+        string hint=trial?.Status??(s.Graph==null?"Измените схему для сравнения с базовой":control.Block!=""?"Нужна новая базовая схема. Сравните через журнал.":$"Старт пары {Cash(control.Cost+q.Cost)} · общий лимит · выбор на 20%");
+        Button("Запустить сравнение с базовой моделью",769,618,461,39,()=>{
+            if(w.Compare(w.Me,s,D.Field,D.Node,D.Budget)){compareId=w.Me.Trials[^2].Id;note="Сравнение началось. После 20% данных продолжит только лучшая модель.";}
             else note="Для пары нужны две новые сети, свободный бюджет и время на обе пробы.";
         },false,duel);
         Fit(hint,769,682,465,15,dim);
@@ -109,6 +109,6 @@ public partial class Main {
             "Кривые — симуляция по измерениям Pythia. Прогноз заказчика условный. Интервалы не гарантируют успех."
         };
         for(int i=0;i<lines.Length;i++)Fit(lines[i],58,252+i*43,1155,18,i==8?gold:dim);
-        Button("К лаборатории",60,622,277,49,()=>help=false,true);
+        Button("Вернуться к опытам",60,622,277,49,()=>help=false,true);
     }
 }

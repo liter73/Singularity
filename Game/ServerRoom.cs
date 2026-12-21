@@ -16,12 +16,12 @@ public partial class Main {
     }
     void RouteButton(int x,int y,int width,int current,Spec s,double amount,Action<int> accept,bool enabled=true){
         var c=H.Get(current,w.Now);
-        Button(c.Name+"   /   "+c.Hourly.ToString("F2")+" $/ч      "+(enabled?"Сменить  ›":"Закреплён"),x,y,width,37,()=>Pick(s,amount,current,accept),false,enabled);
+        Button(c.Name+"   /   "+c.Hourly.ToString("F2")+" $/ч      "+(enabled?"Сравнить серверы  ›":"Нельзя сменить"),x,y,width,37,()=>Pick(s,amount,current,accept),false,enabled);
     }
     void Routes(){
         overlay=true;hit.Clear();R(0,0,1280,768,new(0,0,0,.54f));Panel(136,106,1008,564);
         T("Где обучать модель?",165,158,28,ink);
-        Button("Закрыть",982,126,133,40,()=>picker=null);
+        Button("Вернуться",982,126,133,40,()=>picker=null);
         Fit($"Полный цикл · {workload.Size} млн весов · {tokens:F2} млрд токенов · контекст {workload.Context}",165,199,932,17,dim);
         T("Узел",166,244,15,dim);T("Начало",452,244,15,dim);T("Готовность",612,244,15,dim);T("Вычисления",785,244,15,dim);
         int y=256;
@@ -78,15 +78,15 @@ public partial class Main {
             Box(x+83,y+81,56,56,navy,edge);
             R(x+97,y+107,28,3,gold);R(x+109,y+95,3,27,gold);
             T(d==null?"Свободное место":"В пути",x+15,y+202,18,ink);
-            Fit(d==null?"Выберите сервер":Hardware.Catalog[d.Model].Name,x+15,y+230,192,16,dim);
+            Fit(d==null?"Выберите модель":Hardware.Catalog[d.Model].Name,x+15,y+230,192,16,dim);
             Fit(d==null?"в каталоге слева":"До "+Date(d.Due),x+15,y+256,192,16,gold);
         }
         hit.Add((new Rect2(x,y,223,277),()=>{bay=slot;confirm="";if(h!=null)selectedServer=h.Model;else if(d!=null)selectedServer=d.Model;}));
     }
     void ServerRoom(){
         Panel(32,151,284,546);Panel(330,151,542,546);Panel(887,151,361,546,true);
-        T("Поставщик",52,193,23,ink);
-        T("Цены за систему, USD",52,222,15,dim);
+        T("Серверы в продаже",52,193,23,ink);
+        T("За целый сервер, $",52,222,15,dim);
         for(int i=0;i<Hardware.Catalog.Length;i++){
             int y=234+82*i,id=i;var item=Hardware.Catalog[i];bool ready=w.Now>=item.Release;
             bool selected=i==selectedServer;
@@ -113,8 +113,8 @@ public partial class Main {
         Fit(scaling,355,550,492,16,cluster.Block==""?cyan:dim);
         T($"Питание    {H.Limit()} кВт",355,601,17,ink);
         T($"Сеть    {(H.Fabric?100:10)} Гбит/с",355,658,17,ink);
-        Button(H.Power?"Лимит повышен":"14 кВт  ·  "+Cash(PowerCost),591,572,256,42,()=>confirm="power",false,!H.Power&&w.Me.Cash>=PowerCost&&!w.Over&&w.Period<w.Months);
-        Button(H.Fabric?"Сеть улучшена":"100 Гбит/с  ·  "+Cash(LinkCost),591,629,256,42,()=>confirm="link",false,!H.Fabric&&w.Me.Cash>=LinkCost&&!w.Over&&w.Period<w.Months);
+        Button(H.Power?"Питание подключено":"Подключить 14 кВт ·  "+Cash(PowerCost),591,572,256,42,()=>confirm="power",false,!H.Power&&w.Me.Cash>=PowerCost&&!w.Over&&w.Period<w.Months);
+        Button(H.Fabric?"Сеть улучшена":"Подключить 100 Гбит/с ·  "+Cash(LinkCost),591,629,256,42,()=>confirm="link",false,!H.Fabric&&w.Me.Cash>=LinkCost&&!w.Over&&w.Period<w.Months);
         var s=Hardware.Catalog[selectedServer];
         int price=Hardware.Price(selectedServer,w.Now);
         var installed=H.Bays[bay];var shipment=H.Orders.Find(x=>x.Slot==bay);
@@ -122,21 +122,21 @@ public partial class Main {
         int sale=H.Resale(bay,w.Now);
         bool busy=w.Me.Available(bay*2,w.Now)>w.Now;
         string label=bay==0?"A":"B";
-        T("КАТАЛОГ    /    МЕСТО "+label,909,191,14,gold);
+        T("ВЫБРАН СЛОТ "+label,909,191,14,gold);
         T(s.Name,909,232,26,ink);
         if(confirm!=""){
             int amount=confirm switch{"sale"=>-sale,"power"=>PowerCost,"link"=>LinkCost,_=>price};
             string question=confirm switch{"sale"=>"Продажа · "+Hardware.Catalog[installed.Model].Name,"power"=>"Питание до 14 кВт","link"=>"Сеть до 100 Гбит/с",_=>"Заказ на место "+label};
             Fit(question,909,287,316,20,ink);
-            Fit((amount<0?"Поступит  ":"Списание  ")+Cash(Math.Abs(amount)),909,331,315,18,gold);
+            Fit((amount<0?"Поступит  ":"К оплате  ")+Cash(Math.Abs(amount)),909,331,315,18,gold);
             Fit("Остаток  "+Cash(w.Me.Cash-amount),909,369,315,18,ink);
             string[] details=confirm switch{
                 "sale"=>new[]{"Продажа сразу освободит место.","Обученные модели сохранятся."},
                 "power"=>new[]{"Два мощных сервера смогут","работать одновременно."},
-                "link"=>new[]{"Ускоряет обмен градиентами","между двумя DGX-1 или A100.","Для Station предел 10 Гбит/с."},
+                "link"=>new[]{"Ускоряет обмен данными","между двумя DGX-1 или A100.","Для Station предел 10 Гбит/с."},
                 _=>new[]{"Установка "+Date(w.Now+Lead(selectedServer,w.Now)*Day),"Заказ нельзя отменить."}};
             for(int i=0;i<details.Length;i++)T(details[i],909,427+i*26,16,dim);
-            if(w.Me.Cash-amount<2*(12000+w.Me.Payroll()))T("Запас меньше двух зарплат",909,525,16,gold);
+            if(w.Me.Cash-amount<2*(12000+w.Me.Payroll()))T("Меньше двух месяцев расходов",909,525,16,gold);
             Button("Подтвердить",909,553,316,51,()=>{
                 bool ok=confirm switch{"sale"=>w.Sell(w.Me,bay),"power"=>w.Upgrade(w.Me,true),"link"=>w.Upgrade(w.Me,false),_=>w.Buy(w.Me,bay,selectedServer)};
                 note=ok?"Операция проведена. Запись добавлена в финансы.":"Условия изменились. Проверьте узел.";confirm="";
@@ -149,15 +149,15 @@ public partial class Main {
         if(!CellGraph.Shape(m))m=Presets[1];
         var demo=new Compute(s.Name,s.GB,s.Speed,s.KW*Load*Pue*Kwh,s.KW){Tools=H.Tools};
         int min=demo.Minutes(m,m.Tokens)+180;
-        Fit($"Пик питания    {s.KW:F1} кВт   /   {demo.Hourly:F2} $/ч",909,323,314,16,ink);
+        Fit($"Мощность    {s.KW:F1} кВт   /   {demo.Hourly:F2} $/ч",909,323,314,16,ink);
         Fit($"FP16  {s.Peak:F0}  /  в игре ≈ {s.Speed:F1} TFLOPS",909,357,314,16,ink);
-        Fit($"Чертёж    {m.Size}M  ·  {m.Tokens} млрд токенов",909,406,315,16,dim);
+        Fit($"Ваша модель    {m.Size}M  ·  {m.Tokens} млрд токенов",909,406,315,16,dim);
         Fit(demo.Problem(m)!=""?demo.Problem(m):$"{min/1440d:F1} дня   /   энергия {Cash((int)Math.Ceiling(min*demo.Hourly/60))}",909,440,315,18,cyan);
         double equiv=price/((s.Gpu=="H100"&&w.Now>=P5?98.32/593.7:s.Gpu!="V100"&&w.Now>=P4?32.77/187.2:24.48/75)*s.Speed-demo.Hourly);
-        Fit($"Вместо облака ≈ {equiv/24:F0} сут. работы",909,478,315,16,dim);
+        Fit($"Окупится за ≈ {equiv/24:F0} сут. работы",909,478,315,16,dim);
         Fit(shipment!=null?"В пути до "+Date(shipment.Due):installed!=null?"На месте "+label+" · "+Hardware.Catalog[installed.Model].Name:problem==""?"Поставка "+Date(w.Now+Day*Lead(selectedServer,w.Now)):problem,909,534,315,17,gold);
-        Button(s.Release>w.Now?"Пока нет в продаже":"Заказать  ·  "+Cash(price),909,554,316,48,()=>confirm="buy",true,problem=="");
-        if(installed!=null)Button(busy?"Узел занят":"Продать "+label+"  ·  "+Cash(sale),909,614,316,48,()=>confirm="sale",false,!busy&&!w.Over);
+        Button(s.Release>w.Now?"Пока нет в продаже":"Купить сервер ·  "+Cash(price),909,554,316,48,()=>confirm="buy",true,problem=="");
+        if(installed!=null)Button(busy?"Сервер занят":"Продать "+label+"  ·  "+Cash(sale),909,614,316,48,()=>confirm="sale",false,!busy&&!w.Over);
         else Button("Открыть лабораторию",909,614,316,48,()=>Go(5));
     }
 }
