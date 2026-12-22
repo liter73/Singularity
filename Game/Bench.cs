@@ -43,7 +43,7 @@ public partial class Main {
             T(mark+"%",x,378,16,ink);
         }
         Button("‹   Изменить параметры",56,395,267,39,()=>step=3);
-        if(s.Graph==null&&trial==null)Button("Взять схему для тендера",340,395,378,39,()=>UseDesign(s),false,w.Market.Any(o=>Open(o)&&o.Field==D.Field));
+        if(s.Graph==null&&trial==null)Button("Взять для заказа",340,395,378,39,()=>UseDesign(s),false,w.Market.Any(o=>Open(o)&&o.Field==D.Field));
         }
         Panel(754,151,494,546,true);
         T("Сервер и бюджет",770,193,23,ink);
@@ -94,9 +94,9 @@ public partial class Main {
         if(w.Me.Models.Any(m=>m.Field==D.Field&&m.Spec==s)){
             T("Сеть доступна для выпуска.",770,476,21,cyan);
             Button("Использовать в продукте",769,505,460,58,()=>{
-                page=4;Choose(D.Field,0);modelIndex=Array.FindIndex(LibraryHere,x=>x.Spec==s);
+                Go(4);Choose(D.Field,0);modelIndex=Array.FindIndex(LibraryHere,x=>x.Spec==s);
             },true);
-            Button("Перейти к тендерам",769,578,460,55,()=>{
+            Button("Перейти к заказам",769,578,460,55,()=>{
                 UseDesign(s);
             });return;
         }
@@ -134,7 +134,7 @@ public partial class Main {
             "5. Автопилот останавливается, если верхняя оценка ниже цели или следующий шаг дороже остатка.",
             "6. Сравнение проверяет две новые сети до 20%. При близком прогнозе выигрывает более дешёвая.",
             "7. В журнале закрепите один опыт и откройте другой. Зелёный — текущий, медный — закреплённый.",
-            "8. После 100% сеть можно использовать в тендере или собственном продукте.",
+            "8. После 100% сеть можно использовать в заказе или собственном продукте.",
             "Кривые — симуляция по измерениям Pythia. Прогноз заказчика условный. Интервалы не гарантируют успех."
         };
         for(int i=0;i<lines.Length;i++)Fit(lines[i],58,252+i*43,1155,18,i==8?gold:dim);

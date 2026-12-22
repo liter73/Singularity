@@ -127,7 +127,7 @@ public sealed partial class World {
                 product.Bill=bill with{Inference=(int)Math.Ceiling(bill.Inference*(double)Local(hours)/hours)};
             }
             AllocateServices(f,Local);
-            if(f==Me&&f.Products.Count>0)Announce($"Продукты · {f.Products.Sum(x=>x.Accounts.Count)} клиентов, до общих затрат {f.Products.Sum(x=>x.Bill.Profit):+0;-0;0} $");
+            if(f==Me&&f.Products.Count>0)Announce($"Продукты · {f.Products.Sum(x=>x.Accounts.Count)} клиентов, прибыль за месяц {Sum(f.Products.Sum(x=>x.Bill.Profit))}");
             if(f.LiveApp is {} p){
                 int seats=f.Users.Count*10,retained=f.Users.Count(id=>owners.GetValueOrDefault(id)==f)*10;
                 int sales=seats*p.Price;var m=f.Models[p.Model];

@@ -27,10 +27,11 @@ public partial class Main {
         var bill=item?.Bill??last;
         Panel(32,151,482,546);
 
+        if(!selling)Button("‹  Простой вид",795,712,205,40,()=>{int f=segment,c=channel;Go(4);Choose(f,c);});
         if(selling)SwitchBoard();
         else CatalogTotals(item,bill);
         Button(analysis||selling?"К тарифу":"Спрос и цены",54,644,201,38,()=>{if(selling)Choose(segment,channel);else analysis=!analysis;});
-        if(selling)Button("Закрыть месяц  ›",264,644,225,38,()=>Move(Month(w.Period+1)),true,!w.Over);
+        if(selling)Button("К началу месяца  ›",264,644,225,38,()=>Move(Month(w.Period+1)),true,!w.Over);
         else Button("Отдел продаж  ›",264,644,225,38,()=>OpenSales(ProductKey),true);
         for(int i=0;i<3;i++){
             int ix=i;
@@ -111,10 +112,7 @@ public partial class Main {
             T("Он оплачивает вычисления, вы — поддержку.",556,458,16,dim);
         }
         if(w.Me.Closed){T("Компания закрыта.",556,542,18,gold);return;}
-        if(simulated!=p||quoteMonth!=w.Period){
-            simulated=p;quoteMonth=w.Period;quote=w.QuoteSales(w.Me,p);
-        }
-        var estimate=quote.Bill;
+        var estimate=Forecast(p).Bill;
         Fit($"Прогноз   {estimate.Clients} клиентов   •   прибыль продукта {Cash(estimate.Profit)}   •   изменение прибыли студии {DeltaCash(quote.Gain)}",556,539,661,16,quote.Gain<0?gold:cyan);
         Tip(552,510,674,40,"За месяц до общих затрат и разового запуска. Изменение включает переходы с других ваших тарифов. Конкуренты могут поменять цены.");
         bool edit=item!=null;
@@ -142,9 +140,9 @@ public partial class Main {
         T($"Старт {Stamp(q.Start)}   →   готовность {Stamp(q.End)}",556,504,18,ink);
         var pending=w.Me.Research.FirstOrDefault(x=>(m.Corpus!=null||x.Field==segment)&&x.Model==m);
         bool known=LibraryHere.Any(x=>x.Spec==m);
-        string error=w.Me.Trials.Any(x=>(m.Corpus!=null||x.Field==segment)&&x.Model==m&&x.Percent<100)?"Продолжите опыт в лаборатории":known?"Уже в библиотеке":pending!=null?"В работе до "+Stamp(pending.End):w.Me.Jobs.Any(j=>j.Plan.Spec==m&&Order(j.Plan.RequestId,w.Seed).Field==segment)?"Эта сеть уже обучается для тендера":q.Cost>w.Me.Cash?"Не хватает средств":q.End>=Month(w.Months-1)||w.Over?"Нет времени на выпуск":"";
+        string error=w.Me.Trials.Any(x=>(m.Corpus!=null||x.Field==segment)&&x.Model==m&&x.Percent<100)?"Продолжите опыт в лаборатории":known?"Уже в библиотеке":pending!=null?"В работе до "+Stamp(pending.End):w.Me.Jobs.Any(j=>j.Plan.Spec==m&&Order(j.Plan.RequestId,w.Seed).Field==segment)?"Эта сеть уже обучается для заказа":q.Cost>w.Me.Cash?"Не хватает средств":q.End>=Month(w.Months-1)||w.Over?"Нет времени на выпуск":"";
         if(error=="")error=w.Me.Hardware.Get(labNode,w.Now).Problem(m);
-        Fit(error==""?$"Прогноз ≈ {q.Skill:F1}%   ·   обучение без обязательств по тендеру":error,556,547,665,17,gold);
+        Fit(error==""?$"Прогноз ≈ {q.Skill:F1}%   ·   обучение без обязательств по заказу":error,556,547,665,17,gold);
         Fit(m.Public?"Адаптация под один рынок.":"Доли в метке сети — проценты диалогов, статей и отзывов. Доступны три рынка.",556,580,665,16,dim);
         Button("Обучить за "+Cash(q.Cost),556,606,411,58,()=>{if(w.Develop(w.Me,m,segment,labNode))note="Обучение добавлено в очередь выбранного сервера.";},true,error=="");
         Button("Настроить тариф",978,606,243,58,()=>lab=false,false,back);

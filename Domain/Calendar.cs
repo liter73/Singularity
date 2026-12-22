@@ -62,9 +62,11 @@ public static class Calendar {
     public static readonly DateTime Origin=new(2019,1,1);
     public static int At(int year,int month,int day)=>(int)(new DateTime(year,month,day)-Origin).TotalMinutes;
     public static int Month(int i)=>(int)(Origin.AddMonths(i)-Origin).TotalMinutes;
+    static readonly System.Globalization.NumberFormatInfo Digits=new(){NumberGroupSeparator="\u00a0"};
+    public static string Sum(int amount)=>amount.ToString("#,0",Digits)+" $";
     public static string Date(int time)=>Origin.AddMinutes(time).ToString("dd.MM.yy");
-    public static readonly string[] Areas={"Дубликаты","Вывод","Отзывы"};
-    public static readonly string[] Tasks={"QQP · Похожие вопросы","MNLI · Логический вывод","SST-2 · Тональность"};
+    public static readonly string[] Areas={"Одинаковые вопросы","Проверка утверждений","Тон отзывов"};
+    public static readonly string[] Tasks={"Находить одинаковые вопросы","Проверять утверждения по документу","Определять тон отзыва"};
     public static readonly Spec[] Presets={new(12,768,10),new(24,1024,22),new(36,1280,32)};
     public static readonly Spec XL=new(48,1600,40,true);
     public static readonly Spec Qwen=new(24,896,40,true,null,8192);
@@ -76,7 +78,7 @@ public static class Calendar {
     public static readonly (int Time,string Text,string Entry)[] News={
         (At(2019,2,14),"OpenAI представила GPT-2. Начат поэтапный выпуск.",""),
         (At(2019,5,31),"Май · GPT-2 Medium теперь доступна для адаптации.",""),
-        (At(2019,8,20),"Открыты веса GPT-2 Large · адаптация в тендерах и продуктах.",""),
+        (At(2019,8,20),"Открыты веса GPT-2 Large · адаптация в заказах и продуктах.",""),
         (At(2019,11,5),"Опубликованы веса GPT-2 на 1,5 млрд параметров.",""),
         (At(2020,5,14),"DGX A100 в продаже · 40 ГБ на карту. Первые поставки замедлены.",""),
         (At(2020,5,28),"Опубликована работа о GPT-3 · 175 млрд параметров.",""),

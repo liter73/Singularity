@@ -22,7 +22,7 @@ public partial class Main {
         Button("Настроить блоки вручную",431,165,286,43,()=>guided=false);
         Fit("Шаблон заменит текущую схему. Корпус и окно контекста сохранятся.",55,242,655,16,dim);
         string[] labels={"Быстрая проба","Универсальная сеть","Большая сеть"};
-        string[] text={"Проверить спрос с небольшим бюджетом","Для первого продукта и обычных тендеров","Для задач без жёсткого ограничения размера"};
+        string[] text={"Проверить спрос с небольшим бюджетом","Для первого продукта и обычных заказов","Для задач без жёсткого ограничения размера"};
         for(int i=0;i<3;i++){
             int k=i,y=259+i*109;var model=Presets[i] with{Context=D.Context,Corpus=D.Corpus};
             bool on=model==Blueprint;
@@ -59,6 +59,7 @@ public partial class Main {
     void UseDesign(Spec s){
         Go(0);spec=s;node=D.Node;
         slot=Math.Max(0,Array.FindIndex(w.Market.ToArray(),o=>o.Field==D.Field&&Open(o)));
+        suggestedFor=w.Period*3+slot;
     }
     void Designer(Spec s){
         var error=Check(s.Graph);
@@ -157,17 +158,13 @@ public partial class Main {
     }
     async void HubTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
-        async System.Threading.Tasks.Task Click(int x,int y){
-            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-            _Input(new InputEventMouseButton{Position=ScreenClick(x,y),ButtonIndex=MouseButton.Left,Pressed=true});
-        }
-        await Click(320,400);bool ok=calendarView;
-        await Click(858,115);await Click(170,425);ok&=D.Corpus==Science.Mix[1];
-        await Click(552,647);await Click(297,177);ok&=step==1&&graph==Local;
-        await Click(1030,642);await Click(85,322);ok&=D.Layers==23;
-        await Click(1000,641);await Click(85,477);ok&=D.Tokens==21;
-        await Click(1080,645);await Click(866,580);ok&=step==4&&w.Me.Research.Count==1;
-        await Click(-110,94);ok&=page==7;
+        w=World.FreePlay(73);await Press("Что впереди");bool ok=calendarView;
+        await Press("Модели");await Press("Обучить новую модель");await Click(170,425);ok&=D.Corpus==Science.Mix[1];
+        await Press("Собрать по блокам");await Press("Окно 64");ok&=step==1&&graph==Local;
+        await Press("К размеру сети");await Click(85,322);ok&=D.Layers==23;
+        await Press("К данным");await Click(85,477);ok&=D.Tokens==21;
+        await Press("Проверить и запустить");await Press("Обучить на 5% данных");ok&=step==4&&w.Me.Research.Count==1;
+        await Press("Главная");ok&=page==7;
         GD.Print("Hub, sidebar, wizard, training: "+ok);
         GetTree().Quit(ok?0:1);
     }

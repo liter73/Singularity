@@ -13,13 +13,10 @@ public partial class Main {
         Go(3);standings=false;demandField=field;buyerGroup=group;
     }
     void Demand(){
-        Button("Спрос на модели",350,90,209,42,()=>standings=false,!standings);
-        Button("Рейтинг и цели",570,90,203,42,()=>standings=true,standings);
-        Button("Доходы компаний",784,90,221,42,()=>OpenBusiness(4));
         if(standings){Panel(535,151,713,546);Brief();Race();return;}
         Panel(32,151,1216,86);
-        T("Тест",55,202,18,dim);
-        for(int i=0;i<3;i++){int j=i;Button(Tasks[i],160+i*357,171,345,46,()=>demandField=j,demandField==i);}
+        T("Задача",55,202,17,dim);
+        for(int i=0;i<3;i++){int j=i;Button(Tasks[i],150+i*361,171,349,46,()=>demandField=j,demandField==i);}
         Panel(32,251,565,446);Panel(612,251,636,446,true);
         int period=Math.Min(w.Months-1,w.Period);
         var customers=Products.Audience(w.Seed,period,demandField);
@@ -67,8 +64,8 @@ public partial class Main {
                 T(contract.Client+"   •   "+contract.Months+" мес.",637,y,16,ink);
                 Button(Cash(contract.Budget)+" / мес.  ›",965,y-28,252,38,()=>OpenBusiness(3));y+=48;
             }
-            if(count==0)Fit("Новых заказов по этой задаче сейчас нет. Выберите другой тест.",637,437,580,16,dim);
-            Button("Все тендеры",637,615,280,53,()=>Go(0));Button("Все договоры",932,615,285,53,()=>OpenBusiness(3));return;
+            if(count==0)Fit("Новых заказов по этой задаче сейчас нет. Выберите другую задачу.",637,437,580,16,dim);
+            Button("Все заказы",637,615,280,53,()=>Go(0));Button("Все договоры",932,615,285,53,()=>OpenBusiness(3));return;
         }
         int free=totals[g]-served[g];
         string[] stat={"Ваша студия","У соперников",g==3?"Без подписки":"Вручную"};
@@ -92,7 +89,7 @@ public partial class Main {
         Button(has?"Выбрать модель":"Создать модель",637,611,282,54,()=>{
             if(!has){Go(5);step=0;D.Field=demandField;}
             else if(g==3){OpenBusiness(2);appModel=mine.Models.FindIndex(m=>m.Field==demandField);}
-            else {Go(4);Choose(demandField,g);}
+            else {Go(4);Choose(demandField,g);productMore=g>0;}
         },true,!w.Over);
         Button(g==3?"Сравнить компании":"Цены конкурентов",932,611,285,54,()=>{
             if(g==3)OpenBusiness(4);else{Go(4);Choose(demandField,g);analysis=true;}
@@ -100,16 +97,12 @@ public partial class Main {
     }
     async void MarketTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
-        async System.Threading.Tasks.Task Click(int x,int y){
-            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-            _Input(new InputEventMouseButton{Position=ScreenClick(x,y),ButtonIndex=MouseButton.Left,Pressed=true});
-        }
-        await Click(-90,680);await Click(643,192);await Click(116,478);
+        w=World.FreePlay(73);await Press("Продажи");await Press("Спрос");await Press(Tasks[1]);await Click(116,478);
         bool ok=page==3&&!standings&&demandField==1&&buyerGroup==2;
-        await Click(747,642);ok&=page==5&&step==0&&D.Field==1;
-        await Click(150,644);await Click(245,304);ok&=guided&&Blueprint.Width==Presets[0].Width;
-        await Click(530,655);ok&=step==4;
-        await Click(-100,313);await Click(980,633);ok&=w.Me.Build?.Id==3;
+        await Press("Создать модель");ok&=page==5&&step==0&&D.Field==1;
+        await Press("Быстрая настройка");await Click(245,304);ok&=guided&&Blueprint.Width==Presets[0].Width;
+        await Press("Перейти к обучению");ok&=step==4;
+        await Press("Модели");await Press("Технологии");await Press("Внедрить технологию");ok&=w.Me.Build?.Id==3;
         if(w.Me.Build!=null)Move(w.Me.Build.End);
         ok&=w.Me.Knows(3);
         GD.Print("Demand, guided model and research: "+ok);
