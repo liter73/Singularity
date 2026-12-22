@@ -33,8 +33,9 @@ public partial class Main {
             Row(0,"Выручка относительно лидера",Cash(a.Revenue),a.Revenue,w.Firms.Max(f=>f.Revenue));
             Row(1,"Выигранные заказы",$"{a.Wins} / 18",a.Wins,18);
             int clients=a.Products.Sum(p=>p.Accounts.Count);
-            Row(2,"Корпоративные клиенты",$"{clients} / 100",clients,100);
-            Row(3,"Стоимость доли основателя",Cash(a.FounderValue()),a.FounderValue(),1500000);
+            if(w.Eras)Row(2,"Первое место в нишах",$"{w.Led()} / 2",w.Led(),2);
+            else Row(2,"Корпоративные клиенты",$"{clients} / 100",clients,100);
+            Row(3,"Стоимость доли основателя",Cash(a.FounderValue()),a.FounderValue(),w.ValueGoal);
         }
     }
     void BalanceSheet(){

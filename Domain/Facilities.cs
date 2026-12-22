@@ -33,7 +33,7 @@ public sealed partial class Site {
 }
 public sealed partial class Firm {
     public int Forecast(int period)=>Cash+Pending.Where(p=>p.Due<=Calendar.Month(period+1)).Sum(p=>p.Amount)
-        +ServiceCash()+Products.Sum(p=>p.Bill?.Profit??0)+(Usage?.Contribution??0)+Sites.Sum(s=>(s.Bill?.Sales??0)-(s.Bill?.Cost??0)-s.NextPayment())
+        +ServiceCash()+Products.Sum(p=>p.Bill?.Profit??0)+(Usage?.Contribution??0)+Listings.Sum(l=>l.Bill?.Profit??0)+Sites.Sum(s=>(s.Bill?.Sales??0)-(s.Bill?.Cost??0)-s.NextPayment())
         -12000-Payroll()-DebtDue();
 }
 public sealed partial class World {

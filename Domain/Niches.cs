@@ -54,6 +54,7 @@ public static class Niches {
         new("Всё в одном",Writing|Talk|Teaching|Code,2,76,34,1.3,4500,3,5,3,2,3),
         new("Автоматизация работы",Reading|Code|Acting,3,74,130,3,1600,4,4,2,5,5)};
     public static int Count(int skills)=>System.Numerics.BitOperations.PopCount((uint)skills);
+    public static string SkillName(int skill)=>Skills[System.Numerics.BitOperations.Log2((uint)skill)];
     public static IEnumerable<int> Bits(int skills)=>Enumerable.Range(0,Skills.Length).Where(i=>(skills>>i&1)!=0).Select(i=>1<<i);
     public static double Score(NetPlan p,int skill)=>Sizes[p.Size].Base+Ease[System.Numerics.BitOperations.Log2((uint)skill)]
         -Sizes[p.Size].Spread*Math.Pow(Count(p.Skills)-1,.7)+(p.Kind==1?2:p.Kind==2?-3:0);
@@ -96,7 +97,7 @@ public sealed partial class World {
         double Raw(int t)=>Mix(unchecked(Seed*389+niche*53+t*7),.5,1.5);
         return Raw(tone)/(Raw(0)+Raw(1)+Raw(2));
     }
-    Niche Terms(int niche)=>Niches.All[niche] with{Budget=Niches.All[niche].Budget*Mix(unchecked(Seed*271+niche*41),.85,1.15)};
+    public Niche Terms(int niche)=>Niches.All[niche] with{Budget=Niches.All[niche].Budget*Mix(unchecked(Seed*271+niche*41),.85,1.15)};
     // Demand for the first market halves in two steps, a quarter over the year after each of the next two eras.
     public double Fade()=>!Eras||Era()==0?1:1-.25*Math.Min(1,(Now-Niches.EraStart[1])/(365d*Day))-(Era()<2?0:.25*Math.Min(1,(Now-Niches.EraStart[2])/(365d*Day)));
     // One month asks for the same buyers many times. Callers may overwrite their copy.
@@ -114,10 +115,11 @@ public sealed partial class World {
     }
     public int TrainingCost(NetPlan p)=>(int)Math.Round(Niches.Sizes[p.Size].Cost*(1+.25*(Niches.Count(p.Skills)-1))*
         Niches.EraCost[Era()]*(p.Kind==1?.5:p.Kind==2?.4:1));
-    int TrainingMonths(NetPlan p)=>(p.Kind==0?Niches.Sizes[p.Size].Months:1)+(Now-Month(Period)>15*Day?1:0);
+    public int TrainingMonths(NetPlan p)=>(p.Kind==0?Niches.Sizes[p.Size].Months:1)+(Now-Month(Period)>15*Day?1:0);
     public string TrainingBlock(Firm f,NetPlan p){
         if(!Eras||Era()==0)return "Эпоха ещё не началась";
-        if(!Trading(f))return "Компания закрыта";
+        if(f.Closed)return "Компания закрыта";
+        if(!Trading(f))return "До финала не хватит времени";
         if(p.Size is <0 or >2||p.Tone is <0 or >2||p.Kind is <0 or >2||p.Skills<=0||p.Skills>=1<<Niches.Skills.Length)return "Выберите размер и умения";
         if(Niches.Bits(p.Skills).Any(s=>Niches.SkillEra[System.Numerics.BitOperations.Log2((uint)s)]>Era()))return "Это умение появится в другой эпохе";
         if(f.Run!=null)return "Дождитесь конца обучения";
@@ -183,8 +185,11 @@ public sealed partial class World {
         if(!Eras)return;
         for(int e=1;e<Niches.EraStart.Length;e++)if(Period==EraMonth(e)-2)
             Announce("Близится новая эпоха: "+Niches.EraNames[e].ToLower()+". Пора копить деньги на модель.");
+        for(int e=1;e<Niches.EraStart.Length;e++)if(Period==EraMonth(e)+1)
+            Announce($"Началась эпоха «{Niches.EraNames[e]}». Новые ниши: "+string.Join(", ",Niches.All.Where(n=>n.Era==e).Select(n=>n.Name.ToLower()))+".");
         var live=Firms.Where(f=>!f.Closed).ToArray();
         foreach(var f in live)FinishTraining(f);
+        if(Me.Run is {Rest:>0} run&&Period==run.Check)Announce("Большая модель: готов прогноз. Решите, продолжать ли обучение.");
         for(int i=0;i<Niches.All.Length;i++){
             int size=NicheSize(i,Period);var n=Terms(i);
             var offers=live.SelectMany(f=>f.Listings.Where(l=>l.Niche==i).Select(l=>(Firm:f,Item:l))).ToArray();

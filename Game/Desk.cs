@@ -51,7 +51,7 @@ public partial class Main {
         if(tab==3)standings=true;
         if(tab==10)timeline=false;
         if(tab==5&&page!=5)step=Selected!=null?4:0;
-        page=tab;scroll=0;expert=library=help=history=analysis=lab=selling=false;confirm="";picker=null;moving=wire=-1;
+        page=tab;scroll=0;expert=library=help=history=analysis=lab=selling=classic=making=documents=false;niche=-1;confirm="";picker=null;moving=wire=-1;
         if(page==11)SyncApp();
         if(page==9)archiveIndex=0;
         if(page==10){yearView=Math.Min(w.LastYear,Origin.AddMinutes(w.Now).Year);techNode=H.Routes(w.Now).First();if(w.Me.Build!=null)tech=w.Me.Build.Id;}

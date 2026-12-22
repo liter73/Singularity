@@ -16,8 +16,8 @@ public sealed partial class World {
     [JsonIgnore] public bool SalesLead=>Me.Wins>=18&&Me.Revenue>Firms.Skip(1).Max(f=>f.Revenue);
     public int Quarter(Firm f)=>f.Reports.Where(r=>r.Month>=Math.Min(Months,Period)-3).Sum(r=>r.Profit);
     [JsonIgnore] public bool ProductLead=>Me.Products.Sum(p=>p.Accounts.Count)>=100&&Quarter(Me)>36000&&Quarter(Me)>Firms.Skip(1).Max(Quarter);
-    [JsonIgnore] public bool CapitalLead=>Me.Books.Count>=3&&Me.Books.TakeLast(3).All(b=>b.Operating>0)&&Me.FounderValue()>=1500000&&Me.FounderValue()>Firms.Skip(1).Max(f=>f.FounderValue());
-    [JsonIgnore] public bool Victory=>Over&&!Sandbox&&!Me.Closed&&(SalesLead||ProductLead||CapitalLead);
+    [JsonIgnore] public bool CapitalLead=>Me.Books.Count>=3&&Me.Books.TakeLast(3).All(b=>b.Operating>0)&&Me.FounderValue()>=ValueGoal&&Me.FounderValue()>Firms.Skip(1).Max(f=>f.FounderValue());
+    [JsonIgnore] public bool Victory=>Over&&!Sandbox&&!Me.Closed&&(SalesLead||(Eras?NicheLead:ProductLead)||CapitalLead);
     [JsonIgnore] public IEnumerable<Request> Market=>Enumerable.Range(Period*3,Period>=Months?0:Period>=18?3:2).Select(Tender);
     public Dictionary<int,int> TenderLimits {get;set;}=new();
     public Request Tender(int id){

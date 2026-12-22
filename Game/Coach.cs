@@ -51,6 +51,7 @@ public partial class Main {
             bool ready=w.Now>=job.Quote.Finish;
             Card(ready?"Модель готова":"Модель учится",(ready?"":$"Обучение закончится {DayOf(job.Quote.Finish)}. ")+$"Клиент выберет победителя {DayOf(due)}. Можно просто подождать.","Дождаться решения",()=>Move(due));return;
         }
+        if(NicheCoach(Card))return;
         if(a.Models.Count==0){
             if(a.Research.Count>0){
                 int end=a.Research.Min(r=>r.End);

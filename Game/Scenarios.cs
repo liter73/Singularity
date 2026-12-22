@@ -48,6 +48,63 @@ public partial class Main {
         GD.Print("First order, slider, unlocking, product and reload: "+ok);
         GetTree().Quit(ok?0:1);
     }
+    // From the first new era to a niche of one's own, then a large model with its decision.
+    async void NicheTest(){
+        if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
+        bool ok=true;
+        void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
+        void Wait(int year,int month,int cash){while(w.Now<Calendar.At(year,month,1)){w.Me.Cash=Math.Max(w.Me.Cash,200000);w.Advance(Month(w.Period+1));}w.Me.Cash=cash;Go(7);}
+        Expect(w.Eras,"new campaigns have eras");
+        Wait(2020,5,300000);await Press("Модели");Expect(!await Sees("Для ниш"),"no niches in 2019");
+        Wait(2020,7,300000);await Press("Создать модель");Expect(page==12&&making&&draft.Size==1,"maker from the home screen");
+        Expect(await Sees("Код: позже")==false,"locked skills are not links");
+        await Press("Маленькая");await Press("Средняя");await Press("Обучить за");
+        Expect(w.Me.Run!=null&&!making,"training started");
+        await Press("Дальше  ›");while(w.Me.Run!=null)w.Advance(Month(w.Period+1));
+        await Press("Главная");await Press("Открыть нишу");Expect(page==3&&niche==0,"niche from the home screen");
+        await Press("Выйти в нишу");Expect(w.Me.Listings.Count==1,"on sale");
+        w.Advance(Month(w.Period+1));
+        Expect(w.Me.Listings[0].Bill!=null,"first bill");
+        await Press("Главная");await Press("Продажи");await Press("Спрос");Expect(niche<0,"board");
+        await Press("Документы и отзывы");Expect(documents,"the first market is a card too");await Press("Спрос");
+        await Press("Тексты");offerPrice++;await Press("Сохранить изменения");Expect(w.Me.Listings[0].Price==offerPrice,"price changed");
+        await Press("Уйти из ниши");Expect(w.Me.Listings.Count==0,"left");await Press("‹  Все ниши");Expect(niche<0,"back to the board");
+        Wait(2023,1,900000);await Press("Модели");await Press("Для документов");Expect(classic,"old models stay reachable");await Press("Для ниш");
+        await Press("Создать модель");await Press("Большая");await Press("Общение");await Press("Код");
+        Expect((draft.Skills&Niches.Code)!=0,"skill added");await Press("Тёплый");await Press("Начать за");
+        Expect(w.Me.Run?.Rest>0,"first part paid");w.Advance(Month(w.Period+1));w.Me.Cash=900000;
+        await Press("Главная");await Press("Посмотреть прогноз");int rest=w.Me.Run.Rest;await Press("Продолжить за");Expect(w.Me.Run.Rest==0&&w.Me.Cash==900000-rest,"second part paid");
+        w.Advance(Month(w.Period+2));Expect(w.Me.Nets.Count==2,"large model ready");
+        await Press("Модели");await Press("Создать модель");await Press("Маленькая");await Press("Из своей большой");Expect(draft.Kind==1,"light version");
+        Restore(Session.Decode(State().Encode()));Expect(w.Me.Nets.Count==2&&w.Eras,"reloaded");
+        GD.Print("Eras, maker, niche, price, leaving, large model and light version: "+ok);
+        GetTree().Quit(ok?0:1);
+    }
+    // Fixtures for screenshots of the niche screens.
+    void NichePreview(string[] args){
+        var date=args.Contains("niche-early")?At(2020,7,1):At(2023,args.Contains("niche-late")?12:4,1);
+        while(w.Now<date){w.Me.Cash=Math.Max(w.Me.Cash,200000);w.Advance(Month(w.Period+1));}
+        w.Me.Cash=640000;
+        if(!args.Contains("niche-empty")&&w.Era()>1){
+            w.Me.Nets.Add(new Net{Plan=new(1,Niches.Code),Era=2});w.Me.Nets.Add(new Net{Plan=new(0,Niches.Talk,1),Era=2});
+            w.Offer(w.Me,2,1,5);w.Offer(w.Me,4,0,38);
+            for(int i=0;i<4;i++)w.Advance(Month(w.Period+1));
+            w.Me.Cash=640000;
+        }
+        if(args.Contains("niche-end"))w.Advance(Month(73));
+        if(args.Contains("niche-poor"))w.Me.Cash=130000;
+        Go(7);
+        if(args.Contains("niche-list"))ShowNiches();
+        if(args.Contains("niche-code"))ShowNiches(4);
+        if(args.Contains("niche-study"))ShowNiches(3);
+        if(args.Contains("niche-all"))ShowNiches(5);
+        if(args.Contains("niche-models"))Go(12);
+        if(args.Contains("niche-maker"))Make(new(1,Niches.Talk|Niches.Teaching));
+        if(args.Contains("niche-large"))Make(new(2,Niches.Talk|Niches.Teaching|Niches.Code|Niches.Writing));
+        if(args.Contains("niche-choice")){w.Train(w.Me,new(2,Niches.Code|Niches.Talk));w.Advance(Month(w.Period+1));if(!args.Contains("niche-home"))Go(12);}
+        if(args.Contains("niche-goals"))Go(3);
+        if(args.Contains("niche-help"))guide=true;
+    }
     async void SectionsTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
         w=World.FreePlay(73);
