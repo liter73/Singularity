@@ -77,11 +77,15 @@ public partial class Main {
             var tabs=new (string Name,bool On,int Stage,Action Open)[]{
                 ("Заказы",page==0,0,()=>Go(0)),("Продукты",page==4,1,()=>Go(4)),
                 ("Приложение",page==11&&section==2,2,()=>OpenBusiness(2)),("Договоры",page==11&&section==3,2,()=>OpenBusiness(3)),
-                ("Спрос",page==3,2,()=>OpenDemand(demandField,buyerGroup)),("Итоги",page==2,2,()=>Go(2))};
+                ("Спрос",page==3,2,()=>{if(w.Era()>0)ShowNiches();else OpenDemand(demandField,buyerGroup);}),("Итоги",page==2,2,()=>Go(2))};
             var shown=tabs.Where(t=>t.Stage<=Opened||t.On).ToArray();
             if(shown.Length==1){T(shown[0].Name,32,122,28,ink);return;}
             for(int i=0;i<shown.Length;i++)Tab(shown[i].Name,32+i*(shown.Length>3?204:180),89,shown.Length>3?196:170,shown[i].On,shown[i].Open);
             return;
+        }
+        if(page==12&&w.Era()>0){
+            if(making){Back("‹  Модели",130,()=>making=false);T("Новая модель",180,120,26,ink);return;}
+            Tab("Для ниш",32,89,170,!classic,()=>{classic=false;scroll=0;});Tab("Для документов",212,89,190,classic,()=>{classic=true;scroll=0;});return;
         }
         int home=Menu[Section()].Page;
         bool landing=page==home&&!rack&&!compareCompute&&!ledger;
@@ -109,7 +113,8 @@ public partial class Main {
     static readonly string[] MonthNames={"января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"};
     static string DayOf(int time){var d=Origin.AddMinutes(time);return d.Day+" "+MonthNames[d.Month-1];}
     static string LongDate(int time)=>DayOf(time)+" "+Origin.AddMinutes(time).Year;
-    static string Count(int n,string one,string few,string many)=>n+" "+(n%100 is >10 and <15?many:(n%10) switch{1=>one,2 or 3 or 4=>few,_=>many});
+    static string Count(int n,string one,string few,string many)=>Num(n)+" "+(n%100 is >10 and <15?many:(n%10) switch{1=>one,2 or 3 or 4=>few,_=>many});
+    static string Num(int n)=>n.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
     static string Days(int minutes)=>Count(Math.Max(1,(int)Math.Ceiling(minutes/(double)Day)),"день","дня","дней");
     static string Client(Request o)=>"«"+o.Name[(o.Name.LastIndexOf('·')+1)..].Trim()+"»";
     static string ModelName(Spec s)=>(s.Size<200?"Маленькая":s.Size<600?"Средняя":s.Size<1000?"Большая":"Очень большая")+(s.Public?" открытая":"");

@@ -24,8 +24,9 @@ public partial class Main {
         T("Ваша цель",57,396,24,ink);
         int clients=a.Products.Sum(p=>p.Accounts.Count);
         var (text,value,total,state)=a.Goal switch{
+            1 when w.Eras=>("Стать первым по клиентам в двух нишах и зарабатывать в каждой",w.Led(),2,w.Era()==0?"Ниши откроются летом 2020 года":$"{w.Led()} из 2"),
             1=>("Собрать 100 клиентов среди компаний и заработать на них больше соперников",clients,100,$"{clients} из 100"),
-            2=>("Довести стоимость своей доли до 1,5 млн $ и обогнать соперников",a.FounderValue(),1500000,Cash(a.FounderValue())),
+            2=>($"Довести стоимость своей доли до {(w.Eras?"3":"1,5")} млн $ и обогнать соперников",a.FounderValue(),w.ValueGoal,Cash(a.FounderValue())),
             _=>("Выиграть 18 заказов и стать первым по продажам",a.Wins,18,$"{a.Wins} из 18")};
         int y=Para(text,57,437,515,18,ink);
         T(state,57,y+12,22,cyan);
@@ -71,7 +72,7 @@ public partial class Main {
         return o==null||o.Bids.Any(b=>b.Name==w.Me.Name);
     }
     static bool Chosen(string text,Request o)=>text.StartsWith("«"+o.Name+"» ")||text.StartsWith(o.Name+" · ")&&!text.Contains("заявка принята")&&!text.Contains("готово");
-    static int Target(string text)=>text.Contains("договор")||text.Contains("ЦОД")?11:text.Contains("Продукт")?4:text.Contains("готов")?5:9;
+    static int Target(string text)=>text.Contains("эпоха")||text.Contains("иша ·")?3:text.Contains("Модель готова ·")||text.Contains("Большая модель")||text.Contains("Обучение ·")?12:text.Contains("договор")||text.Contains("ЦОД")?11:text.Contains("Продукт")?4:text.Contains("готов")?5:9;
     void Open(int at,string title,int tab){
         var a=w.Me;
         int idx=w.Results.FindLastIndex(r=>w.Tender(r.Id).Due==at&&Chosen(title,w.Tender(r.Id)));
@@ -80,6 +81,7 @@ public partial class Main {
         if(News.Any(n=>n.Text==title)){Go(10);return;}
         if(title.Contains("на счёт",StringComparison.OrdinalIgnoreCase)){Go(1);ledger=true;return;}
         if(tab==11){OpenBusiness(title.Contains("ЦОД")?1:3);return;}
+        if(tab==3){ShowNiches();return;}
         Go(tab);
         if(tab==1)ledger=true;
         if(tab==5&&a.Research.FirstOrDefault(r=>r.End==at&&r.TrialId>0) is {} study)LoadTrial(a.Trials.First(t=>t.Id==study.TrialId));

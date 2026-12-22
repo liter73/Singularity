@@ -144,6 +144,41 @@ public static class NicheTests {
             }
             return new[]{1,2}.Any(t=>Clients(t,0)!=Clients(0,0));});
 
+        // What the screens show.
+        int code=Id("Программирование");
+        World Duel(NetPlan mine,NetPlan rival,int rivalPrice,int niche){
+            var w=Ready(2023,1,mine);foreach(var f in w.Firms.Skip(2))f.Closed=true;
+            var o=w.Firms[1];o.Nets.Clear();o.Listings.Clear();o.Run=null;o.Nets.Add(new Net{Plan=rival,Era=2});w.Offer(o,niche,0,rivalPrice);return w;
+        }
+        Check("the month forecast counts niche bills",()=>{
+            var w=Ready(2023,1,new(0,Talk));w.Offer(w.Me,chat,0,6);Skip(w,1);int with=w.Me.Forecast(w.Period);
+            int profit=w.Me.Listings[0].Bill.Profit;w.Me.Listings.Clear();return profit!=0&&with==w.Me.Forecast(w.Period)+profit;});
+        Check("an estimate matches the sales it settles at",()=>{
+            // Alone on the market until its growth and the change of era are over.
+            var w=Ready(2023,1,new(0,Talk));w.Offer(w.Me,chat,0,6);
+            for(int i=0;i<21;i++){foreach(var f in w.Firms.Skip(1))f.Closed=true;Skip(w,1);}
+            foreach(var f in w.Firms.Skip(1))f.Closed=true;var bill=w.Me.Listings[0].Bill;var guess=w.Estimate(w.Me,chat,0,6);
+            return Math.Abs(guess.Clients-bill.Clients)<=.03*bill.Clients&&guess.Desk==bill.Desk;});
+        Check("a missing skill is named first",()=>Duel(new(0,Talk),new(1,Talk|Teaching),9,Id("Учёба")) is var w&&w.Why(w.Me,Id("Учёба"),0,8).Contains("объяснение"));
+        Check("weak quality is named with both numbers",()=>Duel(new(0,Code),new(1,Code),20,code) is var w&&w.Why(w.Me,code,0,18) is var t&&t.Contains("64")&&t.Contains("80"));
+        Check("a high price is named with the rival's price",()=>Duel(new(1,Writing),new(1,Writing),5,0) is var w&&w.Why(w.Me,0,0,14) is var t&&t.Contains("Дорого")&&t.Contains("5 $"));
+        Check("a price above the value still points at the cheaper rival",()=>Duel(new(1,Code),new(1,Code),18,code) is var w&&w.Why(w.Me,code,0,38) is var t&&t.Contains("18 $"));
+        Check("an overpriced lone offer is told what buyers would pay",()=>{
+            var w=Ready(2023,1,new(0,Talk));foreach(var f in w.Firms.Skip(1))f.Closed=true;return w.Why(w.Me,chat,0,20).Contains("Дорого");});
+        Check("a good offer has nothing to explain",()=>Duel(new(1,Code),new(0,Code),30,code) is var w&&w.Why(w.Me,code,0,12)=="");
+        Check("a model suits only niches it is good enough for",()=>{
+            var w=At(2023,1);return w.Suits(new(0,Talk)).Contains(chat)&&!w.Suits(new(0,Code)).Contains(code)&&w.Suits(new(1,Code)).SequenceEqual(new[]{code})&&w.Suits(new(1,Talk)).All(i=>i!=Id("Учёба"));});
+        Check("the player hears about an era, a finished model and a pending decision",()=>{
+            var w=At(2022,11);Skip(w,1);bool era=w.Log.Any(l=>l.Text.Contains("Чат-помощники"));w.Me.Cash=900000;
+            w.Train(w.Me,big);Skip(w,1);bool ask=w.Log.Last(l=>l.Text.Contains("Большая модель")).At==w.Now;
+            w.Me.Cash=900000;w.Decide(w.Me,true);Skip(w,2);return era&&ask&&w.Log.Any(l=>l.Text.StartsWith("Ваша студия · Модель готова"));});
+        Check("leading two niches wins a campaign with eras",()=>{
+            var w=At(2023,1);w.Me.Listings.Add(new(){Niche=0,Bill=new(w.Period,500000,1,0,0)});bool one=w.NicheLead;
+            w.Me.Listings.Add(new(){Niche=1,Bill=new(w.Period,500000,1,0,0)});return !one&&w.NicheLead&&w.Leader(0)==w.Me;});
+        Check("the last month is refused for lack of time, not as a closed company",()=>{
+            var w=At(2024,12);return w.TrainingBlock(w.Me,new(0,Talk)).Contains("времени");});
+        Check("new campaigns and sandboxes have eras",()=>Session.New(5).Race.Eras&&Session.Sandbox(5).Race is {Eras:true,Sandbox:true});
+
         // Whole campaigns.
         World full=null;
         Check("every dollar is in the ledger",()=>(full=Season(73)).Firms.All(f=>f.Cash==300000+f.Ledger.Sum(l=>l.Sum)));

@@ -18,18 +18,18 @@ public sealed partial class World {
         }).ToArray();
         return new(NicheSize(niche,Math.Max(Period,EraMonth(n.Era)+(ahead?4:1))),tones.Select(t=>ToneShare(niche,t)).ToArray(),n,others);
     }
+    double[] Worths(Firm f,Net net,int niche,Rivalry r)=>r.Tones.Select((_,t)=>Appeal(f,net,niche,t)).ToArray();
+    static double Crowd(Rivalry r,double[] worth,double price)=>r.Size*r.Tones.Select((share,t)=>share*Split(r.Others.Select(
+        o=>o.Worth[t]<=0?double.NegativeInfinity:o.Worth[t]-o.Price).Append(worth[t]<=0?double.NegativeInfinity:worth[t]-price).ToArray(),r.Terms)[^1]).Sum();
     // Best posted price against today's offers, with the buyers it would settle at.
     (int Price,double Profit) BestPrice(Firm f,Net net,int niche,Rivalry r){
         double cost=Niches.Serving(r.Terms,net.Plan);
-        var worth=r.Tones.Select((_,t)=>Appeal(f,net,niche,t)).ToArray();
+        var worth=Worths(f,net,niche,r);
         double top=worth.Max();int price=0;double best=double.NegativeInfinity;
         if(top<=cost+1)return (0,best);
         foreach(double share in new[]{.1,.18,.26,.34,.42,.5,.6,.7,.8}){
-            int p=Math.Max(1,(int)Math.Round(cost+(top-cost)*share));double profit=-Niches.Desk;
-            for(int t=0;t<worth.Length;t++){
-                var surplus=r.Others.Select(o=>o.Worth[t]<=0?double.NegativeInfinity:o.Worth[t]-o.Price).Append(worth[t]-p).ToArray();
-                profit+=Split(surplus,r.Terms)[^1]*r.Size*r.Tones[t]*(p-cost);
-            }
+            int p=Math.Max(1,(int)Math.Round(cost+(top-cost)*share));
+            double profit=Crowd(r,worth,p)*(p-cost)-Niches.Desk;
             if(profit>best){best=profit;price=p;}
         }
         return (price,best);

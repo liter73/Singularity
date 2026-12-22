@@ -10,10 +10,11 @@ public partial class Main {
     static readonly string[] Segments={"Малые команды","Крупные потоки","Закрытые данные","Частные лица","Заказчики проектов"};
     static int Group(Customer c)=>c.Private?2:c.Units<=12?0:1;
     void OpenDemand(int field,int group=0){
-        Go(3);standings=false;demandField=field;buyerGroup=group;
+        Go(3);standings=false;documents=true;demandField=field;buyerGroup=group;
     }
     void Demand(){
         if(standings){Panel(535,151,713,546);Brief();Race();return;}
+        if(!documents&&w.Era()>0){NicheBoard();return;}
         Panel(32,151,1216,86);
         T("Задача",55,202,17,dim);
         for(int i=0;i<3;i++){int j=i;Button(Tasks[i],150+i*361,171,349,46,()=>demandField=j,demandField==i);}

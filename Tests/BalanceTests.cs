@@ -40,6 +40,7 @@ public static class BalanceTests {
         var best=Enumerable.Range(0,count).Select(s=>Enumerable.Range(0,Paths.Length).MaxBy(p=>Value(s,p))).ToArray();
         for(int p=0;p<Paths.Length;p++)Console.WriteLine($"{Paths[p].Name,-17} value {Middle(Enumerable.Range(0,count).Select(s=>Value(s,p)))/1000,5:F0}k, "+
             $"closed {ends.Count(e=>e.Key.Path==p&&e.Value.Me.Closed)}, best in {best.Count(b=>b==p)} of {count}, "+
+            $"goals met in {ends.Count(e=>e.Key.Path==p&&e.Value.Victory)} (sales {ends.Count(e=>e.Key.Path==p&&e.Value.SalesLead)}, niches {ends.Count(e=>e.Key.Path==p&&e.Value.NicheLead)}, value {ends.Count(e=>e.Key.Path==p&&e.Value.CapitalLead)}), "+
             $"ahead of no niches in {Enumerable.Range(0,count).Count(s=>Value(s,p)>Value(s,0))}");
         Console.WriteLine("Strongest rival: "+string.Join(", ",Enumerable.Range(0,count).GroupBy(s=>ends[(s,5)].Firms.Skip(1).MaxBy(f=>f.FounderValue()).Name).Select(g=>g.Key+" "+g.Count())));
         for(int i=0;i<All.Length;i++){
