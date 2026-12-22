@@ -47,7 +47,7 @@ public partial class Main {
         if(enabled)hit.Add((box,a));
     }
     void Go(int tab){
-        if(tab==7)feed=0;if(tab==1)ledgerMode=0;
+        locations=compareCompute=dragging=false;if(tab==7)feed=0;if(tab==1)ledgerMode=0;
         if(tab==3)standings=true;
         if(tab==10)timeline=false;
         if(tab==5&&page!=5)step=Selected!=null?4:0;

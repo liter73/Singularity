@@ -20,11 +20,11 @@ public partial class Main {
         Panel(32,151,711,546);
         T("Выберите основу",55,197,24,ink);
         Button("Настроить блоки вручную",431,165,286,43,()=>guided=false);
-        Fit("Шаблон заменит текущую схему. Задача и окно контекста сохранятся.",55,242,655,16,dim);
+        Fit("Шаблон заменит текущую схему. Корпус и окно контекста сохранятся.",55,242,655,16,dim);
         string[] labels={"Быстрая проба","Универсальная сеть","Большая сеть"};
         string[] text={"Проверить спрос с небольшим бюджетом","Для первого продукта и обычных тендеров","Для задач без жёсткого ограничения размера"};
         for(int i=0;i<3;i++){
-            int k=i,y=259+i*109;var model=Presets[i] with{Context=D.Context};
+            int k=i,y=259+i*109;var model=Presets[i] with{Context=D.Context,Corpus=D.Corpus};
             bool on=model==Blueprint;
             Box(54,y,664,97,on?new("163738"):coal,on?cyan:edge);
             for(int j=0;j<=i;j++)R(74+j*12,y+59-j*13,8,15+j*13,cyan);
@@ -64,7 +64,7 @@ public partial class Main {
         var error=Check(s.Graph);
         Panel(754,151,494,546,true);
         T("Паспорт модели",778,196,23,ink);
-        Fit(Tasks[D.Field],778,233,449,17,cyan);
+        Fit(D.Corpus!=null?"Диалоги / статьи / отзывы, %     "+D.Corpus.Label:Tasks[D.Field],778,233,449,17,cyan);
         string layout=s.Graph==null?"Базовая":s.Graph==Normal(Local)?"Окно 64":s.Graph==Normal(Parallel)?"Параллельная":s.Graph==Normal(Hybrid)?"Гибрид":"Своя схема";
         void Row(int y,string label,string value){
             T(label,778,y,16,dim);Fit(value,1010,y,212,17,ink);
@@ -90,35 +90,41 @@ public partial class Main {
         }
         Panel(32,151,711,546);
         if(step==0){
-            T("Какую задачу решает сеть?",56,202,26,ink);
-            Fit("Модель обучается на одном типе документов. Выбор влияет на рынок сбыта.",56,241,657,16,dim);
-            string[] examples={"Распределять заявки между отделами поддержки","Назначать рубрики статьям для редакций","Относить товары интернет-магазинов к категориям"};
+            T("На каких текстах учить модель?",56,202,26,ink);
+            Fit("После обучения сеть пройдёт три теста. Доли текстов влияют на результат.",56,241,657,16,dim);
+            string[] examples={"34% диалогов · 33% статей · 33% отзывов","60% диалогов · 10% статей · 30% отзывов","10% диалогов · 75% статей · 15% отзывов"};
             for(int i=0;i<3;i++){
                 int k=i,y=270+i*114;
-                bool selected=D.Field==i;
+                bool selected=D.Corpus==Science.Mix[i];
                 Box(55,y,662,101,selected?new("183635"):coal,selected?cyan:edge);
                 DrawCircle(new(85,y+50),12,selected?cyan:edge);
                 DrawCircle(new(85,y+50),6,selected?coal:dim);
-                T(Tasks[i],114,y+36,20,ink);Fit(examples[i],114,y+72,477,16,dim);
-                int open=w.Market.Count(o=>o.Field==k&&Open(o));
-                T("Заказы  "+open,615,y+55,15,open>0?cyan:dim);
-                hit.Add((new Rect2(55,y,662,101),()=>D.Field=k));
+                T(Science.Sources[i],114,y+36,20,ink);Fit(examples[i],114,y+72,437,16,dim);
+                float left=568;
+                foreach(var (share,color) in new[]{(new[]{34,60,10}[i],cyan),(new[]{33,10,75}[i],Accent),(new[]{33,30,15}[i],gold)}){
+                    R(left,y+45,share*1.25f,10,color);left+=share*1.25f;
+                }
+                hit.Add((new Rect2(55,y,662,101),()=>D.Corpus=Science.Mix[k]));
             }
             Button("Быстрая настройка",56,622,316,49,()=>{guided=true;step=1;},true);
             Button("Собрать по блокам",385,622,331,49,()=>{guided=false;step=1;});
             return;
         }
         void Options(int y,int[] values,int chosen,Action<int> set){
-            int width=664/values.Length;
-            for(int i=0;i<values.Length;i++){
-                int v=values[i];Button(v.ToString(),56+i*width,y,width-7,44,()=>set(v),v==chosen);
-            }
+            int below=values.LastOrDefault(v=>v<chosen);
+            int above=values.FirstOrDefault(v=>v>chosen);
+            Button("‹",56,y,63,46,()=>set(below),false,below>0);
+            Box(127,y,196,46,coal,edge);
+            T(chosen.ToString("N0"),190,y+30,20,ink);
+            Button("›",331,y,63,46,()=>set(above),false,above>0);
+            Meter(416,y+20,295,chosen-values[0],values[^1]-values[0],Accent);
+            T(values[0].ToString(),416,y+45,13,dim);T(values[^1].ToString(),671,y+45,13,dim);
         }
         if(step==2){
             T("Глубина и ширина",56,200,26,ink);
             T("Количество слоёв",56,253,19,cyan);
             Fit("Каждый слой повторяет выбранную схему обработки.",56,285,660,16,dim);
-            Options(304,new[]{8,12,16,20,24,28,32,36},D.Layers,v=>D.Layers=v);
+            Options(304,Enumerable.Range(8,29).ToArray(),D.Layers,v=>D.Layers=v);
             T("Ширина слоя",56,399,19,cyan);
             Fit("Больше признаков на токен требует больше памяти и вычислений.",56,432,657,16,dim);
             Options(451,new[]{768,1024,1280},D.Width,v=>D.Width=v);
@@ -132,23 +138,34 @@ public partial class Main {
             Options(309,new[]{1024,4096,8192},D.Context,v=>D.Context=v);
             T("Объём обучения в миллиардах токенов",56,406,19,cyan);
             Fit("Чем больше данных пройдёт сеть, тем дольше она занимает сервер.",56,439,656,16,dim);
-            Options(458,new[]{5,10,15,20,22,25,30,35,40},D.Tokens,v=>D.Tokens=v);
-            Fit(Span(s)<s.Context?"Схема видит только часть окна. Добавьте внимание или увеличьте глубину.":"Выбранная схема охватывает всё окно.",56,555,655,16,Span(s)<s.Context?gold:cyan);
-            Fit("При пробном запуске сеть обработает "+(s.Tokens*.05).ToString("F2")+" млрд токенов.",56,603,654,18,ink);
-            Fit("Сервер, лимит расходов и цель по точности выбираются на следующем шаге.",56,650,655,16,dim);
+            Options(458,Enumerable.Range(5,36).ToArray(),D.Tokens,v=>D.Tokens=v);
+            if(D.Corpus is not {} mix){
+                Button("Выбрать корпус для новой модели",56,561,657,53,()=>step=0);return;
+            }
+            Fit(Span(s)<s.Context?"Сеть не видит всё окно. Добавьте внимание или увеличьте глубину.":"Состав текстов   •   остаток автоматически заполняется отзывами",56,550,657,16,Span(s)<s.Context?gold:dim);
+            void Share(int x,string name,int n,Action<int> change){
+                T(name,x,588,16,cyan);
+                Button("‹",x,601,47,38,()=>change(Math.Max(0,n-5)),false,n>0);
+                T(n+"%",x+75,627,18,ink);
+                Button("›",x+145,601,47,38,()=>change(n+Math.Min(5,mix.Reviews)),false,mix.Reviews>0);
+            }
+            Share(56,"Диалоги",mix.Dialogue,v=>D.Corpus=mix with{Dialogue=v});
+            Share(287,"Статьи",mix.Articles,v=>D.Corpus=mix with{Articles=v});
+            T("Отзывы",525,588,16,cyan);T(mix.Reviews+"%",525,627,18,ink);
+            R(56,658,657,9,gold);R(56,658,6.57f*mix.Dialogue,9,cyan);R(56+6.57f*mix.Dialogue,658,6.57f*mix.Articles,9,Accent);
         }
     }
     async void HubTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
         async System.Threading.Tasks.Task Click(int x,int y){
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-            _Input(new InputEventMouseButton{Position=new(x+192,y),ButtonIndex=MouseButton.Left,Pressed=true});
+            _Input(new InputEventMouseButton{Position=ScreenClick(x,y),ButtonIndex=MouseButton.Left,Pressed=true});
         }
         await Click(320,400);bool ok=calendarView;
-        await Click(858,115);await Click(170,425);ok&=D.Field==1;
+        await Click(858,115);await Click(170,425);ok&=D.Corpus==Science.Mix[1];
         await Click(552,647);await Click(297,177);ok&=step==1&&graph==Local;
-        await Click(1030,642);await Click(335,322);ok&=D.Layers==20;
-        await Click(1000,641);await Click(160,477);ok&=D.Tokens==10;
+        await Click(1030,642);await Click(85,322);ok&=D.Layers==23;
+        await Click(1000,641);await Click(85,477);ok&=D.Tokens==21;
         await Click(1080,645);await Click(866,580);ok&=step==4&&w.Me.Research.Count==1;
         await Click(-110,94);ok&=page==7;
         GD.Print("Hub, sidebar, wizard, training: "+ok);

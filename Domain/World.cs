@@ -67,7 +67,7 @@ public sealed partial class World {
             f.Jobs.Any(j=>j.Plan.RequestId==o.Id)?"Заявка уже есть":
             Hardware.Private(o.Id,Seed)&&p.Node is 1 or 4 or 5?"Закрытые данные · нужен свой сервер":
             !Available(s,Now)?"Веса ещё не открыты":!CellGraph.Shape(s)?"Недопустимая схема":
-            (!reuse&&s.Graph!=null)?"Сначала завершите опыт в лаборатории":
+            (!reuse&&(s.Graph!=null||s.Corpus!=null))?"Сначала завершите опыт в лаборатории":
             !reuse&&f.Trials.Any(t=>t.Model==s&&t.Field==o.Field)?"Продолжите начатый опыт":
             node.Problem(s)!=""?node.Problem(s):CellGraph.Span(s)<o.Context?$"Нужен охват {o.Context} токенов":s.Size>o.MaxSize?"Превышен лимит параметров":
             finish>o.Due?"Не успеете к приёмке":cash<0?"Недостаточно средств":
@@ -146,7 +146,7 @@ public sealed partial class World {
                 foreach(var study in f.Research.Where(x=>x.End==Now).ToArray()){
                     f.Research.Remove(study);
                     if(study.TrialId>0){FinishStage(f,study);continue;}
-                    if(!f.Models.Any(x=>x.Spec==study.Model&&x.Field==study.Field))f.Models.Add(new(study.Model,study.Field,study.Skill,Period));
+                    if(!f.Models.Any(x=>x.Spec==study.Model&&x.Field==study.Field))Register(f,study.Model,study.Field,study.Skill,Period);
                     if(f==Me)Announce("Сеть готова · "+Areas[study.Field]+" · откройте «Продукты»");
                 }
                 foreach(var j in f.Jobs.Where(j=>j.Quote.Finish==Now)){

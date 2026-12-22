@@ -70,7 +70,38 @@ public partial class Main {
         return x<0||x>=MapW||y<0||y>=MapH?-1:stateAt[y*MapW+x]-1;
     }
     void SelectState(int i){region=i;confirm="";unitIndex=facilityTab=0;managing=false;}
+    bool locations;
+    int locationPage;
+    void Locations(){
+        Panel(32,207,1216,490);
+        T("Где открыть первый зал",54,249,24,ink);
+        Button("‹  Карта США",1011,220,210,39,()=>locations=false);
+        Fit("Рейтинг по доходу от аренды за оставшиеся месяцы после стройки и покупки DGX Station. Спрос и цены конкурентов фиксированы.",55,285,1160,16,dim);
+        var options=World.Zones.Select((z,i)=>(z,i)).Where(x=>!w.Me.Sites.Any(s=>s.Region==x.i))
+            .Select(x=>(x.z,x.i,plan:w.FirstHall(x.i,0),cost:x.z.BuildCost+Hardware.Price(0,w.Now)))
+            .OrderByDescending(x=>x.plan.Net*Math.Max(0,w.Months-w.Period-x.z.Months-1)-x.cost).ToArray();
+        locationPage=Math.Clamp(locationPage,0,Math.Max(0,(options.Length-1)/6));
+        string[] labels={"Штат","Зал + сервер","Стройка","Ставка","Загрузка","В месяц","Возврат затрат"};
+        int[] columns={56,294,463,582,694,833,973};
+        for(int i=0;i<labels.Length;i++)T(labels[i],columns[i],328,15,dim);
+        int y=343;
+        foreach(var x in options.Skip(locationPage*6).Take(6)){
+            var p=x.plan;
+            Box(49,y,1182,44,coal,edge);
+            Fit(x.z.Name,56,y+28,230,17,ink);Fit(Cash(x.cost),294,y+28,160,17,x.cost>w.Me.Cash?gold:ink);
+            T(x.z.Months+" мес.",463,y+28,16,ink);T(p.Cents+" ¢/ч",582,y+28,16,dim);
+            Meter(694,y+20,113,p.Hours,Site.Hours(0),cyan);
+            Fit(DeltaCash(p.Net),833,y+28,126,17,p.Net<=0?gold:cyan);
+            T(p.Net<=0?"Нет":Math.Ceiling(x.cost/(double)p.Net)+" мес.",973,y+28,16,dim);
+            Button("На карте ›",1105,y+4,118,36,()=>{SelectState(x.i);layer=0;locations=false;});y+=48;
+        }
+        Button("‹",52,641,58,37,()=>locationPage--,false,locationPage>0);
+        T($"{locationPage+1} / {Math.Max(1,(options.Length+5)/6)}",135,665,16,ink);
+        Button("›",212,641,58,37,()=>locationPage++,false,(locationPage+1)*6<options.Length);
+        Fit("Вычтены электричество и содержание. Общие расходы компании и проценты по кредитам оплачиваются отдельно.",308,666,906,15,dim);
+    }
     void Atlas(){
+        if(locations){Locations();return;}
         PrepareMap();
         var a=w.Me;var z=World.Zones[region];var site=a.Sites.Find(s=>s.Region==region);
         if(managing&&site?.Ready()==true){Facility(site);return;}
@@ -113,10 +144,11 @@ public partial class Main {
             var v=World.Zones[hover];hint=$"{v.Name}   •   {v.Rate(w.Period):F2} ¢/кВт·ч   •   Не занято {w.Demand(hover)-w.Booked(hover)} ч";
         }
         hit.Add((new(45,257,735,390),()=>{int i=MapIndex(pointer);if(i>=0)SelectState(i);}));
+        Button("Сравнить штаты",607,649,171,38,()=>locations=true);
         Fit(layer switch{1=>"Оранжевая точка — есть площадка выбранного соперника. Выберите штат для сравнения.",
             2=>"Чем ярче зелёный, тем больше часов клиенты готовы арендовать сверх текущих продаж.",
             3=>"Зелёный — дешёвая энергия. Красный — дорогая. Тариф меняется каждый год.",
-            _=>"Выберите штат на карте. Бирюзовая точка — ваш ЦОД. Синий контур — выбранный штат."},50,677,729,15,dim);
+            _=>"Бирюзовая точка — ваш ЦОД. Контур — выбранный штат."},50,677,537,15,dim);
         Fit(z.Name,830,247,302,23,ink);
         Button("‹",1140,219,39,36,()=>SelectState((region+50)%51));
         Button("›",1187,219,39,36,()=>SelectState((region+1)%51));
@@ -145,10 +177,10 @@ public partial class Main {
             Fit($"Содержание от {Cash(650+z.BuildCost/600)} в месяц плюс энергия.",831,493,391,16,dim);
             int left=a.Cash-z.BuildCost-server;
             Fit("После стройки и сервера   "+Cash(left),831,536,391,17,left<a.Commitments()*3?gold:cyan);
-            int hours=Math.Clamp(w.Buyers(region,180)-w.Booked(region),0,Site.Hours(0));
-            int net=hours*180/100-650-(z.BuildCost+server)/600-(int)Math.Ceiling(1.5*720*z.Pue*(.25+.75*hours/Site.Hours(0))*z.Rate(w.Period)/100);
+            var forecast=w.FirstHall(region,0);
+            int net=forecast.Net;
             int payback=net<=0?int.MaxValue:(int)Math.Ceiling((z.BuildCost+server)/(double)net);
-            Fit(left<a.Commitments()*3?"На три месяца текущих расходов не хватит.":net<=0?"Аренда не покроет расходов при 180 ¢/ч.":$"Окупаемость при 180 ¢/ч ≈ {payback} мес. после запуска",831,564,391,15,payback+z.Months+w.Period>=w.Months?gold:dim);
+            Fit(left<a.Commitments()*3?"На три месяца текущих расходов не хватит.":net<=0?"Аренда не покроет расходов.":$"При {forecast.Cents} ¢/ч · {Cash(net)}/мес. · окупится за {payback} мес.",831,564,391,15,payback>=w.Months-z.Months-w.Period?gold:dim);
             Tip(828,510,400,58,"Оценка для DGX Station по текущему спросу без роста и новых конкурентов. Офис и долг отдельно.");
             bool late=w.Period+z.Months+1>=w.Months;
             Commit("site",late?"Не успеете до финала":a.Cash<draw?"Не хватает денег на аванс":"Внести аванс "+Cash(draw),831,588,391,()=>w.Construct(a,region),!late&&a.Cash>=draw);
@@ -169,6 +201,9 @@ public partial class Main {
         T($"Залы  {site.Halls}   •   Серверы и заказы  {site.Servers.Count}",831,418,16,dim);
         T($"В аренде {bill?.Rented??0} ч   •   Ставка {site.PublicBid} ¢/ч",831,457,16,cyan);
         T("Выручка   "+Cash(bill?.Sales??0),831,495,17,ink);
+        int profit=(bill?.Sales??0)-(bill?.Cost??0);
+        Fit(DeltaCash(profit)+" / мес.",1040,495,186,17,profit<0?gold:cyan);
+        Meter(831,539,391,(bill?.Rented??0)+(bill?.Own??0),bill?.Capacity??0,cyan);
         T("Расходы   "+Cash(bill?.Cost??0),831,527,17,gold);
         Fit(site.Servers.Count==0?"Закажите сервер, иначе площадка убыточна.":"Собственные продукты получают часы первыми.",831,575,395,16,dim);
         Button("Управлять площадкой",831,610,391,53,()=>{managing=true;confirm="";},true);

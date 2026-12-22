@@ -18,7 +18,7 @@ public partial class Main {
         Button("Доходы компаний",784,90,221,42,()=>OpenBusiness(4));
         if(standings){Panel(535,151,713,546);Brief();Race();return;}
         Panel(32,151,1216,86);
-        T("Задача",55,202,18,dim);
+        T("Тест",55,202,18,dim);
         for(int i=0;i<3;i++){int j=i;Button(Tasks[i],160+i*357,171,345,46,()=>demandField=j,demandField==i);}
         Panel(32,251,565,446);Panel(612,251,636,446,true);
         int period=Math.Min(w.Months-1,w.Period);
@@ -67,7 +67,7 @@ public partial class Main {
                 T(contract.Client+"   •   "+contract.Months+" мес.",637,y,16,ink);
                 Button(Cash(contract.Budget)+" / мес.  ›",965,y-28,252,38,()=>OpenBusiness(3));y+=48;
             }
-            if(count==0)Fit("Новых заказов по этой задаче сейчас нет. Выберите другую задачу.",637,437,580,16,dim);
+            if(count==0)Fit("Новых заказов по этой задаче сейчас нет. Выберите другой тест.",637,437,580,16,dim);
             Button("Все тендеры",637,615,280,53,()=>Go(0));Button("Все договоры",932,615,285,53,()=>OpenBusiness(3));return;
         }
         int free=totals[g]-served[g];
@@ -102,7 +102,7 @@ public partial class Main {
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
         async System.Threading.Tasks.Task Click(int x,int y){
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-            _Input(new InputEventMouseButton{Position=new(x+192,y),ButtonIndex=MouseButton.Left,Pressed=true});
+            _Input(new InputEventMouseButton{Position=ScreenClick(x,y),ButtonIndex=MouseButton.Left,Pressed=true});
         }
         await Click(-90,680);await Click(643,192);await Click(116,478);
         bool ok=page==3&&!standings&&demandField==1&&buyerGroup==2;

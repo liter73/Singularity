@@ -95,13 +95,32 @@ public static class Portfolio {
             }
             return;
         }
-        if(addition!=null)w.Publish(f,addition);
+        if(addition!=null){
+            var impact=w.QuoteSales(f,addition);
+            int setup=f.SetupFee(addition.Channel);
+            if(impact.Gain*Math.Min(6,w.Months-w.Period-1)>setup&&f.Cash>=setup+2*f.Commitments()&&w.Publish(f,addition))
+                w.Record(f,$"{Calendar.Areas[addition.Field]} · {Names[addition.Channel]} · прогноз прироста {impact.Gain} $/мес. с учётом переходов между тарифами");
+        }
         w.PlanOutreach(f);
         // Missing lines of business can justify an independent R&D run.
-        if(f.Cash>30000&&f.Available(0,w.Now)==w.Now&&w.Period<w.Months-3){
-            var field=Enumerable.Range(0,3).FirstOrDefault(i=>!f.Models.Any(m=>m.Field==i)
-                &&!f.Jobs.Any(j=>Calendar.Order(j.Plan.RequestId,w.Seed).Field==i),-1);
-            if(field>=0)w.Develop(f,Calendar.Presets[1],field,0);
-        }
+        if(f.Cash<Math.Max(30000,3*f.Commitments())||w.Period>=w.Months-3||f.Research.Count>0)return;
+        var gaps=Enumerable.Range(0,3).Where(i=>!f.Models.Any(m=>m.Field==i)
+            &&!f.Jobs.Any(j=>Calendar.Order(j.Plan.RequestId,w.Seed).Field==i)).ToArray();
+        if(gaps.Length==0)return;
+        var unmet=gaps.ToDictionary(i=>i,i=>Math.Max(1,Audience(w.Seed,w.Period,i).Length-
+            offers.Where(o=>o.Product.Live.Field==i).Sum(o=>o.Product.Accounts.Count)));
+        var focus=gaps.MaxBy(i=>unmet[i]);
+        var choice=(from corpus in Science.Mix
+                    from baseModel in Calendar.Presets
+                    let model=baseModel with{Corpus=corpus}
+                    from node in f.Hardware.Routes(w.Now)
+                    where f.Hardware.Get(node,w.Now).Problem(model)==""
+                    let q=w.StudyQuote(f,model,focus,node)
+                    where q.End<w.Now+30*Calendar.Day&&q.Cost<f.Cash-2*f.Commitments()
+                    let score=gaps.Sum(i=>unmet[i]*Math.Max(0,Science.Base(model,i)-75))-
+                        q.Cost*.14-(q.End-w.Now)*.004
+                    orderby score descending select (q,score)).FirstOrDefault();
+        if(choice.score>0&&w.Develop(f,choice.q.Model,focus,choice.q.Node))
+            w.Record(f,$"Свободный спрос · {Calendar.Areas[focus]} · {Science.Sources[Array.IndexOf(Science.Mix,choice.q.Model.Corpus)]} · {choice.q.Cost} $");
     }
 }

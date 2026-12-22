@@ -1,0 +1,36 @@
+OK 50 states and DC, 306 annual rates
+OK rates by year, legacy region order
+OK demand curve
+OK valid map location
+OK two slots per hall
+OK ownership, no duplicate construction
+OK pause retains installed capacity
+OK cash forecast with works
+OK expansion cost and power
+OK cooling upgrade
+OK refit reservation and release gate
+OK refit continuation and cutover
+OK month contract preserved
+OK sale and capacity release
+OK 0.9 migration
+OK build on all 51 map locations
+OK no sales, no funding
+OK launch and book site
+OK no speculative income
+OK fit out, paying seats
+OK release and delivery
+OK round, cooldown and loan
+OK dispatch
+OK cash categories
+OK deterministic continuation
+OK cancel at renewal
+OK loan amortization
+OK monthly reconciliation
+OK regional limit
+OK lock during exit
+OK salvage outside sales
+OK auto pause when short of cash
+Regional market: rival SiteLoad { Capacity = 4608, Own = 15, Rented = 4593, Sales = 5741, Cost = 1122, Kwh = 3478 }, player SiteLoad { Capacity = 4608, Own = 0, Rented = 351, Sales = 614, Cost = 981, Kwh = 1069 }, demand 4944
+OK cheap bid fills all uncommitted hours first, no duplicate rental
+OK outside price limit
+OK competitor adoption

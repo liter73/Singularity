@@ -98,9 +98,8 @@ public sealed partial class World {
             var z=Zones[i];int cost=z.BuildCost+Hardware.Price(model,Now);
             int months=Months-Period-z.Months-1;
             int entrants=Firms.Count(c=>!c.Closed&&c.Sites.Any(s=>s.Region==i&&!s.Ready()));
-            int wh=Site.Hours(model);
-            int share=Math.Min(wh,Math.Max(0,Buyers(i,150)-Booked(i))/(entrants+1));
-            double monthly=share*1.50-650-cost/600d-z.Rate(Period)*z.Pue*Hardware.Catalog[model].KW*7.2;
+            var plan=FirstHall(i,model);
+            double monthly=plan.Net-(double)plan.Hours*plan.Cents/100*entrants/(1+entrants);
             double surplus=monthly*months-cost*(1+.07*f.Sites.Count);
             if(surplus>best){selected=i;best=surplus;capital=cost;}
         }

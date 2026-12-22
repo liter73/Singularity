@@ -3,9 +3,14 @@ using Machines=Singularity.Race.Hardware;
 namespace Singularity.Race;
 
 public record Request(int Id,string Name,int Field,int Due,int Pay,int Limit,int ErrorCost,int Pass,int MaxSize,int Context=1024);
-public record Spec(int Layers,int Width,int Tokens,bool Public=false,string Graph=null,int Context=1024){
+public sealed record TextMix(int Dialogue,int Articles){
+    public int Reviews=>100-Dialogue-Articles;
+    public bool Valid()=>Dialogue is >=0 and <=100&&Articles is >=0 and <=100&&Reviews>=0;
+    public string Label=>$"{Dialogue}/{Articles}/{Reviews}";
+}
+public record Spec(int Layers,int Width,int Tokens,bool Public=false,string Graph=null,int Context=1024,TextMix Corpus=null){
     public int Size=>this==Calendar.Qwen?490:this==Calendar.XL?1558:CellGraph.Parameters(this);
-    public string Label=>(Graph==null?"":"◆ ")+Size+"M · "+(Public?this==Calendar.Qwen?"Qwen 2.5":"GPT-2":Tokens+"B")+(Context>1024?" · "+Context/1024+"K":"");
+    public string Label=>(Graph==null?"":"◆ ")+Size+"M · "+(Public?this==Calendar.Qwen?"Qwen 2.5":"GPT-2":Tokens+"B")+(Corpus!=null?" · "+Corpus.Label:"")+(Context>1024?" · "+Context/1024+"K":"");
 }
 public record Proposal(int RequestId,Spec Spec,int Node,int Price);
 public record Estimate(int Start,int Finish,int Cost,int Compute,double Forecast,bool Reuse,int FreeCash,string Block);
@@ -20,6 +25,8 @@ public record Offer(string Name,int Bid,int Loss,double Quality,string Status){
 }
 public record Result(int Id,string Winner,Offer[] Bids);
 public sealed partial class Firm {
+    // Each projection shares the same immutable design, paid once and indexed by market.
+    public int ModelCount()=>Models.Count(m=>m.Spec.Corpus==null||m.Field==0);
     public int Joined {get;set;}
     public string Name {get;set;}
     public Fleet Hardware {get;set;}=new();
@@ -56,8 +63,8 @@ public static class Calendar {
     public static int At(int year,int month,int day)=>(int)(new DateTime(year,month,day)-Origin).TotalMinutes;
     public static int Month(int i)=>(int)(Origin.AddMonths(i)-Origin).TotalMinutes;
     public static string Date(int time)=>Origin.AddMinutes(time).ToString("dd.MM.yy");
-    public static readonly string[] Areas={"Поддержка","Новости","Каталог"};
-    public static readonly string[] Tasks={"Маршрутизация обращений","Рубрикация новостей","Классификация товаров"};
+    public static readonly string[] Areas={"Дубликаты","Вывод","Отзывы"};
+    public static readonly string[] Tasks={"QQP · Похожие вопросы","MNLI · Логический вывод","SST-2 · Тональность"};
     public static readonly Spec[] Presets={new(12,768,10),new(24,1024,22),new(36,1280,32)};
     public static readonly Spec XL=new(48,1600,40,true);
     public static readonly Spec Qwen=new(24,896,40,true,null,8192);

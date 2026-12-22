@@ -63,17 +63,21 @@ public sealed partial class World {
         readonly Dictionary<int,int> cooldown;
         readonly Customer[] buyers;
         readonly int shuffle;
-        public Board(World w,int field,Firm observer=null){
+        public Board(World w,int field,Firm observer=null,Plan test=null){
             bool preview=observer!=null;
             wMonths=w.Months;seed=w.Seed;month=w.Period+(preview?1:0);
             cooldown=w.NextDiscount;
             for(int i=0;i<w.Firms.Count;i++){
                 var f=w.Firms[i];if(f.Closed)continue;
                 bool ownPlan=!preview||observer==f;
-                foreach(var item in f.Products.Where(p=>p.Key/3==field)){
+                var offers=f.Products.Where(p=>p.Key/3==field);
+                if(f==observer&&test!=null&&!offers.Any(x=>x.Key==test.Key))
+                    offers=offers.Append(new Product{Draft=test});
+                foreach(var item in offers){
                     if(item.Live!=null)foreach(int id in item.Accounts)prior[id]=new(i,item.Key,item.Live.Price);
                     var p=ownPlan?item.Draft??item.Live:item.Live;
-                    if(p==null||ownPlan&&item.Retire)continue;
+                    if(f==observer&&test?.Key==item.Key)p=test;
+                    else if(p==null||ownPlan&&item.Retire)continue;
                     var m=f.Models.First(x=>x.Spec==p.Model&&x.Field==p.Field);
                     var promo=!preview&&f.NextIntro?.Key==p.Key?f.NextIntro:null;
                     listings.Add(new(f,i,item,p,Audit(m,month,p.Review),MaxUnits(p),promo));
@@ -159,6 +163,14 @@ public sealed partial class World {
             total-=b.Contribution(month);extra-=b.Accounts.Count;
         }
         return new(count,extra,credit,total,total+credit);
+    }
+    // Hold competitor offers fixed and substitute one unpublished price without mutating accounts.
+    public (Statement Bill,int Gain) QuoteSales(Firm f,Plan p){
+        var before=new Board(this,p.Field,f).Clear();
+        var after=new Board(this,p.Field,f,p).Clear();
+        int id=Firms.IndexOf(f);
+        var bill=after.Single(b=>b.Offer.Firm==id&&b.Offer.Plan.Key==p.Key).Bill(Period+1);
+        return (bill,Difference(before,after,id,Period+1).Change);
     }
     public Impact PreviewIntro(Firm f,Intro promo){
         if(PromoBlock(f,promo)!="")return null;

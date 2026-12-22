@@ -83,9 +83,37 @@ public partial class Main {
         }
         hit.Add((new Rect2(x,y,223,277),()=>{bay=slot;confirm="";if(h!=null)selectedServer=h.Model;else if(d!=null)selectedServer=d.Model;}));
     }
+    bool compareCompute;
+    void ComputeCosts(){
+        var m=CellGraph.Shape(Blueprint)?Blueprint:Presets[1];
+        Panel(32,151,1216,546);
+        T("Где обучить модель",56,199,26,ink);
+        Button("‹  К стойкам",1010,167,210,43,()=>compareCompute=false);
+        Fit($"Черновик   •   {m.Size} млн параметров   •   {m.Tokens} млрд токенов   •   контекст {m.Context}",56,237,1120,18,cyan);
+        T("Сервер",56,285,16,dim);T("Память на карту",330,285,16,dim);T("Свободен",555,285,16,dim);
+        T("Время работы",743,285,16,dim);T("Полный цикл",948,285,16,dim);
+        int y=303;
+        var routes=H.Routes(w.Now).Select(n=>(n,c:H.Get(n,w.Now),q:w.PlanStage(w.Me,m,D.Field,n))).OrderBy(x=>x.q.Block!="").ThenBy(x=>x.q.Total);
+        foreach(var x in routes){
+            var c=x.c;var q=x.q;
+            Box(51,y,1175,46,coal,edge);
+            Fit(c.Name,63,y+30,250,17,ink);
+            T($"{c.Memory(m):F1} / {c.GB} ГБ",330,y+30,17,dim);
+            Meter(330,y+37,166,c.Memory(m),c.GB,c.Memory(m)>c.GB?gold:cyan);
+            if(q.Block==""){
+                T(q.Start==w.Now?"Сейчас":Stamp(q.Start),555,y+30,16,ink);
+                T($"{(c.Minutes(m,m.Tokens)+180)/1440d:F1} д.",743,y+30,17,ink);
+                T(Cash(q.Total),948,y+30,17,cyan);
+                Button("Выбрать",1100,y+4,116,38,()=>{D.Node=x.n;compareCompute=false;Go(5);step=4;});
+            }else Fit(q.Block,555,y+30,652,16,gold);
+            y+=52;
+        }
+        Fit("Сравнение включает подготовку и все этапы. Для своих узлов учтена энергия, для облака — аренда. Покупка сервера оплачивается отдельно.",55,658,1160,16,dim);
+    }
     void ServerRoom(){
+        if(compareCompute){ComputeCosts();return;}
         Panel(32,151,284,546);Panel(330,151,542,546);Panel(887,151,361,546,true);
-        T("Серверы в продаже",52,193,23,ink);
+        T("Оборудование",52,193,23,ink);
         T("Цена и срок поставки",52,222,15,dim);
         for(int i=0;i<Hardware.Catalog.Length;i++){
             int y=234+82*i,id=i;var item=Hardware.Catalog[i];bool ready=w.Now>=item.Release;
@@ -97,8 +125,8 @@ public partial class Main {
             T(ready?Cash(Hardware.Price(i,w.Now))+"   /   "+Lead(i,w.Now)+" д.":"С "+Date(item.Release),61,y+70,15,ready?cyan:dim);
             hit.Add((rect,()=>{selectedServer=id;confirm="";if(H.Bays[bay]!=null&&H.Bays[1-bay]==null&&!H.Orders.Any(o=>o.Slot==1-bay))bay=1-bay;}));
         }
-        T("Скидки и сроки поставки",52,663,14,dim);T("рассчитаны для игры.",52,683,14,dim);
-        T("Мощность питания",354,192,24,ink);
+        Button("Сравнить с облаком ›",48,648,251,39,()=>{compareCompute=true;confirm="";});
+        T("Загрузка сети питания",354,192,24,ink);
         T($"{H.Reserved():F1} / {H.Limit()} кВт",689,190,17,dim);
         R(355,211,492,6,edge);R(355,211,492*(float)H.Reserved()/H.Limit(),6,cyan);
         Rack(0,355,238);Rack(1,624,238);
@@ -144,7 +172,7 @@ public partial class Main {
             Button("Отмена",909,616,316,48,()=>confirm="");return;
         }
         T(s.Label,909,265,17,dim);
-        R(909,285,316,1,new("33415c"));
+        Meter(909,285,316,price,w.Me.Cash,price>w.Me.Cash?gold:cyan);
         var m=Blueprint;
         if(!CellGraph.Shape(m))m=Presets[1];
         var demo=new Compute(s.Name,s.GB,s.Speed,s.KW*Load*Pue*Kwh,s.KW){Tools=H.Tools};
@@ -154,7 +182,8 @@ public partial class Main {
         Fit($"Ваша модель    {m.Size}M  ·  {m.Tokens} млрд токенов",909,406,315,16,dim);
         Fit(demo.Problem(m)!=""?demo.Problem(m):$"{min/1440d:F1} дня   /   энергия {Cash((int)Math.Ceiling(min*demo.Hourly/60))}",909,440,315,18,cyan);
         double equiv=price/((s.Gpu=="H100"&&w.Now>=P5?98.32/593.7:s.Gpu!="V100"&&w.Now>=P4?32.77/187.2:24.48/75)*s.Speed-demo.Hourly);
-        Fit($"Окупится за ≈ {equiv/24:F0} сут. работы",909,478,315,16,dim);
+        Fit($"Вместо облака  ≈ {equiv/24:F0} суток до окупаемости",909,474,315,16,dim);
+        Fit("После покупки   "+Cash(w.Me.Cash-price),909,503,315,16,w.Me.Cash-price<2*w.Me.Commitments()?gold:cyan);
         Fit(shipment!=null?"В пути до "+Date(shipment.Due):installed!=null?"На месте "+label+" · "+Hardware.Catalog[installed.Model].Name:problem==""?"Поставка "+Date(w.Now+Day*Lead(selectedServer,w.Now)):problem,909,534,315,17,gold);
         Button(s.Release>w.Now?"Пока нет в продаже":"Купить сервер ·  "+Cash(price),909,554,316,48,()=>confirm="buy",true,problem=="");
         if(installed!=null)Button(busy?"Сервер занят":"Продать "+label+"  ·  "+Cash(sale),909,614,316,48,()=>confirm="sale",false,!busy&&!w.Over);

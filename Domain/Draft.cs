@@ -5,6 +5,7 @@ public sealed class Draft {
     public int Width {get;set;}=1024;
     public int Tokens {get;set;}=22;
     public int Context {get;set;}=1024;
+    public TextMix Corpus {get;set;}=Science.Mix[0];
     public int Field {get;set;}
     public int Node {get;set;}
     public int Budget {get;set;}=6000;

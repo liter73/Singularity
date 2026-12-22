@@ -52,15 +52,16 @@ public partial class Main {
         Stat(33,"НА СЧЁТЕ",Cash(w.Me.Cash),ink);
         int next=w.Period>=w.Months?w.Me.Cash+w.Me.Pending.Sum(i=>i.Amount):w.Me.Forecast(w.Period);
         Stat(221,"К 1-МУ ЧИСЛУ",Cash(next),next<0?gold:cyan);
-        Stat(410,"МОДЕЛИ   /   ШТАТ",$"{w.Me.Models.Count}   /   {w.Me.Team.Count}",ink);
+        Stat(410,"МОДЕЛИ   /   ШТАТ",$"{w.Me.ModelCount()}   /   {w.Me.Team.Count}",ink);
         Stat(598,w.Sandbox?"ПЕСОЧНИЦА":"КАМПАНИЯ",Origin.AddMinutes(w.Now).ToString("dd.MM.yyyy  HH:mm"),ink);
         Button("Пауза",790,16,74,40,()=>pace=0,pace==0);
         Button("1×",870,16,44,40,()=>pace=360,pace==360,!w.Over);
         Button("8×",920,16,44,40,()=>pace=2880,pace==2880,!w.Over);
         Button("К событию",975,16,126,40,()=>Move(-2),false,!w.Over);
         Button("К новостям",1107,16,141,40,()=>Move(-1),false,!w.Over);
+        if(page!=7)Window();
         if(page==5&&!history&&!help){
-            string[] names={"Задача","Архитектура","Размер сети","Данные","Обучение"};
+            string[] names={"Корпус","Архитектура","Размер сети","Данные","Обучение"};
             for(int i=0;i<5;i++){
                 int k=i;Button($"{i+1}    {names[i]}",32+i*245,89,235,44,()=>step=k,step==i);
             }

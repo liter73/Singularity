@@ -20,9 +20,22 @@ public sealed class Trial {
 public record Stage(int Percent,int Start,int End,int Cost,int Total,string Block);
 
 public static class Science {
+    public static readonly string[] Sources={"Смешанный корпус","Форумы и диалоги","Статьи и книги"};
+    // Text shares: conversational, expository, subjective. No benchmark examples in training.
+    public static readonly TextMix[] Mix={new(34,33),new(60,10),new(10,75)};
+    static readonly double[,] Relevance={{1,.18,.3},{.18,1,.12},{.35,.08,1}};
+    static double Effective(Spec s,int field){
+        if(s.Corpus==null)return 1;
+        var mix=s.Corpus;
+        return (mix.Dialogue*Relevance[field,0]+mix.Articles*Relevance[field,1]+mix.Reviews*Relevance[field,2])/50;
+    }
     public static double Base(Spec s,int field){
         double ordinary=(s.Public?75:77)+4.2*Math.Log(s.Size/124d)+3*Math.Log(s.Tokens/10d);
-        if(!Novel(s))return Math.Clamp(ordinary,65,94);
+        if(s.Corpus!=null){
+            ordinary+=4.5*Math.Log(Effective(s,field));
+            ordinary+=field switch{1=>-5+Math.Log(s.Size/355d),2=>2.5, _=>0};
+        }
+        if(!Novel(s))return Math.Clamp(ordinary,60,94);
         double seen=Math.Min(1,Span(s)/(double)Products.Length[field]);
         double effective=Math.Min(1,Span(s)/(double)s.Context);
         double risk=!Residual(s)?s.Layers/4d:0;
@@ -65,6 +78,12 @@ public static class Science {
     }
 }
 public sealed partial class World {
+    void Register(Firm f,Spec s,int field,double quality,int vintage){
+        for(int i=0;i<3;i++){
+            if(i!=field&&s.Corpus==null||f.Models.Any(m=>m.Spec==s&&m.Field==i))continue;
+            f.Models.Add(new(s,i,i==field?quality:Science.Truth(s,i,Seed),vintage));
+        }
+    }
     public static readonly int[] Milestones={5,10,20,40,60,80,100};
     public Stage PlanStage(Firm f,Spec s,int field,int node){
         var route=f.Hardware.Get(node,Now);
@@ -72,7 +91,7 @@ public sealed partial class World {
         if(problem=="")problem=route.Problem(s);
         if(problem!=""||Normal(s.Graph)!=s.Graph||!Shape(s)||s.Public||field is <0 or >2)
             return new(0,Now,Now,0,0,problem!=""?problem:"Схема выходит за пределы узла");
-        var t=f.Trials.Find(x=>x.Model==s&&x.Field==field);
+        var t=f.Trials.Find(x=>x.Model==s&&(s.Corpus!=null||x.Field==field));
         int current=t?.Percent??0;
         int next=Milestones.FirstOrDefault(x=>x>current,100);
         int compute=route.Minutes(s,s.Tokens);
@@ -82,17 +101,18 @@ public sealed partial class World {
         int end=begin+Elapsed(next)-Elapsed(current);
         int cost=Bill(next)-Bill(current);
         string reason=f.Closed||Over?"Компания закрыта":
-            current==100||f.Models.Any(m=>m.Spec==s&&m.Field==field)?"Готовая сеть в библиотеке":
-            f.Research.Any(x=>x.Model==s&&x.Field==field)||f.Jobs.Any(j=>j.Plan.Spec==s&&Order(j.Plan.RequestId,Seed).Field==field)?"Уже в работе":
+            t!=null&&s.Corpus!=null&&t.Field!=field?"Продолжите опыт в журнале":current==100||f.Models.Any(m=>m.Spec==s&&m.Field==field)?"Готовая сеть в библиотеке":
+            f.Research.Any(x=>x.Model==s&&(s.Corpus!=null||x.Field==field))||f.Jobs.Any(j=>j.Plan.Spec==s&&Order(j.Plan.RequestId,Seed).Field==field)?"Уже в работе":
             end>=Month(Months-1)?"До конца кампании мало времени":cost>f.Cash?"Не хватает средств":"";
         return new(next,begin,end,cost,(t?.Paid??0)+Bill(100)-Bill(current),reason);
     }
     public bool Experiment(Firm f,Spec s,int field,int node,int cap,bool auto,int target=0)=>Experiment(f,s,field,node,cap,auto,target,false);
     bool Experiment(Firm f,Spec s,int field,int node,int cap,bool auto,int target,bool inMatch){
         if(!Firms.Contains(f)||s==null||target is <0 or >100)return false;
+        if(s.Corpus!=null&&f.Trials.Any(t=>t.Model==s&&t.Field!=field))return false;
         var quote=PlanStage(f,s,field,node);
         if(quote.Block!="")return false;
-        var trial=f.Trials.Find(x=>x.Model==s&&x.Field==field);
+        var trial=f.Trials.Find(x=>x.Model==s&&(s.Corpus!=null||x.Field==field));
         if(!inMatch&&trial!=null&&f.Matches.Any(m=>m.Active&&(m.A==trial.Id||m.B==trial.Id)))return false;
         if((trial?.Paid??0)+quote.Cost>cap)return false;
         if(trial==null){
@@ -118,7 +138,7 @@ public sealed partial class World {
         trial.Points.Add(point);trial.Elapsed+=study.End-study.Start;
         if(percent==100){
             trial.Status="Готово";
-            f.Models.Add(new(study.Model,study.Field,point.Validation,Period));
+            Register(f,study.Model,study.Field,point.Validation,Period);
         }else if(!trial.Auto)trial.Status="На паузе";
         else if(point.Forecast+point.Width<trial.Target)trial.Status="Цель маловероятна";
         else if(Experiment(f,study.Model,study.Field,study.Node,trial.Limit,true,trial.Target))return;

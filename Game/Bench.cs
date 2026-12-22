@@ -11,10 +11,29 @@ public partial class Main {
         if(help){Guide();return;}
         if(history){Journal();return;}
         var s=Blueprint;var trial=Selected;
+        if(trial!=null)D.Field=trial.Field;
         if(step<4){Designer(s);return;}
         Curve(trial);
         Panel(32,151,711,299);
-        T("План обучения",56,193,23,ink);
+        T(trial?.Percent==100?"Результаты обучения":"План обучения",56,193,23,ink);
+        if(s.Corpus!=null&&Check(s.Graph)==""){
+            bool ready=w.Me.Models.Any(m=>m.Spec==s);
+            T(ready?"Точность на контрольных примерах":"Прогноз до обучения  •  точность",56,232,18,dim);
+            for(int i=0;i<3;i++){
+                int k=i,y=249+i*46;
+                var m=w.Me.Models.Find(x=>x.Spec==s&&x.Field==i);
+                double score=m?.Quality??Science.Base(s,i);
+                Fit(Tasks[i],56,y+25,256,17,ink);
+                Tip(55,y,527,40,new[]{"QQP. Задают ли два вопроса одно и то же? Применение — поиск повторных обращений.","MNLI. Подтверждает ли текст утверждение, противоречит ему или данных недостаточно?","SST-2. Положительный или отрицательный отзыв? Применение — анализ мнений."}[i]);
+                Meter(319,y+15,177,score,100,ready?cyan:Accent);
+                T($"{score:F1}%",507,y+25,16,ready?cyan:dim);
+                Button(ready?"К тарифу ›":"Следить",594,y,122,36,()=>{
+                    D.Field=k;
+                    if(ready){Go(4);Choose(k,0);modelIndex=Array.FindIndex(LibraryHere,x=>x.Spec==s);}
+                },!ready&&D.Field==i,ready||trial==null);
+            }
+            Fit(ready?"Для каждого рынка доступна одна и та же обученная сеть.":"Выбор теста задаёт график и цель остановки. Все три теста пройдут автоматически.",56,421,660,15,dim);
+        }else{
         Fit(Tasks[D.Field]+"   •   "+s.Label,56,231,655,19,cyan);
         Fit($"{D.Layers} слоёв   ×   {D.Width} признаков     /     контекст {D.Context} токенов",56,271,652,17,ink);
         T("Контрольные точки   •   доля данных",56,318,16,dim);
@@ -25,6 +44,7 @@ public partial class Main {
         }
         Button("‹   Изменить параметры",56,395,267,39,()=>step=3);
         if(s.Graph==null&&trial==null)Button("Взять схему для тендера",340,395,378,39,()=>UseDesign(s),false,w.Market.Any(o=>Open(o)&&o.Field==D.Field));
+        }
         Panel(754,151,494,546,true);
         T("Сервер и бюджет",770,193,23,ink);
         Fit("Проба на 5% данных или автоматическое обучение.",770,230,460,16,dim);
@@ -45,7 +65,7 @@ public partial class Main {
         var prior=w.Prior(w.Me,s,D.Field);
         double forecast=point?.Forecast??prior.Score;
         double margin=point?.Width??prior.Width;
-        string predict=trial?.Percent==100?$"Точность на задаче   {forecast:F1}%":
+        string predict=trial?.Percent==100?$"Итог · {Tasks[D.Field]}   {forecast:F1}%":
             (Novel(s)?prior.Width<7.5?"Прогноз по опытам":"Прогноз без опытов":"Прогноз точности")+$"   {forecast-margin:F1}–{forecast+margin:F1}%";
         Fit(predict,769,320,463,17,Novel(s)?gold:ink);
         RouteButton(769,338,461,D.Node,s,s.Tokens,i=>D.Node=i,!locked);
@@ -110,7 +130,7 @@ public partial class Main {
             "1. Выберите шаблон или соберите повторяемую ячейку. Щелчок выбирает блок для настройки.",
             "2. Тяните линию от зелёного порта к медному. Номера должны расти. Повторный жест убирает связь.",
             "3. Входы складываются. Для обхода слоя оставьте прямой путь от входа к выходу.",
-            "4. Выберите задачу и узел. Проба оплачивает подготовку данных один раз. Между этапами можно сменить узел.",
+            "4. Выберите корпус текстов и узел. Проба оплачивает подготовку данных один раз. Между этапами можно сменить узел.",
             "5. Автопилот останавливается, если верхняя оценка ниже цели или следующий шаг дороже остатка.",
             "6. Сравнение проверяет две новые сети до 20%. При близком прогнозе выигрывает более дешёвая.",
             "7. В журнале закрепите один опыт и откройте другой. Зелёный — текущий, медный — закреплённый.",

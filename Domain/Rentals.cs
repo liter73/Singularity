@@ -39,6 +39,10 @@ public sealed partial class World {
         }
         return curve;
     }
+    public RatePoint FirstHall(int region,int model){
+        var site=new Site{Region=region,Invested=Zones[region].BuildCost};
+        return RentCurve(site,model).MaxBy(p=>p.Net);
+    }
     void PlanFleet(Firm f,Site s,int reserve){
         if(!s.Ready()||s.Closing)return;
         var current=RentCurve(s).MaxBy(p=>p.Net);

@@ -39,9 +39,12 @@ public partial class Main:Node2D {
             }
             if(args.Contains("recipes")){Go(5);step=1;}
             if(args.Contains("tree")){Go(10);tech=3;}
+            if(args.Contains("window-test")){WindowTest();return;}
             if(args.Contains("market-test")){MarketTest();return;}
             if(args.Contains("hub-test")){HubTest();return;}
             if(args.Contains("hub")){w.Submit(w.Me,new(0,spec,0,9000));w.Advance(10*Day);}
+            if(args.Contains("scores")){Go(5);step=4;w.Experiment(w.Me,Blueprint,0,0,6000,true);w.Advance(20*Day);}
+            if(args.Contains("data")){Go(5);step=3;}
             if(args.Contains("wizard"))Go(5);
             if(args.Contains("size")){Go(5);step=2;}
             if(args.Contains("bench")||args.Contains("chart")||args.Contains("duel")||args.Contains("invalid")){
@@ -76,6 +79,8 @@ public partial class Main:Node2D {
             if(args.Contains("market")||args.Contains("shelf")||args.Contains("custom")||args.Contains("queue"))page=0;
             if(args.Contains("flow")){ServerTest();return;}
             if(args.Contains("ampere")){page=6;w.Advance(At(2020,11,2));selectedServer=2;}
+            if(args.Contains("cloud")){Go(6);compareCompute=true;}
+            if(args.Contains("locations")){Go(11);section=1;locations=true;}
             if(args.Contains("server")||args.Contains("rack")){
                 page=6;
                 if(args.Contains("rack")){selectedServer=1;w.Buy(w.Me,1,1);w.Advance(19*Day);w.Develop(w.Me,spec,0,3);}
@@ -273,7 +278,6 @@ public partial class Main:Node2D {
         }
         QueueRedraw();
     }
-    public override void _Input(InputEvent e)=>LocalInput(e.XformedBy(new Transform2D(0,-Position)));
     void LocalInput(InputEvent e){
         if(e is InputEventMouseMotion m)pointer=m.Position;
         if(e is InputEventKey key&&key.Pressed&&!key.Echo&&key.Keycode==Key.F1&&!reset&&picker==null){guide=!guide;pace=0;hit.Clear();return;}
@@ -318,6 +322,7 @@ public partial class Main:Node2D {
             Button("Кампания · 300 тыс. $",714,402,204,53,()=>Restore(Session.New(w.Seed+1) with{Legacy=legacy}),true);
         }
         if(guide)DeskGuide();else if(!reset&&picker==null)Tooltips();
+        DrawSetTransformMatrix(Transform2D.Identity);
         Input.SetDefaultCursorShape(hit.Any(h=>h.box.HasPoint(pointer))?Input.CursorShape.PointingHand:Input.CursorShape.Arrow);
     }
     void Market(){
@@ -353,7 +358,10 @@ public partial class Main:Node2D {
             return;
         }
         if(expert){Expert();return;}
-        for(int i=0;i<3;i++){var option=Presets[i] with{Context=o.Context};Button(option.Size+" млн • "+option.Tokens+" млрд",559+160*i,324,152,39,()=>spec=option,spec==option);}
+        int preset=Array.FindIndex(Presets,m=>(m with{Context=o.Context})==spec);
+        Button("‹",559,324,52,39,()=>spec=Presets[preset<0?2:preset-1] with{Context=o.Context},false,preset!=0);
+        Fit(preset<0?spec.Label:$"{spec.Size} млн параметров · {spec.Tokens} млрд токенов",631,350,330,17,ink);
+        Button("›",974,324,52,39,()=>spec=Presets[preset+1] with{Context=o.Context},false,preset<2);
         Button("Настроить",1037,324,89,39,()=>expert=true,!Presets.Any(m=>(m with{Context=o.Context})==spec));
         Button("Мои сети",1131,324,87,39,()=>{library=true;scroll=0;});
         var p=new Proposal(o.Id,spec,node,price);var plan=w.Price(w.Me,p);
@@ -372,15 +380,16 @@ public partial class Main:Node2D {
     }
     void Expert(){
         T("Своя архитектура",559,354,22,ink);
-        Fit("Задача, схема слоёв, размер сети, данные и сервер.",559,391,653,17,dim);
+        Fit("Корпус, схема слоёв, размер сети, данные и сервер.",559,391,653,17,dim);
         Button("Открыть конструктор модели",559,411,657,53,()=>{
             var o=w.Market.ElementAt(slot);Go(5);step=0;D.Field=o.Field;D.Context=o.Context;
         },true);
         T("Готовые открытые веса",559,504,18,ink);
-        for(int i=0;i<Calendar.Weights.Length;i++){
-            var model=Calendar.Weights[i].Model;
-            Button(model==Qwen?"Qwen 0.5B":"GPT-2 "+model.Size+"M",559+132*i,522,127,40,()=>spec=model,model==spec,Available(model,w.Now));
-        }
+        var released=Calendar.Weights.Where(t=>t.Date<=w.Now).Select(t=>t.Model).ToArray();
+        int at=Array.IndexOf(released,spec);
+        Button("‹",559,522,52,40,()=>spec=released[at<0?released.Length-1:at-1],false,released.Length>0&&at!=0);
+        Fit(at>=0?spec.Label:released.Length==0?"Первые веса появятся 14.02.2019":"Выберите открытые веса стрелками",642,549,484,18,ink);
+        Button("›",1162,522,52,40,()=>spec=released[at+1],false,at+1<released.Length);
         Fit("Открытые веса и доступные технологии показаны во вкладке «Технологии».",559,597,660,15,dim);
         Button("Выбрать обученную модель",559,617,239,50,()=>{library=true;scroll=0;});
         Button("Вернуться к расчёту заявки",811,617,405,50,()=>expert=false,true);

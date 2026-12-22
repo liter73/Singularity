@@ -7,8 +7,8 @@ using System.Linq;
 public partial class Main {
     Draft D=>w.Me.Blueprint;
     string graph {get=>D.Layout;set=>D.Layout=value;}
-    Spec Blueprint=>new(D.Layers,D.Width,D.Tokens,false,Normal(graph),D.Context);
-    Trial Selected=>w.Me.Trials.Find(x=>x.Field==D.Field&&x.Model==Blueprint);
+    Spec Blueprint=>new(D.Layers,D.Width,D.Tokens,false,Normal(graph),D.Context,D.Corpus);
+    Trial Selected=>w.Me.Trials.Find(x=>(D.Corpus!=null||x.Field==D.Field)&&x.Model==Blueprint);
     int moving=-1,wire=-1,metric,compareId,historyIndex;
     bool history;
     Vector2 origin,offset;
@@ -96,14 +96,14 @@ public partial class Main {
     }
     void LoadTrial(Trial x){
         guided=false;step=4;graph=x.Model.Graph??Standard;D.Layers=x.Model.Layers;D.Width=x.Model.Width;
-        D.Tokens=x.Model.Tokens;D.Context=x.Model.Context;D.Field=x.Field;D.Node=x.Node;D.Budget=x.Limit;D.Target=x.Target;
+        D.Corpus=x.Model.Corpus??(x.Id==0?Science.Mix[0]:null);D.Tokens=x.Model.Tokens;D.Context=x.Model.Context;D.Field=x.Field;D.Node=x.Node;D.Budget=x.Limit;D.Target=x.Target;
         history=false;var resetPos=new Draft();D.X=resetPos.X;D.Y=resetPos.Y;
     }
     void Journal(){
         R(32,151,1216,546,panel);
         T("Журнал экспериментов",54,191,24,ink);
         T("Откройте опыт или добавьте его на график для сравнения.",54,223,16,dim);
-        T("№",54,264,16,cyan);T("Задача",100,264,16,cyan);T("Модель",269,264,16,cyan);T("Шаг",454,264,16,cyan);T("Расходы",533,264,16,cyan);T("Состояние",672,264,16,cyan);
+        T("№",54,264,16,cyan);T("Проверка",100,264,16,cyan);T("Модель",269,264,16,cyan);T("Шаг",454,264,16,cyan);T("Расходы",533,264,16,cyan);T("Состояние",672,264,16,cyan);
         int y=281;
         var all=w.Me.Trials.AsEnumerable().Reverse().ToArray();
         foreach(var x in all.Skip(historyIndex*6).Take(6)){
@@ -156,7 +156,7 @@ public partial class Main {
         if(other!=null)Plot(other,gold);
         if(trial!=null)Plot(trial,cyan);
         if(hover!=""){T(hover,50,680,16,ink);return;}
-        string description=metric switch{1=>"LAMBADA · ниже лучше",2=>"Последнее слово, %",3=>"Бытовые задачи, %",_=>"Точность для клиента, %"};
+        string description=metric switch{1=>"LAMBADA · ниже лучше",2=>"Последнее слово, %",3=>"Бытовые задачи, %",_=>Tasks[D.Field]+", %"};
         string Show(Trial x)=>x?.Points.LastOrDefault() is Checkpoint c?$"№{x.Id}   {Value(c):F2}":"";
         T(description,50,680,16,dim);T(Show(trial),330,680,16,cyan);T(Show(other),531,680,16,gold);
     }

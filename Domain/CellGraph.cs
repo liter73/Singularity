@@ -102,7 +102,7 @@ public static class CellGraph {
     public static int Mixers(Spec s)=>(s.Graph??Standard)[..4].Count(c=>c is 'A' or 'L' or 'C' or 'G');
     public static bool Residual(Spec s)=>Has(s.Graph??Standard,0,5);
     public static bool Shape(Spec s)=>s.Public?Calendar.Weights.Any(x=>x.Model==s):
-        s.Layers is >=8 and <=36&&s.Width is 768 or 1024 or 1280&&s.Tokens is >=5 and <=40&&
+        (s.Corpus?.Valid()??true)&&s.Layers is >=8 and <=36&&s.Width is 768 or 1024 or 1280&&s.Tokens is >=5 and <=40&&
         s.Context is 1024 or 4096 or 8192&&Check(s.Graph)=="";
     public static bool Valid(Spec s,int gb=16)=>Shape(s)&&Memory(s)<=gb;
 }
