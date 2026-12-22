@@ -13,7 +13,7 @@ public partial class Main {
         async System.Threading.Tasks.Task Sections(int count,string when){
             for(int i=0;i<Menu.Length;i++)Expect(await Sees(Menu[i].Name)==i<count,$"{when}: {Menu[i].Name}");
         }
-        await Sections(2,"start");Expect(named.Count<=7,"few buttons at the start: "+named.Count);
+        await Sections(2,"start");Expect(named.Count<=8,"few buttons at the start: "+named.Count);
         await Press("Дальше  ›");Expect(page==0&&w.Now==0,"next leads to the order");
         Expect(!await Sees("Мои модели"),"no advanced choices yet");
         Expect(spec==Presets[1]&&price==10000,"suggested model");
@@ -38,7 +38,8 @@ public partial class Main {
         await Press("Дождаться оплаты");Expect(w.Me.Pending.Count==0,"paid");await Sections(3,"paid");
         await Press("Запустить продукт");Expect(page==4&&segment==0,"product form");
         await Press("Запустить продукт за");Expect(page==7&&w.Me.Products.Count==1,"product sold");await Sections(5,"product");
-        await Press("К началу месяца");await Press("Дальше  ›");
+        await Press("Выбрать исследование");Expect(page==10,"the lab is the next step");await Press("Изучать");Expect(w.Me.Lab.Plan.Count==1,"first study");
+        await Press("Главная");await Press("К началу месяца");await Press("Дальше  ›");
         Expect(w.Period>=1&&w.Me.Products.Single().Bill!=null,"first clients");
         foreach(var item in Menu){await Press(item.Name);Expect(page==item.Page,item.Name);}
         var copy=Session.Decode(State().Encode());
@@ -48,13 +49,61 @@ public partial class Main {
         GD.Print("First order, slider, unlocking, product and reload: "+ok);
         GetTree().Quit(ok?0:1);
     }
-    // From the first new era to a niche of one's own, then a large model with its decision.
+    // Naming the studio, studies, both ways of making a model, its report, a niche and the race.
+    async void LabTest(){
+        if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
+        bool ok=true;
+        void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
+        void Type(string text){foreach(char c in text)_Input(new InputEventKey{Unicode=c,Pressed=true});}
+        void Hit(Key key)=>_Input(new InputEventKey{Keycode=key,Pressed=true});
+        void Wait(int year,int month,int cash){while(w.Now<Calendar.At(year,month,1)){w.Me.Cash=Math.Max(w.Me.Cash,200000);w.Advance(Month(w.Period+1));}w.Me.Cash=cash;Go(7);}
+        await Press("Назвать компанию");Type("OpenAI");Expect(await Sees("Сохранить")==false||askWrong(askText)!="","a rival's name is refused");
+        for(int i=0;i<6;i++)Hit(Key.Backspace);Type("Дальний свет");Hit(Key.Space);Expect(pace==0,"keys go to the text");Hit(Key.Enter);
+        Expect(w.Me.Name=="Дальний свет"&&!Asking,"company named");
+        opened=2;await Press("Модели");await Press("Исследования");await Press("Оценки людей");await Press("Изучать");
+        Expect(w.Me.Lab.Plan.SequenceEqual([Topics.People]),"study started");
+        await Press("Рывок");Expect(w.Me.Lab.Pace==2,"rush");
+        await Press("Учитель и ученик");await Press("В очередь");await Press("Очистка текстов");await Press("Изучать сейчас");
+        Expect(w.Me.Lab.Plan.SequenceEqual([Topics.Clean,Topics.People,Topics.Pupil]),"queue");
+        await Press("Учитель и ученик");await Press("Убрать из очереди");Expect(w.Me.Lab.Plan.Count==2,"left the queue");
+        await Press("Точный объём данных");await Press("Начать с");Expect(topic==Topics.Stable||topic==Topics.Clean||topic==Topics.Laws,"leads to the first step");
+        await Press("История и открытия");Expect(timeline,"history");await Press("История и открытия");
+        await Press("Конструктор");await Press("Экономно");await Press("Разумно");
+        await Press("Имя модели");Type(" Пробный шар");for(int i=0;i<30;i++)Hit(Key.Backspace);Type("Чтец");await Press("Сохранить");
+        await Press("Сила: Разбор текста");Expect(skillView==0,"breakdown");
+        await Press("Обучить за");Expect(w.Me.Run?.Name=="Чтец"&&!making,"training started");
+        while(w.Me.Run!=null)w.Advance(Month(w.Period+1));
+        await Press("Главная");await Press("Открыть итоги");Expect(report==0,"report");await Press("Гонка моделей");Expect(racing,"race");
+        await Press("Соперник: OpenAI");Expect(w.Nemesis=="OpenAI","arch-rival");
+        Wait(2021,3,900000);foreach(int id in new[]{Topics.Gated,Topics.Laws,Topics.People,Topics.Cards})w.Me.Lab.Done[id]=1;
+        await Press("Модели");await Press("Конструктор");await Press("Поддержка клиентов");Expect(answers.Length>1&&draft!=null,"answers for a niche");
+        await Press("Настроить подробно");Expect(!quick,"detailed maker");
+        await Press("Средняя");await Press("Разбор текста");await Press("Тексты");int skills=draft.Skills;Expect(skills!=0,"skills");
+        await Press("Настроить всё за меня");await Press("Устройство");await Press("Обычные");Expect(draft.Recipe.Layers==0,"plain layers");await Press("SwiGLU");Expect(draft.Recipe.Layers==1,"layers");
+        await Press("Данные");int books=Recipes.Share(draft.Recipe.Mix,Recipes.Books);await Sees("+");var plus=named.Where(b=>b.name=="+").ToArray();Expect(plus.Length>=5,"sources");ClickAt(plus[1].box.GetCenter());
+        Expect(Recipes.Share(draft.Recipe.Mix,Recipes.Books)==books+1&&Recipes.Whole(draft.Recipe.Mix),"one more part of books");
+        await Press("Обучение");await Press("Долгое");Expect(draft.Recipe.Length==2,"long training");
+        await Press("Доводка");int polish=draft.Recipe.Polish;await Press("Оценки людей");Expect(draft.Recipe.Polish!=polish,"polish");
+        await Press("Изучить: Работа с инструментами");Expect(page==10&&topic==Topics.Tools,"a locked choice leads to its study");
+        await Press("Конструктор");await Press("Поддержка клиентов");await Press("Настроить подробно");await Press("Сочетания");await Press("‹ Быстро");Expect(quick&&purpose==1,"back to quick mode");
+        await Press("Обучить за");while(w.Me.Run!=null){w.Me.Cash=900000;w.Advance(Month(w.Period+1));}w.Me.Cash=900000;
+        await Press("Главная");await Press("Открыть итоги");await Press("Назначить цену и продавать");Expect(page==3&&niche>=0,"niche from the report");
+        await Press("Выйти в нишу");Expect(w.Me.Listings.Count==1,"on sale");
+        await Press("Модели");Expect(await Sees("Ниша"),"sold model leads to its niche");await Press("Гонка моделей");
+        if(await Sees("Создать модель и обойти")){await Press("Создать модель и обойти");Expect(making&&purpose==ForRecord&&recordSkill!=0,"record maker");}
+        guide=true;await Press("Понятно");
+        Restore(Session.Decode(State().Encode()));Expect(w.Labs&&w.Me.Name=="Дальний свет"&&w.Me.Nets.Any(n=>n.Name=="Чтец")&&w.Nemesis=="OpenAI","reloaded");
+        await Press("Новая игра");await Press("Кампания");Expect(Asking&&w.Me.Name=="Дальний свет"&&w.Now==0,"the name stays for a new game");Hit(Key.Escape);Expect(!Asking,"closed");
+        GD.Print("Names, studies, both makers, report, niche, race and reload: "+ok);
+        GetTree().Quit(ok?0:1);
+    }
+    // From the first new era to a niche of one's own, then a large model with its decision. Rules of saves made before the laboratory.
     async void NicheTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
         bool ok=true;
         void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
         void Wait(int year,int month,int cash){while(w.Now<Calendar.At(year,month,1)){w.Me.Cash=Math.Max(w.Me.Cash,200000);w.Advance(Month(w.Period+1));}w.Me.Cash=cash;Go(7);}
-        Expect(w.Eras,"new campaigns have eras");
+        Expect(w.Eras&&w.Labs,"new campaigns have eras and a laboratory");w.Labs=false;
         Wait(2020,5,300000);await Press("Модели");Expect(!await Sees("Для ниш"),"no niches in 2019");
         Wait(2020,7,300000);await Press("Создать модель");Expect(page==12&&making&&draft.Size==1,"maker from the home screen");
         Expect(await Sees("Код: позже")==false,"locked skills are not links");

@@ -28,6 +28,7 @@ public partial class Main {
     // The first open niche the player does not sell in yet, or documents while there are no niches.
     int BestPurpose()=>w.Era()==0?ForDocs:Enumerable.Range(0,Niches.All.Length).Where(i=>Niches.All[i].Era<=w.Era()&&w.Me.Listings.All(l=>l.Niche!=i)).DefaultIfEmpty(ForRecord).First();
     void StartMaker(int goal,int skill=0){
+        if(goal<ForDocs&&Niches.All[goal].Era>w.Era())goal=BestPurpose();
         Go(12);making=true;quick=true;purpose=goal;if(skill>0)recordSkill=skill;offerIndex=-1;answersFor=default;modelName="";skillView=-1;
     }
     string[] answerNames=[];
@@ -79,7 +80,10 @@ public partial class Main {
         }
         string about=purpose==ForDocs?"Модель читает документы и отзывы. Подойдёт для заказов и продуктов.":purpose==ForRecord?"Самая сильная модель в мире приносит славу, доверие клиентов и победу в гонке.":
             $"Нужно: {SkillList(Niches.All[purpose].Skills)}. Важнее всего {Priority(w.Terms(purpose))}. Готовы платить до {w.Terms(purpose).Budget:F0}\u00a0$ в месяц.";
-        top=Para(about,57,top,750,16,dim)+2;
+        if(purpose==ForRecord)top+=4;
+        bool dry=answers.Length>0&&purpose<ForDocs&&answers.All(p=>w.Earns(w.Me,p,purpose).Profit<=0);
+        if(dry)about="Сейчас эта ниша не окупится: спрос слабый или соперники сильнее. Выберите другую или готовьтесь к убыткам.";
+        top=Para(about,57,top,750,16,dry?gold:dim)+2;
         if(answers.Length==0){Para(w.TrainingBlock(w.Me,w.Advise(w.Me,new(0,PurposeSkills()))) is {Length:>0} why?why+".":"Сейчас такую модель не обучить.",57,top+30,740,18,gold);return;}
         T("Какой вариант выбрать?",57,top+14,19,ink);top+=28;
         int height=Math.Min(236,683-top),wide=Math.Min(370,(765-answers.Length*10)/answers.Length);
@@ -97,7 +101,7 @@ public partial class Main {
             Row(ids.Length>1?Short(Niches.Skills[best],110,15):"Место в мире",place+"-е"+(ids.Length>1?" в мире":""),place==1?gold:ink);
             Row("Цена",Cash(q.Cost),q.Cost>w.Me.Cash?gold:ink);
             Row("Готова",MonthOf(w.Period+q.Months),ink);
-            if(purpose<ForDocs&&height>=200){var e=w.Earns(w.Me,p,purpose);Row("В месяц",e.Profit<=0?"убыток":"≈ "+Cash((int)e.Profit/100*100),e.Profit<=0?gold:cyan);}
+            if(purpose<ForDocs&&height>=200){var e=w.Earns(w.Me,p,purpose);Row("Прибыль",e.Profit<=0?"убыток":"≈ "+Cash((int)e.Profit/100*100)+" в мес.",e.Profit<=0?gold:cyan);}
             Link(box,answerNames[i],()=>{offerIndex=k;skillView=-1;});
             Tip(x,top,wide,height,answerNames[i] switch{
                 "Экономно"=>"Самая дешёвая модель, которая ещё подходит. Хороша для первого шага и для ниш, где решает цена.",
@@ -146,7 +150,7 @@ public partial class Main {
             if(!quick||purpose==ForRecord){
                 string fits=seenSuits.Length>0?"Подойдёт для: "+NicheNames(seenSuits)+".":w.Era()==0?"Подойдёт для заказов и продуктов.":"Ни одной нише сейчас не подойдёт.";
                 y=Para(fits,870,y+3,356,15,seenSuits.Length>0||w.Era()==0?cyan:dim);
-            }else if(purpose<ForDocs&&seenEarns.Price>0)y=Para($"Со временем около {Cash((int)Math.Max(0,seenEarns.Profit)/100*100)} в месяц при цене {seenEarns.Price} $.",870,y+3,356,15,seenEarns.Profit>0?cyan:gold);
+            }else if(purpose<ForDocs&&seenEarns.Price>0)y=Para($"Со временем около {Cash((int)Math.Max(0,seenEarns.Profit)/100*100)} в месяц при цене {seenEarns.Price}\u00a0$.",870,y+3,356,15,seenEarns.Profit>0?cyan:gold);
             string block=w.TrainingBlock(a,p);
             var tip=seenTips.FirstOrDefault(t=>!quick||t.Fix==null);
             if(block!=""&&block!="Не хватает средств")Para(block+".",870,Math.Max(y+14,520),356,16,gold);
@@ -284,7 +288,7 @@ public partial class Main {
         int line=562;
         foreach(int s in ids.Take(3)){
             double fit=Recipes.Fit(draft.Skills,mix,s);int hungry=Recipes.Hunger(draft.Skills,mix,s);
-            Fit($"{Niches.Skills[s]}: {(fit>.95?"данные подобраны отлично":fit>.85?"данных достаточно":fit>.7?"данных маловато":"почти нечему учиться")}"+(hungry>=0&&fit<=.95?$", добавьте «{Recipes.Sources[hungry]}»":""),57,line,520,15,fit>.85?cyan:gold);line+=23;
+            Fit($"{Niches.Skills[s]}: {(fit>.95?"данные подобраны отлично":fit>.85?"данных достаточно":fit>.7?"данных маловато":"почти нечему учиться")}"+(hungry>=0&&fit<=.85?$", добавьте «{Recipes.Sources[hungry]}»":""),57,line,520,15,fit>.85?cyan:gold);line+=23;
         }
         if(r.Mix!=0)Button("Поровну для всех умений",590,560,224,36,()=>draft=draft with{Recipe=r with{Mix=Recipes.Even(draft.Skills,parts[5])}});
     }

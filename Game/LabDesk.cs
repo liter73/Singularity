@@ -66,7 +66,7 @@ public partial class Main {
         y=Para(item.Story+" "+(w.Now>=item.Paper?"Опубликовано: ":"По истории выйдет: ")+MonthYear(item.Paper)+".",56,y,735,14,dim);
         var first=w.First(id);string block=w.StudyBlock(a,id);
         if(known){
-            Fit(first?.Firm==a.Name?first.Opened>0?"Вы открыли это раньше всех и опубликовали статью.":"Вы открыли это раньше всех. Соперники пока не знают, как это сделать.":"Изучено "+LongDate(lab.Done[id])+".",56,y+3,735,15,ink);
+            Fit(first?.Firm==a.Name?first.Opened>0?"Вы открыли это раньше всех и опубликовали статью.":w.CanReveal(a,id)?"Вы открыли это раньше всех. Соперники пока не знают, как это сделать.":"Вы открыли это раньше всех в мире.":"Изучено "+LongDate(lab.Done[id])+".",56,y+3,735,15,ink);
             if(w.CanReveal(a,id)){int at=Primary("Опубликовать статью",56,636,()=>{w.Reveal(a,id);note="Статья вышла. О вас заговорили.";});T("Слава +10, но метод получат все.",at+6,659,15,dim);T("Если молчать, фора продлится до "+MonthGen(item.Paper)+".",at+6,679,15,dim);}
             return;
         }

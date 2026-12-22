@@ -43,6 +43,7 @@ public partial class Main:Node2D {
             if(args.Contains("first-order")){FirstOrderTest();return;}
             if(args.Contains("sections-test")){SectionsTest();return;}
             if(args.Contains("niche-test")){NicheTest();return;}
+            if(args.Contains("lab-test")){LabTest();return;}
             if(args.Contains("market-test")){MarketTest();return;}
             if(args.Contains("hub-test")){HubTest();return;}
             if(args.Contains("hub")){w.Submit(w.Me,new(0,spec,0,9000));w.Advance(10*Day);}
@@ -191,9 +192,10 @@ public partial class Main:Node2D {
         GD.Print("UI integration and GPU gate: "+ok);
         GetTree().Quit(ok?0:1);
     }
+    // Campaigns saved before the laboratory keep their experiments and the five-step maker.
     async void CareerTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
-        opened=2;await Press("Компания");await Press("Команда");await Click(1195,430);await Click(1040,599);
+        w.Labs=false;opened=2;await Press("Компания");await Press("Команда");await Click(1195,430);await Click(1040,599);
         bool ok=w.Me.Bids.Count==1;
         await Press("Модели");await Press("Опыты и исследования");await Press("Запустить исследование");
         if(w.Me.Active()==null){GD.Print("No project");GetTree().Quit(1);return;}
@@ -206,7 +208,7 @@ public partial class Main:Node2D {
     }
     async void ServerTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
-        opened=2;await Press("Серверы");await Press("Купить оборудование");await Click(130,364);await Click(1020,577);await Click(1020,577);
+        w.Labs=false;opened=2;await Press("Серверы");await Press("Купить оборудование");await Click(130,364);await Click(1020,577);await Click(1020,577);
         bool ok=H.Orders.Count==1&&w.Me.Cash==151000;
         w.Advance(19*Day);ok&=H.Bays[1]?.Model==1;
         await Press("Модели");await Press("Обучить новую модель");await Press("5   Обучение");await Click(913,351);await Click(993,401);
