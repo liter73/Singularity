@@ -168,7 +168,7 @@ public partial class Main {
         }
         // The cheapest record to take back is the smallest gap.
         var goal=open.Where(s=>w.Best(enemy,s)>=w.Best(a,s)&&w.Best(enemy,s)>0).OrderBy(s=>w.Best(enemy,s)-w.Best(a,s)).DefaultIfEmpty(-1).First();
-        if(goal>=0)Para(w.Best(a,goal)<=0?$"У вас ещё нет модели с умением «{Niches.Skills[goal]}».":$"Ближе всего реванш в умении «{Niches.Skills[goal]}»: не хватает {Count(Math.Max(1,World.Points(w.Best(enemy,goal)-w.Best(a,goal))),"балла","баллов","баллов")}.",868,y+10,360,15,gold);
+        if(goal>=0)Para(w.Best(a,goal)<=0?$"У вас ещё нет модели с умением «{Niches.Skills[goal]}».":$"Ближе всего реванш в умении «{Niches.Skills[goal]}»: не хватает {Count(Math.Max(1,World.Points(w.Best(enemy,goal))-World.Points(w.Best(a,goal))),"балла","баллов","баллов")}.",868,y+10,360,15,gold);
         else Para("Вы впереди во всём. Держите темп: он готовит ответ.",868,y+10,360,15,cyan);
         if(w.Firms.Skip(1).Any(f=>f!=enemy&&w.NemesisBlock(f.Name)==""))Button("Сменить соперника",868,584,190,36,()=>w.Nemesis=null);
         Button(goal>=0?"Создать модель и обойти":"Создать новую модель",862,634,372,50,()=>StartMaker(ForRecord,goal>=0?1<<goal:0),true,!w.Over&&w.Period<w.Months-1);

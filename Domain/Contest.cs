@@ -207,13 +207,13 @@ public sealed partial class World {
         var ids=Enumerable.Range(0,Niches.Skills.Length).Where(s=>(n.Plan.Skills>>s&1)!=0).ToArray();
         var gaps=ids.Select(s=>(Skill:s,Top:Ranking(s).FirstOrDefault(r=>r.Firm!=f))).Where(x=>x.Top!=null&&x.Top.Power>n.Power[x.Skill]).Select(x=>(x.Skill,x.Top,Gap:x.Top.Power-n.Power[x.Skill])).OrderBy(x=>x.Gap).ToArray();
         if(gaps.Length==0)list.Add(Firms.Skip(1).Any(x=>!x.Closed&&x.Nets.Any(m=>m.Power!=null&&(m.Plan.Skills&n.Plan.Skills)!=0))?"Во всех своих умениях модель сильнее чужих. Соперники начнут догонять.":"Таких моделей у соперников ещё нет.");
-        else list.Add($"Ближе всего к рекорду умение «{Niches.Skills[gaps[0].Skill]}»: у {gaps[0].Top.Firm.Name} на {Points(gaps[0].Gap)} больше.");
+        else list.Add($"Ближе всего к рекорду умение «{Niches.Skills[gaps[0].Skill]}»: у {gaps[0].Top.Firm.Name} на {Math.Max(1,Points(gaps[0].Top.Power)-Points(n.Power[gaps[0].Skill]))} больше.");
         if(n.Luck<=-3)list.Add("Обучение несколько раз сбивалось, поэтому модель вышла слабее обычной.");
         else if(n.Luck>=2)list.Add("Удачный запуск: модель вышла сильнее обычной.");
         foreach(int i in Enumerable.Range(0,Recipes.Combos.Length).Where(i=>(Pairings(n.Plan)>>i&1)!=0))list.Add($"Сработало сочетание «{Recipes.Combos[i].Name}». {Recipes.Combos[i].Exact}.");
         if(n.Promise!=null&&n.Luck==0){
             var (gap,at)=ids.Select(s=>(n.Power[s]-n.Promise[s],s)).MaxBy(x=>Math.Abs(x.Item1));
-            if(Math.Abs(gap)>=.8)list.Add($"{Niches.Skills[at]}: на {Points(Math.Abs(gap))} {(gap>0?"больше":"меньше")}, чем в прогнозе.");
+            if(Math.Abs(gap)>=.8)list.Add($"{Niches.Skills[at]}: на {Math.Abs(Points(n.Power[at])-Points(n.Promise[at]))} {(gap>0?"больше":"меньше")}, чем в прогнозе.");
             else list.Add("Модель вышла точно по прогнозу.");
         }
         var best=Advise(f,n.Plan with{Kind=n.Plan.Kind},2);
