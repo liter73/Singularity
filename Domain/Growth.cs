@@ -68,7 +68,7 @@ public sealed partial class World {
         if(plan!=null){
             if(plan.Price is <4 or >40||plan.Model<0||plan.Model>=f.Models.Count||plan.Ads is not(0 or 1000 or 4000))return false;
             if(f.App==null&&f.LiveApp==null){
-                if(f.Cash<6000)return false;Book(f,-6000,"Запуск приложения");
+                if(f.Cash<f.AppFee())return false;Book(f,-f.AppFee(),"Запуск приложения");
             }
         }
         f.App=plan;return true;

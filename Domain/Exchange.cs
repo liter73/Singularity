@@ -5,7 +5,7 @@ public sealed partial class World {
     public Study StudyQuote(Firm f,Spec s,int field,int node){
         int minutes=f.Hardware.Get(node,Now).Minutes(s,s.Public?.6:s.Tokens)+180;
         int begin=f.StartFor(node,Now,minutes);
-        int cost=(int)Math.Ceiling(minutes/60d*f.Hardware.Get(node,Now).Hourly)+(s.Public?1100:2200);
+        int cost=(int)Math.Ceiling(minutes/60d*f.Hardware.Get(node,Now).Hourly)+(s.Public?(f.Knows(5)?650:1100):2200);
         double quality=Science.Base(s,field);
         return new(s,field,node,begin,begin+minutes,cost,quality);
     }
@@ -28,7 +28,7 @@ public sealed partial class World {
            !f.Models.Any(m=>m.Spec==p.Model&&m.Field==p.Field))return false;
         var item=f.Products.FirstOrDefault(x=>x.Key==p.Key);
         if(item==null){
-            int cost=Launch(p.Channel);
+            int cost=f.SetupFee(p.Channel);
             if(f.Cash<cost)return false;
             Book(f,-cost,"Запуск · "+Names[p.Channel]+" / "+Areas[p.Field]);
             item=new Product();f.Products.Add(item);

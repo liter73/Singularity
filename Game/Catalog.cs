@@ -98,15 +98,15 @@ public partial class Main {
         int count=channel==2?5:40;
         int units=channel==2?900:Math.Min(800,MaxUnits(p));
         if(item?.Bill!=null&&item.Bill.Clients>0){count=item.Bill.Clients;units=item.Bill.Volume;}
-        int net=Report(p,w.Period,count,units).Profit;
+        int net=Report(p,w.Period,count,units,owner:w.Me).Profit;
         Fit(units>MaxUnits(p)?"Текущий объём превышает мощность. Часть клиентов уйдёт.":$"Пример · {count} клиентов, {units} тыс. документов → {Cash(net)} до общих расходов",556,539,661,16,net<0||units>MaxUnits(p)?gold:ink);
         bool edit=item!=null;
         string status=item?.Retire==true?"Продажи остановятся в конце месяца":item?.Draft!=null?"Тариф со следующего месяца · "+Cash(item.Draft.Price):item?.Live!=null?"Текущий тариф · "+Cash(item.Live.Price):"Продажи с 1-го числа. Стоимость запуска не возвращается.";
         Fit(w.Period>=w.Months-1?"До конца игры нет полного месяца для продаж":status,556,578,660,17,gold);
         bool can=!w.Over&&w.Period<w.Months-1;
-        Button(edit?"Изменить тариф с 1-го числа":"Начать продажи за "+Cash(Setup[channel]),556,605,401,61,()=>{
+        Button(edit?"Изменить тариф с 1-го числа":"Начать продажи за "+Cash(w.Me.SetupFee(channel)),556,605,401,61,()=>{
             if(w.Publish(w.Me,p)){Choose(segment,channel);note="Условия вступят в силу с начала следующего месяца.";}
-        },true,can&&(edit||w.Me.Cash>=Setup[channel]));
+        },true,can&&(edit||w.Me.Cash>=w.Me.SetupFee(channel)));
         Button(stopConfirm?"Подтвердить остановку":"Остановить продажи",970,605,251,61,()=>{
             if(stopConfirm){w.Withdraw(w.Me,ProductKey);Choose(segment,channel);note="Следующий месяц пройдёт без этого продукта.";}
             else stopConfirm=true;

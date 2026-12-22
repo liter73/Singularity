@@ -1,5 +1,6 @@
 using Singularity.Race;
 using static Singularity.Race.Calendar;
+if(args.Contains("--tree")){TechnologyTests.Run();return;}
 if(args.Contains("--sales")){AcquisitionTests.Run();return;}
 if(args.Contains("--economy")){Economy.CheckAll();return;}
 if(args.Contains("--diversified")){HistoryTests.Season(73,false,true);return;}

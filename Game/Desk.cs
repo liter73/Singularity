@@ -19,7 +19,8 @@ public partial class Main {
     }
     void Panel(int x,int y,int width,int height,bool dark=false){
         Box(x,y+3,width,height,new("070c14"),new("070c14"),10);
-        Box(x,y,width,height,dark?coal:panel,dark?coal:edge,10);
+        Box(x,y,width,height,dark?coal:panel,edge,10);
+        if(width>=280&&height>=160)DrawRect(new Rect2(x+16,y,Math.Min(74,width/4),3),Accent);
     }
     void R(float x,float y,float width,float height,Color c){
         if(c==panel&&height>70){Panel((int)x,(int)y,(int)width,(int)height);return;}
@@ -35,7 +36,7 @@ public partial class Main {
     void Button(string s,int x,int y,int w,int h,Action a,bool on=false,bool enabled=true){
         Rect2 box=new(x,y,w,h);
         bool hover=enabled&&box.HasPoint(pointer);
-        Color fill=!enabled?navy:on?cyan:hover?new("334766"):new("222e42");
+        Color fill=!enabled?navy:on?Accent:hover?new("334766"):new("222e42");
         Box(x,y,w,h,fill,hover?gold:on?fill:edge,7);
         Hint(box,s);
         int size=h>=45?17:15;
@@ -46,7 +47,9 @@ public partial class Main {
         if(enabled)hit.Add((box,a));
     }
     void Go(int tab){
-        if(tab==7)feed=0;
+        if(tab==7)feed=0;if(tab==1)ledgerMode=0;
+        if(tab==3)standings=true;
+        if(tab==10)timeline=false;
         if(tab==5&&page!=5)step=Selected!=null?4:0;
         page=tab;scroll=0;expert=library=help=history=false;confirm="";picker=null;moving=wire=-1;
         if(page==11)SyncApp();
@@ -98,10 +101,7 @@ public partial class Main {
                 Button("Сравнить свои серверы и облако",57,625,430,48,()=>Pick(spec,q.Reuse?.15:spec.Public?.6:spec.Tokens,node,i=>node=i));
             else Button("Вернуться в студию",57,625,430,48,()=>Go(7));return;
         }
-        string[] labels={"Деньги на счёте","Продажи с начала игры","Аренда для обучения","Энергия на обучение","Победы в торгах"};
-        string[] vals={Cash(w.Me.Cash),Cash(w.Me.Revenue),Cash(H.CloudSpend),$"{H.Kwh:N0} кВт·ч",w.Me.Wins+" / 18"};
-        for(int i=0;i<5;i++){int y=262+i*64;R(57,y+20,430,1,edge);T(labels[i],57,y,16,dim);Fit(vals[i],305,y,180,19,ink);}
-        Fit("Офис и команда   −"+Cash(12000+w.Me.Payroll())+" в месяц",57,591,426,17,gold);
+        Scorecard();
         if(page==1){
             Button("Кредиты и инвестиции",57,625,430,48,()=>OpenBusiness(0));
         }else if(page==3){

@@ -89,9 +89,9 @@ public partial class Main {
         Meter(56,482,546,score.Evaluated,o.Budget,score.Evaluated>o.Budget?gold:cyan);
         var first=World.ServiceEstimate(a,o,p,w.Period+1,o.Volume);
         var stress=World.ServiceEstimate(a,o,p,w.Period+o.Months,o.Volume*13/10,-1.6);
-        Fit($"На облаке останется   •   первый месяц {Cash(first.Net)}   •   далее ≈ {Cash(first.Net+2000)}",56,522,544,16,ink);
+        Fit($"На облаке останется   •   первый месяц {Cash(first.Net)}   •   далее ≈ {Cash(first.Net+a.Onboarding())}",56,522,544,16,ink);
         Fit($"При росте объёма на 30% и падении точности   {Cash(stress.Net)}",56,552,546,16,stress.Net<0?gold:dim);
-        Tip(52,498,552,68,"Запуск стоит 2 000 $ в первый месяц. Риск рассчитан для конца срока и снижения на 1,6 п.п.");
+        Tip(52,498,552,68,$"Запуск стоит {Cash(a.Onboarding())} в первый месяц. Риск рассчитан для конца срока и снижения на 1,6 п.п.");
         string why=w.ServiceBlock(a,p);
         Fit(why!=""?why:a.Offer==null?"Заявку можно изменить или отозвать до конца месяца.":$"Подано за {Cash(a.Offer.Fee)} в месяц. Цена фиксируется при победе.",56,597,548,16,why!=""?gold:cyan);
         Button(a.Offer==null?"Подать заявку":a.Offer==p?"Заявка подана":"Изменить заявку",56,618,359,51,()=>w.BidService(a,p),true,why==""&&a.Offer!=p);

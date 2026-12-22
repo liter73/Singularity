@@ -65,7 +65,7 @@ public static class Portfolio {
                         u+=c.Units;n++;
                     }
                     if(!assistant)p=p with{Capacity=Math.Clamp((int)Math.Ceiling(u/(double)limit),1,4)};
-                    int value=Report(p,w.Period,n,u).Profit;
+                    int value=Report(p,w.Period,n,u,owner:f).Profit;
                     if(value>best){best=value;candidate=p;}
                 }
                 if(assistant){
@@ -74,8 +74,8 @@ public static class Portfolio {
                         current.AutoPrice=true;repriced++;
                     }
                 }else if(current==null){
-                    double value=best*Math.Min(6,w.Months-1-w.Period)-Setup[ch];
-                    if(value>gain&&f.Cash>=Setup[ch]+f.Commitments()){gain=value;addition=candidate;}
+                    double value=best*Math.Min(6,w.Months-1-w.Period)-f.SetupFee(ch);
+                    if(value>gain&&f.Cash>=f.SetupFee(ch)+f.Commitments()){gain=value;addition=candidate;}
                 }else if(current.Live!=null&&current.Bill is {} bill){
                     var last=f.Reports.Where(x=>x.Key==key).TakeLast(2).ToArray();
                     var live=current.Live;

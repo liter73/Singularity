@@ -64,12 +64,12 @@ public static class Products {
         double infra=c.Private?c.Units*(.5+p.Model.Size/500d):0;
         return Charge(p,c.Units)+infra+c.Units*c.Stakes*q.Risk(c.Sensitivity);
     }
-    public static Statement Report(Plan p,int period,int clients,int units,int joined=0,int lost=0,int refused=0){
+    public static Statement Report(Plan p,int period,int clients,int units,int joined=0,int lost=0,int refused=0,Firm owner=null){
         int sales=p.Price*(p.Channel==0?units:clients);
         double seconds=2*CellGraph.Work(p.Model,Length[p.Field])*Length[p.Field]*units*1000/4e12;
-        int inference=p.Channel==2?0:(int)Math.Ceiling(3.06*(seconds/3600+12*p.Capacity));
+        int inference=p.Channel==2?0:(int)Math.Ceiling(3.06*(seconds/3600+(owner?.Knows(11)==true?6:12)*p.Capacity));
         int labor=units*p.Review*10*6/100;
-        int support=(p.Channel==2?400:180)+clients*(p.Channel==2?105:p.Channel==1?9:4);
+        int support=(p.Channel==2?400:180)+clients*(p.Channel==2?105:p.Channel==1?9:owner?.Knows(7)==true?2:4);
         return new(period,p.Key,clients,joined,lost,refused,units,sales,inference,labor,support);
     }
 }

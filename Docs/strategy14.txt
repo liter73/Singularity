@@ -1,0 +1,23 @@
+OK invalid offers, quality and total budget
+OK replace, withdraw and closed bidder
+OK review and onboarding costs
+OK award before payment, fallback cloud
+OK field and ownership controls
+OK billing locked until rollover
+OK payment, cash forecast and capped credit
+OK rescue scheduled
+OK two strikes and deterministic reload
+OK successful quality recovery
+OK natural end with no duplicate payment
+OK close accounts on insolvency
+OK own service load displaces rentals
+OK second customer
+OK concurrent account limit
+OK better quality beats a lower fee
+OK competitor cannot see sealed offer
+OK competitor reacts to published result
+OK rental estimates ignore unannounced prices
+OK adaptive rental pricing
+OK outside cloud limits high-price share
+OK no offer beyond campaign horizon
+OK 1.0 migration

@@ -35,7 +35,7 @@ public sealed partial class World {
             if(ServiceBlock(f,proposal)!="")continue;
             var ordinary=ServiceEstimate(f,o,proposal,Period+1,o.Volume);
             var stress=ServiceEstimate(f,o,proposal,Period+o.Months,o.Volume*13/10,-1.6);
-            double contribution=ordinary.Net+2000-2000d/o.Months;
+            double contribution=ordinary.Net+f.Onboarding()-(double)f.Onboarding()/o.Months;
             double utility=contribution+(stress.Net-contribution)*(.13*buffer);
             if(f.Forecast(Period)<Math.Max(0,-ordinary.Net)||utility<=value)continue;
             value=utility;bid=proposal;

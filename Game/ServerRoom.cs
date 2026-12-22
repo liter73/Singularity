@@ -86,19 +86,19 @@ public partial class Main {
     void ServerRoom(){
         Panel(32,151,284,546);Panel(330,151,542,546);Panel(887,151,361,546,true);
         T("Серверы в продаже",52,193,23,ink);
-        T("За целый сервер, $",52,222,15,dim);
+        T("Цена и срок поставки",52,222,15,dim);
         for(int i=0;i<Hardware.Catalog.Length;i++){
             int y=234+82*i,id=i;var item=Hardware.Catalog[i];bool ready=w.Now>=item.Release;
             bool selected=i==selectedServer;
             Rect2 rect=new(48,y,251,78);
-            Box(48,y,251,78,selected?new("f9ebdc"):rect.HasPoint(pointer)?navy:panel,selected?gold:edge);
+            Box(48,y,251,78,selected?new("22374c"):rect.HasPoint(pointer)?navy:panel,selected?gold:edge);
             T(item.Name,61,y+25,17,ready?ink:dim);
             T(item.Label,61,y+48,14,dim);
             T(ready?Cash(Hardware.Price(i,w.Now))+"   /   "+Lead(i,w.Now)+" д.":"С "+Date(item.Release),61,y+70,15,ready?cyan:dim);
             hit.Add((rect,()=>{selectedServer=id;confirm="";if(H.Bays[bay]!=null&&H.Bays[1-bay]==null&&!H.Orders.Any(o=>o.Slot==1-bay))bay=1-bay;}));
         }
         T("Скидки и сроки поставки",52,663,14,dim);T("рассчитаны для игры.",52,683,14,dim);
-        T("Серверная",354,192,24,ink);
+        T("Мощность питания",354,192,24,ink);
         T($"{H.Reserved():F1} / {H.Limit()} кВт",689,190,17,dim);
         R(355,211,492,6,edge);R(355,211,492*(float)H.Reserved()/H.Limit(),6,cyan);
         Rack(0,355,238);Rack(1,624,238);

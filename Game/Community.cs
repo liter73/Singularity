@@ -28,7 +28,7 @@ public partial class Main {
         var me=w.Me;
         var list=hire?w.Applicants.ToArray():me.Team.Select(c=>c.Person).ToArray();
         personIndex=Math.Clamp(personIndex,0,Math.Max(0,list.Length-1));
-        T(hire?"Кандидаты":"Состав лаборатории",55,252,25,ink);
+        T(hire?"Выберите специалиста":"Состав лаборатории",55,252,25,ink);
         Fit(hire?"Ответ кандидатов "+Date(Month(w.Period+1)):"Нанятые специалисты",469,250,316,15,dim);
         int start=personIndex/6*6;
         for(int i=start;i<Math.Min(start+6,list.Length);i++){
@@ -37,7 +37,7 @@ public partial class Main {
             var box=new Rect2(52,y,731,50);
             Box(52,y,731,50,k==personIndex?new("34303a"):box.HasPoint(pointer)?navy:panel,k==personIndex?gold:edge);
             Fit(a.Name,66,y+31,157,17,ink);Fit(a.Title,232,y+31,178,16,dim);
-            Fit(a.Years+" г.",422,y+31,46,15,dim);
+            Fit(a.Years+" г.",422,y+27,46,15,dim);Meter(422,y+35,47,a.Years,10,Accent);
             T(Cash(bid?.Salary??contract?.Salary??a.Ask),488,y+31,16,ink);
             Fit(hire?bid==null?"Желаемый оклад":"Предложено":contract.Leaving?"Уходит":me.Active()?.Crew.Contains(a.Id)==true||me.Build?.Crew.Contains(a.Id)==true?"В проекте":"В штате",625,y+31,145,15,bid!=null?cyan:dim);
             hit.Add((box,()=>{personIndex=k;plus=(bid?.Salary??a.Ask)-a.Ask;}));
@@ -222,7 +222,7 @@ public partial class Main {
         scroll=Math.Min(scroll,Math.Max(0,(lines.Length-1)/8));
         int y=307;
         foreach(var l in lines.Skip(scroll*8).Take(8)){
-            T(Stamp(l.At),56,y,16,dim);
+            R(51,y-15,4,17,l.Sum>0?cyan:l.Sum<0?gold:Accent);T(Stamp(l.At),65,y,16,dim);
             Fit(l.Text,210,y,870,16,l.Sum==0?cyan:ink);
             if(l.Sum!=0)Fit(Cash(l.Sum),1095,y,122,16,l.Sum>0?cyan:gold);
             R(55,y+12,1167,1,edge);y+=39;

@@ -42,17 +42,17 @@ public sealed partial class World {
     }
     // Same market clearing for actual sales, rival planning and the player's comparison.
     // Preview uses current buyer volumes and posted offers. Only the observer sees its own drafts.
-    sealed record Listing(int Firm,Product Item,Plan Plan,Metrics Quality,int Capacity,Intro Promo);
+    sealed record Listing(Firm Company,int Firm,Product Item,Plan Plan,Metrics Quality,int Capacity,Intro Promo);
     sealed record Previous(int Firm,int Key,int Price);
     sealed class Basket(Listing offer){
         public readonly Listing Offer=offer;
         public List<int> Accounts=new(),Discounted=new();
         public int Units,Rejected,Credit;
-        public int Contribution(int month)=>Report(Offer.Plan,month,Accounts.Count,Units).Profit-Credit;
+        public int Contribution(int month)=>Report(Offer.Plan,month,Accounts.Count,Units,owner:Offer.Company).Profit-Credit;
         public Statement Bill(int month){
             var live=Offer.Item;
             int kept=Accounts.Count(live.Accounts.Contains);
-            var bill=Report(Offer.Plan,month,Accounts.Count,Units,Accounts.Count-kept,live.Accounts.Count-kept,Rejected);
+            var bill=Report(Offer.Plan,month,Accounts.Count,Units,Accounts.Count-kept,live.Accounts.Count-kept,Rejected,Offer.Company);
             return bill with{Sales=bill.Sales-Credit};
         }
     }
@@ -76,7 +76,7 @@ public sealed partial class World {
                     if(p==null||ownPlan&&item.Retire)continue;
                     var m=f.Models.First(x=>x.Spec==p.Model&&x.Field==p.Field);
                     var promo=!preview&&f.NextIntro?.Key==p.Key?f.NextIntro:null;
-                    listings.Add(new(i,item,p,Audit(m,month,p.Review),MaxUnits(p),promo));
+                    listings.Add(new(f,i,item,p,Audit(m,month,p.Review),MaxUnits(p),promo));
                 }
             }
             var sample=Audience(w.Seed,w.Period,field);

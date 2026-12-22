@@ -77,7 +77,7 @@ public sealed partial class World {
         int next=Milestones.FirstOrDefault(x=>x>current,100);
         int compute=route.Minutes(s,s.Tokens);
         int Elapsed(int pct)=>(int)Math.Ceiling(compute*pct/100d)+(pct==0?0:180);
-        int Bill(int pct)=>pct==0?0:2200+(int)Math.Ceiling(Elapsed(pct)*route.Hourly/60);
+        int Bill(int pct)=>pct==0?0:(f.Knows(4)?1500:2200)+(int)Math.Ceiling(Elapsed(pct)*route.Hourly/60);
         int begin=f.StartFor(node,Now,Elapsed(next)-Elapsed(current));
         int end=begin+Elapsed(next)-Elapsed(current);
         int cost=Bill(next)-Bill(current);
@@ -100,7 +100,7 @@ public sealed partial class World {
             f.Trials.Add(trial);
         }
         trial.Node=node;
-        f.Hardware.Meter(node,Now,quote.End-quote.Start,quote.Cost-(trial.Paid==0?2200:0));
+        f.Hardware.Meter(node,Now,quote.End-quote.Start,quote.Cost-(trial.Paid==0?(f.Knows(4)?1500:2200):0));
         trial.Auto=auto;trial.Limit=cap;trial.Target=target;
         trial.Paid+=quote.Cost;trial.Status="В очереди";
         f.Research.Add(new(s,field,node,quote.Start,quote.End,quote.Cost,0,trial.Id));

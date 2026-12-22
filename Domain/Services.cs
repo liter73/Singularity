@@ -74,7 +74,7 @@ public sealed partial class World {
         int length=Products.Length[o.Field];
         double hours=2*CellGraph.Work(m.Spec,length)*length*volume*1000/4e12/3600;
         return new(month,o.Id,volume,quality,b.Fee-credit,credit,b.Review?volume*3:0,
-            (int)Math.Ceiling(3.06*(hours+24)),1200+volume+(month==o.Id+1?2000:0));
+            (int)Math.Ceiling(3.06*(hours+(f.Knows(8)?12:24))),1200+volume+(month==o.Id+1?f.Onboarding():0));
     }
     void AwardService(ServiceOrder o){
         if(o==null)return;

@@ -75,10 +75,14 @@ public static class Bot {
             from n in h.Routes(w.Now)
             let plan=w.PlanTool(f,id,n)
             where plan.Block==""&&plan.Job.Cost<f.Cash/6
-            let need=id==Methods.Lora?f.Models.Count(m=>m.Spec.Public)+w.Market.Count(o=>o.MaxSize>=Calendar.XL.Size&&Calendar.Available(Calendar.XL,w.Now)):
+            let need=id>=3?id switch{
+                3=>w.Market.Count(),4=>f.Trials.Count+f.Studies.Count,5=>f.Models.Count(m=>m.Spec.Public),
+                6=>f.Models.Select(m=>m.Field).Distinct().Count(),7=>f.Products.Where(p=>p.Key%3==0).Sum(p=>p.Accounts.Count)/20,
+                8=>f.Clients.Count,9=>f.App==null?1:0,10=>f.ServiceHistory.Count/3,11=>f.Products.Count,_=>0}:
+                id==Methods.Lora?f.Models.Count(m=>m.Spec.Public)+w.Market.Count(o=>o.MaxSize>=Calendar.XL.Size&&Calendar.Available(Calendar.XL,w.Now)):
                 id==Methods.Flash?(longJob==null?0:longJob.Context/1024):
                 f.Trials.Count(t=>t.Percent==100)+f.Studies.Count/3
-            let value=need*left*320-plan.Job.Cost-(plan.Job.End-w.Now)/(double)Day*80
+            let value=(id<3?need*left*320:id switch{3=>need*left*140,4=>need*450,5=>need*450,6=>need*800+f.Products.Count*200,7=>need*40*left,8=>need*36*left,9=>need*2000+f.ServiceHistory.Count*500,10=>need*750,11=>need*18*left,_=>0})-plan.Job.Cost-(plan.Job.End-w.Now)/(double)Day*80
             orderby value descending select (id,n,value);
         var first=feasible.FirstOrDefault();
         if(first.value>0&&w.Implement(f,first.id,first.n))

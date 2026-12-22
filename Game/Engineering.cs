@@ -17,7 +17,7 @@ public partial class Main {
     float Half(int id)=>id==0||id==5?44:68;
     Vector2 Port(int id,int side)=>Center(id)+new Vector2(side*Half(id),0);
     bool GraphInput(InputEvent e){
-        if(history||help)return false;
+        if(history||help||guided)return false;
         if(e is InputEventMouseMotion motion&&moving>=0){
             var v=motion.Position+offset;
             D.X[moving]=Math.Clamp(v.X,52+Half(moving),722-Half(moving));
@@ -35,8 +35,7 @@ public partial class Main {
             }
             if(moving>=0){
                 if(moving is >0 and <5&&pos.DistanceTo(origin)<5){
-                    int ix=(Ops.IndexOf(graph[moving-1])+1)%Ops.Length;
-                    graph=Change(graph,moving,Ops[ix]);note="Блок "+moving+" · "+Titles[ix];
+                    blockIndex=moving;note="Выберите операцию и входы блока в панели снизу.";
                 }
                 moving=-1;Save();return true;
             }
@@ -77,13 +76,14 @@ public partial class Main {
             bool empty=i is >0 and <5&&ix==0;
             var center=Center(i);float half=Half(i);
             Color tint=empty?navy:i is 0 or 5?new("203249"):graph[i-1] switch{'A'=>new("17403c"),'L'=>new("21394d"),'F'=>new("433226"),_=>new("373050")};
+            if(i==blockIndex)Box(center.X-half-4,center.Y-25,half*2+8,50,coal,gold,7);
             Box(center.X-half,center.Y-21,half*2,42,tint,empty?edge:i is 0 or 5?dim:graph[i-1]=='F'?gold:cyan,6);
             string label=i==0?"0 Вход":i==5?"5 Выход":i+"  "+(ix==0?"+ блок":Titles[ix]);
             Fit(label,(int)(center.X-half+12),(int)center.Y+5,(int)(half*2-21),16,empty?dim:ink);
             if(i>0)DrawCircle(Port(i,-1),5,empty?dim:gold);
             if(i<5)DrawCircle(Port(i,1),6,empty?dim:cyan);
         }
-        string info="Щелчок меняет блок   •   Тяните блок за центр. Соединяйте точки от меньшего номера к большему";
+        string info="Щелчок выбирает блок   •   Тяните блок за центр. Соединяйте точки от меньшего номера к большему";
         for(int i=1;i<=4;i++)if(Math.Abs(pointer.X-D.X[i])<Half(i)&&Math.Abs(pointer.Y-D.Y[i])<23)
             info=graph[i-1] switch{
                 'A'=>"Внимание · каждый токен видит предшествующую часть контекста.",
@@ -95,7 +95,7 @@ public partial class Main {
         Fit(info,49,439,685,14,dim);
     }
     void LoadTrial(Trial x){
-        step=4;graph=x.Model.Graph??Standard;D.Layers=x.Model.Layers;D.Width=x.Model.Width;
+        guided=false;step=4;graph=x.Model.Graph??Standard;D.Layers=x.Model.Layers;D.Width=x.Model.Width;
         D.Tokens=x.Model.Tokens;D.Context=x.Model.Context;D.Field=x.Field;D.Node=x.Node;D.Budget=x.Limit;D.Target=x.Target;
         history=false;var resetPos=new Draft();D.X=resetPos.X;D.Y=resetPos.Y;
     }

@@ -60,7 +60,7 @@ public sealed partial class World {
         int compute=node.Minutes(s,tokens);
         int start=f.StartFor(p.Node,Now,compute+180);
         int finish=start+compute+180;
-        int cost=(int)Math.Ceiling((compute+180)/60.0*node.Hourly)+(reuse?500:s.Public?1100:2200)+(o.Id%3==2?1800:0);
+        int cost=(int)Math.Ceiling((compute+180)/60.0*node.Hourly)+(reuse?500:s.Public?(f.Knows(5)?650:1100):f.Knows(3)?1800:2200)+(o.Id%3==2?1800:0);
         double forecast=old?.AtMonth(Period)??Science.Base(s,o.Field);
         int cash=f.Cash-cost;
         string block=Over||f.Closed?"Компания закрыта":Period>=Months||p.RequestId/3!=Period||p.RequestId%3==2&&Period<18||o.Due<=Now?"Приём закрыт":

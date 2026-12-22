@@ -7,7 +7,7 @@ using System.Linq;
 public partial class Main {
     int feed,step;
     bool calendarView;
-    static readonly string[] Rooms={"Тендеры","Финансы","Итоги торгов","Рынок","Продукты","Конструктор","Серверная","Главная","Исследования","Журнал решений","Технологии","Бизнес"};
+    static readonly string[] Rooms={"Тендеры","Финансы","Итоги торгов","Рынок моделей","Продукты","Конструктор","Серверная","Главная","Исследования","Журнал решений","Технологии","Бизнес"};
     void Frame(){
         overlay=false;
         R(-192,0,1472,768,navy);
@@ -15,7 +15,7 @@ public partial class Main {
         for(int i=0;i<3;i++)R(-172+i*7,41-i*6,5,10+i*6,cyan);
         T("Singularity",-140,47,21,ink);
         void Nav(int id,int y,string caption=null,Action click=null){
-            bool active=page==id&&click==null;
+            bool active=page==id;
             var rect=new Rect2(-181,y,170,39);
             if(active||rect.HasPoint(pointer))Box(-181,y,170,39,active?new("193a39"):panel,edge);
             if(active)R(-181,y+7,3,25,cyan);
@@ -39,11 +39,11 @@ public partial class Main {
         }
         Nav(7,81);
         T("РАЗРАБОТКА",-169,148,12,dim);
-        Nav(5,160);Nav(8,204);Nav(6,248);Nav(10,292);
+        Nav(5,160);Nav(8,204,"Лаборатория");Nav(6,248);Nav(10,292,"Древо технологий");
         T("ПРОДАЖИ",-169,363,12,dim);
         Nav(0,375);Nav(4,419);Nav(2,463);
         T("КОМПАНИЯ",-169,535,12,dim);
-        Nav(11,569);Nav(1,613);Nav(3,657);
+        Nav(11,569);Nav(1,613);Nav(3,657,"Рынок моделей",()=>OpenDemand(demandField,buyerGroup));
         Nav(9,705);
         R(0,0,1280,73,coal);R(0,72,1280,1,edge);
         void Stat(int x,string label,string value,Color color){
@@ -66,9 +66,10 @@ public partial class Main {
             }
         }else{
             T(page==7?"Обзор компании":Rooms[page],32,122,28,ink);
+            Department();
             if(page!=7)Button("‹   На главную",1056,90,192,42,()=>Go(7));
             else{
-                Button("Создать модель",767,89,210,44,()=>{Go(5);step=0;},true,!w.Over);
+                Button("Создать модель",767,89,210,44,()=>{Go(5);step=0;guided=true;},true,!w.Over);
                 Button("Закрыть месяц  ›",989,89,259,44,()=>Move(Month(w.Period+1)),false,!w.Over);
             }
         }
@@ -142,7 +143,7 @@ public partial class Main {
         Button("Тендеры   "+w.Market.Count(Open),54,640,172,40,()=>Go(0));
         Button("Договоры   "+a.Clients.Count+"/2",237,640,181,40,()=>OpenBusiness(3));
         Button("Карта ЦОД",429,640,172,40,()=>OpenBusiness(1));
-        Button("Продажи",612,640,194,40,()=>Go(4));
+        Button("Спрос на модели",612,640,194,40,()=>OpenDemand(segment));
         Coach();
         R(877,464,344,1,edge);T(w.Sandbox?"ПОКАЗАТЕЛИ":"ЦЕЛИ СЕЗОНА",877,502,14,gold);
         T($"Победы в торгах      {a.Wins} / 18",877,540,18,ink);
