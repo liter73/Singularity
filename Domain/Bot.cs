@@ -2,6 +2,7 @@ using static Singularity.Race.Calendar;
 namespace Singularity.Race;
 public static class Bot {
     public static void Act(World w,Firm f){
+        w.PlanService(f);
         PlanInfrastructure(w,f);
         w.GrowBot(f);
         foreach(var o in w.Market.Where(x=>x.Due>w.Now).OrderByDescending(x=>x.Limit)){
@@ -19,13 +20,13 @@ public static class Bot {
                 if(q.Block!=""||q.Forecast<o.Pass-1)continue;
                 int cap=o.Limit-(int)Math.Ceiling((100-q.Forecast)*o.ErrorCost);
                 int ask=(int)Math.Floor(cap*f.Ask/500)*500;
-                if(past.Length>=2&&w.Results.Count>=12&&f.Wins>0){
+                if(past.Length>=2&&w.Results.Count>=12){
                     int target=(int)Math.Floor((past.Average()*o.Limit-(100-q.Forecast)*o.ErrorCost)/500)*500;
                     ask=Math.Min(cap,Math.Max(q.Cost+1000,(ask+target)/2-(f.Wins<3?1500:0)));
                 }
                 double chance=Math.Clamp((q.Forecast-o.Pass+2)/4,.05,1);
                 double v=chance*ask-q.Cost;
-                if(q.FreeCash<12000+f.Payroll() && chance<.75) continue;
+                if(q.FreeCash<f.Commitments()&&f.Forecast(w.Period)<q.Cost)continue;
                 if(ask>=1000&&v>value){best=p with{Price=ask};value=v;}
             }
             if(best!=null&&w.Submit(f,best))

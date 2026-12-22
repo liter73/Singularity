@@ -43,8 +43,9 @@ static class HistoryTests {
         Check(upgraded.Model.Context==1024&&upgraded.Race.Months==72,"migration");
         Console.WriteLine("0.8 calendar, gates, memory, reservations, migration passed");
     }
-    public static void Season(){
-        var w=World.Start();
+    public static void Season(int seed=73,bool manage=false){
+        var w=World.Start(seed);
+        Console.WriteLine($"Seed {seed}, player strategy "+(manage?"products + managed contracts":"products only"));
         for(int i=0;i<73&&!w.Over;i++){
             if(i is >=41 and <=43)w.Develop(w.Me,new(36,1280,40),i-41,0);
             if(i is >=62 and <=64)w.Develop(w.Me,new(36,1280,39),i-62,0);
@@ -53,6 +54,7 @@ static class HistoryTests {
                 if(m==null)w.Develop(w.Me,new(24,1024,40),field,field%2);
                 else for(int channel=0;channel<3;channel++)w.Publish(w.Me,new(field,channel,m.Spec,7*Products.Step[channel],0,2));
             }
+            if(manage)w.PlanService(w.Me);
             w.Advance(Month(i+1));
             if(i==35)Check(!w.Over&&w.Firms.Count==4,"2022");
             if(i==50)Check(w.Firms.Count==5,"Claude");
@@ -60,12 +62,22 @@ static class HistoryTests {
             if(i==59)Check(w.Firms.Count==7,"Gemini");
         }
         Console.WriteLine($"Months {w.Period}, tenders {w.Results.Count}, victory {w.Victory}, cash {w.Me.Cash}");
+        Console.WriteLine($"Contract rounds {w.Awards.Count}, awarded {w.Awards.Count(x=>x.Scores.Any())}, competitive {w.Awards.Count(x=>x.Scores.Length>1)}");
+        Check(w.Awards.Count==69&&w.Awards.Any(x=>x.Scores.Length>1),"contract competition");
+        if(manage)Check(w.Me.ServiceHistory.Count>0&&w.Awards.Any(a=>a.Scores.Length>1&&a.Scores.Any(s=>s.Company==w.Me.Name)),"contested player services");
         foreach(var f in w.Firms){
+            Check(f.Mix.Count==f.Books.Count&&f.Books.Zip(f.Mix).All(x=>x.First.Income==x.Second.Parts().Sum()),"income history");
+            Check(f.ServiceHistory.All(b=>b.Month<w.Months)&&f.Clients.Count==0,"contracts closed");
             Check(f.Cash==300000+f.Ledger.Sum(l=>l.Sum),"balance");
+            int rent=f.Ledger.Where(l=>l.Text.StartsWith("Арендаторы")).Sum(l=>l.Sum);
+            int seats=f.Ledger.Where(l=>l.Text.StartsWith("Подписка · частные")).Sum(l=>l.Sum);
+            int orders=w.Results.Where(r=>r.Winner==f.Name).Sum(r=>r.Bids.Single(b=>b.Name==f.Name).Bid);
+            Check(orders+rent+seats+f.ProductSales+f.ServiceHistory.Sum(b=>b.Paid)==f.Revenue,"channel reconciliation");
+            Console.WriteLine($"  rent {rent}, app {seats}, B2B {f.ProductSales}, tenders {orders}, contracts {f.ServiceHistory.Sum(b=>b.Paid)}, recent cash sales {f.MonthlySales()}");
             Console.WriteLine($"{f.Name}: revenue {f.Revenue}, wins {f.Wins}, tools {f.Hardware.Tools}, studies {f.Studies.Count}, closed {f.Closed}");
         }
         Check(w.Over&&w.Period==73&&w.Results.Count==198&&w.Firms.Count==7,"season end");
         Check(w.Firms.Skip(1).Any(x=>x.Hardware.Tools!=0)&&w.Firms.Skip(4).Any(x=>x.Revenue>0),"independent firms");
-        Console.WriteLine("0.8 season passed");
+        Console.WriteLine("1.1 season passed");
     }
 }

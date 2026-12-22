@@ -2,7 +2,7 @@ using Singularity.Race;
 using static Singularity.Race.Calendar;
 static class CommunityTests {
     static void Check(bool value,string label){if(!value)throw new Exception(label);}
-    static string Save(World w)=>new Session(9,w,0,Presets[1],0,9000,"").Encode();
+    static string Save(World w)=>new Session(10,w,0,Presets[1],0,9000,"").Encode();
     public static void Run(){
         var v5=System.Text.Json.Nodes.JsonNode.Parse(Save(World.Start()));
         v5["Version"]=5;
@@ -11,7 +11,7 @@ static class CommunityTests {
             foreach(string k in new[]{"Team","Studies","Diary","Bids"})f.AsObject().Remove(k);
         }
         var migrated=Session.Decode(v5.ToJsonString());
-        Check(migrated.Version==9&&migrated.Race.Applicants.Count==4&&migrated.Race.Me.Cash==300000,"v5 migration");
+        Check(migrated.Version==10&&migrated.Race.Applicants.Count==4&&migrated.Race.Me.Cash==300000,"v5 migration");
         var w=World.Start();var me=w.Me;var other=w.Firms[1];
         var scientist=w.Applicants[0];var analyst=w.Applicants[2];
         Check(!w.OfferJob(me,scientist.Id,scientist.Ask-1),"salary floor");

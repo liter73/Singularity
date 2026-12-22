@@ -9,6 +9,7 @@ public sealed partial class Site {
     public int Salvage(int now)=>Servers.Sum(d=>Value(d,now));
     public bool Paused {get;set;}
     public int Invested {get;set;}
+    public int PublicBid {get;set;}=180;
     public int Bid {get;set;}=180;
     public List<Delivery> Servers {get;set;}=new();
     public SiteLoad Bill {get;set;}
@@ -125,6 +126,7 @@ public sealed partial class World {
                 int hours=(int)Math.Ceiling(bill.Inference/3.06);
                 product.Bill=bill with{Inference=(int)Math.Ceiling(bill.Inference*(double)Local(hours)/hours)};
             }
+            AllocateServices(f,Local);
             if(f==Me&&f.Products.Count>0)Announce($"Продукты · {f.Products.Sum(x=>x.Accounts.Count)} клиентов, до общих затрат {f.Products.Sum(x=>x.Bill.Profit):+0;-0;0} $");
             if(f.LiveApp is {} p){
                 int seats=f.Users.Count*10,retained=f.Users.Count(id=>owners.GetValueOrDefault(id)==f)*10;
@@ -141,46 +143,23 @@ public sealed partial class World {
                 var installed=s.Servers.Where(d=>d.Due<=Now).ToArray();
                 int cap=installed.Sum(d=>Site.Hours(d.Model)),own=cap-spare[s];
                 int sold=Math.Min(Math.Max(0,Buyers(i,s.Bid)-allocated),spare[s]);allocated+=sold;
-                double power=installed.Sum(d=>Hardware.Catalog[d.Model].KW)*(.25+.75*(sold+own)/Math.Max(1d,cap));
-                int kwh=(int)Math.Ceiling(power*720*s.Pue());
-                s.Bill=new(cap,own,sold,sold*s.Bid/100,s.FixedCost()+(int)Math.Ceiling(kwh*s.Zone().Rate(Period)/100),kwh);
+                int kwh=Energy(installed.Sum(d=>Hardware.Catalog[d.Model].KW),sold+own,cap,s.Pue());
+                s.PublicBid=s.Bid;
+                s.Bill=new(cap,own,sold,sold*s.Bid/100,s.FixedCost()+PowerBill(kwh,s.Zone().Rate(Period)),kwh);
             }
         }
     }
     public void GrowBot(Firm f){
         if(!Trading(f)||f.Books.Count<3)return;
-        int reserve=f.Commitments()*4;
+        int reserve=f.Commitments()*Buffer(f);
         if(f.Cash<reserve&&f.MonthlySales()>5000&&!Finance(f,true,0)&&f.Books.Last().Operating>0)Finance(f,false,0);
         if(f.Loan>0&&f.Cash>reserve+f.Loan*2)Repay(f);
-        if(f.App==null&&f.Models.Count>0&&f.Cash>reserve+10000){
-            var best=f.Models.OrderByDescending(m=>m.AtMonth(Period)-4*Firms.Count(c=>c.App!=null&&c.Models[c.App.Model].Field==m.Field)).First();
-            if(best.AtMonth(Period)>74)Subscribe(f,new(f.Models.IndexOf(best),14,1000));
-        }else if(f.App is {} p&&f.Previous is {} u){
-            int delta=u.Lost>u.New?-1:u.New>u.Lost+60?1:0;
-            Subscribe(f,p with{Price=Math.Clamp(p.Price+delta,8,21),Ads=f.Cash<reserve?0:u.Customers<300?1000:0});
-        }
-        if(f.Sites.Count<3&&Period+22<Months&&f.Sites.All(s=>s.Ready()&&s.Bill?.Sales>s.Bill?.Cost*2&&s.Stages==0)){
-            int zone=Enumerable.Range(0,Zones.Length).Where(i=>!f.Sites.Any(s=>s.Region==i))
-                .OrderByDescending(i=>(Demand(i)-Booked(i))/(1+Firms.Count(c=>!c.Closed&&c.Sites.Any(s=>s.Region==i)))/
-                    (Zones[i].BuildCost*(1+Zones[i].Rate(Period)*.04))).First();
-            int cost=Zones[zone].BuildCost+Hardware.Price(0,Now);
-            if(f.Cash<reserve+cost&&f.MonthlySales()>15000&&f.Cash>reserve)Finance(f,true,0);
-            if(f.Cash>reserve+cost&&Demand(zone)-Booked(zone)>2800)Construct(f,zone);
-        }
+        PlanSubscription(f,reserve);
+        InvestInRegion(f,reserve);
         foreach(var s in f.Sites){
             if(s.Closing)continue;
-            if(s.Last is {} loss&&s.Bill is {} current&&loss.Capacity>0&&loss.Sales+loss.Own*3.06<loss.Cost&&current.Sales+current.Own*3.06<current.Cost&&s.Bid<=100){ExitSite(f,s);continue;}
-            if(!s.Ready()){s.Paused=f.Cash<reserve/2;continue;}
-            if(s.Last is {} l&&l.Capacity>0)s.Bid=Math.Clamp(s.Bid+(l.Rented+l.Own<l.Capacity*.8?-10:5),90,MaxBid()/5*5);
-            if(s.Retiring>=0||s.Servers.Any(d=>d.Due>Now)||s.Servers.Count>0&&(s.Bill==null||s.Bill.Rented+s.Bill.Own<s.Bill.Capacity*.9))continue;
-            int gap=Demand(s.Region)-Booked(s.Region);
-            int id=Now>=Hardware.Catalog[3].Release?3:0,price=Hardware.Price(id,Now);
-            if(gap>3000&&id==3&&s.Servers.FindIndex(d=>d.Model==0) is int ix&&ix>=0&&f.Cash>reserve+price&&Period+16<Months){
-                Refit(f,s,ix,id);continue;
-            }
-            if((s.Servers.Count>=s.Slots()||s.Reserved()+Hardware.Catalog[id].KW>s.Limit())&&gap>4000&&Period+18<Months&&f.Cash>reserve+price+s.Extension()*3){Expand(f,s);continue;}
-            if(s.Halls>1&&s.Bill?.Kwh*s.Zone().Rate(Period)*.0016/s.Pue()*(Months-Period)>4500*s.Halls&&f.Cash>reserve+4500*s.Halls)Cool(f,s);
-            if(f.Cash>reserve+price&&Math.Min(Site.Hours(id),gap)*s.Bid*.008*(Months-Period-2)>price)Equip(f,s,id);
+            if(!s.Ready()||s.Stages>0)s.Paused=f.Cash<reserve/2;
+            PlanFleet(f,s,reserve);
         }
     }
 }

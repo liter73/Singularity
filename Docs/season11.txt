@@ -1,0 +1,19 @@
+0.8 calendar, gates, memory, reservations, migration passed
+Seed 73, player strategy products only
+Months 73, tenders 198, victory True, cash 746455
+Contract rounds 69, awarded 50, competitive 31
+  rent 0, app 0, B2B 1839803, tenders 0, contracts 0, recent cash sales 42863
+Ваша студия: revenue 1839803, wins 0, tools 0, studies 0, closed False
+  rent 1081156, app 1203650, B2B 1027461, tenders 2725000, contracts 572811, recent cash sales 59131
+OpenAI: revenue 6610078, wins 98, tools 7, studies 19, closed False
+  rent 258648, app 868210, B2B 111161, tenders 620000, contracts 314850, recent cash sales 54574
+AI21: revenue 2172869, wins 27, tools 7, studies 7, closed False
+  rent 238946, app 781800, B2B 85538, tenders 607000, contracts 334102, recent cash sales 38577
+Cohere: revenue 2047386, wins 23, tools 7, studies 11, closed False
+  rent 0, app 112920, B2B 16418, tenders 240500, contracts 84500, recent cash sales 13443
+Anthropic: revenue 454338, wins 13, tools 7, studies 0, closed False
+  rent 0, app 143880, B2B 680, tenders 98750, contracts 0, recent cash sales 23183
+Mistral AI: revenue 243310, wins 4, tools 3, studies 0, closed False
+  rent 0, app 111700, B2B 4640, tenders 107000, contracts 13750, recent cash sales 27128
+Google: revenue 237090, wins 6, tools 3, studies 0, closed False
+1.1 season passed

@@ -41,6 +41,10 @@ public partial class Main {
         if(cash<0){
             Card(0,"Риск банкротства",$"После выплат останется ≈ {Cash(cash)}.|Приостановите стройку или|привлеките деньги до конца месяца.|Будущие победы ещё не учтены.","Проверить финансирование",()=>OpenBusiness(0));return;
         }
+        var issue=a.Clients.Find(c=>c.Bill?.Credit>0&&c.End()>w.Period);
+        if(issue!=null&&issue.Misses==0){
+            Card(0,"Риск потери клиента",issue.Order.Client+" требует более высокой|точности. Смените модель или|включите ручную проверку до|начала следующего месяца.","Проверить договор",()=>{OpenBusiness(3);dealView=0;clientSlot=a.Clients.IndexOf(issue);});return;
+        }
         if(a.Tutorial){
             if(a.Models.Count==0){
                 if(a.Jobs.Count>0||a.Research.Count>0){

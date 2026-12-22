@@ -1,6 +1,9 @@
 using static Singularity.Race.Calendar;
 namespace Singularity.Race;
 
+public record Turnover(int Month,int Orders,int Products,int Subscribers,int Rent,int Services){
+    public int[] Parts()=>new[]{Orders,Products,Subscribers,Rent,Services};
+}
 public record Funding(int Amount,int Payment,double Rate,double Share,int Valuation,string Block);
 public record CashMonth(int Month,int Income,int Expenses,int Capex,int Funding,int DebtService,int Cash){
     public int Operating=>Income-Expenses;
@@ -20,6 +23,7 @@ public sealed partial class Firm {
     public int DebtPaid {get;set;}
     public int Receipts {get;set;}
     public int Opening {get;set;}=300000;
+    public List<Turnover> Mix {get;set;}=new();
     public bool Tutorial {get;set;}=true;
     public bool Sound {get;set;}
     public int MonthlySales()=>Books.TakeLast(3).Sum(x=>x.Income)/3;
@@ -59,6 +63,11 @@ public sealed partial class World {
     public bool Repay(Firm f){
         if(!Firms.Contains(f)||Over||f.Closed||f.Loan==0||f.Cash<f.Loan)return false;
         Book(f,-f.Loan,"Досрочное погашение","debt");f.Term=f.Instalment=f.Loan=0;f.Apr=0;return true;
+    }
+    void SnapshotIncome(Firm f){
+        int products=f.Products.Sum(p=>p.Bill?.Sales??0),app=f.Usage?.Sales??0;
+        int rent=f.Sites.Sum(s=>s.Bill?.Sales??0),services=f.Clients.Sum(c=>c.Bill.Paid);
+        f.Mix.Add(new(Period-1,f.Receipts,products,app,rent,services));
     }
     void CloseBooks(Firm f){
         if(f.Term>0){

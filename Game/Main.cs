@@ -14,19 +14,19 @@ public partial class Main:Node2D {
     bool expert,reset,preview,library;
     float t;
     string note="",legacy="";
-    string Path=>OS.GetEnvironment("SINGULARITY_SANDBOX")=="isolated"?"user://test-10.json":"user://campaign-v9.json";
+    string Path=>OS.GetEnvironment("SINGULARITY_SANDBOX")=="isolated"?"user://test-11.json":"user://campaign-v10.json";
     readonly List<(Rect2 box,Action action)> hit=new();
     Vector2 pointer;
     Font f=>ThemeDB.FallbackFont;
-    Session State()=>new(9,w,slot,spec,node,price,legacy);
-    void Restore(Session s){guide=managing=false;region=section=sku=layer=company=unitIndex=facilityTab=0;w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=0;page=7;picker=null;confirm="";bay=1;selectedServer=0;ResetScience();reset=library=expert=false;Choose(0,0);RestoreBench();}
+    Session State()=>new(10,w,slot,spec,node,price,legacy);
+    void Restore(Session s){servicePeriod=-1;dealView=clientSlot=awardBack=compareFirm=0;guide=managing=false;region=section=sku=layer=company=unitIndex=facilityTab=0;w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=0;page=7;picker=null;confirm="";bay=1;selectedServer=0;ResetScience();reset=library=expert=false;Choose(0,0);RestoreBench();}
     public override void _Ready(){
         Engine.MaxFps=30;
         var args=OS.GetCmdlineUserArgs();preview=args.Contains("preview");
         string old="user://campaign-v1.json";
         Restore(Session.New(73,!preview&&FileAccess.FileExists(old)?FileAccess.GetFileAsString(old):null));
         if(!preview){
-            foreach(string path in new[]{Path,Path+".bak","user://campaign-v8.json","user://campaign-v8.json.bak","user://campaign-v7.json","user://campaign-v7.json.bak","user://campaign-v6.json","user://campaign-v6.json.bak","user://campaign-v5.json","user://campaign-v5.json.bak","user://campaign-v4.json","user://campaign-v4.json.bak","user://campaign-v3.json","user://campaign-v3.json.bak","user://campaign-v2.json","user://campaign-v2.json.bak"})if(FileAccess.FileExists(path)){
+            foreach(string path in new[]{Path,Path+".bak","user://campaign-v9.json","user://campaign-v9.json.bak","user://campaign-v8.json","user://campaign-v8.json.bak","user://campaign-v7.json","user://campaign-v7.json.bak","user://campaign-v6.json","user://campaign-v6.json.bak","user://campaign-v5.json","user://campaign-v5.json.bak","user://campaign-v4.json","user://campaign-v4.json.bak","user://campaign-v3.json","user://campaign-v3.json.bak","user://campaign-v2.json","user://campaign-v2.json.bak"})if(FileAccess.FileExists(path)){
                 try{Restore(Session.Decode(FileAccess.GetFileAsString(path)));break;}catch(Exception){note="Ошибка сохранения · проверена резервная копия";}
             }
         }else{
@@ -94,17 +94,26 @@ public partial class Main:Node2D {
                 if(args.Contains("hopper")){page=6;selectedServer=4;}
                 if(args.Contains("deploy")){TechTest();return;}
             }
+            if(args.Contains("service-test")){ServiceTest();return;}
+            if(args.Contains("contracts")||args.Contains("mix")||args.Contains("awards")){
+                w=World.FreePlay(73);for(int i=0;i<3;i++)w.Me.Models.Add(new(spec,i,89));
+                w.Subscribe(w.Me,new(0,14,1000));w.Construct(w.Me,1);w.Advance(Month(5));
+                w.Equip(w.Me,w.Me.Sites.Single(),1);
+                int target=args.Contains("mix")?54:15;
+                w.Advance(Month(target-1));w.BidService(w.Me,new(w.Period,w.Contract().Field,4250,false));w.Advance(Month(target));
+                OpenBusiness(args.Contains("mix")?4:3);dealView=args.Contains("awards")?1:0;
+            }
             if(args.Contains("business-test")){BusinessTest();return;}
             if(args.Contains("dc")||args.Contains("capital")||args.Contains("mass")){
                 w=World.FreePlay(73);w.Me.Models.Add(new(spec,0,92));w.Construct(w.Me,0);w.Subscribe(w.Me,new(0,14,1000));
                 w.Advance(Month(5));w.Equip(w.Me,w.Me.Sites[0],1);w.Finance(w.Me,true,0);w.Advance(Month(9));
                 Go(11);section=args.Contains("dc")?1:args.Contains("mass")?2:0;SyncApp();
             }
-            if(args.Contains("atlas")||args.Contains("rival")||args.Contains("rack10")){
+            if(args.Contains("atlas")||args.Contains("rival")||args.Contains("rack10")||args.Contains("rates")){
                 Go(11);section=1;w=World.FreePlay(73);w.Construct(w.Me,1);region=1;w.Advance(Month(5));
                 w.Equip(w.Me,w.Me.Sites[0],1);w.Advance(Month(13));w.Construct(w.Me,27);
                 if(args.Contains("rival")){layer=1;region=w.Firms[1].Sites.FirstOrDefault()?.Region??0;}
-                if(args.Contains("rack10")){var site=w.Me.Sites[0];w.Expand(w.Me,site);w.Equip(w.Me,site,0);w.Advance(Month(15));w.Equip(w.Me,site,1);w.Advance(Month(16));managing=true;facilityTab=1;}
+                if(args.Contains("rack10")||args.Contains("rates")){var site=w.Me.Sites[0];w.Expand(w.Me,site);w.Equip(w.Me,site,0);w.Advance(Month(15));w.Equip(w.Me,site,1);w.Advance(Month(16));managing=true;facilityTab=args.Contains("rates")?0:1;}
             }
             Preview();
         }
@@ -126,7 +135,8 @@ public partial class Main:Node2D {
         GD.Print($"Sites {shapes.Count}, region {region}, app/credit/map {ok}");
         await Click(1055,733);ok&=guide;await Click(936,535);ok&=!guide;
         await Click(335,170);await Click(247,237);GD.Print($"Rival layer {layer}");ok&=layer==1;await Click(105,235);await Click(980,631);await Click(1110,237);await Click(910,380);await Click(910,380);GD.Print($"Expansion stages {w.Me.Sites.Single().Stages}");ok&=w.Me.Sites.Single().Stages==2;
-        GD.Print("Map and expansion, app, construction, delivery, round and help: "+ok);
+        await Click(752,239);await Click(896,563);ok&=w.Me.Sites.Single().Bid==130;
+        GD.Print("Map, expansion, rate chart, app, construction, delivery, round and help: "+ok);
         GetTree().Quit(ok?0:1);
     }
     async void TechTest(){

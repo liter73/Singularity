@@ -17,7 +17,7 @@ static class FacilitiesTests {
         Verify(s.Stages==2&&s.Bill.Capacity==4608&&s.Halls==1,"pause retains installed capacity");
         s.Paused=false;var forecast=f.Forecast(w.Period);w.Advance(Month(7));
         Verify(f.Cash==forecast&&s.Stages==1,"cash forecast with works");
-        string Save(World race)=>new Session(9,race,0,Presets[1],0,9000,"").Encode();
+        string Save(World race)=>new Session(10,race,0,Presets[1],0,9000,"").Encode();
         w.Advance(Month(8));
         Verify(s.Halls==2&&s.Limit()==32&&s.Invested==84000+138000+3*s.Extension(),"expansion cost and power");
         var oldPue=s.Pue();Verify(w.Cool(f,s)&&!w.Cool(f,s)&&s.Pue()<oldPue,"cooling upgrade");
@@ -31,7 +31,7 @@ static class FacilitiesTests {
         var old=legacy["Race"]["Firms"][0]["Sites"][0].AsObject();
         foreach(var key in new[]{"Halls","Cooling","Retiring","Replacement","Stages"})old.Remove(key);
         var migrated=Session.Decode(legacy.ToJsonString());
-        Verify(migrated.Version==9&&migrated.Race.Me.Sites.Single() is {Halls:1,Retiring:-1,Region:1},"0.9 migration");
+        Verify(migrated.Version==10&&migrated.Race.Me.Sites.Single() is {Halls:1,Retiring:-1,Region:1},"0.9 migration");
         for(int i=0;i<51;i++){
             var test=new World{Firms=new(){new Firm(),new Firm()}};
             VerifySite(test,i);

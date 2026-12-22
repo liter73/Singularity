@@ -128,7 +128,7 @@ public partial class Main {
             DrawCircle(new(Axis(w.Now),484),6,cyan);
             T("1-е",76,507,13,dim);T("Конец месяца",683,507,13,dim);
         }
-        T("ВЫЧИСЛЕНИЯ",58,550,14,dim);
+        Button(w.Me.Clients.Any(c=>c.Bill?.Credit>0)?"Договоры • риск потери клиента":$"Договоры • {w.Me.Clients.Count} из 2",56,522,266,38,()=>OpenBusiness(3),w.Me.Clients.Any(c=>c.Bill?.Credit>0));
         Button(w.Me.Build!=null?Methods.All[w.Me.Build.Id].Name+" до "+Date(w.Me.Build.End):w.Me.Active()!=null?"Ход исследования":"Найм и команда  •  "+w.Me.Team.Count+" чел.",337,522,312,38,()=>Go(w.Me.Build!=null?10:8));
         Button("К серверам  ›",664,522,140,38,()=>Go(6));
         for(int i=0;i<2;i++){
@@ -188,7 +188,7 @@ public partial class Main {
             Button("Кредиты и инвестиции",57,625,430,48,()=>OpenBusiness(0));
         }else if(page==3){
             Button("Журнал решений",57,625,233,48,()=>Go(9),true);
-            Button("История технологий",298,625,189,48,()=>Go(10));
+            Button("Сравнить доходы",298,625,189,48,()=>OpenBusiness(4));
         }
         else Button("Вернуться в студию",57,625,430,48,()=>Go(7));
     }

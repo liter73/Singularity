@@ -16,7 +16,7 @@ static class TycoonTests {
         w.Advance(Month(6));
         Check(site.Bill.Capacity==4608&&site.Bill.Own+site.Bill.Rented<=4608&&f.Usage.Cloud==0,"dispatch");
         Check(f.Books.Last().Funding>100000&&f.Books.Last().DebtService>0,"cash categories");
-        string Save(World x)=>new Session(9,x,0,Presets[1],0,9000,"").Encode();
+        string Save(World x)=>new Session(10,x,0,Presets[1],0,9000,"").Encode();
         var copy=Session.Decode(Save(w)).Race;
         w.Advance(Month(7));copy.Advance(Month(7));
         Check(Save(w)==Save(copy),"deterministic continuation");

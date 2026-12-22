@@ -1,0 +1,17 @@
+0.8 calendar, gates, memory, reservations, migration passed
+Months 73, tenders 198, victory True, cash 736121
+  rent 0, app 0, B2B 1827539, tenders 0, other 0, recent cash sales 43325
+Ваша студия: revenue 1827539, wins 0, tools 0, studies 0, closed False
+  rent 3243805, app 757840, B2B 1032492, tenders 2742500, other 0, recent cash sales 99150
+OpenAI: revenue 7776637, wins 101, tools 7, studies 19, closed False
+  rent 330753, app 591130, B2B 131995, tenders 576250, other 0, recent cash sales 42990
+AI21: revenue 1630128, wins 24, tools 7, studies 5, closed False
+  rent 700798, app 466700, B2B 86864, tenders 572750, other 0, recent cash sales 46113
+Cohere: revenue 1827112, wins 24, tools 7, studies 13, closed False
+  rent 0, app 168490, B2B 914, tenders 189000, other 0, recent cash sales 8086
+Anthropic: revenue 358404, wins 10, tools 7, studies 1, closed False
+  rent 0, app 116120, B2B 1080, tenders 112750, other 0, recent cash sales 16760
+Mistral AI: revenue 229950, wins 5, tools 7, studies 0, closed False
+  rent 0, app 161780, B2B 1110, tenders 159000, other 0, recent cash sales 27405
+Google: revenue 321890, wins 8, tools 3, studies 1, closed False
+0.8 season passed

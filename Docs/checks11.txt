@@ -1,0 +1,54 @@
+2211210 87,34 20 min 15$
+3311310 89,79 116 min 74$
+3311313 84,53 152 min 98$
+3333330 88,55 223 min 143$
+1300210 88,59 48 min 31$
+Контракт ваш 292 vs 314, 576
+Контракт ваш 345 vs 388, 585
+Контракт ваш 527 vs 527, 685
+Контракт ваш 272 vs 292, 690
+Контракт ваш 670 vs 4800, 770
+Simulation checks OK
+0 Ваша студия 26199 84,78 допуск
+0 OpenAI 29199 84,78 допуск
+1 Ваша студия 24635 84,52 допуск
+1 OpenAI 30135 84,52 допуск
+Product sales: 0,1404126,3410,90
+9000 False Ваша студия 49 441000 217599 / OpenAI 32 2437288 1379686 / AI21 3 68820 252398 / Cohere 0 90 256904
+Product sales: 0,1339875,4455,360
+12000 False Ваша студия 43 516000 292599 / OpenAI 39 2513956 1443712 / AI21 3 73365 256880 / Cohere 0 360 257140
+Product sales: 0,1340435,4455,360
+15000 False Ваша студия 38 570000 346599 / OpenAI 42 2635516 1562236 / AI21 4 93365 276880 / Cohere 0 360 257140
+Product sales: 0,1339875,4455,360
+18000 False Ваша студия 38 684000 460599 / OpenAI 44 2789706 1718262 / AI21 3 80865 264380 / Cohere 0 360 257140
+Product sales: 0,1340435,4455,360
+21000 False Ваша студия 35 735000 511599 / OpenAI 45 2886016 1812036 / AI21 4 106115 289630 / Cohere 0 360 257140
+Calendar checks passed
+High volume: revenue 7200, review 13200, GPU 213, support 990, net -7203
+Statement { Month = 29, Key = 3, Clients = 136, Joined = 136, Lost = 0, Refused = 10, Volume = 2794, Sales = 2794, Inference = 522, Labor = 0, Service = 724, Profit = 1548 }
+False 4 victory=True peak=433 sales=707860 cash=250955 quarter=52080 rivalQ=126 total=707860 rival=2891151
+False 7 victory=True peak=281 sales=895300 cash=486439 quarter=79866 rivalQ=11368 total=895300 rival=3021075
+False 10 victory=True peak=182 sales=838560 cash=475304 quarter=72681 rivalQ=43866 total=838560 rival=3291140
+True 4 victory=True peak=281 sales=648208 cash=907250 quarter=33961 rivalQ=20616 total=1655828 rival=1429474
+True 7 victory=True peak=216 sales=779828 cash=1088599 quarter=42480 rivalQ=48202 total=1787448 rival=1606219
+True 10 victory=False peak=163 sales=711590 cash=1061596 quarter=30870 rivalQ=78842 total=1719210 rival=1861097
+ResNet: per 100k examples, one dollar per error: 6030 vs 29140
+REA mean: per 100k examples, one dollar per error: 6080 vs 28160
+GPT: per 100k examples, one dollar per error: 12600 vs 8700
+BERT base: per 100k examples, one dollar per error: 9500 vs 6500
+0.4 all checks passed
+Empirical radii (log PPL, LAMBADA pp, PIQA pp): 0,711 4,258 1,312
+dedup n=40 MAE/hits: 0,106 / 40 | 1,004 / 38 | 0,520 / 37
+opt n=3 MAE/hits: 0,344 / 2 | 5,249 / 2 | 1,343 / 2
+bloom n=3 MAE/hits: 0,927 / 0 | 17,508 / 0 | 3,126 / 0
+LAMBADA dedup 1000->13000 n=4: reference increment MAE 1,562 vs persisted 29,546 pp
+LAMBADA dedup 3000->13000 n=4: reference increment MAE 1,485 vs persisted 10,009 pp
+Single 6560 $ / 10686 min
+A/B winner 2, cost 4500, validation 81,74
+Bot trials: 3
+0.5 checks passed
+355M 22B min incl setup: DGX-1 11333, pair 10G 8026, 100G 5984
+0.6 checks passed
+OpenAI 18m: series 8, preprints 3, trials 3, wages 163500
+0.7 checks passed
+0.8 calendar, gates, memory, reservations, migration passed

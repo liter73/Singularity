@@ -1,5 +1,7 @@
 using Singularity.Race;
 using static Singularity.Race.Calendar;
+if(args.Contains("--challenge")){HistoryTests.Season(74,true);HistoryTests.Season(75,true);return;}
+if(args.Contains("--strategy")){StrategyTests.Run();return;}
 if(args.Contains("--release")){FacilitiesTests.Run();TycoonTests.Run();return;}
 if(args.Contains("--tycoon")){TycoonTests.Run();return;}
 if(args.Contains("--history")){HistoryTests.Run();if(args.Contains("--season"))HistoryTests.Season();return;}
@@ -15,7 +17,7 @@ Check(first.Submit(first.Me,p2 with{Node=1}),"parallel");
 Check(!first.Submit(first.Me,p1),"duplicate");
 Check(!first.Submit(first.Me,new(2,Presets[1],1,10000)),"no early API");
 first.Advance(2*Day);
-string Encode(World w)=>new Session(9,w,0,Presets[1],0,9000,"").Encode();
+string Encode(World w)=>new Session(10,w,0,Presets[1],0,9000,"").Encode();
 var loaded=Session.Decode(Encode(first)).Race;
 var jump=Session.Decode(Encode(first)).Race;
 var stepped=Session.Decode(Encode(first)).Race;

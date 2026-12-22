@@ -1,0 +1,36 @@
+Seed 74, player strategy products + managed contracts
+Months 73, tenders 198, victory True, cash 548421
+Contract rounds 69, awarded 55, competitive 36
+  rent 0, app 0, B2B 1449322, tenders 0, contracts 340570, recent cash sales 34176
+Ваша студия: revenue 1789892, wins 0, tools 0, studies 0, closed False
+  rent 1210690, app 1299710, B2B 1296365, tenders 2885750, contracts 446391, recent cash sales 80237
+OpenAI: revenue 7138906, wins 104, tools 7, studies 27, closed False
+  rent 202308, app 723480, B2B 229411, tenders 735750, contracts 194517, recent cash sales 41044
+AI21: revenue 2085466, wins 28, tools 7, studies 7, closed False
+  rent 201460, app 740970, B2B 16287, tenders 509250, contracts 176670, recent cash sales 48959
+Cohere: revenue 1644637, wins 21, tools 7, studies 3, closed False
+  rent 0, app 284960, B2B 82251, tenders 165500, contracts 8250, recent cash sales 30801
+Anthropic: revenue 540961, wins 9, tools 7, studies 1, closed False
+  rent 0, app 86670, B2B 2821, tenders 95500, contracts 0, recent cash sales 15546
+Mistral AI: revenue 184991, wins 5, tools 3, studies 1, closed False
+  rent 0, app 113120, B2B 0, tenders 145750, contracts 21998, recent cash sales 22883
+Google: revenue 280868, wins 7, tools 3, studies 0, closed False
+1.1 season passed
+Seed 75, player strategy products + managed contracts
+Months 73, tenders 198, victory True, cash 435106
+Contract rounds 69, awarded 47, competitive 36
+  rent 0, app 0, B2B 1295784, tenders 0, contracts 380000, recent cash sales 38024
+Ваша студия: revenue 1675784, wins 0, tools 0, studies 0, closed False
+  rent 1218335, app 1287680, B2B 1522175, tenders 2702500, contracts 359890, recent cash sales 74187
+OpenAI: revenue 7090580, wins 97, tools 7, studies 19, closed False
+  rent 196087, app 908930, B2B 78831, tenders 696500, contracts 133556, recent cash sales 46947
+AI21: revenue 2013904, wins 27, tools 7, studies 11, closed False
+  rent 241963, app 663610, B2B 170337, tenders 489750, contracts 108250, recent cash sales 49519
+Cohere: revenue 1673910, wins 23, tools 7, studies 11, closed False
+  rent 0, app 378690, B2B 8726, tenders 186000, contracts 0, recent cash sales 29853
+Anthropic: revenue 573416, wins 9, tools 7, studies 0, closed False
+  rent 0, app 111310, B2B 917, tenders 163500, contracts 0, recent cash sales 14143
+Mistral AI: revenue 275727, wins 9, tools 3, studies 0, closed False
+  rent 0, app 86460, B2B 48380, tenders 169000, contracts 0, recent cash sales 40995
+Google: revenue 303840, wins 8, tools 7, studies 2, closed False
+1.1 season passed

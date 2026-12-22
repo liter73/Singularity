@@ -122,7 +122,7 @@ public partial class Main {
         Button("›",1187,219,39,36,()=>SelectState((region+1)%51));
         int available=w.Demand(region)-w.Booked(region);
         Fit($"Энергия {z.Rate(w.Period):F2} ¢/кВт·ч     •     PUE {z.Pue:F2}",831,280,390,16,dim);
-        Fit($"Спрос без поставщика   {available:N0} из {w.Demand(region):N0} ч",831,315,390,18,cyan);
+        Fit($"Не продано   {available:N0} из {w.Demand(region):N0} ч",831,315,390,18,cyan);
         Meter(831,326,391,available,w.Demand(region),cyan);
         if(layer==1){
             Button("‹",830,354,44,37,()=>company=(company+owners.Count)%(owners.Count+1));
@@ -131,7 +131,7 @@ public partial class Main {
             int y=426;
             foreach(var rival in rivals){
                 var s=rival.Sites.Find(x=>x.Region==region);if(s==null)continue;
-                Fit(rival.Name+"  •  "+(s.Ready()?$"{s.Limit()} кВт  •  узлов {s.Servers.Count}  •  {s.Bid} ¢/ч":s.Paused?"стройка на паузе":"строится"),831,y,392,16,ink);y+=32;
+                Fit(rival.Name+"  •  "+(s.Ready()?$"{s.Limit()} кВт  •  узлов {s.Servers.Count}  •  {s.PublicBid} ¢/ч":s.Paused?"стройка на паузе":"строится"),831,y,392,16,ink);y+=32;
             }
             if(y==426)Fit("Здесь нет площадок выбранных компаний.",831,436,391,16,dim);
             Button(site==null?"Рассчитать свой проект":"Показать мой ЦОД",831,631,392,43,()=>layer=0,true);return;
@@ -145,7 +145,7 @@ public partial class Main {
             Fit($"Содержание от {Cash(650+z.BuildCost/600)} в месяц плюс энергия.",831,493,391,16,dim);
             int left=a.Cash-z.BuildCost-server;
             Fit("После стройки и сервера   "+Cash(left),831,536,391,17,left<a.Commitments()*3?gold:cyan);
-            int hours=Math.Min(Math.Max(0,available),Site.Hours(0));
+            int hours=Math.Clamp(w.Buyers(region,180)-w.Booked(region),0,Site.Hours(0));
             int net=hours*180/100-650-(z.BuildCost+server)/600-(int)Math.Ceiling(1.5*720*z.Pue*(.25+.75*hours/Site.Hours(0))*z.Rate(w.Period)/100);
             int payback=net<=0?int.MaxValue:(int)Math.Ceiling((z.BuildCost+server)/(double)net);
             Fit(left<a.Commitments()*3?"На три месяца текущих расходов не хватит.":net<=0?"Аренда не покроет расходов при 180 ¢/ч.":$"Окупаемость при 180 ¢/ч ≈ {payback} мес. после запуска",831,564,391,15,payback+z.Months+w.Period>=w.Months?gold:dim);
@@ -167,11 +167,30 @@ public partial class Main {
         var bill=site.Bill??site.Last;
         T($"Ваш ЦОД   •   {site.Limit()} кВт",831,382,21,ink);
         T($"Залы  {site.Halls}   •   Серверы и заказы  {site.Servers.Count}",831,418,16,dim);
-        T($"В аренде {bill?.Rented??0} ч   •   Ставка {site.Bid} ¢/ч",831,457,16,cyan);
+        T($"В аренде {bill?.Rented??0} ч   •   Ставка {site.PublicBid} ¢/ч",831,457,16,cyan);
         T("Выручка   "+Cash(bill?.Sales??0),831,495,17,ink);
         T("Расходы   "+Cash(bill?.Cost??0),831,527,17,gold);
         Fit(site.Servers.Count==0?"Закажите сервер, иначе площадка убыточна.":"Собственные продукты получают часы первыми.",831,575,395,16,dim);
         Button("Управлять площадкой",831,610,391,53,()=>{managing=true;confirm="";},true);
+    }
+    void RateChart(Site s,bool active){
+        var curve=w.RentCurve(s);var best=curve.MaxBy(p=>p.Net);
+        var price=curve[Math.Clamp(s.Bid/5-1,0,curve.Length-1)];
+        int hi=Math.Max(0,best.Net),lo=Math.Min(0,curve.Min(p=>p.Net));
+        float Y(int n)=>538+69f*(hi-n)/Math.Max(1,hi-lo);
+        Fit($"По текущему спросу   •   в аренде {price.Hours:N0} ч   •   после затрат {Cash(price.Net)}",669,524,550,16,price.Net<0?gold:ink);
+        R(671,Y(0),540,1,dim);
+        for(int i=0;i<curve.Length;i++){
+            var p=curve[i];int x=671+i*9;
+            float top=Math.Min(Y(0),Y(p.Net)),height=Math.Abs(Y(0)-Y(p.Net));
+            R(x,top,7,Math.Max(1,height),p==price?ink:p.Net>=0?cyan:gold);
+            if(p==price)R(x,534,7,3,ink);
+            Tip(x,532,9,80,$"{p.Cents} ¢/ч   •   {p.Hours:N0} ч   •   после затрат {Cash(p.Net)}. Нажмите для выбора.");
+            if(active)hit.Add((new Rect2(x,532,9,80),()=>s.Bid=p.Cents));
+        }
+        T("5 ¢",670,628,13,dim);T("300 ¢/ч",1160,628,13,dim);
+        Fit("Прогноз при ставках соперников этого месяца",669,662,329,15,dim);
+        Button(best.Hours==0?"Нет спроса":$"Выбрать {best.Cents} ¢/ч",1005,637,213,38,()=>s.Bid=best.Cents,false,active&&best.Hours>0);
     }
     void Facility(Site s){
         var a=w.Me;var b=s.Bill??s.Last;var z=s.Zone();int cap=b?.Capacity??0,own=b?.Own??0,rent=b?.Rented??0;
@@ -196,12 +215,10 @@ public partial class Main {
             Button("−",991,412,47,40,()=>s.Bid-=5,false,active&&s.Bid>5);
             T(s.Bid+" ¢/ч",1052,439,17,s.Bid>w.MaxBid()?gold:cyan);
             Button("+",1172,412,47,40,()=>s.Bid+=5,false,active&&s.Bid<300);
-            int rival=w.Firms.Where(v=>v!=a&&!v.Closed).SelectMany(v=>v.Sites).Where(v=>v.Region==region&&v.Bill?.Capacity>0).Select(v=>v.Bid).DefaultIfEmpty(0).Min();
-            Fit($"Предел покупателей {w.MaxBid()} ¢/ч    •    "+(rival>0?$"Конкурент от {rival} ¢/ч":"Соперников нет"),669,490,548,16,dim);
-            Fit($"Спрос по этой цене до конкуренции   {w.Buyers(region,s.Bid)} ч",669,526,546,17,cyan);
-            Fit("Дешёвые часы покупают первыми. Высокая цена снижает спрос.",669,561,550,16,dim);
+            int rival=w.Firms.Where(v=>v!=a&&!v.Closed).SelectMany(v=>v.Sites).Where(v=>v.Region==region&&v.Bill?.Capacity>0).Select(v=>v.PublicBid).DefaultIfEmpty(0).Min();
+            Fit($"Предел спроса {w.MaxBid()} ¢/ч    •    "+(rival>0?$"Конкурент от {rival} ¢/ч":"Соперников нет"),669,490,548,16,dim);
             if(s.Servers.Count==0)Button("Заказать первый сервер",669,611,546,50,()=>facilityTab=1,true);
-            else Fit("После смены ставки дождитесь первого числа для расчёта аренды.",669,639,545,16,ink);
+            else RateChart(s,active);
         }else if(facilityTab==1){
             var hw=Hardware.Catalog[sku];int cost=Hardware.Price(sku,w.Now),due=w.Now+Hardware.Lead(sku,w.Now)*Day;
             Button("‹",669,281,47,38,()=>{sku=(sku+4)%5;confirm="";});Button("›",1170,281,47,38,()=>{sku=(sku+1)%5;confirm="";});

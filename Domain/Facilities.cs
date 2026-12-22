@@ -33,12 +33,19 @@ public sealed partial class Site {
 }
 public sealed partial class Firm {
     public int Forecast(int period)=>Cash+Pending.Where(p=>p.Due<=Calendar.Month(period+1)).Sum(p=>p.Amount)
-        +Products.Sum(p=>p.Bill?.Profit??0)+(Usage?.Contribution??0)+Sites.Sum(s=>(s.Bill?.Sales??0)-(s.Bill?.Cost??0)-s.NextPayment())
+        +ServiceCash()+Products.Sum(p=>p.Bill?.Profit??0)+(Usage?.Contribution??0)+Sites.Sum(s=>(s.Bill?.Sales??0)-(s.Bill?.Cost??0)-s.NextPayment())
         -12000-Payroll()-DebtDue();
 }
 public sealed partial class World {
     public int Booked(int zone)=>Firms.Where(f=>!f.Closed).SelectMany(f=>f.Sites).Where(s=>s.Region==zone).Sum(s=>s.Bill?.Rented??0);
-    public int Buyers(int zone,int cents)=>cents>MaxBid()||cents<5?0:(int)(Demand(zone)*Math.Clamp(1-.55*(cents-MaxBid()*.72)/(MaxBid()*.28),.45,1));
+    public int Buyers(int zone,int cents){
+        if(cents>MaxBid()||cents<5)return 0;
+        // Outside clouds win progressively more price-sensitive accounts as alternatives mature.
+        double maturity=Math.Clamp((Period-6)/36d,0,1);
+        double cutoff=MaxBid()*(.72-.28*maturity);
+        double fraction=1-(.55+.33*maturity)*Math.Max(0,cents-cutoff)/(MaxBid()-cutoff);
+        return (int)(Demand(zone)*fraction);
+    }
     public int Locality(int id){
         int pick=new Random(unchecked(Seed*473+id*197)).Next(TotalMarket);
         for(int i=0;i<Zones.Length;i++)if((pick-=Zones[i].Market)<0)return i;

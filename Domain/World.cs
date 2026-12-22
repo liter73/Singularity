@@ -26,7 +26,7 @@ public sealed partial class World {
         return w;
     }
     void Enter(string name){
-        var f=new Firm{Name=name,Joined=Now,Ask=name=="OpenAI"?.66:name=="AI21"?.57:.61};
+        var f=new Firm{Name=name,Joined=Now,Ask=.59+new Random(unchecked(Seed*31+Now)).Next(10)*.01};
         Firms.Add(f);Record(f,"Стартовый капитал 300 000 $ · один DGX-1",true);Bot.Act(this,f);
     }
     void Announce(string message)=>Log.Add(new(Now,0,message));
@@ -136,6 +136,7 @@ public sealed partial class World {
                     if(!j.Quote.Reuse&&!f.Models.Any(x=>x.Spec==j.Plan.Spec&&x.Field==o.Field))f.Models.Add(new(j.Plan.Spec,o.Field,j.Quality,j.Vintage));
                     if(f==Me)Announce(o.Name+" · готово, проверка "+Actual(j).ToString("F1")+"%");
                 }
+                if(f!=Me&&known!=f.Models.Count&&Now!=Month(Period+1))PlanService(f);
                 if(f!=Me&&known==0&&f.Models.Count>0&&Now!=Month(Period+1))Portfolio.Decide(this,f);
                 foreach(var i in f.Pending.Where(x=>x.Due==Now).ToArray()){
                     Book(f,i.Amount,"Оплата · "+Order(i.Id,Seed).Name);f.Pending.Remove(i);
@@ -144,18 +145,19 @@ public sealed partial class World {
             }
             foreach(var o in Market.Where(o=>o.Due==Now))Accept(o);
             if(Now==Month(Period+1)){
+                var order=Contract();
                 Period++;
                 if(Period<=Months)foreach(var f in Firms.Where(f=>!f.Closed)){
-                    Settle(f);SettleGrowth(f);
+                    SnapshotIncome(f);Settle(f);PayServices(f);SettleGrowth(f);
                     int payroll=f.Payroll();PayTeam(f);Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");
                     CloseBooks(f);
                     if(f.Cash<0){
-                        f.Closed=true;
+                        f.Closed=true;f.Offer=null;f.Clients.Clear();
                         Record(f,$"Банкротство · дефицит {-f.Cash} $ после выплат {12000+payroll} $ и расчётов по продуктам",true);
                         Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();
                     }
                 }
-                if(Period<Months&&!Me.Closed){Recruit();OpenMarket();OpenGrowth();}
+                if(Period<Months&&!Me.Closed){AwardService(order);Recruit();OpenMarket();OpenGrowth();}
                 if(!Me.Closed&&Period<Months)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
                 if(Period==Months)Announce("Последние платежи поступят в январе.");
             }
