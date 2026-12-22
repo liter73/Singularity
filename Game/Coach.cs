@@ -68,6 +68,10 @@ public partial class Main {
                 Card(6,"Сравните площадки","На карте проверьте спрос и тарифы.|Зал и сервер оплачиваются отдельно.|Если денег мало, отложите стройку.|Обучение можно отключить в F1.","Открыть карту США",()=>OpenBusiness(1));return;
             }
         }
+        var loss=w.Transfers.Where(t=>t.Month==w.Period&&t.From==0&&t.To>0).OrderByDescending(t=>t.Count).FirstOrDefault();
+        if(loss!=null&&loss.Count>=5&&a.Products.Any(p=>p.Key==loss.OldKey)&&a.NextIntro==null){
+            Card(0,"Клиенты сменили поставщика",$"К {w.Firms[loss.To].Name} ушли клиенты ({loss.Count}).|Сравните цены и предложите скидку|на первый месяц. Можно поручить|это отделу продаж.","Открыть отдел продаж",()=>{Go(4);OpenSales(loss.OldKey);poach=true;});return;
+        }
         var site=a.Sites.FirstOrDefault(s=>!s.Closing&&(s.Paused||s.Ready()&&s.Servers.Count==0));
         if(site!=null){
             Card(0,site.Zone().Name,site.Paused?"Работы остановлены. Проверьте|остаток денег перед возобновлением.":"Площадка уже требует расходов.|Купите сервер, чтобы обслуживать|клиентов и продавать свободные часы.","Управлять площадкой",()=>{OpenBusiness(1);SelectState(site.Region);managing=site.Ready();facilityTab=site.Paused?2:1;});return;

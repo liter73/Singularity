@@ -43,6 +43,31 @@ public sealed partial class World {
         if(bid!=null&&bid!=f.Offer&&BidService(f,bid))
             Record(f,$"{o.Client} · предложение {bid.Fee} $/мес. По истории торгов ожидаем {value:F0} $ в месяц после затрат.");
     }
+    // Compare offering incentives with leaving the very same business at list price.
+    // Experience changes how much of a second and third invoice the planner relies on.
+    public void PlanOutreach(Firm f){
+        if(!Trading(f))return;
+        int id=Firms.IndexOf(f),spare=f.Forecast(Period)-f.Commitments()*(Buffer(f)-2);
+        int cap=spare>40000?4000:spare>15000?1500:500;
+        Intro best=null;double gain=0;
+        if(spare>0)foreach(var group in f.Products.Where(p=>!p.Retire).GroupBy(p=>p.Key/3)){
+            var board=new Board(this,group.Key,f);
+            var regular=board.Clear();
+            foreach(var item in group){
+                var old=f.Pilots.Where(x=>x.Offer.Key==item.Key&&x.Third>=0&&x.Effect.Clients>0).TakeLast(4).ToArray();
+                double retained=(3d+old.Sum(x=>x.Third))/(6+old.Sum(x=>x.Effect.Clients));
+                foreach(bool switchers in new[]{false,true})
+                foreach(int discount in new[]{25,50,75}){
+                    var offer=new Intro(item.Key,switchers,discount,cap);
+                    var estimate=Difference(regular,board.Clear(id,offer),id,Period+1);
+                    if(estimate.Extra<=0||estimate.Credit==0||estimate.Change< -spare)continue;
+                    double value=estimate.Change+Math.Min(2,Months-Period-2)*retained*estimate.FullPriceChange;
+                    if(value>gain){best=offer;gain=value;}
+                }
+            }
+        }
+        if(best!=f.NextIntro)ScheduleIntro(f,best);
+    }
     void PlanSubscription(Firm f,int reserve){
         if(f.Models.Count==0)return;
         var contenders=Firms.Where(v=>!v.Closed&&v!=f&&v.LiveApp!=null).ToArray();

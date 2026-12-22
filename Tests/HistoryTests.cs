@@ -43,16 +43,24 @@ static class HistoryTests {
         Check(upgraded.Model.Context==1024&&upgraded.Race.Months==72,"migration");
         Console.WriteLine("0.8 calendar, gates, memory, reservations, migration passed");
     }
-    public static void Season(int seed=73,bool manage=false){
-        var w=World.Start(seed);
-        Console.WriteLine($"Seed {seed}, player strategy "+(manage?"products + managed contracts":"products only"));
+    public static void Season(int seed=73,bool manage=false,bool diversify=false){
+        var w=World.Start(seed);w.Me.AutoSales=manage;
+        Console.WriteLine($"Seed {seed}, player strategy "+(diversify?"multi-market, 45% of bid headroom":manage?"products + sales desk + managed contracts":"products only"));
         for(int i=0;i<73&&!w.Over;i++){
+            if(diversify&&i<72){
+                // Same feasible decisions as competitors. A sales-volume strategy prices at
+                // 45% of the remaining budget before the common historical adjustments.
+                w.Me.Ask=.45;
+                Bot.Act(w,w.Me);
+                w.Advance(Month(i+1));
+                continue;
+            }
             if(i is >=41 and <=43)w.Develop(w.Me,new(36,1280,40),i-41,0);
             if(i is >=62 and <=64)w.Develop(w.Me,new(36,1280,39),i-62,0);
             if(i<71)for(int field=0;field<3;field++){
                 var m=w.Me.Models.Where(m=>m.Field==field).OrderByDescending(x=>x.AtMonth(i)).FirstOrDefault();
                 if(m==null)w.Develop(w.Me,new(24,1024,40),field,field%2);
-                else for(int channel=0;channel<3;channel++)w.Publish(w.Me,new(field,channel,m.Spec,7*Products.Step[channel],0,2));
+                else for(int channel=0;channel<3;channel++)if(!manage||!w.Me.Products.Any(x=>x.Key==field*3+channel&&(x.Draft??x.Live).Model==m.Spec))w.Publish(w.Me,new(field,channel,m.Spec,7*Products.Step[channel],0,2));
             }
             if(manage)w.PlanService(w.Me);
             w.Advance(Month(i+1));
@@ -65,7 +73,12 @@ static class HistoryTests {
         Console.WriteLine($"Contract rounds {w.Awards.Count}, awarded {w.Awards.Count(x=>x.Scores.Any())}, competitive {w.Awards.Count(x=>x.Scores.Length>1)}");
         Check(w.Awards.Count==69&&w.Awards.Any(x=>x.Scores.Length>1),"contract competition");
         if(manage)Check(w.Me.ServiceHistory.Count>0&&w.Awards.Any(a=>a.Scores.Length>1&&a.Scores.Any(s=>s.Company==w.Me.Name)),"contested player services");
+        Console.WriteLine($"Pilot count {w.Firms.Sum(f=>f.Pilots.Count)}, credit {w.Firms.SelectMany(f=>f.Pilots).Sum(p=>p.Effect.Credit)}, switches {w.Transfers.Where(t=>t.From>=0&&t.To>=0&&t.From!=t.To).Sum(t=>t.Count)}");
+        Check(w.Firms.Skip(1).Count(f=>f.Pilots.Count>0)>=2&&w.Transfers.Any(t=>t.From>=0&&t.To>=0&&t.To!=t.From),"rival acquisition");
+        Check(w.Firms.Where(f=>!f.Closed).SelectMany(f=>f.Products).SelectMany(x=>x.Accounts).GroupBy(x=>x).All(g=>g.Count()==1),"exclusive accounts");
         foreach(var f in w.Firms){
+            Check(f.Pilots.All(p=>p.Effect.Credit<=p.Offer.Budget&&p.Second<=p.Effect.Clients&&p.Third<=p.Second),"retention and credits");
+            Console.WriteLine($"  {f.Name} customers {f.Products.Sum(p=>p.Accounts.Count)}, Q profit {w.Quarter(f)}, pilots {f.Pilots.Count}, pilot users {f.Pilots.Sum(p=>p.Effect.Clients)}, net adds {f.Pilots.Sum(p=>p.Effect.Extra)}");
             Check(f.Mix.Count==f.Books.Count&&f.Books.Zip(f.Mix).All(x=>x.First.Income==x.Second.Parts().Sum()),"income history");
             Check(f.ServiceHistory.All(b=>b.Month<w.Months)&&f.Clients.Count==0,"contracts closed");
             Check(f.Cash==300000+f.Ledger.Sum(l=>l.Sum),"balance");
@@ -78,6 +91,7 @@ static class HistoryTests {
         }
         Check(w.Over&&w.Period==73&&w.Results.Count==198&&w.Firms.Count==7,"season end");
         Check(w.Firms.Skip(1).Any(x=>x.Hardware.Tools!=0)&&w.Firms.Skip(4).Any(x=>x.Revenue>0),"independent firms");
-        Console.WriteLine("1.1 season passed");
+        if(diversify)Check(w.Me.Wins>0&&w.Me.ServiceHistory.Count>0&&w.Me.Pilots.Count>0,"multi-market competition");
+        Console.WriteLine("1.2 season passed");
     }
 }

@@ -208,15 +208,17 @@ public partial class Main {
         Panel(32,151,1216,546);
         T("Журнал решений",55,199,26,ink);
         Button("Вернуться к рейтингу",1057,167,168,45,()=>Go(3));
-        var companies=w.Firms.Where(f=>f==w.Me||w.Over||f.Closed).ToArray();
+        var companies=w.Firms.ToArray();
         archiveIndex=Math.Min(archiveIndex,companies.Length-1);
         for(int i=0;i<companies.Length;i++){
             int k=i;
             Button(companies[i].Name,55+i*166,224,159,40,()=>{archiveIndex=k;scroll=0;},archiveIndex==k);
         }
         var firm=companies[archiveIndex];
-        Fit("На счёте "+Cash(firm.Cash)+"  /  Оклады "+Cash(firm.Payroll())+"  /  Серий "+firm.Studies.Count,655,197,380,15,dim);
-        var lines=firm.Diary.Concat(firm.Ledger).OrderBy(l=>l.At).Reverse().ToArray();
+        if(firm==w.Me||w.Over||firm.Closed)Fit("На счёте "+Cash(firm.Cash)+"  /  Оклады "+Cash(firm.Payroll())+"  /  Серий "+firm.Studies.Count,655,197,380,15,dim);
+        else Fit("Показаны решения за закрытые месяцы",620,197,410,16,dim);
+        var lines=w.ArchiveEntries(firm).OrderBy(l=>l.At).Reverse().ToArray();
+        if(lines.Length==0)T("Записи появятся после закрытия месяца.",56,310,17,dim);
         scroll=Math.Min(scroll,Math.Max(0,(lines.Length-1)/8));
         int y=307;
         foreach(var l in lines.Skip(scroll*8).Take(8)){

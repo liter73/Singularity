@@ -172,6 +172,10 @@ public partial class Main {
             R(57,313,430,1,edge);Row(353,"Итого для клиента",Cash(loss+bid),loss+bid>o.Limit?gold:cyan);
             R(57,376,430,9,edge);R(57,376,430*Math.Clamp((loss+bid)/(float)o.Limit,0,1),9,loss+bid>o.Limit?gold:cyan);
             T("Бюджет клиента   "+Cash(o.Limit),57,417,16,dim);
+            if(o.Limit<Order(o.Id,w.Seed).Limit){
+                Fit("Бюджет снижен по итогам похожих торгов",57,443,431,15,gold);
+                Tip(54,395,438,53,"Заказчик учёл стоимость ошибок и цены прошлых победителей. Лимит зафиксирован.");
+            }
             Row(472,"Ваши затраты",Cash(q.Cost),ink);
             Row(511,"Прибыль от заказа",Cash(bid-q.Cost),bid>q.Cost?cyan:gold);
             T(job==null?"Затраты спишутся сразу. В случае проигрыша":"Обучение оплачено. Даже если вы проиграете,",57,565,16,dim);

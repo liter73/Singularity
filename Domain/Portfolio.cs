@@ -1,62 +1,102 @@
 using static Singularity.Race.Products;
 namespace Singularity.Race;
 
-// Planning uses public live offers, the firm's own measurements and an independent
-// synthetic demand sample. No access to queued rival price changes or future sales.
+// A snapshot of posted prices and measured quality, never next month's rival drafts.
+// Score the whole addressable segment. A customer who prefers a competitor will not
+// generate revenue for us just because there are two firms in the market.
 public static class Portfolio {
-    public static void Decide(World w,Firm f){
+    record Alternative(Firm Firm,int Index,Product Product,Metrics Quality);
+    record Lead(Customer Buyer,double Limit,bool Ours,bool Current,double SwitchCost);
+
+    public static void Decide(World w,Firm f,bool assistant=false){
         if(w.Period>=w.Months-1||f.Closed)return;
-        var publicOffers=w.Firms.Where(x=>!x.Closed).SelectMany(x=>x.Products)
-            .Where(x=>x.Live!=null).Select(x=>x.Live).ToArray();
+        int id=w.Firms.IndexOf(f);
+        int repriced=0;
+        var offers=w.Firms.Where(x=>!x.Closed).SelectMany(owner=>owner.Products
+            .Where(item=>item.Live!=null).Select(item=>{
+                var p=item.Live;
+                var m=owner.Models.First(m=>m.Field==p.Field&&m.Spec==p.Model);
+                return new Alternative(owner,w.Firms.IndexOf(owner),item,Audit(m,w.Period+1,p.Review));
+            })).ToArray();
+        var owners=new Dictionary<int,Alternative>();
+        foreach(var x in offers)foreach(int account in x.Product.Accounts)owners[account]=x;
         double gain=0;
         Plan addition=null;
         foreach(var family in f.Models.GroupBy(m=>m.Field)){
             int field=family.Key;
-            var sample=Audience(w.Seed+329*f.Name.Length+911,w.Period,field);
+            var sample=Audience(w.Seed,w.Period,field);
+            var prospects=Audience(unchecked(w.Seed+1093*(id+1)),w.Period,field);
+            var shortlist=family.OrderByDescending(x=>x.AtMonth(w.Period)).Take(2)
+                .Append(family.MinBy(x=>x.Spec.Size)).Distinct().ToArray();
             for(int ch=0;ch<3;ch++){
                 int key=field*3+ch;
                 var current=f.Products.Find(x=>x.Key==key);
-                var competitors=publicOffers.Where(p=>p.Field==field&&(p.Channel==2)==(ch==2)).ToArray();
-                var last=f.Reports.Where(x=>x.Key==key).TakeLast(2).ToArray();
+                if(assistant&&(current?.Live==null||current.Retire||current.Draft!=null))continue;
+                var rivals=offers.Where(x=>x.Product!=current&&x.Product.Live.Field==field&&
+                    (x.Product.Live.Channel==2)==(ch==2)).ToArray();
+                var leads=new List<Lead>();
+                for(int ci=0;ci<sample.Length;ci++){
+                    owners.TryGetValue(sample[ci].Id,out var prior);
+                    var c=prior?.Firm==f?sample[ci]:prospects[ci];
+                    if(c.Private!=(ch==2))continue;
+                    double limit=c.Manual*c.Units;
+                    foreach(var x in rivals){
+                        double cost=BuyerCost(x.Product.Live,x.Quality,c)+Integration(w.Seed,x.Index,c);
+                        if(prior!=null&&prior.Firm!=x.Firm)cost+=c.Migration;
+                        limit=Math.Min(limit,cost);
+                    }
+                    leads.Add(new(c,limit,prior?.Firm==f,prior!=null&&prior.Product==current,
+                        Integration(w.Seed,id,c)+(prior!=null&&prior.Firm!=f?c.Migration:0)));
+                }
                 int best=int.MinValue;
                 Plan candidate=null;
-                foreach(var m in family.OrderByDescending(x=>x.AtMonth(w.Period)).Take(2))
-                foreach(int review in ch==2?new[]{0}:new[]{0,5})
-                foreach(int factor in new[]{3,5,7,9,12,16}){
+                foreach(var m in assistant?family.Where(m=>m.Spec==current.Live.Model):shortlist)
+                foreach(int review in assistant?new[]{current.Live.Review}:ch==2?new[]{0}:new[]{0,5})
+                foreach(int factor in new[]{3,4,5,6,7,8,9,10,12,16}){
                     var p=new Plan(field,ch,m.Spec,Step[ch]*factor,review,1);
-                    var quality=Audit(m,w.Period,review);
-                    int n=0,u=0;
-                    foreach(var c in sample){
-                        double cost=BuyerCost(p,quality,c);
-                        if(cost>=c.Manual*c.Units)continue;
-                        // Buyers may already be locked into another provider.
-                        double alternative=competitors.Length==0?c.Manual*c.Units:
-                            competitors.Min(a=>Charge(a,c.Units))+c.Units*c.Stakes*.16;
-                        if(cost>alternative+c.Migration)continue;
-                        if(ch<2&&u+c.Units>MaxUnits(p)*4L)continue;
+                    var quality=Audit(m,w.Period+1,review);
+                    if(assistant)p=p with{Capacity=current.Live.Capacity};
+                    int n=0,u=0,limit=MaxUnits(p);
+                    foreach(var l in leads){
+                        var c=l.Buyer;
+                        if(l.Ours&&!l.Current)continue;
+                        // Long-run quote, without assuming that locked accounts move immediately.
+                        if(BuyerCost(p,quality,c)+l.SwitchCost>=l.Limit||u+c.Units>limit*(assistant?1L:4L))continue;
                         u+=c.Units;n++;
                     }
-                    int count=1+w.Firms.Count(x=>x!=f&&!x.Closed&&x.Products.Any(y=>y.Live?.Key==key));
-                    n/=count;u/=count;
-                    p=p with{Capacity=Math.Clamp((int)Math.Ceiling(u/(double)MaxUnits(p)),1,4)};
+                    if(!assistant)p=p with{Capacity=Math.Clamp((int)Math.Ceiling(u/(double)limit),1,4)};
                     int value=Report(p,w.Period,n,u).Profit;
                     if(value>best){best=value;candidate=p;}
                 }
-                if(current==null){
+                if(assistant){
+                    if(best>0&&current.Bill!=null&&current.Live.Price!=candidate.Price&&
+                        best>current.Bill.Profit*1.12&&w.Publish(f,candidate)){
+                        current.AutoPrice=true;repriced++;
+                    }
+                }else if(current==null){
                     double value=best*Math.Min(6,w.Months-1-w.Period)-Setup[ch];
-                    if(value>gain&&f.Cash>=Setup[ch]+12000+f.Payroll()){gain=value;addition=candidate;}
-                }else if(last.Length==2&&last.All(r=>r.Profit<0)&&(best<=0||current.Bill?.Profit<0)){
-                    w.Withdraw(f,key);
-                }else if(current.Live!=null){
-                    var live=current.Live;var bill=current.Bill;
-                    if(bill.Refused>0&&bill.Profit>0&&live.Capacity<4)
+                    if(value>gain&&f.Cash>=Setup[ch]+f.Commitments()){gain=value;addition=candidate;}
+                }else if(current.Live!=null&&current.Bill is {} bill){
+                    var last=f.Reports.Where(x=>x.Key==key).TakeLast(2).ToArray();
+                    var live=current.Live;
+                    if(bill.Profit<0&&last.Length==2&&last.All(r=>r.Profit<0)&&best<=0)
+                        w.Withdraw(f,key);
+                    else if(bill.Refused>0&&bill.Profit>0&&live.Capacity<4)
                         w.Publish(f,live with{Capacity=live.Capacity+1});
-                    else if(bill.Profit<=0||bill.Lost>bill.Joined+2||best>bill.Profit*1.35)
+                    else if(best>0&&(bill.Profit<=0||bill.Lost>bill.Joined+2||best>bill.Profit*1.12))
                         w.Publish(f,candidate);
                 }
             }
         }
+        if(assistant){
+            if(repriced>0)w.Record(f,$"Отдел продаж · новых тарифов на следующий месяц {repriced}");
+            if(f.NextIntro==null){
+                w.PlanOutreach(f);f.AutoIntro=f.NextIntro!=null;
+            }
+            return;
+        }
         if(addition!=null)w.Publish(f,addition);
+        w.PlanOutreach(f);
         // Missing lines of business can justify an independent R&D run.
         if(f.Cash>30000&&f.Available(0,w.Now)==w.Now&&w.Period<w.Months-3){
             var field=Enumerable.Range(0,3).FirstOrDefault(i=>!f.Models.Any(m=>m.Field==i)

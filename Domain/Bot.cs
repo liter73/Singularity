@@ -8,7 +8,7 @@ public static class Bot {
         foreach(var o in w.Market.Where(x=>x.Due>w.Now).OrderByDescending(x=>x.Limit)){
             Proposal best=null;double value=0;
             var past=w.Results.Where(r=>r.Winner!="Нет победителя"&&Order(r.Id,w.Seed).Field==o.Field)
-                .TakeLast(6).Select(r=>r.Bids.Single(x=>x.Name==r.Winner).Total/(double)Order(r.Id,w.Seed).Limit).ToArray();
+                .TakeLast(6).Select(r=>r.Bids.Single(x=>x.Name==r.Winner).Total/(double)w.Tender(r.Id).Limit).ToArray();
             var routes=f.Hardware.Routes(w.Now).ToArray();
             var options=Presets.Concat(o.Pass>=83||o.Context>1024?new[]{new Spec(24,1024,40),new Spec(36,1280,40),new Spec(32,1024,35)}:Array.Empty<Spec>()).Concat(new Spec[]{new(12,768,35),new(20,1024,27),new(24,1024,32),new(32,1280,24)}).Select(s=>s with{Context=o.Context})
                 .Concat(Calendar.Weights.Where(x=>x.Date<=w.Now).Select(x=>x.Model)).Concat(f.Models.Where(x=>x.Field==o.Field).Select(x=>x.Spec))

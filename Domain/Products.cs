@@ -7,6 +7,7 @@ public record Plan(int Field,int Channel,Spec Model,int Price,int Review,int Cap
 public sealed class Product {
     public Plan Live {get;set;}
     public Plan Draft {get;set;}
+    public bool AutoPrice {get;set;}
     public bool Retire {get;set;}
     public Statement Bill {get;set;}
     public List<int> Accounts {get;set;}=new();
@@ -38,7 +39,7 @@ public static class Products {
     }
     public static Customer[] Audience(int seed,int period,int field){
         // Stable profiles, changing workload. One buyer may use exactly one supplier.
-        var list=new Customer[100+period*2];
+        var list=new Customer[100+period*3+Math.Max(0,period-18)*4];
         for(int i=0;i<list.Length;i++){
             int id=field*10000+i;
             var rng=new Random(unchecked(seed*9973+id*761));
@@ -50,6 +51,13 @@ public static class Products {
                 22+rng.NextDouble()*52,volume*(.5+rng.NextDouble()*2));
         }
         return list;
+    }
+    // Different input formats require different amounts of customer-side conversion.
+    // Stable per account and vendor, independent of price or company identity.
+    public static double Integration(int seed,int firm,Customer c){
+        uint v=unchecked((uint)(seed*4111+c.Id*809+firm*1733));
+        v=unchecked((v^(v>>16))*0x7feb352du);v=unchecked((v^(v>>15))*0x846ca68bu);
+        return (v%6)*c.Units;
     }
     public static double BuyerCost(Plan p,Metrics q,Customer c){
         if(c.Private!=(p.Channel==2))return double.PositiveInfinity;

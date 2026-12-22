@@ -6,7 +6,7 @@ static class StrategyTests {
         if(!state)throw new Exception(text);
         Console.WriteLine("OK "+text);
     }
-    static string Save(World w)=>new Session(10,w,0,Presets[1],0,9000,"").Encode();
+    static string Save(World w)=>new Session(11,w,0,Presets[1],0,9000,"").Encode();
     static World Trial(int seed=73){
         var w=new World{Seed=seed,Firms=new(){new Firm{Name="A"},new Firm{Name="B",Closed=true}}};
         w.Me.Models.Add(new(Presets[1],0,96));
@@ -86,6 +86,6 @@ static class StrategyTests {
         foreach(string key in new[]{"Mix","Offer","Clients","ServiceHistory"})me.Remove(key);
         root["Race"].AsObject().Remove("Awards");me["Sites"][0].AsObject().Remove("PublicBid");
         var migrated=Session.Decode(root.ToJsonString());
-        Check(migrated.Version==10&&migrated.Race.Me.Sites.Single().PublicBid==115&&migrated.Race.Me.Clients.Count==0,"1.0 migration");
+        Check(migrated.Version==11&&migrated.Race.Me.Sites.Single().PublicBid==115&&migrated.Race.Me.Clients.Count==0,"1.0 migration");
     }
 }

@@ -12,7 +12,7 @@ public partial class Main {
     Product ProductHere=>w.Me.Products.FirstOrDefault(x=>x.Key==ProductKey);
     Weights[] LibraryHere=>w.Me.Models.Where(x=>x.Field==segment).ToArray();
     void Choose(int a,int b){
-        segment=a;channel=b;stopConfirm=analysis=lab=false;design=1;labNode=0;
+        segment=a;channel=b;selling=stopConfirm=analysis=lab=false;design=1;labNode=0;
         var item=ProductHere;
         Plan p=item?.Draft??item?.Live;
         rate=p?.Price??DefaultPrice[b];review=p?.Review??0;replicas=p?.Capacity??1;
@@ -24,6 +24,21 @@ public partial class Main {
         var bill=item?.Bill??last;
         Panel(32,151,482,546);
 
+        if(selling)SwitchBoard();
+        else CatalogTotals(item,bill);
+        Button(analysis||selling?"К тарифу":"Спрос и цены",54,644,201,38,()=>{if(selling)Choose(segment,channel);else analysis=!analysis;});
+        if(selling)Button("Закрыть месяц  ›",264,644,225,38,()=>Move(Month(w.Period+1)),true,!w.Over);
+        else Button("Отдел продаж  ›",264,644,225,38,()=>OpenSales(ProductKey),true);
+        for(int i=0;i<3;i++){
+            int ix=i;
+            bool exists=w.Me.Products.Any(x=>x.Key/3==i&&!x.Retire);
+            Button((exists?"• ":"")+Areas[i],555+i*225,167,215,37,()=>SelectProduct(ix,channel),segment==i);
+            Button((w.Me.Products.Any(x=>x.Key==segment*3+ix&&!x.Retire)?"• ":"")+Names[ix],555+i*225,212,215,37,()=>SelectProduct(segment,ix),channel==i);
+        }
+        if(selling){SalesDesk();return;}
+        CatalogOffer(item);
+    }
+    void CatalogTotals(Product item,Statement bill){
         T("Продажи компаниям  "+Cash(w.Me.ProductSales),54,180,18,ink);
         T($"Клиенты   {w.Me.Products.Sum(x=>x.Accounts.Count)} / 100    ·    Рекорд   {w.Me.BestAudience}",54,204,16,dim);
         R(54,218,438,1,edge);
@@ -31,9 +46,9 @@ public partial class Main {
         if(bill!=null){
             string when=Origin.AddMonths(bill.Month).ToString("MM.yyyy");
             T((item?.Bill==null?"Итог ":"Текущий месяц ")+when,54,283,15,dim);
-            T($"{bill.Clients} клиентов    +{bill.Joined} / −{bill.Lost}    •    {bill.Refused} отказов",54,320,17,cyan);
+            Fit($"Клиенты   {bill.Clients}    +{bill.Joined} / −{bill.Lost}    •    Отказы   {bill.Refused}",54,320,432,17,cyan);
             T($"Объём    {bill.Volume:N0} тыс. документов",54,351,16,dim);
-            string[] labels={"Выручка","Вычисления","Проверка людьми","Сопровождение","До общих расходов"};
+            string[] labels={"Выручка после скидок","Вычисления","Проверка людьми","Сопровождение","До общих расходов"};
             int[] amounts={bill.Sales,-bill.Inference,-bill.Labor,-bill.Service,bill.Profit};
             for(int i=0;i<5;i++){
                 T(labels[i],54,392+31*i,16,dim);
@@ -52,13 +67,8 @@ public partial class Main {
             string[] lines={"1. Обучите свою сеть или возьмите","    готовую из завершённого тендера.","2. Подберите тариф под объём работы.","3. Запустите продукт до начала месяца.","4. В конце месяца придёт оплата.","","У клиента есть выбор. Если сумма","цены и потерь слишком высока, он","останется с ручной обработкой."};
             for(int i=0;i<lines.Length;i++)T(lines[i],54,353+i*30,16,dim);
         }
-        Button(analysis?"Настроить тариф":"Спрос и конкуренты",54,644,435,38,()=>analysis=!analysis);
-        for(int i=0;i<3;i++){
-            int ix=i;
-            bool exists=w.Me.Products.Any(x=>x.Key/3==i&&!x.Retire);
-            Button((exists?"• ":"")+Areas[i],555+i*225,167,215,37,()=>Choose(ix,channel),segment==i);
-            Button((w.Me.Products.Any(x=>x.Key==segment*3+ix&&!x.Retire)?"• ":"")+Names[ix],555+i*225,212,215,37,()=>Choose(segment,ix),channel==i);
-        }
+    }
+    void CatalogOffer(Product item){
         if(analysis){Insights();return;}
         var options=LibraryHere;
         if(lab||options.Length==0){Lab(options.Length>0);return;}
@@ -138,12 +148,12 @@ public partial class Main {
             T(f.Name,556,y,17,ink);
             T(OfferText(channel==2?2:0),746,y,16,channel==1?dim:cyan);
             if(channel!=2)T(OfferText(1),987,y,16,channel==1?cyan:dim);
-            y+=34;
+            y+=27;
         }
-        R(556,525,660,1,edge);
-        T("Проверка ошибок",556,560,19,ink);
-        T("Пропуск — система не заметила важный случай.",556,591,16,dim);
-        T("Ложная тревога — она отметила обычный случай как важный.",556,620,16,dim);
-        T("Клиенты оценивают эти ошибки по-разному и учитывают цену смены поставщика.",556,650,16,dim);
+        R(556,566,660,1,edge);
+
+        Fit("Покупатели сравнивают цены раз в квартал или при подорожании.",556,595,655,16,dim);
+        Fit("Они учитывают ошибки, совместимость и стоимость перехода.",556,624,655,16,dim);
+        Fit("Скидка на первый месяц даёт повод рассмотреть ваш продукт раньше.",556,653,655,16,dim);
     }
 }

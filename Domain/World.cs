@@ -18,7 +18,25 @@ public sealed partial class World {
     [JsonIgnore] public bool ProductLead=>Me.Products.Sum(p=>p.Accounts.Count)>=100&&Quarter(Me)>36000&&Quarter(Me)>Firms.Skip(1).Max(Quarter);
     [JsonIgnore] public bool CapitalLead=>Me.Books.Count>=3&&Me.Books.TakeLast(3).All(b=>b.Operating>0)&&Me.FounderValue()>=1500000&&Me.FounderValue()>Firms.Skip(1).Max(f=>f.FounderValue());
     [JsonIgnore] public bool Victory=>Over&&!Sandbox&&!Me.Closed&&(SalesLead||ProductLead||CapitalLead);
-    [JsonIgnore] public IEnumerable<Request> Market=>Enumerable.Range(Period*3,Period>=Months?0:Period>=18?3:2).Select(i=>Order(i,Seed));
+    [JsonIgnore] public IEnumerable<Request> Market=>Enumerable.Range(Period*3,Period>=Months?0:Period>=18?3:2).Select(Tender);
+    public Dictionary<int,int> TenderLimits {get;set;}=new();
+    public Request Tender(int id){
+        var basic=Order(id,Seed);
+        return TenderLimits.TryGetValue(id,out int limit)?basic with{Limit=limit}:basic;
+    }
+    // Set only at the start of a new month. Existing and imported bids keep their terms.
+    void SetTenderLimits(){
+        static int Kind(Request o)=>o.Context>1024?2:o.Id%3==2?1:0;
+        var past=Results.Where(r=>r.Winner!="Нет победителя").TakeLast(36)
+            .Select(r=>(Order:Order(r.Id,Seed),Total:r.Bids.First(x=>x.Name==r.Winner).Total)).ToArray();
+        foreach(var o in Market){
+            var ratios=past.Where(p=>Kind(p.Order)==Kind(o)).TakeLast(6)
+                .Select(p=>p.Total/(double)p.Order.Limit).Order().ToArray();
+            if(ratios.Length<3)continue;
+            double median=(ratios[(ratios.Length-1)/2]+ratios[ratios.Length/2])*.5;
+            TenderLimits[o.Id]=Math.Clamp((int)Math.Round(o.Limit*1.12*median/250)*250,o.Limit*4/5,o.Limit);
+        }
+    }
     public static World Start(int seed=73,int months=72){
         var w=new World{Seed=seed,Months=months is 36 or 72?months:throw new ArgumentOutOfRangeException(nameof(months))};
         w.Firms.Add(new Firm{Name="Ваша студия"});
@@ -35,7 +53,7 @@ public sealed partial class World {
         f.Cash+=sum;f.Ledger.Add(new(Now,sum,reason,kind));
     }
     public Estimate Price(Firm f,Proposal p){
-        var o=Order(p.RequestId,Seed);var s=p.Spec;var node=f.Hardware.Get(p.Node,Now);
+        var o=Tender(p.RequestId);var s=p.Spec;var node=f.Hardware.Get(p.Node,Now);
         var old=f.Models.FirstOrDefault(m=>m.Spec==s&&m.Field==o.Field);
         bool reuse=old!=null;
         double tokens=reuse?.15:s.Public?.6:s.Tokens;
@@ -152,12 +170,13 @@ public sealed partial class World {
                     int payroll=f.Payroll();PayTeam(f);Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");
                     CloseBooks(f);
                     if(f.Cash<0){
-                        f.Closed=true;f.Offer=null;f.Clients.Clear();
+                        f.Closed=true;f.Offer=null;f.NextIntro=null;f.Clients.Clear();
                         Record(f,$"Банкротство · дефицит {-f.Cash} $ после выплат {12000+payroll} $ и расчётов по продуктам",true);
                         Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();
                     }
                 }
-                if(Period<Months&&!Me.Closed){AwardService(order);Recruit();OpenMarket();OpenGrowth();}
+                if(Period<Months&&!Me.Closed){SetTenderLimits();AwardService(order);Recruit();OpenMarket();OpenGrowth();}
+                if(!Me.Closed&&Period<Months&&Me.AutoSales)Portfolio.Decide(this,Me,true);
                 if(!Me.Closed&&Period<Months)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
                 if(Period==Months)Announce("Последние платежи поступят в январе.");
             }

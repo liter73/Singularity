@@ -14,11 +14,11 @@ public partial class Main:Node2D {
     bool expert,reset,preview,library;
     float t;
     string note="",legacy="";
-    string Path=>OS.GetEnvironment("SINGULARITY_SANDBOX")=="isolated"?"user://test-11.json":"user://campaign-v10.json";
+    string Path=>OS.GetEnvironment("SINGULARITY_SANDBOX")=="isolated"?"user://test-12.json":"user://campaign-v11.json";
     readonly List<(Rect2 box,Action action)> hit=new();
     Vector2 pointer;
     Font f=>ThemeDB.FallbackFont;
-    Session State()=>new(10,w,slot,spec,node,price,legacy);
+    Session State()=>new(11,w,slot,spec,node,price,legacy);
     void Restore(Session s){servicePeriod=-1;dealView=clientSlot=awardBack=compareFirm=0;guide=managing=false;region=section=sku=layer=company=unitIndex=facilityTab=0;w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=0;page=7;picker=null;confirm="";bay=1;selectedServer=0;ResetScience();reset=library=expert=false;Choose(0,0);RestoreBench();}
     public override void _Ready(){
         Engine.MaxFps=30;
@@ -26,7 +26,7 @@ public partial class Main:Node2D {
         string old="user://campaign-v1.json";
         Restore(Session.New(73,!preview&&FileAccess.FileExists(old)?FileAccess.GetFileAsString(old):null));
         if(!preview){
-            foreach(string path in new[]{Path,Path+".bak","user://campaign-v9.json","user://campaign-v9.json.bak","user://campaign-v8.json","user://campaign-v8.json.bak","user://campaign-v7.json","user://campaign-v7.json.bak","user://campaign-v6.json","user://campaign-v6.json.bak","user://campaign-v5.json","user://campaign-v5.json.bak","user://campaign-v4.json","user://campaign-v4.json.bak","user://campaign-v3.json","user://campaign-v3.json.bak","user://campaign-v2.json","user://campaign-v2.json.bak"})if(FileAccess.FileExists(path)){
+            foreach(string path in new[]{Path,Path+".bak","user://campaign-v10.json","user://campaign-v10.json.bak","user://campaign-v9.json","user://campaign-v9.json.bak","user://campaign-v8.json","user://campaign-v8.json.bak","user://campaign-v7.json","user://campaign-v7.json.bak","user://campaign-v6.json","user://campaign-v6.json.bak","user://campaign-v5.json","user://campaign-v5.json.bak","user://campaign-v4.json","user://campaign-v4.json.bak","user://campaign-v3.json","user://campaign-v3.json.bak","user://campaign-v2.json","user://campaign-v2.json.bak"})if(FileAccess.FileExists(path)){
                 try{Restore(Session.Decode(FileAccess.GetFileAsString(path)));break;}catch(Exception){note="Ошибка сохранения · проверена резервная копия";}
             }
         }else{
@@ -93,6 +93,18 @@ public partial class Main:Node2D {
                 if(args.Contains("long")){slot=1;page=0;spec=Presets[1] with{Context=4096};node=4;}
                 if(args.Contains("hopper")){page=6;selectedServer=4;}
                 if(args.Contains("deploy")){TechTest();return;}
+            }
+            if(args.Contains("sales")||args.Contains("cohort")||args.Contains("assistant")||args.Contains("sales-test")){
+                w=World.FreePlay(73);w.Me.Models.Add(new(spec,0,90));
+                w.Publish(w.Me,new(0,0,spec,6,0,2));w.Publish(w.Me,new(0,1,spec,90,0,2));
+                w.Advance(Month(8));Go(4);Choose(0,0);
+                if(args.Contains("sales-test")){SalesTest();return;}
+                w.ScheduleIntro(w.Me,new(1,false,75,1500));w.Advance(Month(11));
+                if(args.Contains("assistant")){w.DelegateSales(w.Me,true);w.Advance(Month(12));}
+                if(args.Contains("sales")){
+                    w.DelegateSales(w.Me,true);w.Advance(Month(40));w.DelegateSales(w.Me,false);
+                }
+                OpenSales(args.Contains("cohort")?1:0,args.Contains("cohort")?1:args.Contains("assistant")?2:0);threeMonths=true;
             }
             if(args.Contains("service-test")){ServiceTest();return;}
             if(args.Contains("contracts")||args.Contains("mix")||args.Contains("awards")){
@@ -404,7 +416,7 @@ public partial class Main:Node2D {
     void Results(){
         if(w.Results.Count==0){T("Пока нет завершённых тендеров.",559,205,22,ink);return;}
         Paging(w.Results.Count,1);
-        var r=w.Results[w.Results.Count-1-scroll];var o=Order(r.Id,w.Seed);
+        var r=w.Results[w.Results.Count-1-scroll];var o=w.Tender(r.Id);
         T($"{Date(o.Due)}     {o.Name}  /  {Areas[o.Field]}",559,200,22,ink);
         T($"Минимум {o.Pass}%   ·   лимит {Cash(o.Limit)}   ·   оплата {Date(o.Pay)}",559,238,17,dim);
         ShowResult(r,299);

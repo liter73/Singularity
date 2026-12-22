@@ -1,0 +1,26 @@
+Seed 73, player strategy multi-market, 45% of bid headroom
+Months 73, tenders 198, victory True, cash 967671
+Contract rounds 69, awarded 55, competitive 39
+Pilot count 253, credit 42339, switches 1414
+  Ваша студия customers 261, Q profit 39475, pilots 68, pilot users 113, net adds 62
+  rent 1034112, app 733470, B2B 1543168, tenders 455002, contracts 491208, recent cash sales 48656
+Ваша студия: revenue 4256960, wins 40, tools 7, studies 19, closed False
+  OpenAI customers 259, Q profit 42433, pilots 68, pilot users 113, net adds 77
+  rent 549927, app 895930, B2B 1471293, tenders 856250, contracts 408123, recent cash sales 69321
+OpenAI: revenue 4181523, wins 66, tools 7, studies 25, closed False
+  AI21 customers 273, Q profit 47677, pilots 38, pilot users 164, net adds 122
+  rent 0, app 862780, B2B 806869, tenders 350500, contracts 202250, recent cash sales 59541
+AI21: revenue 2222399, wins 23, tools 7, studies 14, closed False
+  Cohere customers 310, Q profit 23381, pilots 34, pilot users 197, net adds 174
+  rent 0, app 761330, B2B 461326, tenders 301000, contracts 153032, recent cash sales 37099
+Cohere: revenue 1676688, wins 22, tools 7, studies 5, closed False
+  Anthropic customers 124, Q profit 40772, pilots 19, pilot users 31, net adds 19
+  rent 0, app 237670, B2B 282029, tenders 164000, contracts 0, recent cash sales 43745
+Anthropic: revenue 683699, wins 12, tools 7, studies 5, closed False
+  Mistral AI customers 71, Q profit 29744, pilots 14, pilot users 89, net adds 63
+  rent 0, app 45990, B2B 163284, tenders 59500, contracts 28750, recent cash sales 21125
+Mistral AI: revenue 297524, wins 5, tools 3, studies 1, closed False
+  Google customers 88, Q profit 23906, pilots 12, pilot users 65, net adds 51
+  rent 0, app 131120, B2B 92093, tenders 101500, contracts 13000, recent cash sales 41100
+Google: revenue 337713, wins 7, tools 3, studies 0, closed False
+1.2 season passed

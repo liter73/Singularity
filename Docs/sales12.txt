@@ -1,0 +1,27 @@
+OK no product, closed company
+OK discount limits and ownership
+OK replace and cancel with no upfront spend
+OK delisting cancels offer
+OK projection does not change world or clocks
+OK rebates capped at actual invoices
+OK counterfactual equals independent no-discount run
+OK mid-campaign save, replay and one-time offer
+OK net receipts posted once
+OK retention at full price
+OK retirement and lost customers
+OK six month buyer cooldown
+OK buyer movements reconcile
+OK sealed discounts and price drafts cannot change forecast
+OK offer attracts current rival clients only
+OK off-cycle challenge of a renewal
+OK one supplier per task
+OK decision journal delay
+OK delegate existing sales
+OK automation cannot train, launch or change service settings
+OK manual overrides survive ending delegation
+OK independent rival campaign
+OK 1.1 migration keeps live customers
+OK first month after migration
+OK customer budget follows comparable awards and respects floor
+OK tender budget locked through month
+OK no sales beyond end

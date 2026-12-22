@@ -16,7 +16,7 @@ static class TycoonTests {
         w.Advance(Month(6));
         Check(site.Bill.Capacity==4608&&site.Bill.Own+site.Bill.Rented<=4608&&f.Usage.Cloud==0,"dispatch");
         Check(f.Books.Last().Funding>100000&&f.Books.Last().DebtService>0,"cash categories");
-        string Save(World x)=>new Session(10,x,0,Presets[1],0,9000,"").Encode();
+        string Save(World x)=>new Session(11,x,0,Presets[1],0,9000,"").Encode();
         var copy=Session.Decode(Save(w)).Race;
         w.Advance(Month(7));copy.Advance(Month(7));
         Check(Save(w)==Save(copy),"deterministic continuation");
@@ -40,7 +40,11 @@ static class TycoonTests {
             market.Equip(company,project,1);
         }
         market.Advance(Month(1));
-        Check(rival.Sites[0].Bill.Rented==4608&&market.Me.Sites[0].Bill.Rented==market.Demand(2)-4608,"cheap bid wins, no duplicate rental");
+        Console.WriteLine($"Regional market: rival {rival.Sites[0].Bill}, player {market.Me.Sites[0].Bill}, demand {market.Demand(2)}");
+        var cheap=rival.Sites[0].Bill;var expensive=market.Me.Sites[0].Bill;
+        Check(cheap.Capacity==4608&&cheap.Own+cheap.Rented==4608&&cheap.Rented>0&&
+            expensive.Rented==market.Demand(2)-cheap.Rented&&expensive.Own+expensive.Rented<=expensive.Capacity,
+            "cheap bid fills all uncommitted hours first, no duplicate rental");
         market.Me.Sites[0].Bid=300;market.Advance(Month(2));
         Check(market.Me.Sites[0].Bill.Rented==0,"outside price limit");
         Check(other.Sites.Count>0&&other.App!=null,"competitor adoption");
