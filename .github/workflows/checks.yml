@@ -1,0 +1,69 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  logic:
+    name: Logic tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build Tests -c Release -o out/tests
+      - name: Run every test mode
+        run: |
+          status=0
+          for mode in "" "--benchmarks" "--tree" "--sales" "--strategy" "--release" "--history --season" "--challenge" "--diversified"; do
+            echo "::group::Tests ${mode:-(default)}"
+            # $mode is unquoted on purpose: one mode takes two arguments.
+            dotnet out/tests/Tests.dll $mode || { status=1; echo "::error::Tests ${mode:-(default)} failed"; }
+            echo "::endgroup::"
+          done
+          exit $status
+
+  ui:
+    name: Game build and UI scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: 4.5.1-stable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Install a virtual display
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
+      - name: Download Godot .NET
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION
+          zip=Godot_v${GODOT_VERSION}_mono_linux_x86_64.zip
+          cd "$RUNNER_TEMP"
+          curl -fsSLO --retry 3 "$base/$zip"
+          curl -fsSLO --retry 3 "$base/SHA512-SUMS.txt"
+          grep " $zip\$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$zip"
+          echo "GODOT=$RUNNER_TEMP/Godot_v${GODOT_VERSION}_mono_linux_x86_64/Godot_v${GODOT_VERSION}_mono_linux.x86_64" >> "$GITHUB_ENV"
+      - run: dotnet build Game/Singularity.csproj
+      - name: Import the project
+        run: '"$GODOT" --headless --path Game --import'
+      - name: Run UI scenarios
+        run: LOGS=ui-logs Tools/ui-tests.sh
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ui-logs
+          path: ui-logs

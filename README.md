@@ -94,6 +94,8 @@
     godot --path Game
     godot --headless --path Game --export-release Windows
 
+На Linux сценарии интерфейса запускает `Tools/ui-tests.sh`, путь к Godot .NET передаётся в переменной GODOT. Нужен Xvfb. На GitHub сборка, проверки логики и эти сценарии выполняются для каждого pull request и каждого обновления main.
+
 [Отдел продаж](Docs/sales12.txt) · [Договоры](Docs/strategy12.txt) · [ЦОД и финансы](Docs/markets12.txt) · [Основные проверки](Docs/checks12.txt) · [Проверки Windows](Docs/windows12.txt) · [Версия 1.1](Docs/Version-1.1.md)
 
 [Карта, баланс и источники](Docs/Markets10.md) · [Версия 1.0](Docs/Version-1.0.md)

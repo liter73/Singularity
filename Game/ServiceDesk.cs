@@ -159,8 +159,10 @@ public partial class Main {
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
             LocalInput(new InputEventMouseButton{Position=new(x,y),ButtonIndex=MouseButton.Left,Pressed=true});
         }
-        w.Me.Models.Add(new(spec,0,96));await Click(161,543);await Click(336,417);await Click(137,413);await Click(211,635);
+        w.Me.Models.Add(new(spec,0,96));await Click(327,660);await Click(336,417);await Click(137,413);await Click(211,635);
         bool ok=w.Me.Offer!=null;await Click(510,637);ok&=w.Me.Offer==null;
+        // OpenAI narrowly beats the suggested price, so undercut it by two steps.
+        int suggested=contractFee;await Click(336,417);await Click(336,417);ok&=contractFee==suggested-500;
         await Click(222,633);await Click(1150,172);ok&=w.Me.Clients.Count==1;
         await Click(1072,551);ok&=w.Me.Clients.FirstOrDefault()?.Plan.Review==true;
         await Click(1010,235);ok&=dealView==1;await Click(1150,172);await Click(938,173);
