@@ -8,8 +8,9 @@ using System.Linq;
 public partial class Main {
     int topic=-1;
     static readonly Color[] BranchTint={new("94b6ff"),new("7fd4c1"),new("ffbc6b"),new("d79be8"),new("e79a8b")};
-    static readonly string[] BranchAbout={"Из чего собрана сеть","На чём она учится","Как учить дешевле","Как довести до ума","Как дешевле обслуживать"};
+    static readonly string[] BranchAbout={"Из чего собрана сеть","На чём она учится","Дешевле и крупнее","Шлифовка ответов","Дешевле отвечать"};
     static string MonthYear(int time)=>MonthOf(Origin.AddMinutes(time).Year*12+Origin.AddMinutes(time).Month-1-2019*12);
+    static string One(double x)=>x.ToString("0.#",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
     static string Often(int months)=>Count(months,"месяц","месяца","месяцев");
     void OpenTopic(int id){Go(10);topic=id;}
     static Rect2 Node(int id)=>new(166+id%Topics.Row*153,170+id/Topics.Row*67,145,56);
@@ -19,7 +20,7 @@ public partial class Main {
         if(topic<0)topic=lab.Plan.Count>0?lab.Plan[0]:advice>=0?advice:0;
         for(int b=0;b<Topics.Branches.Length;b++){
             int y=170+b*67;R(48,y+4,4,48,BranchTint[b]);
-            T(Topics.Branches[b],60,y+25,16,ink);Fit(BranchAbout[b],60,y+44,102,12,dim);
+            T(Topics.Branches[b],60,y+17,16,ink);Para(BranchAbout[b],60,y+35,104,12,dim);
         }
         // Lines inside a branch are always there. Lines between branches appear for the chosen study.
         for(int id=0;id<Topics.All.Length;id++)foreach(int need in Topics.All[id].Needs){
@@ -48,7 +49,7 @@ public partial class Main {
         foreach(var word in item.Name.Split(' ')){string longer=line==""?word:line+" "+word;if(rest==""&&Wide(longer,13)<=128)line=longer;else rest=rest==""?word:rest+" "+word;}
         var color=known?cyan:needs&&ripe||place>=0?ink:dim;
         Fit(line,x+9,y+(rest==""?22:17),130,13,color);if(rest!="")Fit(rest,x+9,y+32,130,13,color);
-        string state=known?w.First(id)?.Firm==a.Name?"✓ открыли вы":"✓ изучено":place==0?"ещё "+Often(w.MonthsLeft(a,id)):place>0?"в очереди: "+(place+1):!ripe?"с "+MonthGen(w.Earliest(id)):!needs?"закрыто":early?"можно быть первыми":Often(w.MonthsLeft(a,id));
+        string state=known?w.First(id)?.Firm==a.Name?"✓ открыли вы":"✓ изучено":place==0?"ещё "+Often(w.MonthsLeft(a,id)):place>0?"в очереди: "+(place+1):!ripe?"с "+MonthGen(w.Earliest(id)):!needs?"закрыто":early?"опередить всех":Often(w.MonthsLeft(a,id));
         Fit(state,x+9,y+49,130,12,known?new("6fbfae"):place>=0?gold:needs&&ripe&&early?gold:dim);
         if(!known&&lab.Part[id]>.01){R(x+4,y+53,137,2,edge);R(x+4,y+53,(float)(137*lab.Part[id]),2,gold);}
         if(advised){DrawCircle(new(x+136,y+9),7,gold);DrawString(f,new(x+133,y+14),"!",HorizontalAlignment.Left,-1,13,navy);}
@@ -60,13 +61,13 @@ public partial class Main {
         var a=w.Me;var lab=a.Lab;int id=topic;var item=Topics.All[id];var tint=BranchTint[id/Topics.Row];
         R(48,508,1184,1,edge);
         bool known=lab.Knows(id),early=w.Now<w.OpenSince(id),ripe=w.Now>=w.Earliest(id);int place=lab.Plan.IndexOf(id);
-        T(item.Name,56,538,21,ink);T(Topics.Branches[id/Topics.Row],70+Wide(item.Name,21),538,15,tint);
-        int y=Para(item.Gives,56,563,735,16,cyan);
+        T(item.Name,56,534,21,ink);T(Topics.Branches[id/Topics.Row],70+Wide(item.Name,21),534,15,tint);
+        int y=Para(item.Gives,56,558,735,16,cyan);
         y=Para(item.Story+" "+(w.Now>=item.Paper?"Опубликовано: ":"По истории выйдет: ")+MonthYear(item.Paper)+".",56,y,735,14,dim);
         var first=w.First(id);string block=w.StudyBlock(a,id);
         if(known){
             Fit(first?.Firm==a.Name?first.Opened>0?"Вы открыли это раньше всех и опубликовали статью.":"Вы открыли это раньше всех. Соперники пока не знают, как это сделать.":"Изучено "+LongDate(lab.Done[id])+".",56,y+3,735,15,ink);
-            if(w.CanReveal(a,id)){int at=Primary("Опубликовать статью",56,638,()=>{w.Reveal(a,id);note="Статья вышла. О вас заговорили.";});T("Слава +10, но метод получат все.",at+6,661,15,dim);T("Если молчать, фора продлится до "+MonthGen(item.Paper)+".",at+6,681,15,dim);}
+            if(w.CanReveal(a,id)){int at=Primary("Опубликовать статью",56,636,()=>{w.Reveal(a,id);note="Статья вышла. О вас заговорили.";});T("Слава +10, но метод получат все.",at+6,659,15,dim);T("Если молчать, фора продлится до "+MonthGen(item.Paper)+".",at+6,679,15,dim);}
             return;
         }
         var missing=item.Needs.Where(n=>!lab.Knows(n)).ToArray();
@@ -76,13 +77,13 @@ public partial class Main {
         Fit(when,56,y+3,735,15,early&&ripe&&missing.Length==0?gold:ink);
         if(missing.Length>0&&place<0){
             int need=missing[0];while(Topics.All[need].Needs.FirstOrDefault(n=>!lab.Knows(n),-1) is >=0 and var deeper)need=deeper;
-            Primary("Начать с «"+Topics.All[need].Name+"»",56,638,()=>topic=need);return;
+            Primary("Начать с «"+Topics.All[need].Name+"»",56,636,()=>topic=need);return;
         }
-        if(place==0){Second("Остановить",56,638,()=>{w.Drop(a,id);note="Сделанная часть работы сохранилась.";});return;}
+        if(place==0){Second("Остановить",56,636,()=>{w.Drop(a,id);note="Сделанная часть работы сохранилась.";});return;}
         int next=56;
-        if(block==""&&missing.Length==0)next=Primary(lab.Plan.Count==0?"Изучать":"Изучать сейчас",next,638,()=>{if(w.Research(a,id,true))note="Лаборатория взялась за дело.";});
-        if(place>0)Second("Убрать из очереди",next,638,()=>w.Drop(a,id));
-        else if(block==""&&lab.Plan.Count is >0 and <4)Second("В очередь",next,638,()=>w.Research(a,id));
+        if(block==""&&missing.Length==0)next=Primary(lab.Plan.Count==0?"Изучать":"Изучать сейчас",next,636,()=>{if(w.Research(a,id,true))note="Лаборатория взялась за дело.";});
+        if(place>0)Second("Убрать из очереди",next,636,()=>w.Drop(a,id));
+        else if(block==""&&lab.Plan.Count is >0 and <4)Second("В очередь",next,636,()=>w.Research(a,id));
     }
     void LabCard(){
         var a=w.Me;var lab=a.Lab;
@@ -92,7 +93,7 @@ public partial class Main {
         if(now>=0){Meter(828,555,388,lab.Part[now]*100,100,gold);T($"Осталось {Often(w.MonthsLeft(a,now))}, {Cash(w.LabCost(a,now))} в месяц",828,581,14,dim);}
         else T("Выберите исследование на схеме.",828,572,14,dim);
         double speed=w.Speed(a,branch);var best=a.Team.Where(c=>!c.Leaving).OrderByDescending(c=>w.Hands(c.Person,branch)).FirstOrDefault();
-        Fit($"Скорость {speed*World.Paces[lab.Pace].Speed:0.0}: основатели 4"+(best!=null?$", {best.Person.Name} {w.Hands(best.Person,branch):0.0}":"")+(a.Team.Count>1?" и другие":""),828,603,388,14,dim);
+        Fit($"Скорость {One(speed*World.Paces[lab.Pace].Speed)}: основатели 4"+(best!=null?$", {best.Person.Name} {One(w.Hands(best.Person,branch))}":"")+(a.Team.Count>1?" и другие":""),828,603,388,14,dim);
         Tip(820,588,404,20,$"Ветке «{Topics.Branches[branch]}» лучше всего помогает {new[]{"исследователь","инженер ML","аналитик данных"}[Topics.Expert[branch]]}.");
         for(int i=0;i<3;i++){int k=i;Button(World.Paces[i].Name,828+i*88,614,82,32,()=>w.SetPace(a,k),lab.Pace==i,!w.Over);
             Tip(828+i*88,614,82,32,new[]{"Медленно, зато работа обходится на 15 % дешевле.","Обычная скорость и цена.","В полтора раза быстрее, но каждая единица работы в полтора раза дороже."}[i]);}
@@ -121,13 +122,13 @@ public partial class Main {
         T("Чья модель сильнее",57,190,22,ink);
         T("Сила лучшей модели каждой студии. Золотом отмечен мировой рекорд.",57,216,15,dim);
         int step=Math.Min(104,560/open.Length),left=252;
-        for(int k=0;k<open.Length;k++)Para(Niches.Skills[open[k]],left+k*step,open[k]==0?238:246,step-6,13,dim);
+        for(int k=0;k<open.Length;k++)Fit(open[k]==0?"Разбор":Niches.Skills[open[k]],left+k*step,250,step-8,14,dim);
         var firms=w.Firms.Where(f=>!f.Closed&&(f==a||f.Nets.Count>0)).OrderByDescending(w.Records).ThenByDescending(f=>open.Sum(s=>w.Best(f,s))).ToArray();
         int y=268;
         foreach(var firm in firms){
             bool foe=w.Nemesis==firm.Name;
             Box(48,y,768,42,firm==a?new("193a39"):coal,foe?gold:edge);
-            Fit(firm.Name,62,y+27,foe?120:180,17,firm==a?cyan:ink);if(foe)T("соперник",186,y+27,13,gold);
+            Fit(firm.Name,62,y+(foe?20:27),176,foe?16:17,firm==a?cyan:ink);if(foe)T("главный соперник",62,y+36,12,gold);
             for(int k=0;k<open.Length;k++){
                 double best=w.Best(firm,open[k]);bool record=w.Crowns[open[k]]?.Firm==firm.Name;
                 if(record)Box(left-6+k*step,y+8,54,26,gold,gold,6);
@@ -155,9 +156,9 @@ public partial class Main {
             return;
         }
         T("Вы против "+enemy.Name,868,192,20,ink);
-        int ahead=open.Count(s=>w.Best(a,s)>w.Best(enemy,s));Fit(Rivals.Find(enemy.Name)?.Habit??"",868,216,360,14,dim);
-        T($"Вы впереди: {ahead} из {open.Length}",868,246,17,ahead*2>open.Length?cyan:gold);
-        y=280;
+        int ahead=open.Count(s=>w.Best(a,s)>w.Best(enemy,s));int below=Para(Rivals.Find(enemy.Name)?.Habit??"",868,216,360,14,dim);
+        T($"Вы впереди: {ahead} из {open.Length}",868,below+10,17,ahead*2>open.Length?cyan:gold);
+        y=below+44;
         foreach(int s in open){
             double mine=w.Best(a,s),theirs=w.Best(enemy,s),most=Math.Max(80,Math.Max(mine,theirs));
             float Len(double v)=>v<=0?0:(float)(200*Math.Clamp((v-50)/(most-50),.04,1));
@@ -167,12 +168,13 @@ public partial class Main {
         }
         // The cheapest record to take back is the smallest gap.
         var goal=open.Where(s=>w.Best(enemy,s)>=w.Best(a,s)&&w.Best(enemy,s)>0).OrderBy(s=>w.Best(enemy,s)-w.Best(a,s)).DefaultIfEmpty(-1).First();
-        if(goal>=0)Para(w.Best(a,goal)<=0?$"У вас ещё нет модели с умением «{Niches.Skills[goal]}».":$"Ближе всего реванш в умении «{Niches.Skills[goal]}»: не хватает {World.Points(w.Best(enemy,goal)-w.Best(a,goal))} баллов.",868,y+10,360,15,gold);
+        if(goal>=0)Para(w.Best(a,goal)<=0?$"У вас ещё нет модели с умением «{Niches.Skills[goal]}».":$"Ближе всего реванш в умении «{Niches.Skills[goal]}»: не хватает {Count(Math.Max(1,World.Points(w.Best(enemy,goal)-w.Best(a,goal))),"балла","баллов","баллов")}.",868,y+10,360,15,gold);
         else Para("Вы впереди во всём. Держите темп: он готовит ответ.",868,y+10,360,15,cyan);
         if(w.Firms.Skip(1).Any(f=>f!=enemy&&w.NemesisBlock(f.Name)==""))Button("Сменить соперника",868,584,190,36,()=>w.Nemesis=null);
         Button(goal>=0?"Создать модель и обойти":"Создать новую модель",862,634,372,50,()=>StartMaker(ForRecord,goal>=0?1<<goal:0),true,!w.Over&&w.Period<w.Months-1);
     }
     // What came out of a training: strength, places, lessons and the next step.
+    static string Capital(string s)=>s==""?s:char.ToUpper(s[0])+s[1..];
     void OpenReport(int id){Go(12);report=id;w.Me.Fresh=-1;}
     void ReportDesk(){
         var a=w.Me;if(report>=a.Nets.Count){report=-1;return;}
@@ -195,11 +197,10 @@ public partial class Main {
         R(640,252,1,350,edge);
         T("Что мы узнали",668,276,18,ink);int line=306;
         foreach(var text in w.Review(a,net)){DrawCircle(new(674,line-5),4,gold);line=Para(text,688,line,530,16,ink)+8;}
-        if(line==306)Para("Модель вышла точно по прогнозу.",668,line,540,16,dim);
         var suits=w.Serves(net).Where(i=>!w.Over).ToArray();
         y=Math.Max(y+10,520);
         T("Где пригодится",57,y,18,ink);
-        Para(suits.Length>0?NicheNames(suits)+(ids.Contains(0)?", а также заказы и продукты.":"."):ids.Contains(0)?"Заказы и продукты для компаний. В нишах эта модель пока слабовата.":"Клиенты уже ждут большего. Модель даёт опыт и имя, но продать её трудно.",57,y+26,560,16,suits.Length>0||ids.Contains(0)?cyan:gold);
+        Para(suits.Length>0?Capital(NicheNames(suits))+(ids.Contains(0)?", а также заказы и продукты.":"."):ids.Contains(0)?"Заказы и продукты для компаний. В нишах эта модель пока слабовата.":"Клиенты уже ждут большего. Модель даёт опыт и имя, но продать её трудно.",57,y+26,560,16,suits.Length>0||ids.Contains(0)?cyan:gold);
         int id=report,at=57;
         if(suits.Length>0)at=Primary("Назначить цену и продавать",at,628,()=>{ShowNiches(suits.OrderBy(k=>a.Listings.Any(l=>l.Niche==k)).First());offerNet=id;if(a.Listings.All(l=>l.Niche!=niche))offerPrice=Suggested();});
         else if(ids.Contains(0)&&w.Period<w.Months-1)at=Primary("Продавать компаниям",at,628,()=>Go(4));
@@ -207,11 +208,28 @@ public partial class Main {
         if(!w.Over&&w.Period<w.Months-1)Second("Сделать лучше",at,628,()=>{int skills=net.Plan.Skills,tone=net.Plan.Tone;Go(12);making=true;quick=false;makerTab=0;draft=w.Advise(a,new(Math.Min(2,net.Plan.Size),skills,tone),2);if(w.RecipeBlock(a,draft)!="")draft=w.Advise(a,new(1,skills,tone),2);});
     }
 
+    string LabGuide()=>page==10?"Исследования|Каждое открытие меняет ваши модели: даёт силу, скидку или новый выбор в конструкторе.|Начните раньше даты статьи, и сможете стать первыми в мире. Чужие методы изучать дешевле.":
+        racing?"Гонка моделей|Рекорд держит самая сильная модель в мире. Он приносит славу, а слава даёт доверие клиентов.|Три рекорда из шести в конце партии означают победу. Сильно помогают огромные модели.":
+        report>=0?"Итоги модели|Белая черта показывает прогноз. Разница появляется из-за случайности и удачных сочетаний.|Совет справа подсказывает, что сильнее всего поднимет следующую модель.":
+        !making?null:quick?"Быстрый конструктор|Выберите, для чего нужна модель, и один из готовых вариантов. Остальное сделает инженер.|Хотите больше силы за те же деньги? Откройте «Настроить подробно»: варианты перенесутся туда.":
+        makerTab switch{
+            0=>"Основа|Размер решает больше всего. Лишние умения делают модель дороже и слабее.|Для ниши хватает её умений. Остальные добавляйте, только если модель будет работать в двух нишах.",
+            1=>"Устройство|Слои дают силу, внимание снижает расходы, память помогает с длинными текстами.|Под каждым вариантом видно, что изменится. Закрытый вариант ведёт к нужному исследованию.",
+            2=>"Данные|У каждого умения есть любимые источники. Нажимайте «+» и следите за силой справа.|Узкой модели нужны два источника, широкой почти все. Синтетики больше трёх частей вредит.",
+            3=>"Обучение|Долгое обучение поднимает силу примерно за половину цены. Сжатие удешевляет работу модели.|Свои серверы снижают цену любого обучения.",
+            4=>"Доводка|Мест мало, поэтому выбирайте то, что нужно вашим умениям. Общению нужны оценки людей.|Коду и объяснению помогают рассуждения, документам поиск, действиям инструменты.",
+            _=>"Сочетания|Восемь рецептов дают силу сверх прогноза. Подсказка намекает, что нужно совместить.|Найденное сочетание остаётся открытым до конца партии."};
+
     // One reminder at a time for the laboratory, below urgent business.
-    bool LabCoach(Action<string,string,string,Action> card){
+    bool ReportCoach(Action<string,string,string,Action> card){
         var a=w.Me;
         if(!w.Labs||w.Period>=w.Months-1)return false;
-        if(a.Fresh>=0&&a.Fresh<a.Nets.Count){int id=a.Fresh;card($"Готова модель {a.Nets[id].Name}","Посмотрите, какой она вышла, что сработало и где её продавать.","Открыть итоги",()=>OpenReport(id));return true;}
+        if(a.Fresh>=0&&a.Fresh<a.Nets.Count){int id=a.Fresh;card($"«{a.Nets[id].Name}» готова","Посмотрите, какой она вышла, что сработало и где её продавать.","Открыть итоги",()=>OpenReport(id));return true;}
+        return false;
+    }
+    bool LabCoach(Action<string,string,string,Action> card){
+        var a=w.Me;
+        if(!w.Labs||w.Period>=w.Months-1||Opened<2&&w.Era()==0)return false;
         int secret=Enumerable.Range(0,Topics.All.Length).FirstOrDefault(i=>w.CanReveal(a,i)&&w.Now-w.First(i).At<45*Day,-1);
         if(a.Lab.Plan.Count==0&&w.SuggestTopic(a) is >=0 and var next&&a.Cash>3*Upkeep()){
             card("Лаборатория ждёт задания",(secret>=0?$"Вы первыми открыли «{Topics.All[secret].Name}» и можете опубликовать статью. ":"")+$"Инженер советует «{Topics.All[next].Name}». {Topics.All[next].Gives}","Выбрать исследование",()=>OpenTopic(next));return true;

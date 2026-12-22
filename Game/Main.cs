@@ -304,7 +304,7 @@ public partial class Main:Node2D {
             }
         }
     }
-    static string Cash(int n)=>Num(n)+" $";
+    static string Cash(int n)=>Num(n)+"\u00a0$";
     static string Stamp(int n)=>Origin.AddMinutes(n).ToString("dd.MM HH:mm");
     void Fit(string s,int x,int y,int width,int size,Color color){
         while(size>12&&f.GetStringSize(s,HorizontalAlignment.Left,-1,size).X>width)size--;

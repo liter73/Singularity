@@ -26,6 +26,12 @@ public sealed partial class World {
     public string NextName(Firm f,NetPlan p){
         if(p.Kind==1&&Teacher(f,p)?.Name is {} big)return big+(p.Size==0?" mini":" lite");
         var (series,first)=Series.TryGetValue(f.Name,out var own)&&f!=Me?own:(f.Series??"Модель",1);
+        if(f!=Me){
+            // Rivals number their flagships and add a point for everything between them.
+            var main=f.Nets.Where(n=>n.Name!=null&&n.Name.StartsWith(series+"-")&&!n.Name.Contains('.')&&!n.Name.Contains(' ')).ToArray();
+            if(main.Length==0||p.Size>main.Max(n=>n.Plan.Size)||p.Size==main.Max(n=>n.Plan.Size)&&Era()>main.Max(n=>n.Era))return series+"-"+(first+main.Length);
+            int k=1;while(f.Nets.Any(n=>n.Name==main[^1].Name+"."+k))k++;return main[^1].Name+"."+k;
+        }
         int number=first+f.Nets.Count(n=>n.Plan.Kind!=1);
         while(f.Nets.Any(n=>n.Name==series+"-"+number))number++;
         return series+"-"+number;
@@ -158,6 +164,8 @@ public sealed partial class World {
         var saving=cheap.Where(p=>niche<0||Profit(p)>0).OrderBy(p=>TrainingCost(p,f)).FirstOrDefault()??cheap.MinBy(p=>TrainingCost(p,f));
         var sensible=niche>=0?good.Concat(cheap).OrderByDescending(p=>Profit(p)*horizon*.7-TrainingCost(p,f)).First():good.Where(p=>p.Size==1&&p.Kind==0).Append(good[0]).First();
         var record=top.OrderByDescending(p=>TrainingCost(p,f)<=f.Cash).ThenByDescending(Mean).First();
+        // The cheapest answer is often the best earner too. Then the middle one is the next size, which stays useful longer.
+        if(saving==sensible)sensible=good.Where(p=>p.Size>saving.Size).OrderByDescending(p=>TrainingCost(p,f)<=f.Cash).ThenByDescending(p=>Profit(p)*horizon*.7-TrainingCost(p,f)).FirstOrDefault()??sensible;
         return [saving,sensible,record];
     }
     // The posted price an adviser would name and what it would bring.
@@ -197,12 +205,16 @@ public sealed partial class World {
         var list=new List<string>();
         if(n.Power==null)return list;
         var ids=Enumerable.Range(0,Niches.Skills.Length).Where(s=>(n.Plan.Skills>>s&1)!=0).ToArray();
+        var gaps=ids.Select(s=>(Skill:s,Top:Ranking(s).FirstOrDefault(r=>r.Firm!=f))).Where(x=>x.Top!=null&&x.Top.Power>n.Power[x.Skill]).Select(x=>(x.Skill,x.Top,Gap:x.Top.Power-n.Power[x.Skill])).OrderBy(x=>x.Gap).ToArray();
+        if(gaps.Length==0)list.Add(Firms.Skip(1).Any(x=>!x.Closed&&x.Nets.Any(m=>m.Power!=null&&(m.Plan.Skills&n.Plan.Skills)!=0))?"Во всех своих умениях модель сильнее чужих. Соперники начнут догонять.":"Таких моделей у соперников ещё нет.");
+        else list.Add($"Ближе всего к рекорду умение «{Niches.Skills[gaps[0].Skill]}»: у {gaps[0].Top.Firm.Name} на {Points(gaps[0].Gap)} больше.");
         if(n.Luck<=-3)list.Add("Обучение несколько раз сбивалось, поэтому модель вышла слабее обычной.");
         else if(n.Luck>=2)list.Add("Удачный запуск: модель вышла сильнее обычной.");
         foreach(int i in Enumerable.Range(0,Recipes.Combos.Length).Where(i=>(Pairings(n.Plan)>>i&1)!=0))list.Add($"Сработало сочетание «{Recipes.Combos[i].Name}». {Recipes.Combos[i].Exact}.");
         if(n.Promise!=null&&n.Luck==0){
             var (gap,at)=ids.Select(s=>(n.Power[s]-n.Promise[s],s)).MaxBy(x=>Math.Abs(x.Item1));
-            if(Math.Abs(gap)>=.8)list.Add($"{Niches.Skills[at]}: на {Points(Math.Abs(gap))} баллов {(gap>0?"сильнее":"слабее")} прогноза.");
+            if(Math.Abs(gap)>=.8)list.Add($"{Niches.Skills[at]}: на {Points(Math.Abs(gap))} {(gap>0?"больше":"меньше")}, чем в прогнозе.");
+            else list.Add("Модель вышла точно по прогнозу.");
         }
         var best=Advise(f,n.Plan with{Kind=n.Plan.Kind},2);
         var more=ids.SelectMany(s=>Anatomy(f,best,s).Select(x=>(x.Name,x.Value)).Concat(Anatomy(f,n.Plan,s).Select(x=>(x.Name,Value:-x.Value)))).GroupBy(x=>x.Name).Select(g=>(g.Key,Value:g.Sum(x=>x.Value)/ids.Length)).Where(x=>x.Value>.6).OrderByDescending(x=>x.Value).ToArray();

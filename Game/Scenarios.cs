@@ -136,6 +136,8 @@ public partial class Main {
         if(args.Contains("hire"))OpenScience(0);
         if(args.Contains("company"))Go(1);
         if(args.Contains("lab-help"))guide=true;
+        var hover=args.FirstOrDefault(a=>a.StartsWith("hover"));
+        if(hover!=null){var p=hover[5..].Split(',');pointer=new(int.Parse(p[0]),int.Parse(p[1]));}
     }
     async void SectionsTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}

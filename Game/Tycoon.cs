@@ -209,8 +209,14 @@ public partial class Main {
             }
         }
         if(hint=="")return;
-        int x=Math.Clamp((int)pointer.X-235,18,599),y=(int)pointer.Y+(pointer.Y>673?-57:22);
-        Box(x,y,663,44,navy,cyan);Fit(hint,x+13,y+28,637,15,ink);
+        // Up to three lines, never wider than the longest of them.
+        var lines=new System.Collections.Generic.List<string>();
+        foreach(var word in hint.Split(' ')){
+            if(lines.Count>0&&Wide(lines[^1]+" "+word,15)<=480)lines[^1]+=" "+word;else lines.Add(word);
+        }
+        int width=lines.Max(l=>Wide(l,15))+26,h=lines.Count*22+20;
+        int x=Math.Clamp((int)pointer.X-width/2,18,1262-width),y=(int)pointer.Y+(pointer.Y+h+30>760?-h-14:24);
+        Box(x,y,width,h,navy,cyan);for(int i=0;i<lines.Count;i++)T(lines[i],x+13,y+27+i*22,15,ink);
     }
     void DeskGuide(){
         hit.Clear();named.Clear();overlay=true;R(0,0,1280,768,new Color(0,0,0,.79f));Panel(209,163,862,440);
@@ -222,6 +228,7 @@ public partial class Main {
         if(page==10&&!timeline)lines="Технологии|Выберите проект и проверьте условия. Для последнего узла нужны обе входящие технологии.|Работа занимает группу и время на сервере. Эффект включится после завершения проверки.".Split('|');
         if(page==3&&!standings&&!documents&&w.Era()>0)lines="Ниши|У каждой ниши свои требования: одним важна низкая цена, другим качество или скорость.|Откройте нишу, назначьте цену и посмотрите, почему клиенты выбирают не вас.".Split('|');
         if(page==12&&w.Era()>0&&!classic)lines="Модели для ниш|Узкая модель дешевле и точнее. Универсальная закрывает много задач, но дорого стоит.|После обучения выберите нишу и назначьте цену. Одну модель можно продавать в нескольких нишах.".Split('|');
+        if(w.Labs&&page is 10 or 12&&LabGuide() is {} topicHelp)lines=topicHelp.Split('|');
         if(page==4&&selling)lines="Отдел продаж|Одна акция на всю студию в месяц. Скидка вычитается только из первого счёта новых клиентов.|В «Моих акциях» сравните результат с тем же месяцем без скидки. Следите за продлениями.".Split('|');
         if(page==11&&section==3)lines="Договоры|Клиент выбирает наименьшую сумму цены и потерь от ошибок. Конкурс завершается 1-го числа.|Первая оплата придёт через месяц обслуживания. Два нарушения точности подряд расторгают договор.".Split('|');
         if(page==11&&section==4)lines="Конкуренты|Полосы показывают поступления за закрытые месяцы. Будущие ставки компаний скрыты.|Выберите компанию, чтобы сравнить источники её выручки и найти свободную нишу.".Split('|');

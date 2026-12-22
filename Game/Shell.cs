@@ -86,7 +86,7 @@ public partial class Main {
         }
         if(w.Labs&&page is 10 or 12){
             Tab("Мои модели",32,89,170,page==12&&!making&&!racing&&!classic,()=>Go(12));
-            Tab("Конструктор",212,89,170,making,()=>StartMaker(purpose>=0&&(purpose>=ForDocs||Niches.All[purpose].Era<=w.Era())?purpose:ForDocs));
+            Tab("Конструктор",212,89,170,making,()=>StartMaker(BestPurpose()));
             Tab("Исследования",392,89,170,page==10&&!timeline,()=>{Go(10);topic=-1;});
             Tab("Гонка моделей",572,89,170,racing,ShowRace);
             if(classic)Tab("Модели для заказов",752,89,210,true,()=>{});

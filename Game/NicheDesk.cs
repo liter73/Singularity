@@ -12,8 +12,9 @@ public partial class Main {
     static readonly string[] Heavy={"почти неважно","немного важно","заметно","важно","решает всё"};
     static string SkillList(int skills)=>string.Join(", ",Niches.Bits(skills).Select(s=>Niches.SkillName(s).ToLower()));
     static string NetName(NetPlan p)=>(p.Kind==1?"Лёгкая ":p.Kind==2?"Открытая ":"")+(p.Kind==0?Niches.Sizes[p.Size].Name:Niches.Sizes[p.Size].Name.ToLower())+": "+SkillList(p.Skills);
+    static string Called(string name,NetPlan p)=>name==null?NetName(p):name+", "+NetName(p).ToLower();
     string NicheNames(int[] ids)=>string.Join(", ",ids.Select(i=>Niches.All[i].Name.ToLower()));
-    static string Dollars(double sum)=>sum.ToString("0.0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" $";
+    static string Dollars(double sum)=>sum.ToString("0.0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+"\u00a0$";
     static bool Awaits(World w)=>w.Me.Run is {Rest:>0} r&&w.Period>=r.Check;
     void ShowNiches(int id=-1){
         Go(3);standings=false;documents=w.Era()==0;niche=-1;
@@ -118,12 +119,12 @@ public partial class Main {
     void NetsHome(){
         var a=w.Me;
         Panel(32,151,1216,546);
-        T(a.Nets.Count==0?"Моделей для ниш пока нет":"Ваши модели",57,199,26,ink);
+        T(a.Nets.Count==0?w.Labs?"Своих моделей пока нет":"Моделей для ниш пока нет":"Ваши модели",57,199,26,ink);
         int y=218;
         if(a.Run is {} run){
             Box(54,y,1172,Awaits(w)?142:62,new("193a39"),cyan);
             if(Awaits(w)){
-                Fit($"{NetName(run.Plan)}. Готов прогноз",72,y+31,1130,19,ink);
+                Fit($"{Called(run.Name,run.Plan)}. Готов прогноз",72,y+31,1130,19,ink);
                 Fit(run.Forecast>0?"Модель обещает выйти сильнее обычной.":run.Forecast<0?"Модель обещает выйти слабее обычной. Остановка сохранит оставшиеся деньги.":"Модель идёт по плану, без сюрпризов.",72,y+57,1130,17,run.Forecast<0?gold:cyan);
                 int next=72;bool enough=a.Cash>=run.Rest;
                 next=Primary(enough?"Продолжить за "+Cash(run.Rest):"Нужно "+Cash(run.Rest),next,y+76,()=>{if(w.Decide(a,true))note="Обучение продолжается.";},enough);
@@ -131,14 +132,14 @@ public partial class Main {
                 T("Прогноз ошибается примерно в одном случае из семи.",next+8,y+108,15,dim);
                 y+=152;
             }else{
-                Fit($"Учится: {NetName(run.Plan)}",72,y+27,1130,18,ink);
+                Fit($"Учится: {Called(run.Name,run.Plan)}",72,y+27,1130,18,ink);
                 T(run.Rest>0?$"Прогноз появится {DayOf(Month(run.Check))}. Тогда вы решите, платить ли ещё {Cash(run.Rest)}.":$"Будет готова {DayOf(Month(run.Due))}.",72,y+50,15,dim);y+=72;
             }
         }
         for(int i=0;i<Math.Min(2,w.Lots.Count);i++){
             int id=i;var lot=w.Lots[i];string block=w.LotBlock(a,i);var fits=w.Serves(lot.Net);
             Box(54,y,1172,72,panel,gold);
-            Fit($"{lot.Seller} распродаёт: {NetName(lot.Net.Plan)}",72,y+30,850,18,ink);
+            Fit($"{lot.Seller} распродаёт: {Called(lot.Net.Name,lot.Net.Plan)}",72,y+30,850,18,ink);
             Fit((fits.Length>0?"Подойдёт для: "+NicheNames(fits):"Сейчас не подходит ни одной нише")+$". Продажа до {DayOf(Month(lot.Until))}.",72,y+55,850,15,dim);
             Button("Купить за "+Cash(lot.Price),962,y+14,250,44,()=>{if(w.BuyLot(a,id))note="Модель ваша. Выберите для неё нишу.";},true,block=="");
             y+=82;
@@ -147,16 +148,23 @@ public partial class Main {
         foreach(int i in Enumerable.Range(0,a.Nets.Count).Reverse().Skip(scroll*fit).Take(fit)){
             int id=i;var net=a.Nets[i];var sells=a.Listings.Where(l=>l.Net==i).ToArray();var suits=w.Serves(net);
             Box(54,y,1172,72,coal,edge);
-            Fit(NetName(net.Plan),72,y+30,800,18,ink);
+            if(net.Power==null)Fit(NetName(net.Plan),72,y+30,800,18,ink);
+            else{
+                T(net.Name,72,y+30,18,ink);int won=Enumerable.Range(0,6).Count(s=>w.Crowns[s] is {} c&&c.Firm==a.Name&&c.Model==net.Name);
+                Fit(NetName(net.Plan).ToLower()+"  ·  сила "+string.Join(", ",Skills(net.Plan.Skills).Select(s=>Force(net.Power[s]))),90+Wide(net.Name,18),y+30,790-Wide(net.Name,18),15,dim);
+                if(won>0){Box(900,y+24,112,25,gold,gold,6);DrawString(f,new(910,y+42),Count(won,"рекорд","рекорда","рекордов"),HorizontalAlignment.Left,-1,14,navy);}
+                Button("Итоги",sells.Length>0||suits.Length>0?1024:1118,y+14,94,44,()=>OpenReport(id));
+            }
             Fit(sells.Length>0?"Продаётся: "+NicheNames(sells.Select(l=>l.Niche).ToArray()):suits.Length>0?"Подойдёт для: "+NicheNames(suits):"Уступает тому, чего ждут клиенты. Лучше обучить новую.",72,y+55,800,15,sells.Length>0?cyan:suits.Length>0?dim:gold);
-            if(net.Era<w.Era())Fit("Прошлая эпоха",900,y+42,150,15,gold);
-            if(sells.Length>0||suits.Length>0)Button(sells.Length>0?"Открыть нишу":"Продавать",1062,y+14,150,44,()=>{
+            if(net.Era<w.Era()&&net.Power==null)Fit("Прошлая эпоха",900,y+42,150,15,gold);
+            if(sells.Length>0||suits.Length>0)Button(w.Labs?sells.Length>0?"Ниша":"Продать":sells.Length>0?"Открыть нишу":"Продавать",w.Labs?1126:1062,y+14,w.Labs?88:150,44,()=>{
                 ShowNiches(sells.Length>0?sells[0].Niche:suits.OrderBy(k=>a.Listings.Any(l=>l.Niche==k)).First());
                 if(sells.Length==0){offerNet=id;if(a.Listings.All(l=>l.Niche!=niche))offerPrice=Suggested();}});
             y+=82;
         }
         if(a.Nets.Count==0&&a.Run==null)Para("Выберите размер и умения модели. Узкая модель дешевле и точнее в своём деле. Универсальная закрывает много задач, но дорого стоит и в обучении, и в работе.",57,y+30,900,18,ink);
-        if(a.Run==null)Primary("Создать модель",57,628,()=>{making=true;},!w.Over&&w.Period<w.Months-1);
+        int at=a.Run==null?Primary("Создать модель",57,628,()=>{if(w.Labs)StartMaker(BestPurpose());else making=true;},!w.Over&&w.Period<w.Months-1):57;
+        if(w.Labs&&a.Models.Any(m=>w.NetOf(a,m.Spec)==null))Second("Модели для заказов",at,628,()=>{Go(12);classic=true;});
         if(pages>1){Button("‹",1077,634,68,44,()=>scroll--,false,scroll>0);Button("›",1155,634,68,44,()=>scroll++,false,scroll<pages-1);}
     }
     void ModelMaker(){
