@@ -40,7 +40,7 @@ public sealed partial class World {
     public static World Start(int seed=73,int months=72){
         var w=new World{Seed=seed,Months=months is 36 or 72?months:throw new ArgumentOutOfRangeException(nameof(months))};
         w.Firms.Add(new Firm{Name="Ваша студия"});
-        w.Record(w.Me,"Стартовый капитал 300 000 $ · один DGX-1");w.RefreshMarket();w.Enter("OpenAI");w.Announce("Начало гонки. Три пути к победе · Рынок и Бизнес.");
+        w.Record(w.Me,"Стартовый капитал 300 000 $ · один DGX-1");w.RefreshMarket();w.Enter("OpenAI");w.Announce("Начало гонки. Ваш соперник · OpenAI.");
         return w;
     }
     void Enter(string name){
@@ -114,7 +114,7 @@ public sealed partial class World {
         }
         foreach(var f in Firms.Skip(1).Where(f=>offers.Any(x=>x.Name==f.Name)))
             f.Ask=Math.Clamp(f.Ask+(win?.Name==f.Name?.035:-.04),.35,.86);
-        Announce(o.Name+" · "+(win==null?"нет подходящих заявок":win.Name+" · "+win.Bid+" $"));
+        Announce("«"+o.Name+"» "+(win==null?"отклонил все заявки":win.Name==Me.Name?"выбрал вас · "+Sum(win.Bid):"выбрал "+win.Name+" · "+Sum(win.Bid)));
     }
     [JsonIgnore] public int Next {
         get{
@@ -152,13 +152,13 @@ public sealed partial class World {
                 foreach(var j in f.Jobs.Where(j=>j.Quote.Finish==Now)){
                     var o=Order(j.Plan.RequestId,Seed);
                     if(!j.Quote.Reuse&&!f.Models.Any(x=>x.Spec==j.Plan.Spec&&x.Field==o.Field))f.Models.Add(new(j.Plan.Spec,o.Field,j.Quality,j.Vintage));
-                    if(f==Me)Announce(o.Name+" · готово, проверка "+Actual(j).ToString("F1")+"%");
+                    if(f==Me)Announce(o.Name+" · модель готова, точность "+Actual(j).ToString("F1")+"%");
                 }
                 if(f!=Me&&known!=f.Models.Count&&Now!=Month(Period+1))PlanService(f);
                 if(f!=Me&&known==0&&f.Models.Count>0&&Now!=Month(Period+1))Portfolio.Decide(this,f);
                 foreach(var i in f.Pending.Where(x=>x.Due==Now).ToArray()){
                     Book(f,i.Amount,"Оплата · "+Order(i.Id,Seed).Name);f.Pending.Remove(i);
-                    if(f==Me)Announce("На счёт поступило "+i.Amount+" $");
+                    if(f==Me)Announce("На счёт поступило "+Sum(i.Amount));
                 }
             }
             foreach(var o in Market.Where(o=>o.Due==Now))Accept(o);
@@ -171,7 +171,7 @@ public sealed partial class World {
                     CloseBooks(f);
                     if(f.Cash<0){
                         f.Closed=true;f.Offer=null;f.NextIntro=null;f.Clients.Clear();
-                        Record(f,$"Банкротство · дефицит {-f.Cash} $ после выплат {12000+payroll} $ и расчётов по продуктам",true);
+                        Record(f,$"Банкротство · дефицит {Sum(-f.Cash)} после выплат {Sum(12000+payroll)} и расчётов по продуктам",true);
                         Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();
                     }
                 }

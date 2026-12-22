@@ -85,7 +85,7 @@ public sealed partial class World {
         if(ranked.Length>0){
             var best=ranked[0].Owner;
             best.Clients.Add(new(){Order=o,Plan=best.Offer});
-            Record(best,$"{o.Client} · договор на {o.Months} мес. по {best.Offer.Fee} $",true);
+            Record(best,$"{o.Client} · договор на {o.Months} мес. по {Sum(best.Offer.Fee)}",true);
         }
         foreach(var f in Firms)f.Offer=null;
     }

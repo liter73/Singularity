@@ -17,9 +17,10 @@ public partial class Main {
     void Community(){
         Panel(32,151,774,546);Panel(822,151,426,546,true);
         string[] labels={"Найм","Команда · "+w.Me.Team.Count,"Исследование","Отчёты","Публикации"};
-        for(int i=0;i<5;i++){
+        int from=scienceTab<2?0:2,count=scienceTab<2?2:3;
+        for(int i=from;i<from+count;i++){
             int k=i;
-            Button(labels[i],50+i*148,168,141,39,()=>{scienceTab=k;personIndex=reportIndex=plus=0;confirm="";},i==scienceTab);
+            Button(labels[i],50+(i-from)*(735/count),168,735/count-7,39,()=>{scienceTab=k;personIndex=reportIndex=plus=0;confirm="";},i==scienceTab);
         }
         if(scienceTab<2)People();else if(scienceTab==2)ResearchDesk();else ReportsDesk();
     }

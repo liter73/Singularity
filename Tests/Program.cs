@@ -1,5 +1,6 @@
 using Singularity.Race;
 using static Singularity.Race.Calendar;
+if(args.Contains("--progress")){ProgressTests.Run();return;}
 if(args.Contains("--benchmarks")){BenchmarkTests.Run();return;}
 if(args.Contains("--tree")){TechnologyTests.Run();return;}
 if(args.Contains("--sales")){AcquisitionTests.Run();return;}
@@ -12,6 +13,7 @@ if(args.Contains("--tycoon")){TycoonTests.Run();return;}
 if(args.Contains("--history")){HistoryTests.Run();if(args.Contains("--season"))HistoryTests.Season();return;}
 if(args.Contains("--community")){CommunityTests.Run();return;}
 Legacy.Check();
+ProgressTests.Run();
 static void Check(bool ok,string name){if(!ok)throw new Exception(name);}
 var first=World.Start();
 var p1=new Proposal(0,Presets[1],0,9000);

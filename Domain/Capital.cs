@@ -26,6 +26,7 @@ public sealed partial class Firm {
     public List<Turnover> Mix {get;set;}=new();
     public bool Tutorial {get;set;}=true;
     public bool Sound {get;set;}
+    public int Goal {get;set;}
     public int MonthlySales()=>Books.TakeLast(3).Sum(x=>x.Income)/3;
     public int PreMoney()=>Math.Max(0,600000+MonthlySales()*36-Loan);
     public int DebtDue()=>Term==0?0:Math.Min(Instalment,Loan+(int)Math.Round(Loan*Apr/12));

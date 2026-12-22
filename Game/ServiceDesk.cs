@@ -59,7 +59,7 @@ public partial class Main {
         var a=w.Me;var ids=Qualified(o.Field);
         T(o.Client,56,247,23,ink);
         Fit($"Выбор поставщика   {Date(Month(w.Period+1))}",310,245,295,15,dim);
-        Fit($"{Tasks[o.Field]}    •    {o.Months} мес.    •    ≈ {o.Volume:N0} тыс. документов в месяц",56,284,548,17,ink);
+        Fit($"{Areas[o.Field]}    •    {o.Months} мес.    •    ≈ {o.Volume:N0} тыс. документов в месяц",56,284,548,17,ink);
         Fit($"Точность от {o.Target}%    •    Бюджет {Cash(o.Budget)}    •    1% ошибок стоит {Cash(o.ErrorPrice)}",56,317,548,16,dim);
         if(!ids.Any()){
             T("Нужна модель для этой задачи",56,389,21,gold);
@@ -117,7 +117,7 @@ public partial class Main {
         T("Откуда приходят деньги",54,246,21,ink);
         Button("3 месяца",466,220,136,38,()=>allMonths=false,!allMonths);
         Button("С начала учёта",611,220,148,38,()=>allMonths=true,allMonths);
-        string[] labels={"Тендеры","Компании","Подписки","ЦОД","Договоры"};
+        string[] labels={"Заказы","Компании","Подписки","ЦОД","Договоры"};
         Color[] colors={new("82adff"),cyan,new("be9afa"),gold,new("ff8890")};
         for(int i=0;i<5;i++){
             int x=56+i*141;DrawCircle(new(x+5,292),5,colors[i]);T(labels[i],x+17,298,15,dim);
@@ -141,13 +141,13 @@ public partial class Main {
         var selected=rows[compareFirm];var a=selected.firm;
         T(a.Name,818,251,23,ink);
         Fit(a.Closed?"Компания закрыта":$"ЦОД   {a.Sites.Count}    •    Договоры   {a.Clients.Count} / 2    •    Штат   {a.Team.Count}",819,287,404,16,dim);
-        string[] titles={"Оплаченные тендеры","Продукты для компаний","Частные подписки","Аренда серверов","Долгосрочные договоры"};
+        string[] titles={"Оплаченные заказы","Продукты для компаний","Частные подписки","Аренда серверов","Долгосрочные договоры"};
         for(int j=0;j<5;j++){
             y=328+j*47;T(titles[j],819,y,16,ink);Fit(Cash(selected.amounts[j]),1085,y,135,16,colors[j]);
             Meter(819,y+10,404,selected.amounts[j],selected.total,colors[j]);
         }
         Fit(selected.total==0?"Поступлений за выбранный период нет.":"Главный источник   •   "+titles[Array.IndexOf(selected.amounts,selected.amounts.Max())],819,574,402,17,cyan);
-        Button("Рынок договоров",819,612,196,48,()=>OpenBusiness(3));
+        Button("Договоры",819,612,196,48,()=>OpenBusiness(3));
         Button("ЦОД на карте",1024,612,198,48,()=>{
             OpenBusiness(1);layer=a==w.Me?0:1;company=Math.Max(0,w.Firms.Skip(1).Where(v=>!v.Closed).ToList().IndexOf(a)+1);
             if(a.Sites.Count>0)SelectState(a.Sites[0].Region);
@@ -155,17 +155,13 @@ public partial class Main {
     }
     async void ServiceTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
-        async System.Threading.Tasks.Task Click(int x,int y){
-            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-            LocalInput(new InputEventMouseButton{Position=new(x,y),ButtonIndex=MouseButton.Left,Pressed=true});
-        }
-        w.Me.Models.Add(new(spec,0,96));await Click(327,660);await Click(336,417);await Click(137,413);await Click(211,635);
+        w.Me.Models.Add(new(spec,0,96));opened=2;await Press("Продажи");await Press("Договоры");await Click(336,417);await Click(137,413);await Click(211,635);
         bool ok=w.Me.Offer!=null;await Click(510,637);ok&=w.Me.Offer==null;
         // OpenAI narrowly beats the suggested price, so undercut it by two steps.
         int suggested=contractFee;await Click(336,417);await Click(336,417);ok&=contractFee==suggested-500;
-        await Click(222,633);await Click(1150,172);ok&=w.Me.Clients.Count==1;
+        await Click(222,633);await Press("К началу месяца");ok&=w.Me.Clients.Count==1;
         await Click(1072,551);ok&=w.Me.Clients.FirstOrDefault()?.Plan.Review==true;
-        await Click(1010,235);ok&=dealView==1;await Click(1150,172);await Click(938,173);
+        await Click(1010,235);ok&=dealView==1;await Press("К началу месяца");await Press("Компания");await Press("Соперники");
         ok&=section==4&&w.Me.Mix.Last().Services>0;
         GD.Print("Service bid, withdrawal, award, review and payment: "+ok);
         GetTree().Quit(ok?0:1);

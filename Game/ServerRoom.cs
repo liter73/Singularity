@@ -88,7 +88,6 @@ public partial class Main {
         var m=CellGraph.Shape(Blueprint)?Blueprint:Presets[1];
         Panel(32,151,1216,546);
         T("Где обучить модель",56,199,26,ink);
-        Button("‹  К стойкам",1010,167,210,43,()=>compareCompute=false);
         Fit($"Черновик   •   {m.Size} млн параметров   •   {m.Tokens} млрд токенов   •   контекст {m.Context}",56,237,1120,18,cyan);
         T("Сервер",56,285,16,dim);T("Память на карту",330,285,16,dim);T("Свободен",555,285,16,dim);
         T("Время работы",743,285,16,dim);T("Полный цикл",948,285,16,dim);
@@ -187,6 +186,6 @@ public partial class Main {
         Fit(shipment!=null?"В пути до "+Date(shipment.Due):installed!=null?"На месте "+label+" · "+Hardware.Catalog[installed.Model].Name:problem==""?"Поставка "+Date(w.Now+Day*Lead(selectedServer,w.Now)):problem,909,534,315,17,gold);
         Button(s.Release>w.Now?"Пока нет в продаже":"Купить сервер ·  "+Cash(price),909,554,316,48,()=>confirm="buy",true,problem=="");
         if(installed!=null)Button(busy?"Сервер занят":"Продать "+label+"  ·  "+Cash(sale),909,614,316,48,()=>confirm="sale",false,!busy&&!w.Over);
-        else Button("Открыть лабораторию",909,614,316,48,()=>Go(5));
+        else Button("Обучить модель",909,614,316,48,()=>Go(5));
     }
 }

@@ -24,60 +24,78 @@ public partial class Main {
         feedback.Stream=month?monthTone:clickTone;feedback.Play();
     }
     void OpenBusiness(int tab){Go(11);section=tab;managing=false;layer=0;}
+    static readonly string[] Does={"находит одинаковые вопросы клиентов","проверяет утверждения по документу","определяет тон отзыва"};
+    // One card, one action. The first matching situation wins.
     void Coach(){
-        var a=w.Me;var pending=w.Market.FirstOrDefault(Open);
-        void Card(int step,string title,string body,string next,Action act){
-            string[] lines=body.Split('|');
-            T(step>0?$"ОБУЧЕНИЕ   /   {step} ИЗ 6":"ПЛАН ДЕЙСТВИЙ",877,189,14,gold);
-            if(step>0)Meter(877,202,344,step,6,cyan);
-            Fit(title,877,241,344,23,ink);
-            for(int i=0;i<lines.Length;i++)Fit(lines[i],877,277+26*i,344,16,dim);
-            Button(next,877,384,344,48,act,true);
+        var a=w.Me;var pending=Pending();
+        void Card(string title,string body,string next,Action act){
+            Fit(title,57,176,1160,30,ink);
+            Para(body,57,215,860,18,dim);
+            Primary(next,57,264,act);
         }
         if(w.Over||w.Period>=w.Months){
-            Card(0,w.Over?"Партия завершена":"Последние платежи","Откройте рынок, чтобы сравнить|продажи и узнать результат сезона.", "Посмотреть результаты",()=>Go(3));return;
+            Card(a.Closed?"Деньги закончились, компания закрыта":w.Over?"Партия завершена":"Остались последние платежи","Посмотрите, чем закончилась гонка и как вы выглядите рядом с соперниками.","Посмотреть результаты",()=>Go(3));return;
         }
         int cash=a.Forecast(w.Period);
         if(cash<0){
-            Card(0,"Риск банкротства",$"После выплат останется ≈ {Cash(cash)}.|Приостановите стройку или|привлеките деньги до конца месяца.|Будущие победы ещё не учтены.","Проверить финансирование",()=>OpenBusiness(0));return;
+            Card("Деньги закончатся до конца месяца",$"После обязательных выплат останется {Cash(cash)}. Если ничего не сделать, компания обанкротится.","Найти деньги",()=>OpenBusiness(0));return;
         }
         var issue=a.Clients.Find(c=>c.Bill?.Credit>0&&c.End()>w.Period);
         if(issue!=null&&issue.Misses==0){
-            Card(0,"Риск потери клиента",issue.Order.Client+" требует более высокой|точности. Смените модель или|включите ручную проверку до|начала следующего месяца.","Проверить договор",()=>{OpenBusiness(3);dealView=0;clientSlot=a.Clients.IndexOf(issue);});return;
+            Card("Клиент недоволен качеством",issue.Order.Client+" получает больше ошибок, чем обещано. Смените модель или включите ручную проверку до начала месяца.","Исправить договор",()=>{OpenBusiness(3);dealView=0;clientSlot=a.Clients.IndexOf(issue);});return;
         }
-        if(a.Tutorial){
-            if(a.Models.Count==0){
-                if(a.Jobs.Count>0||a.Research.Count>0){
-                    Card(2,"Дождитесь обучения","Сервер уже работает. Перейдите|к ближайшему событию. Когда модель|будет готова, она останется у вас|даже при проигрыше в торгах.","К следующему событию",()=>Move(-2));return;
-                }
-                if(pending!=null){
-                    Card(1,"Обучите первую модель","Возьмите заказ. Сравните точность|с порогом клиента и проверьте срок.|Цена плюс ущерб от ошибок должны|уложиться в бюджет.","Подготовить первую заявку",()=>Go(0));return;
-                }
-                Card(1,"Дождитесь новых заказов","Тендеры открываются 1-го числа.|Для старта хватит своей серверной.","К началу месяца",()=>Move(Month(w.Period+1)));return;
+        var job=a.Jobs.OrderBy(j=>w.Tender(j.Plan.RequestId).Due).FirstOrDefault();
+        bool sells=a.Products.Count>0||a.App!=null||a.Reports.Count>0;
+        if(job!=null&&!sells){
+            int due=w.Tender(job.Plan.RequestId).Due;
+            bool ready=w.Now>=job.Quote.Finish;
+            Card(ready?"Модель готова":"Модель учится",(ready?"":$"Обучение закончится {DayOf(job.Quote.Finish)}. ")+$"Клиент выберет победителя {DayOf(due)}. Можно просто подождать.","Дождаться решения",()=>Move(due));return;
+        }
+        if(a.Models.Count==0){
+            if(a.Research.Count>0){
+                int end=a.Research.Min(r=>r.End);
+                Card("Модель учится",$"Обучение закончится {DayOf(end)}. Можно просто подождать.","Дождаться модели",()=>Move(end));return;
             }
-            if(a.Jobs.Count>0&&!w.Results.Any(r=>r.Bids.Any(b=>b.Name==a.Name))){
-                Card(3,"Сравните предложения","Модель готова. Дождитесь решения|клиента. Во вкладке итогов видно,|сколько стоили ошибки каждой сети|и какое предложение победило.","К решению первого клиента",()=>{Move(w.Market.Where(o=>a.Jobs.Any(j=>j.Plan.RequestId==o.Id)).Min(o=>o.Due));if(!w.Over)Go(2);});return;
+            if(pending!=null){
+                Card(w.Results.Any(r=>r.Winner==a.Name)?"Возьмите новый заказ":"Возьмите первый заказ",$"Компания {Client(pending)} ищет модель, которая {Does[pending.Field]}. Платит до {Cash(pending.Limit)}.","Посмотреть заказ",()=>Go(0));return;
             }
-            if(a.App==null&&a.Products.Count==0){
-                Card(4,"Получайте оплату каждый месяц",$"Запустите приложение за {Cash(a.AppFee())}.|Выберите цену и рекламный бюджет.|Два нажатия подтверждают запуск.|Можно начать и с продаж компаниям.","Настроить подписку",()=>OpenBusiness(2));return;
-            }
-            if(a.Previous==null&&a.Reports.Count==0){
-                Card(5,"Проверьте продажи","В начале месяца клиенты выбирают|поставщика. Деньги поступают|после месяца обслуживания.|Сравните доход с расходами.","Перейти к следующему месяцу",()=>Move(Month(w.Period+1)));return;
-            }
-            if(a.Sites.Count==0){
-                Card(6,"Сравните площадки","На карте проверьте спрос и тарифы.|Зал и сервер оплачиваются отдельно.|Если денег мало, отложите стройку.|Обучение можно отключить в F1.","Открыть карту США",()=>OpenBusiness(1));return;
-            }
+            Card("Новые заказы появятся 1-го числа","Сейчас все заказы разобраны. Дождитесь начала месяца.","К началу месяца",NextMonth);return;
+        }
+        if(Opened==0&&a.Pending.Count>0){
+            var pay=a.Pending.OrderBy(i=>i.Due).First();
+            Card("Вы выиграли заказ",$"Клиент заплатит {Cash(pay.Amount)}, деньги придут {DayOf(pay.Due)}. После первой оплаты откроются новые разделы.","Дождаться оплаты",()=>Move(pay.Due));return;
+        }
+        if(!sells&&w.Period<w.Months-1&&a.Cash>=a.SetupFee(0)+Upkeep()){
+            var last=w.Results.LastOrDefault(r=>r.Bids.Any(b=>b.Name==a.Name));
+            bool lost=last!=null&&last.Winner!=a.Name;
+            Card(lost?"Заказ достался другому, но модель осталась у вас":last==null?"Начните продавать модель":"Заказ выигран. Продайте модель ещё раз",
+                "Та же модель может работать у других компаний и приносить деньги каждый месяц.","Запустить продукт",()=>Go(4));return;
+        }
+        if(sells&&a.Reports.Count==0&&a.Previous==null&&a.Products.All(p=>p.Bill==null)&&a.Usage==null){
+            Card("Продукт запущен",$"Первые клиенты придут {DayOf(Month(w.Period+1))}. Деньги начнут поступать после первого месяца работы.","К началу месяца",NextMonth);return;
         }
         var loss=w.Transfers.Where(t=>t.Month==w.Period&&t.From==0&&t.To>0).OrderByDescending(t=>t.Count).FirstOrDefault();
         if(loss!=null&&loss.Count>=5&&a.Products.Any(p=>p.Key==loss.OldKey)&&a.NextIntro==null){
-            Card(0,"Клиенты сменили поставщика",$"К {w.Firms[loss.To].Name} ушли клиенты ({loss.Count}).|Сравните цены и предложите скидку|на первый месяц. Можно поручить|это отделу продаж.","Открыть отдел продаж",()=>{Go(4);OpenSales(loss.OldKey);poach=true;});return;
+            Card("Клиенты уходят к сопернику",$"К {w.Firms[loss.To].Name} ушли {Count(loss.Count,"клиент","клиента","клиентов")}. Сравните цены или предложите скидку на первый месяц.","Предложить скидку",()=>{Go(4);OpenSales(loss.OldKey);poach=true;});return;
         }
         var site=a.Sites.FirstOrDefault(s=>!s.Closing&&(s.Paused||s.Ready()&&s.Servers.Count==0));
         if(site!=null){
-            Card(0,site.Zone().Name,site.Paused?"Работы остановлены. Проверьте|остаток денег перед возобновлением.":"Площадка уже требует расходов.|Купите сервер, чтобы обслуживать|клиентов и продавать свободные часы.","Управлять площадкой",()=>{OpenBusiness(1);SelectState(site.Region);managing=site.Ready();facilityTab=site.Paused?2:1;});return;
+            Card("Дата-центр ждёт вас",site.Paused?"Стройка остановлена. Проверьте, хватит ли денег, и продолжите работы.":"Зал построен и уже требует расходов. Поставьте в него сервер, чтобы он начал зарабатывать.","Открыть дата-центр",()=>{OpenBusiness(1);SelectState(site.Region);managing=site.Ready();facilityTab=site.Paused?2:1;});return;
         }
-        Card(0,pending==null?"Проверьте расходы":"Есть открытые заказы",
-            $"Остаток к 1-му числу ≈ {Cash(cash)}.|Учтены известные платежи и расходы.|Новые заказы могут изменить прогноз.|Детали доступны в финансах.",
-            pending==null?"Посмотреть операции":"Выбрать заказ",()=>Go(pending==null?1:0));
+        if(sells){
+            int profit=a.Products.Sum(p=>p.Bill?.Profit??0)+(a.Usage?.Contribution??0),office=Upkeep();
+            if(profit<=0&&a.Products.Count>0){
+                Card("Продукт пока не окупается",$"За месяц он принёс {Cash(profit)}. Попробуйте другую цену или модель поточнее.","Изменить цену",()=>Go(4));return;
+            }
+            if(profit<office){
+                Card("Продукт приносит прибыль. Пора вырасти",$"Он зарабатывает {Cash(profit)} в месяц, а офис стоит {Cash(office)}. Нужен второй продукт или новый заказ.",pending!=null?"Найти новый заказ":"К началу месяца",()=>{if(pending!=null)Go(0);else NextMonth();});return;
+            }
+            if(a.Tutorial&&a.Sites.Count==0&&a.Cash>20*office){
+                Card("Компания зарабатывает",$"Продукты приносят {Cash(profit)} в месяц, офис стоит {Cash(office)}. Денег хватает, чтобы присмотреть место для дата-центра.","Открыть карту",()=>OpenBusiness(1));return;
+            }
+        }
+        Card(pending!=null?"Есть новые заказы":"Заказов пока нет",
+            $"К 1-му числу на счёте будет примерно {Cash(cash)}. "+(pending!=null?$"Компания {Client(pending)} платит до {Cash(pending.Limit)}.":"Новые заказы появятся в начале месяца."),
+            pending!=null?"Посмотреть заказ":"К началу месяца",()=>{if(pending!=null)Go(0);else NextMonth();});
     }
 }

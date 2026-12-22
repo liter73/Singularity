@@ -6,25 +6,7 @@ using System.Linq;
 
 public partial class Main {
     int ledgerMode;
-    Color Accent=>page switch{0 or 2 or 4=>new("ffbc6b"),5 or 6 or 8 or 10=>new("94b6ff"),_=>cyan};
-    void Department(){
-        var a=w.Me;
-        void Link(string label,string value,string caption,Action action){
-            R(376,92,3,38,Accent);
-            T(label,394,103,13,dim);Fit(value,394,129,385,18,ink);
-            Button(caption,800,90,234,42,action);
-        }
-        switch(page){
-            case 0:Link("ПРИЁМ ЗАЯВОК",$"Открыто   {w.Market.Count(Open)}    •    В работе   {a.Jobs.Count}","Спрос по задачам",()=>OpenDemand(w.Market.ElementAtOrDefault(slot)?.Field??0,4));break;
-            case 1:Link("ОСТАТОК ПОСЛЕ ВЫПЛАТ",Cash(a.Forecast(w.Period)),"Доходы конкурентов",()=>OpenBusiness(4));break;
-            case 2:Link("ТЕНДЕРЫ",$"Побед   {a.Wins}    •    Ожидаем   {Cash(a.Pending.Sum(x=>x.Amount))}","Новые заказы",()=>Go(0));break;
-            case 4:Link("ОРГАНИЗАЦИИ",$"Клиенты   {a.Products.Sum(p=>p.Accounts.Count)}    •    Продукты   {a.Products.Count}","Изучить спрос",()=>OpenDemand(segment,channel));break;
-            case 6:Link("ОБУЧЕНИЕ",$"Свои узлы   {H.Bays.Count(x=>x!=null)} / 2   •   Очередь поставок   {H.Orders.Count}","ЦОД для продаж",()=>OpenBusiness(1));break;
-            case 8:Link("ЛАБОРАТОРИЯ",$"Штат   {a.Team.Count}    •    Опыты   {a.Studies.Count}","Древо исследований",()=>Go(10));break;
-            case 9:Link("НАБЛЮДЕНИЕ",$"Компаний в игре   {w.Firms.Count(x=>!x.Closed)}","Рейтинг компаний",()=>Go(3));break;
-            case 11:Link("КАПИТАЛ",$"Доля   {a.Ownership:P0}    •    Долг   {Cash(a.Loan)}","Рынок моделей",()=>OpenDemand(segment));break;
-        }
-    }
+    Color Accent=>page switch{5 or 6 or 8 or 10=>new("94b6ff"),_=>cyan};
     void Scorecard(){
         var a=w.Me;
         void Row(int index,string name,string value,int amount,int target){
@@ -43,13 +25,13 @@ public partial class Main {
         }else if(page==2){
             var bids=w.Results.SelectMany(r=>r.Bids).Where(b=>b.Name==a.Name).ToArray();
             int passed=bids.Count(x=>x.Status=="допуск");
-            Row(0,"Участие в завершённых торгах",$"{bids.Length} из {w.Results.Count}",bids.Length,w.Results.Count);
+            Row(0,"Участие в завершённых заказах",$"{bids.Length} из {w.Results.Count}",bids.Length,w.Results.Count);
             Row(1,"Подходящие заявки",$"{passed} из {bids.Length}",passed,bids.Length);
             Row(2,"Победы среди допущенных",$"{a.Wins} из {passed}",a.Wins,passed);
             Row(3,"Оплаченные заказы",Cash(a.Mix.Sum(m=>m.Orders)),a.Wins-a.Pending.Count,a.Wins);
         }else{
             Row(0,"Выручка относительно лидера",Cash(a.Revenue),a.Revenue,w.Firms.Max(f=>f.Revenue));
-            Row(1,"Выигранные тендеры",$"{a.Wins} / 18",a.Wins,18);
+            Row(1,"Выигранные заказы",$"{a.Wins} / 18",a.Wins,18);
             int clients=a.Products.Sum(p=>p.Accounts.Count);
             Row(2,"Корпоративные клиенты",$"{clients} / 100",clients,100);
             Row(3,"Стоимость доли основателя",Cash(a.FounderValue()),a.FounderValue(),1500000);
