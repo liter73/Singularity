@@ -1,6 +1,8 @@
 using Singularity.Race;
 using static Singularity.Race.Calendar;
 if(args.Contains("--progress")){ProgressTests.Run();return;}
+if(args.Contains("--niches")){NicheTests.Run();return;}
+if(args.Contains("--balance")){BalanceTests.Run(args);return;}
 if(args.Contains("--benchmarks")){BenchmarkTests.Run();return;}
 if(args.Contains("--tree")){TechnologyTests.Run();return;}
 if(args.Contains("--sales")){AcquisitionTests.Run();return;}

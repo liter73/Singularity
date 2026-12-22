@@ -97,8 +97,12 @@
     dotnet run --project Tests -- --history --season
     dotnet run --project Tests -- --challenge
     dotnet run --project Tests -- --diversified
+    dotnet run --project Tests -- --niches
+    dotnet run --project Tests -- --balance 6 300
     godot --path Game
     godot --headless --path Game --export-release Windows
+
+Режим `--balance` сравнивает пути развития на рынке ниш: число партий, затем первый номер партии. Он идёт около минуты и запускается вручную после смены сумм.
 
 На Linux сценарии интерфейса запускает `Tools/ui-tests.sh`, путь к Godot .NET передаётся в переменной GODOT. Нужен Xvfb. На GitHub сборка, проверки логики и эти сценарии выполняются для каждого pull request и каждого обновления main.
 

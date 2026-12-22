@@ -1,0 +1,104 @@
+using static Singularity.Race.Calendar;
+namespace Singularity.Race;
+
+// Rivals see posted prices, public launches of large models and their own books.
+// Announced trainings are public as well. They follow the same rules as the player and have no branch keyed to a name.
+public sealed partial class World {
+    record Rivalry(double Size,double[] Tones,Niche Terms,(double[] Worth,double Price)[] Others);
+    Rivalry Survey(Firm f,int niche,bool ahead){
+        var n=Terms(niche);var tones=Enumerable.Range(0,n.Tone?3:1).ToArray();
+        var others=Firms.Where(o=>o!=f&&!o.Closed).SelectMany(o=>{
+            var list=o.Listings.Where(l=>l.Niche==niche).Select(l=>(tones.Select(t=>Appeal(o,o.Nets[l.Net],niche,t)).ToArray(),(double)l.Price)).ToList();
+            // A model in training will probably enter every niche it covers.
+            if(ahead&&list.Count==0&&o.Run is {} r&&(r.Plan.Skills&n.Skills)==n.Skills){
+                var net=new Net{Plan=r.Plan,Era=r.Era};var worth=tones.Select(t=>Appeal(o,net,niche,t)).ToArray();
+                double cost=Niches.Serving(n,r.Plan);if(worth.Max()>cost)list.Add((worth,cost+(worth.Max()-cost)*.45));
+            }
+            return list;
+        }).ToArray();
+        return new(NicheSize(niche,Math.Max(Period,EraMonth(n.Era)+(ahead?4:1))),tones.Select(t=>ToneShare(niche,t)).ToArray(),n,others);
+    }
+    // Best posted price against today's offers, with the buyers it would settle at.
+    (int Price,double Profit) BestPrice(Firm f,Net net,int niche,Rivalry r){
+        double cost=Niches.Serving(r.Terms,net.Plan);
+        var worth=r.Tones.Select((_,t)=>Appeal(f,net,niche,t)).ToArray();
+        double top=worth.Max();int price=0;double best=double.NegativeInfinity;
+        if(top<=cost+1)return (0,best);
+        foreach(double share in new[]{.1,.18,.26,.34,.42,.5,.6,.7,.8}){
+            int p=Math.Max(1,(int)Math.Round(cost+(top-cost)*share));double profit=-Niches.Desk;
+            for(int t=0;t<worth.Length;t++){
+                var surplus=r.Others.Select(o=>o.Worth[t]<=0?double.NegativeInfinity:o.Worth[t]-o.Price).Append(worth[t]-p).ToArray();
+                profit+=Split(surplus,r.Terms)[^1]*r.Size*r.Tones[t]*(p-cost);
+            }
+            if(profit>best){best=profit;price=p;}
+        }
+        return (price,best);
+    }
+    IEnumerable<int> OpenFor(int era)=>Enumerable.Range(0,Niches.All.Length).Where(i=>Niches.All[i].Era<=era);
+    public void PlanSales(Firm f){
+        if(!Eras||!Trading(f)||f.Nets.Count==0)return;
+        // Weakest niches are reviewed first, so an overstretched studio leaves those.
+        foreach(int i in OpenFor(Era()).OrderBy(i=>f.Listings.Find(l=>l.Niche==i)?.Last?.Profit??int.MaxValue).ToArray()){
+            var survey=Survey(f,i,false);
+            var choice=f.Nets.Select((net,id)=>(Id:id,Plan:BestPrice(f,net,i,survey))).MaxBy(x=>x.Plan.Profit);
+            var old=f.Listings.Find(l=>l.Niche==i);
+            int order=f.Listings.Count-(old==null?0:1);
+            if(choice.Plan.Profit<=Niches.DeskCost(order)-Niches.Desk){if(old!=null)Leave(f,i);continue;}
+            int price=old==null||old.Net!=choice.Id?choice.Plan.Price:(int)Math.Round((old.Price+choice.Plan.Price)/2d);
+            if(old==null)Record(f,$"Новая ниша · {Niches.All[i].Name} · {price} $ в месяц",true);
+            Offer(f,i,choice.Id,price);
+        }
+    }
+    public IEnumerable<NetPlan> Designs(){
+        var needs=OpenFor(Era()).Select(i=>Niches.All[i].Skills).ToArray();
+        int all=0;for(int s=0;s<Niches.Skills.Length;s++)if(Niches.SkillEra[s]<=Era())all|=1<<s;
+        var sets=needs.Concat(from a in needs from b in needs select a|b).Append(all).Distinct();
+        return from skills in sets from size in new[]{0,1,2} from kind in new[]{0,1,2}
+            from tone in (skills&Niches.Talk)!=0?new[]{0,1,2}:new[]{0} select new NetPlan(size,skills,tone,kind);
+    }
+    // Extra monthly profit over what the studio's present models can earn in the same niches.
+    double Prospect(Firm f,NetPlan p,Dictionary<int,Rivalry> surveys,Dictionary<int,double> current){
+        var net=new Net{Plan=p,Era=Era()};double gain=0;var fresh=new List<double>();
+        foreach(var (i,survey) in surveys){
+            if((p.Skills&survey.Terms.Skills)==0)continue;
+            double now=current[i],best=Math.Max(now,BestPrice(f,net,i,survey).Profit);
+            if(p.Size==2&&p.Kind==0&&(p.Skills&survey.Terms.Skills)==survey.Terms.Skills)for(int size=0;size<2;size++){
+                var light=new NetPlan(size,survey.Terms.Skills,p.Tone,1);
+                best=Math.Max(best,BestPrice(f,new Net{Plan=light,Era=Era()},i,survey).Profit-TrainingCost(light)/12d);
+            }
+            if(now>0)gain+=best-now;else if(best>0)fresh.Add(best);
+        }
+        int order=current.Values.Count(x=>x>0);
+        foreach(double profit in fresh.OrderDescending()){
+            double extra=profit-Niches.DeskCost(order++)+Niches.Desk;
+            if(extra<=0)break;
+            gain+=extra;
+        }
+        return gain;
+    }
+    public void PlanTraining(Firm f,Func<NetPlan,bool> allow=null,double appetite=0){
+        if(!Eras||!Trading(f)||Era()==0)return;
+        int reserve=f.Commitments()*Buffer(f);
+        if(f.Run!=null){
+            if(f.Run.Rest>0&&Period>=f.Run.Check)Decide(f,f.Run.Forecast>=0&&f.Cash-f.Run.Rest>f.Commitments());
+            return;
+        }
+        int id=Firms.IndexOf(f);
+        if(appetite==0)appetite=Mix(unchecked(Seed*449+id*83),.35,.75);
+        int budget=(int)Math.Min(f.Cash*appetite,f.Cash-reserve);
+        if(budget<Niches.Sizes[0].Cost/2)return;
+        var surveys=OpenFor(Era()).ToDictionary(i=>i,i=>Survey(f,i,true));
+        var current=surveys.ToDictionary(x=>x.Key,x=>Math.Max(0,f.Nets.Select(n=>BestPrice(f,n,x.Key,x.Value).Profit).DefaultIfEmpty(0).Max()));
+        NetPlan pick=null;double value=0;
+        foreach(var p in Designs().Where(p=>allow==null||allow(p))){
+            int cost=TrainingCost(p);
+            if(cost>budget||TrainingBlock(f,p)!="")continue;
+            int horizon=Math.Min(Months-1-Period-TrainingMonths(p),24);
+            // Each studio reads the same market a little differently.
+            double view=Mix(unchecked(Seed*907+id*331+Era()*67+p.Skills*11+p.Size*5+p.Kind*3),.6,1.4);
+            double net=Prospect(f,p,surveys,current)*horizon*.7*view*(p.Size==2&&p.Kind==0?.9:1)-cost;
+            if(net>value&&net>.25*cost){value=net;pick=p;}
+        }
+        if(pick!=null)Train(f,pick);
+    }
+}

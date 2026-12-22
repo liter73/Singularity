@@ -2,6 +2,11 @@ using static Singularity.Race.Calendar;
 namespace Singularity.Race;
 public static class Bot {
     public static void Act(World w,Firm f){
+        w.PlanSales(f);w.PlanTraining(f);
+        Operate(w,f);
+    }
+    // Everything except the niche market.
+    public static void Operate(World w,Firm f){
         w.PlanService(f);
         PlanInfrastructure(w,f);
         w.GrowBot(f);

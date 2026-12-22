@@ -166,7 +166,7 @@ public sealed partial class World {
                 var order=Contract();
                 Period++;
                 if(Period<=Months)foreach(var f in Firms.Where(f=>!f.Closed)){
-                    SnapshotIncome(f);Settle(f);PayServices(f);SettleGrowth(f);
+                    SnapshotIncome(f);Settle(f);PayServices(f);SettleGrowth(f);foreach(var l in f.Listings)PayNiche(f,l);
                     int payroll=f.Payroll();PayTeam(f);Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");
                     CloseBooks(f);
                     if(f.Cash<0){
@@ -175,7 +175,7 @@ public sealed partial class World {
                         Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();
                     }
                 }
-                if(Period<Months&&!Me.Closed){SetTenderLimits();AwardService(order);Recruit();OpenMarket();OpenGrowth();}
+                if(Period<Months&&!Me.Closed){SetTenderLimits();AwardService(order);Recruit();OpenMarket();OpenGrowth();OpenNiches();}
                 if(!Me.Closed&&Period<Months&&Me.AutoSales)Portfolio.Decide(this,Me,true);
                 if(!Me.Closed&&Period<Months)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
                 if(Period==Months)Announce("Последние платежи поступят в январе.");
