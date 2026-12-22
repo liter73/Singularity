@@ -83,10 +83,10 @@ public sealed partial class World {
                     listings.Add(new(f,i,item,p,Audit(m,month,p.Review),MaxUnits(p),promo));
                 }
             }
-            var sample=Audience(w.Seed,w.Period,field);
+            var sample=w.Clientele(w.Seed,field);
             if(preview){
                 int observerId=w.Firms.IndexOf(observer);
-                var prospects=Audience(unchecked(w.Seed+1093*(observerId+1)),w.Period,field);
+                var prospects=w.Clientele(unchecked(w.Seed+1093*(observerId+1)),field);
                 for(int i=0;i<sample.Length;i++)
                     if(!prior.TryGetValue(sample[i].Id,out var owner)||owner.Firm!=observerId)sample[i]=prospects[i];
             }

@@ -24,8 +24,8 @@ public static class Portfolio {
         Plan addition=null;
         foreach(var family in f.Models.GroupBy(m=>m.Field)){
             int field=family.Key;
-            var sample=Audience(w.Seed,w.Period,field);
-            var prospects=Audience(unchecked(w.Seed+1093*(id+1)),w.Period,field);
+            var sample=w.Clientele(w.Seed,field);
+            var prospects=w.Clientele(unchecked(w.Seed+1093*(id+1)),field);
             var shortlist=family.OrderByDescending(x=>x.AtMonth(w.Period)).Take(2)
                 .Append(family.MinBy(x=>x.Spec.Size)).Distinct().ToArray();
             for(int ch=0;ch<3;ch++){
@@ -107,7 +107,7 @@ public static class Portfolio {
         var gaps=Enumerable.Range(0,3).Where(i=>!f.Models.Any(m=>m.Field==i)
             &&!f.Jobs.Any(j=>Calendar.Order(j.Plan.RequestId,w.Seed).Field==i)).ToArray();
         if(gaps.Length==0)return;
-        var unmet=gaps.ToDictionary(i=>i,i=>Math.Max(1,Audience(w.Seed,w.Period,i).Length-
+        var unmet=gaps.ToDictionary(i=>i,i=>Math.Max(1,w.Clientele(w.Seed,i).Length-
             offers.Where(o=>o.Product.Live.Field==i).Sum(o=>o.Product.Accounts.Count)));
         var focus=gaps.MaxBy(i=>unmet[i]);
         var choice=(from corpus in Science.Mix

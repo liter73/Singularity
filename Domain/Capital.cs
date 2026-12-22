@@ -28,10 +28,12 @@ public sealed partial class Firm {
     public bool Sound {get;set;}
     public int Goal {get;set;}
     public int MonthlySales()=>Books.TakeLast(3).Sum(x=>x.Income)/3;
-    public int PreMoney()=>Math.Max(0,600000+MonthlySales()*36-Loan);
+    // Investors count what is left of niche sales after servers.
+    public int NetSales()=>Math.Max(0,MonthlySales()-Listings.Sum(l=>l.Last?.Serving??0));
+    public int PreMoney()=>Math.Max(0,600000+NetSales()*36-Loan);
     public int DebtDue()=>Term==0?0:Math.Min(Instalment,Loan+(int)Math.Round(Loan*Apr/12));
     public int FounderValue()=>Closed?0:(int)Math.Round(Ownership*Math.Max(0,Cash+Pending.Sum(i=>i.Amount)-Loan+
-        MonthlySales()*24+Sites.Sum(x=>x.Invested/2)));
+        NetSales()*24+Sites.Sum(x=>x.Invested/2)));
 }
 public sealed partial class World {
     public bool Sandbox {get;set;}
@@ -66,7 +68,7 @@ public sealed partial class World {
         Book(f,-f.Loan,"Досрочное погашение","debt");f.Term=f.Instalment=f.Loan=0;f.Apr=0;return true;
     }
     void SnapshotIncome(Firm f){
-        int products=f.Products.Sum(p=>p.Bill?.Sales??0),app=f.Usage?.Sales??0;
+        int products=f.Products.Sum(p=>p.Bill?.Sales??0)+f.Listings.Sum(l=>l.Bill?.Sales??0),app=f.Usage?.Sales??0;
         int rent=f.Sites.Sum(s=>s.Bill?.Sales??0),services=f.Clients.Sum(c=>c.Bill.Paid);
         f.Mix.Add(new(Period-1,f.Receipts,products,app,rent,services));
     }
