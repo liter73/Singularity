@@ -157,7 +157,7 @@ public partial class Main {
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
         async System.Threading.Tasks.Task Click(int x,int y){
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-            _Input(new InputEventMouseButton{Position=new(x,y),ButtonIndex=MouseButton.Left,Pressed=true});
+            LocalInput(new InputEventMouseButton{Position=new(x,y),ButtonIndex=MouseButton.Left,Pressed=true});
         }
         w.Me.Models.Add(new(spec,0,96));await Click(161,543);await Click(336,417);await Click(137,413);await Click(211,635);
         bool ok=w.Me.Offer!=null;await Click(510,637);ok&=w.Me.Offer==null;

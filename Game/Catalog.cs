@@ -117,7 +117,7 @@ public partial class Main {
         design=Math.Clamp(design,0,designs.Length-1);
         var m=designs[design];var q=w.StudyQuote(w.Me,m,segment,labNode);
         T("Разработка   /   "+Tasks[segment],556,295,21,ink);
-        T("Свою конфигурацию можно задать в разделе «Тендеры» → «Настроить».",556,332,16,dim);
+        Button("Собрать свою архитектуру  ›",556,305,665,38,()=>{Go(5);step=0;D.Field=segment;});
         Button("‹",556,356,64,43,()=>design=(design+designs.Length-1)%designs.Length);
         T(m.Label+"    /    "+m.Layers+" × "+m.Width,666,384,18,cyan);
         Button("›",1159,356,62,43,()=>design=(design+1)%designs.Length);

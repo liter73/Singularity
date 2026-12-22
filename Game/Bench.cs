@@ -10,16 +10,25 @@ public partial class Main {
         Button("Как собрать сеть",1025,712,223,40,()=>help=!help,help);
         if(help){Guide();return;}
         if(history){Journal();return;}
-        Canvas();var s=Blueprint;var trial=Selected;Curve(trial);
-        Panel(754,151,494,546,true);
-        for(int i=0;i<3;i++){int k=i;Button(Areas[k],768+i*156,162,150,35,()=>D.Field=k,D.Field==k);}
-        void Picker(int x,string title,int value,Action minus,Action plus){
-            T(title,x,222,14,dim);
-            Button("−",x,231,35,34,minus);T(value.ToString(),x+47,254,17,ink);Button("+",x+111,231,35,34,plus);
+        var s=Blueprint;var trial=Selected;
+        if(step<4){Designer(s);return;}
+        Curve(trial);
+        Panel(32,151,711,299);
+        T("План обучения",56,193,23,ink);
+        Fit(Tasks[D.Field]+"   •   "+s.Label,56,231,655,19,cyan);
+        Fit($"{D.Layers} слоёв   ×   {D.Width} признаков     /     контекст {D.Context} токенов",56,271,652,17,ink);
+        T("Контрольные точки   •   доля данных",56,318,16,dim);
+        for(int i=0;i<World.Milestones.Length;i++){
+            int mark=World.Milestones[i],x=58+94*i;
+            R(x,345,83,7,(trial?.Percent??0)>=mark?cyan:edge);
+            T(mark+"%",x,378,16,ink);
         }
-        Picker(768,"Слои",D.Layers,()=>D.Layers=Math.Max(8,D.Layers-4),()=>D.Layers=Math.Min(36,D.Layers+4));
-        Picker(924,"Ширина",D.Width,()=>D.Width=Math.Max(768,D.Width-256),()=>D.Width=Math.Min(1280,D.Width+256));
-        Picker(1080,"Млрд токенов",D.Tokens,()=>D.Tokens=Math.Max(5,D.Tokens-5),()=>D.Tokens=Math.Min(40,D.Tokens+5));
+        Button("‹   Изменить параметры",56,395,267,39,()=>step=3);
+        if(s.Graph==null&&trial==null)Button("Взять схему для тендера",340,395,378,39,()=>UseDesign(s),false,w.Market.Any(o=>Open(o)&&o.Field==D.Field));
+        Panel(754,151,494,546,true);
+        T("Сервер и бюджет",770,193,23,ink);
+        Fit("Проба на 5% данных или автоматическое обучение.",770,230,460,16,dim);
+        Fit("После каждого этапа можно оценить качество сети.",770,258,460,16,dim);
         string error=Check(s.Graph);
         bool locked=trial!=null&&(w.Me.Research.Any(x=>x.TrialId==trial.Id)||w.Me.Matches.Any(x=>x.Active&&(x.A==trial.Id||x.B==trial.Id)));
         if(locked)D.Node=trial.Node;
@@ -31,7 +40,7 @@ public partial class Main {
             Button("Восстановить базовую схему",770,420,460,49,()=>{graph=Standard;D.Width=1024;D.Layers=24;});return;
         }
         Fit($"{s.Size}M  ·  {H.Get(D.Node,w.Now).Memory(s):F1} ГБ/карту  ·  охват {Span(s)}",769,292,310,16,cyan);
-        Button("Окно "+D.Context+" ›",1089,273,143,30,()=>D.Context=D.Context==1024?4096:D.Context==4096?8192:1024);
+        Button("К данным",1089,273,143,30,()=>step=3);
         var point=trial?.Points.LastOrDefault();
         var prior=w.Prior(w.Me,s,D.Field);
         double forecast=point?.Forecast??prior.Score;
@@ -68,7 +77,7 @@ public partial class Main {
                 page=4;Choose(D.Field,0);modelIndex=Array.FindIndex(LibraryHere,x=>x.Spec==s);
             },true);
             Button("Перейти к тендерам",769,578,460,55,()=>{
-                page=0;spec=s;slot=Math.Max(0,Array.FindIndex(w.Market.ToArray(),o=>o.Field==D.Field));
+                UseDesign(s);
             });return;
         }
         void Step(int y,string label,string v,Action minus,Action plus){

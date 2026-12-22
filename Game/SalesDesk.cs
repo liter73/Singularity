@@ -157,7 +157,7 @@ public partial class Main {
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
         async System.Threading.Tasks.Task Click(int x,int y){
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-            _Input(new InputEventMouseButton{Position=new(x,y),ButtonIndex=MouseButton.Left,Pressed=true});
+            LocalInput(new InputEventMouseButton{Position=new(x,y),ButtonIndex=MouseButton.Left,Pressed=true});
         }
         await Click(376,663);await Click(1080,366);await Click(1130,413);await Click(800,457);
         await Click(675,650);

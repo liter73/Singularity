@@ -95,7 +95,7 @@ public partial class Main {
         Fit(info,49,439,685,14,dim);
     }
     void LoadTrial(Trial x){
-        graph=x.Model.Graph??Standard;D.Layers=x.Model.Layers;D.Width=x.Model.Width;
+        step=4;graph=x.Model.Graph??Standard;D.Layers=x.Model.Layers;D.Width=x.Model.Width;
         D.Tokens=x.Model.Tokens;D.Context=x.Model.Context;D.Field=x.Field;D.Node=x.Node;D.Budget=x.Limit;D.Target=x.Target;
         history=false;var resetPos=new Draft();D.X=resetPos.X;D.Y=resetPos.Y;
     }
@@ -112,7 +112,7 @@ public partial class Main {
             T(x.Model.Label,269,y+26,16,ink);T(x.Percent+"%",454,y+26,16,dim);
             T(Cash(x.Paid),533,y+26,16,gold);
             Fit(active==null?x.Status:"До "+Stamp(active.End),672,y+26,202,15,dim);
-            Button("Сравнить",884,y,159,40,()=>{compareId=compareId==x.Id?0:x.Id;history=false;},compareId==x.Id,x.Points.Count>0);
+            Button("Сравнить",884,y,159,40,()=>{step=4;compareId=compareId==x.Id?0:x.Id;history=false;},compareId==x.Id,x.Points.Count>0);
             Button("Открыть",1057,y,164,40,()=>LoadTrial(x));y+=54;
         }
         if(all.Length==0)T("Вернитесь к схеме модели и запустите пробное обучение.",54,333,17,dim);

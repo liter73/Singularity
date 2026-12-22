@@ -4,10 +4,10 @@ config/name="Singularity"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.5", "C#", "GL Compatibility")
 [display]
-window/size/viewport_width=1280
+window/size/viewport_width=1472
 window/size/viewport_height=768
-window/size/window_width_override=1152
-window/size/window_height_override=691
+window/size/window_width_override=1288
+window/size/window_height_override=672
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 [dotnet]
