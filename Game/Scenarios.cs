@@ -76,8 +76,14 @@ public partial class Main {
         await Press("Главная");await Press("Посмотреть прогноз");int rest=w.Me.Run.Rest;await Press("Продолжить за");Expect(w.Me.Run.Rest==0&&w.Me.Cash==900000-rest,"second part paid");
         w.Advance(Month(w.Period+2));Expect(w.Me.Nets.Count==2,"large model ready");
         await Press("Модели");await Press("Создать модель");await Press("Маленькая");await Press("Из своей большой");Expect(draft.Kind==1,"light version");
-        Restore(Session.Decode(State().Encode()));Expect(w.Me.Nets.Count==2&&w.Eras,"reloaded");
-        GD.Print("Eras, maker, niche, price, leaving, large model and light version: "+ok);
+        Expect(w.Living,"new campaigns have characters");
+        // A rival runs out of money and its model goes on sale.
+        var gone=w.Firms.Skip(1).First(f=>!f.Closed&&f.Nets.Count>0);gone.Cash=-9000000;w.Me.Cash=2000000;w.Advance(Month(w.Period+1));w.Me.Cash=2000000;
+        await Press("Главная");await Press("Посмотреть модели");Expect(page==12&&!making,"lots from the home screen");
+        int owned=w.Me.Nets.Count;await Press("Купить за");Expect(w.Me.Nets.Count==owned+1,"lot bought");
+        await Press("Компания");await Press("Соперники");Expect(section==4,"rivals");
+        Restore(Session.Decode(State().Encode()));Expect(w.Me.Nets.Count==owned+1&&w.Eras&&w.Living,"reloaded");
+        GD.Print("Eras, maker, niche, price, leaving, large model, light version and a closed rival: "+ok);
         GetTree().Quit(ok?0:1);
     }
     // Fixtures for screenshots of the niche screens.
@@ -91,6 +97,7 @@ public partial class Main {
             for(int i=0;i<4;i++)w.Advance(Month(w.Period+1));
             w.Me.Cash=640000;
         }
+        if(args.Contains("rival-closed")){var gone=w.Firms.Skip(1).First(f=>!f.Closed&&f.Nets.Count>1);gone.Cash=-9000000;w.Advance(Month(w.Period+1));w.Me.Cash=640000;}
         if(args.Contains("niche-end"))w.Advance(Month(73));
         if(args.Contains("niche-poor"))w.Me.Cash=130000;
         Go(7);
@@ -104,6 +111,7 @@ public partial class Main {
         if(args.Contains("niche-choice")){w.Train(w.Me,new(2,Niches.Code|Niches.Talk));w.Advance(Month(w.Period+1));if(!args.Contains("niche-home"))Go(12);}
         if(args.Contains("niche-goals"))Go(3);
         if(args.Contains("niche-help"))guide=true;
+        if(args.Contains("rival-list")){OpenBusiness(4);compareFirm=1;}
     }
     async void SectionsTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}

@@ -10,6 +10,9 @@ public static class Bot {
         w.PlanService(f);
         PlanInfrastructure(w,f);
         w.GrowBot(f);
+        // Some studios outgrow small orders and stop fighting for them on price.
+        bool grown=w.Character(f)?.Floor>0&&w.Now-f.Joined>=730*Day;
+        double eager=grown?Math.Max(f.Ask,w.Character(f).Floor):f.Ask;
         foreach(var o in w.Market.Where(x=>x.Due>w.Now).OrderByDescending(x=>x.Limit)){
             Proposal best=null;double value=0;
             var past=w.Results.Where(r=>r.Winner!="Нет победителя"&&Order(r.Id,w.Seed).Field==o.Field)
@@ -24,8 +27,8 @@ public static class Bot {
                 var q=w.Price(f,p);
                 if(q.Block!=""||q.Forecast<o.Pass-1)continue;
                 int cap=o.Limit-(int)Math.Ceiling((100-q.Forecast)*o.ErrorCost);
-                int ask=(int)Math.Floor(cap*f.Ask/500)*500;
-                if(past.Length>=2&&w.Results.Count>=12){
+                int ask=(int)Math.Floor(cap*eager/500)*500;
+                if(!grown&&past.Length>=2&&w.Results.Count>=12){
                     int target=(int)Math.Floor((past.Average()*o.Limit-(100-q.Forecast)*o.ErrorCost)/500)*500;
                     ask=Math.Min(cap,Math.Max(q.Cost+1000,(ask+target)/2-(f.Wins<3?1500:0)));
                 }

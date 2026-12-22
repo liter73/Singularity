@@ -3,8 +3,8 @@ namespace Singularity.Race;
 
 public sealed partial class World {
     // Variation comes from risk tolerance, measured results and public competition.
-    // The policy has no branch keyed to a company's identity.
-    int Buffer(Firm f)=>3+new Random(unchecked(Seed*173+f.Joined*41+Firms.IndexOf(f))).Next(3);
+    // In living campaigns a character adds its own caution, tastes and prices.
+    int Buffer(Firm f)=>Character(f)?.Reserve??3+new Random(unchecked(Seed*173+f.Joined*41+Firms.IndexOf(f))).Next(3);
     public void PlanService(Firm f){
         if(!Trading(f))return;
         int buffer=Buffer(f);

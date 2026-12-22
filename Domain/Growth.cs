@@ -31,7 +31,7 @@ public sealed partial class Firm {
     public List<int> Users {get;set;}=new();
     public AudienceBill Usage {get;set;}
     public AudienceBill Previous {get;set;}
-    public int Commitments()=>12000+Payroll()+DebtDue()+Sites.Sum(s=>(s.Bill?.Cost??0)+s.NextPayment())+(App?.Ads??0);
+    public int Commitments()=>12000+Payroll()+Overhead+DebtDue()+Sites.Sum(s=>(s.Bill?.Cost??0)+s.NextPayment())+(App?.Ads??0);
 }
 public sealed partial class World {
     public static readonly Region[] Zones=Region.Load();

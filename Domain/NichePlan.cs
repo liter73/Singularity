@@ -2,7 +2,8 @@ using static Singularity.Race.Calendar;
 namespace Singularity.Race;
 
 // Rivals see posted prices, public launches of large models and their own books.
-// Announced trainings are public as well. They follow the same rules as the player and have no branch keyed to a name.
+// Announced trainings are public as well. They follow the same rules as the player.
+// A character only changes what a studio prefers.
 public sealed partial class World {
     record Rivalry(double Size,double[] Tones,Niche Terms,(double[] Worth,double Price)[] Others);
     Rivalry Survey(Firm f,int niche,bool ahead){
@@ -34,6 +35,12 @@ public sealed partial class World {
         }
         return (price,best);
     }
+    // A character keeps a habitual distance between the price and the cost of serving.
+    int Priced(Firm f,int niche,int net,int price){
+        if(Character(f) is not {} p)return price;
+        double cost=Niches.Serving(Terms(niche),f.Nets[net].Plan);
+        return Math.Max((int)Math.Ceiling(cost)+1,(int)Math.Round(cost+(price-cost)*p.Margin));
+    }
     IEnumerable<int> OpenFor(int era)=>Enumerable.Range(0,Niches.All.Length).Where(i=>Niches.All[i].Era<=era);
     public void PlanSales(Firm f){
         if(!Eras||!Trading(f)||f.Nets.Count==0)return;
@@ -44,7 +51,8 @@ public sealed partial class World {
             var old=f.Listings.Find(l=>l.Niche==i);
             int order=f.Listings.Count-(old==null?0:1);
             if(choice.Plan.Profit<=Niches.DeskCost(order)-Niches.Desk){if(old!=null)Leave(f,i);continue;}
-            int price=old==null||old.Net!=choice.Id?choice.Plan.Price:(int)Math.Round((old.Price+choice.Plan.Price)/2d);
+            int wanted=Priced(f,i,choice.Id,choice.Plan.Price);
+            int price=old==null||old.Net!=choice.Id?wanted:(int)Math.Round((old.Price+wanted)/2d);
             if(old==null)Record(f,$"Новая ниша · {Niches.All[i].Name} · {price} $ в месяц",true);
             Offer(f,i,choice.Id,price);
         }
@@ -61,12 +69,12 @@ public sealed partial class World {
         var net=new Net{Plan=p,Era=Era()};double gain=0;var fresh=new List<double>();
         foreach(var (i,survey) in surveys){
             if((p.Skills&survey.Terms.Skills)==0)continue;
-            double now=current[i],best=Math.Max(now,BestPrice(f,net,i,survey).Profit);
+            double like=Character(f)?.Likes[i]??1,now=current[i],best=Math.Max(now,BestPrice(f,net,i,survey).Profit);
             if(p.Size==2&&p.Kind==0&&(p.Skills&survey.Terms.Skills)==survey.Terms.Skills)for(int size=0;size<2;size++){
                 var light=new NetPlan(size,survey.Terms.Skills,p.Tone,1);
                 best=Math.Max(best,BestPrice(f,new Net{Plan=light,Era=Era()},i,survey).Profit-TrainingCost(light)/12d);
             }
-            if(now>0)gain+=best-now;else if(best>0)fresh.Add(best);
+            if(now>0)gain+=(best-now)*like;else if(best>0)fresh.Add(best*like);
         }
         int order=current.Values.Count(x=>x>0);
         foreach(double profit in fresh.OrderDescending()){
@@ -84,7 +92,8 @@ public sealed partial class World {
             return;
         }
         int id=Firms.IndexOf(f);
-        if(appetite==0)appetite=Mix(unchecked(Seed*449+id*83),.35,.75);
+        var habit=Character(f);
+        if(appetite==0)appetite=habit?.Appetite??Mix(unchecked(Seed*449+id*83),.35,.75);
         int budget=(int)Math.Min(f.Cash*appetite,f.Cash-reserve);
         if(budget<Niches.Sizes[0].Cost/2)return;
         var surveys=OpenFor(Era()).ToDictionary(i=>i,i=>Survey(f,i,true));
@@ -95,7 +104,7 @@ public sealed partial class World {
             if(cost>budget||TrainingBlock(f,p)!="")continue;
             int horizon=Math.Min(Months-1-Period-TrainingMonths(p),24);
             // Each studio reads the same market a little differently.
-            double view=Mix(unchecked(Seed*907+id*331+Era()*67+p.Skills*11+p.Size*5+p.Kind*3),.6,1.4);
+            double view=Mix(unchecked(Seed*907+id*331+Era()*67+p.Skills*11+p.Size*5+p.Kind*3),.6,1.4)*(habit==null?1:p.Kind==2?habit.Open:p.Size==2&&p.Kind==0?habit.Large:1);
             double net=Prospect(f,p,surveys,current)*horizon*.7*view*(p.Size==2&&p.Kind==0?.9:1)-cost;
             if(net>value&&net>.25*cost){value=net;pick=p;}
         }

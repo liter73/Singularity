@@ -134,7 +134,15 @@ public partial class Main {
                 T(run.Rest>0?$"Прогноз появится {DayOf(Month(run.Check))}. Тогда вы решите, платить ли ещё {Cash(run.Rest)}.":$"Будет готова {DayOf(Month(run.Due))}.",72,y+50,15,dim);y+=72;
             }
         }
-        int fit=(615-y)/82,pages=Math.Max(1,(a.Nets.Count+fit-1)/fit);scroll=Math.Clamp(scroll,0,pages-1);
+        for(int i=0;i<Math.Min(2,w.Lots.Count);i++){
+            int id=i;var lot=w.Lots[i];string block=w.LotBlock(a,i);var fits=w.Serves(lot.Net);
+            Box(54,y,1172,72,panel,gold);
+            Fit($"{lot.Seller} распродаёт: {NetName(lot.Net.Plan)}",72,y+30,850,18,ink);
+            Fit((fits.Length>0?"Подойдёт для: "+NicheNames(fits):"Сейчас не подходит ни одной нише")+$". Продажа до {DayOf(Month(lot.Until))}.",72,y+55,850,15,dim);
+            Button("Купить за "+Cash(lot.Price),962,y+14,250,44,()=>{if(w.BuyLot(a,id))note="Модель ваша. Выберите для неё нишу.";},true,block=="");
+            y+=82;
+        }
+        int fit=Math.Max(1,(615-y)/82),pages=Math.Max(1,(a.Nets.Count+fit-1)/fit);scroll=Math.Clamp(scroll,0,pages-1);
         foreach(int i in Enumerable.Range(0,a.Nets.Count).Reverse().Skip(scroll*fit).Take(fit)){
             int id=i;var net=a.Nets[i];var sells=a.Listings.Where(l=>l.Net==i).ToArray();var suits=w.Serves(net);
             Box(54,y,1172,72,coal,edge);
@@ -198,6 +206,9 @@ public partial class Main {
         var a=w.Me;
         if(w.Era()==0||w.Period>=w.Months-1)return false;
         if(Awaits(w)){card("Готов прогноз по большой модели","Можно заплатить вторую часть и закончить обучение или остановиться и сохранить деньги.","Посмотреть прогноз",()=>Go(12));return true;}
+        if(Enumerable.Range(0,w.Lots.Count).Any(i=>w.LotBlock(a,i)==""&&w.Serves(w.Lots[i].Net).Length>0)){
+            card($"{w.Lots[^1].Seller} закрывается",$"Клиенты этой студии ищут замену, а её модели продаются за полцены до {DayOf(Month(w.Lots[^1].Until))}.","Посмотреть модели",()=>{Go(12);classic=false;making=false;});return true;
+        }
         int idle=Enumerable.Range(0,a.Nets.Count).Where(i=>a.Listings.All(l=>l.Net!=i)&&w.Serves(a.Nets[i]).Any(k=>a.Listings.All(l=>l.Niche!=k))).DefaultIfEmpty(-1).Last();
         if(idle>=0&&a.Listings.Count<2){
             int target=w.Serves(a.Nets[idle]).First(k=>a.Listings.All(l=>l.Niche!=k));

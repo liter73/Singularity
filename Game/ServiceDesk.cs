@@ -140,6 +140,7 @@ public partial class Main {
         Fit("Поступления за закрытые месяцы. Кредиты, инвестиции и продажа серверов исключены.",53,665,705,15,dim);
         var selected=rows[compareFirm];var a=selected.firm;
         T(a.Name,818,251,23,ink);
+        if(w.Character(a) is {} habit){Fit(habit.Title,1010,249,215,16,gold);Tip(818,225,410,36,habit.Habit);}
         Fit(a.Closed?"Компания закрыта":$"ЦОД   {a.Sites.Count}    •    Договоры   {a.Clients.Count} / 2    •    Штат   {a.Team.Count}",819,287,404,16,dim);
         string[] titles={"Оплаченные заказы","Продукты для компаний","Частные подписки","Аренда серверов","Долгосрочные договоры"};
         for(int j=0;j<5;j++){
@@ -157,8 +158,8 @@ public partial class Main {
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
         w.Me.Models.Add(new(spec,0,96));opened=2;await Press("Продажи");await Press("Договоры");await Click(336,417);await Click(137,413);await Click(211,635);
         bool ok=w.Me.Offer!=null;await Click(510,637);ok&=w.Me.Offer==null;
-        // OpenAI narrowly beats the suggested price, so undercut it by two steps.
-        int suggested=contractFee;await Click(336,417);await Click(336,417);ok&=contractFee==suggested-500;
+        // OpenAI keeps little in reserve and bids low, so undercut the suggested price by four steps.
+        int suggested=contractFee;for(int i=0;i<4;i++)await Click(336,417);ok&=contractFee==suggested-1000;
         await Click(222,633);await Press("К началу месяца");ok&=w.Me.Clients.Count==1;
         await Click(1072,551);ok&=w.Me.Clients.FirstOrDefault()?.Plan.Review==true;
         await Click(1010,235);ok&=dealView==1;await Press("К началу месяца");await Press("Компания");await Press("Соперники");
