@@ -45,7 +45,7 @@ public sealed partial class World {
     }
     void Enter(string name){
         var f=new Firm{Name=name,Joined=Now,Ask=.59+new Random(unchecked(Seed*31+Now)).Next(10)*.01};
-        Firms.Add(f);Record(f,"Стартовый капитал 300 000 $ · один DGX-1",true);Bot.Act(this,f);
+        Firms.Add(f);Record(f,"Стартовый капитал 300 000 $ · один DGX-1",true);Endow(f);Bot.Act(this,f);
     }
     void Announce(string message)=>Log.Add(new(Now,0,message));
     void Book(Firm f,int sum,string reason,string kind="ops"){
@@ -167,14 +167,15 @@ public sealed partial class World {
                 Period++;
                 if(Period<=Months)foreach(var f in Firms.Where(f=>!f.Closed)){
                     SnapshotIncome(f);Settle(f);PayServices(f);SettleGrowth(f);foreach(var l in f.Listings)PayNiche(f,l);
-                    int payroll=f.Payroll();PayTeam(f);Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");
+                    int payroll=f.Payroll();PayTeam(f);Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");PayStaff(f);
                     CloseBooks(f);
                     if(f.Cash<0){
                         f.Closed=true;f.Offer=null;f.NextIntro=null;f.Clients.Clear();
                         Record(f,$"Банкротство · дефицит {Sum(-f.Cash)} после выплат {Sum(12000+payroll)} и расчётов по продуктам",true);
-                        Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();
+                        Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();Liquidate(f);
                     }
                 }
+                Lots.RemoveAll(l=>l.Until<=Period);
                 if(Period<Months&&!Me.Closed){SetTenderLimits();AwardService(order);Recruit();OpenMarket();OpenGrowth();OpenNiches();}
                 if(!Me.Closed&&Period<Months&&Me.AutoSales)Portfolio.Decide(this,Me,true);
                 if(!Me.Closed&&Period<Months)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
