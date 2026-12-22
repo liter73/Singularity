@@ -19,7 +19,7 @@ public partial class Main {
         foreach(var g in all.Skip(scroll*4).Take(4)){
             Box(54,y,1172,80,coal,edge);
             Fit(ModelName(g.Key),72,y+34,260,19,ink);
-            Fit($"{g.Key.Size} млн параметров, {g.Key.Tokens} млрд токенов",72,y+60,262,14,dim);
+            Fit(w.NetOf(a,g.Key) is {} net?NetName(net.Plan):$"{g.Key.Size} млн параметров, {g.Key.Tokens} млрд токенов",72,y+60,262,14,dim);
             foreach(var m in g){
                 int x=350+m.Field*245;double now=m.AtMonth(w.Period);
                 Fit(Areas[m.Field],x,y+34,150,15,dim);T($"{now:F1}%",x+163,y+34,16,ink);
@@ -30,6 +30,7 @@ public partial class Main {
             y+=90;
         }
         if(all.Length==0)Para("Обучите первую модель. Её можно отдать заказчику и продавать другим компаниям.",57,290,900,18,ink);
+        if(w.Labs){Primary("Обучить новую модель",57,628,()=>Go(5),!w.Over);if(pages>1){Button("‹",1077,634,68,44,()=>scroll--,false,scroll>0);Button("›",1155,634,68,44,()=>scroll++,false,scroll<pages-1);}return;}
         int at=Primary("Обучить новую модель",57,628,()=>Go(5),!w.Over);
         at=Second("Опыты и исследования",at,628,()=>OpenScience(2));
         Second("Технологии",at,628,()=>Go(10));
@@ -68,6 +69,7 @@ public partial class Main {
         at=Second("Соперники",at,480,()=>OpenBusiness(4));
         at=Second("Рейтинг и цели",at,480,()=>Go(3));
         Second("Все операции",at,480,()=>ledger=true);
+        if(w.Labs)Second(a.Name=="Ваша студия"?"Назвать компанию":"Название: "+a.Name,57,548,AskCompany);
     }
     void OpenScience(int tab){Go(8);scienceTab=tab;}
     void ProductForm(){
@@ -82,7 +84,7 @@ public partial class Main {
         T(item==null?"Новый продукт: "+Areas[segment].ToLowerInvariant():Tasks[segment],57,200+d,27,ink);
         if(options.Length==0){
             Para($"Нужна модель, которая {Does[segment]}. Обучите её или выиграйте такой заказ.",57,240+d,900,18,dim);
-            Primary("Обучить модель",57,290+d,()=>{Go(5);D.Field=segment;step=1;guided=true;},!w.Over);return;
+            Primary("Обучить модель",57,290+d,()=>{Go(5);if(w.Labs)return;D.Field=segment;step=1;guided=true;},!w.Over);return;
         }
         modelIndex%=options.Length;
         var p=new Plan(segment,channel,options[modelIndex].Spec,rate,review,replicas);

@@ -27,13 +27,15 @@ public partial class Main {
             1 when w.Eras=>("Стать первым по клиентам в двух нишах и зарабатывать в каждой",w.Led(),2,w.Era()==0?"Ниши откроются летом 2020 года":$"{w.Led()} из 2"),
             1=>("Собрать 100 клиентов среди компаний и заработать на них больше соперников",clients,100,$"{clients} из 100"),
             2=>($"Довести стоимость своей доли до {(w.Eras?"3":"1,5")} млн $ и обогнать соперников",a.FounderValue(),w.ValueGoal,Cash(a.FounderValue())),
+            3=>("Удерживать три мировых рекорда из шести в конце партии",w.Records(a),3,$"{w.Records(a)} из 3"),
             _=>("Выиграть 18 заказов и стать первым по продажам",a.Wins,18,$"{a.Wins} из 18")};
         int y=Para(text,57,437,515,18,ink);
         T(state,57,y+12,22,cyan);
         Meter(57,y+28,518,value,total,cyan);
         T($"По продажам вы {1+w.Firms.Count(x=>x.Revenue>a.Revenue)}-й из {w.Firms.Count}",57,y+66,16,dim);
-        int x=Second("Другая цель",57,628,()=>a.Goal=(a.Goal+1)%3);
-        if(Opened==2)Second("Рейтинг и цели",x,628,()=>Go(3));
+        int x=Second("Другая цель",57,628,()=>a.Goal=(a.Goal+1)%(w.Labs?4:3));
+        if(w.Labs&&a.Goal==3)Second("Гонка моделей",x,628,ShowRace);
+        else if(Opened==2)Second("Рейтинг и цели",x,628,()=>Go(3));
     }
     void Feed(){
         var a=w.Me;
@@ -72,7 +74,7 @@ public partial class Main {
         return o==null||o.Bids.Any(b=>b.Name==w.Me.Name);
     }
     static bool Chosen(string text,Request o)=>text.StartsWith("«"+o.Name+"» ")||text.StartsWith(o.Name+" · ")&&!text.Contains("заявка принята")&&!text.Contains("готово");
-    static int Target(string text)=>text.Contains("эпоха")||text.Contains("иша ·")?3:text.Contains("Модель готова ·")||text.Contains("Большая модель")||text.Contains("Обучение ·")?12:text.Contains("договор")||text.Contains("ЦОД")?11:text.Contains("Продукт")?4:text.Contains("готов")?5:9;
+    static int Target(string text)=>text.Contains("Изучено ·")||text.Contains("Открытие ·")||text.StartsWith("Лаборатория")?10:text.StartsWith("Рекорд")||text.Contains("обошла вас")||text.StartsWith("Реванш")||text.Contains("снова впереди")?-12:text.Contains("эпоха")||text.Contains("иша ·")?3:text.Contains("Модель готова ·")||text.Contains("Большая модель")||text.Contains("Обучение ·")?12:text.Contains("договор")||text.Contains("ЦОД")?11:text.Contains("Продукт")?4:text.Contains("готов")?5:9;
     void Open(int at,string title,int tab){
         var a=w.Me;
         int idx=w.Results.FindLastIndex(r=>w.Tender(r.Id).Due==at&&Chosen(title,w.Tender(r.Id)));
@@ -82,6 +84,7 @@ public partial class Main {
         if(title.Contains("на счёт",StringComparison.OrdinalIgnoreCase)){Go(1);ledger=true;return;}
         if(tab==11){OpenBusiness(title.Contains("ЦОД")?1:3);return;}
         if(tab==3){ShowNiches();return;}
+        if(tab==-12){ShowRace();return;}
         Go(tab);
         if(tab==1)ledger=true;
         if(tab==5&&a.Research.FirstOrDefault(r=>r.End==at&&r.TrialId>0) is {} study)LoadTrial(a.Trials.First(t=>t.Id==study.TrialId));

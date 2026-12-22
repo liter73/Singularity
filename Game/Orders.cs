@@ -121,8 +121,8 @@ public partial class Main {
     }
     void Expert(Request o,int d){
         T("Соберите свою модель",57,275+d,20,ink);
-        Fit("Выберите тексты, устройство сети, размер и сервер. После обучения вернитесь к заказу.",57,303+d,1100,16,dim);
-        Primary("Собрать модель",57,321+d,()=>{Go(5);step=0;D.Field=o.Field;D.Context=o.Context;});
+        Fit(w.Labs?"Модель с умением «Разбор текста» подходит для заказов и продуктов. После обучения она появится среди ваших моделей.":"Выберите тексты, устройство сети, размер и сервер. После обучения вернитесь к заказу.",57,303+d,1100,16,dim);
+        Primary("Собрать модель",57,321+d,()=>{Go(5);if(w.Labs)return;step=0;D.Field=o.Field;D.Context=o.Context;});
         T("Или возьмите готовую открытую модель",57,427+d,20,ink);
         var released=Calendar.Weights.Where(t=>t.Date<=w.Now).Select(t=>t.Model).ToArray();
         if(released.Length==0)T("Первая открытая модель выйдет 14 февраля 2019 года.",57,459+d,16,dim);
@@ -142,7 +142,7 @@ public partial class Main {
         int y=295+d;
         foreach(var m in all.Skip(scroll*5).Take(5)){
             var model=m.Spec;var (_,best,text,fits)=Judge(o,model);
-            Button($"{ModelName(model)}  ·  {model.Label}  ·  точность {m.AtMonth(w.Period):F1}%",57,y,640,44,()=>{spec=model;node=best;library=false;scroll=0;},model==spec,fits);
+            Button($"{ModelName(model)}{(w.NetOf(w.Me,model)==null?"  ·  "+model.Label:"")}  ·  точность {m.AtMonth(w.Period):F1}%",57,y,640,44,()=>{spec=model;node=best;library=false;scroll=0;},model==spec,fits);
             Fit(text,715,y+28,500,16,dim);y+=54;
         }
         if(all.Length==0)T("Для этой задачи моделей пока нет.",57,330+d,17,gold);

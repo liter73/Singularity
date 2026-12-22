@@ -113,6 +113,30 @@ public partial class Main {
         if(args.Contains("niche-help"))guide=true;
         if(args.Contains("rival-list")){OpenBusiness(4);compareFirm=1;}
     }
+    // Fixtures for screenshots of the laboratory: "lab-screen", a month as "at30" and a screen.
+    void LabPreview(string[] args){
+        int until=args.Where(a=>a.StartsWith("at")&&int.TryParse(a[2..],out _)).Select(a=>int.Parse(a[2..])).DefaultIfEmpty(0).First();
+        while(w.Period<until){Bot.Act(w,w.Me);w.Advance(Month(w.Period+1));}
+        int cash=args.Where(a=>a.StartsWith("cash")&&int.TryParse(a[4..],out _)).Select(a=>int.Parse(a[4..])).DefaultIfEmpty(0).First();
+        if(cash>0)w.Me.Cash=cash;
+        if(args.Contains("rename"))w.Rename("Хуавей");
+        int goal=args.Where(a=>a.StartsWith("goal")&&int.TryParse(a[4..],out _)).Select(a=>int.Parse(a[4..])).DefaultIfEmpty(ForDocs).First();
+        int id=args.Where(a=>a.StartsWith("topic")&&int.TryParse(a[5..],out _)).Select(a=>int.Parse(a[5..])).DefaultIfEmpty(-1).First();
+        int tab=args.Where(a=>a.StartsWith("tab")&&int.TryParse(a[3..],out _)).Select(a=>int.Parse(a[3..])).DefaultIfEmpty(-1).First();
+        if(args.Contains("idle"))foreach(int t in w.Me.Lab.Plan.ToArray())w.Drop(w.Me,t);
+        Go(7);
+        if(args.Contains("research")){Go(10);topic=id;}
+        if(args.Contains("history"))timeline=true;
+        if(args.Contains("maker")){StartMaker(goal);if(tab>=0){Answer();draft=answers.Length>0?answers[1]:w.Advise(w.Me,new(1,PurposeSkills()));quick=false;makerTab=tab;}}
+        if(args.Contains("why"))skillView=Skills(quick?PurposeSkills():draft.Skills)[0];
+        if(args.Contains("models"))Go(12);
+        if(args.Contains("race")){if(args.Contains("foe"))w.Challenge(w.Firms.Skip(1).First(x=>!x.Closed).Name);ShowRace();}
+        if(args.Contains("result")&&w.Me.Nets.Count>0)OpenReport(w.Me.Nets.Count-1);
+        if(args.Contains("ask"))AskCompany();
+        if(args.Contains("hire"))OpenScience(0);
+        if(args.Contains("company"))Go(1);
+        if(args.Contains("lab-help"))guide=true;
+    }
     async void SectionsTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
         w=World.FreePlay(73);

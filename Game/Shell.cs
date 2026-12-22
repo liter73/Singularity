@@ -43,6 +43,7 @@ public partial class Main {
         if(page!=7)Header();
         DrawCircle(new(41,733),5,note==""?cyan:gold);
         Fit(note==""?w.View().Latest:note,57,739,page==5||page==4&&productMore?721:945,16,note==""?dim:gold);
+        if(w.Labs&&page==7&&w.Me.Name=="Ваша студия"&&w.Period<3&&!w.Over)Button("Назвать компанию",820,712,180,40,AskCompany);
         if(page!=5){
             Button("Помощь  F1",1010,712,116,40,()=>guide=true);
             Button("Новая игра",1132,712,116,40,()=>reset=true);
@@ -83,6 +84,15 @@ public partial class Main {
             for(int i=0;i<shown.Length;i++)Tab(shown[i].Name,32+i*(shown.Length>3?204:180),89,shown.Length>3?196:170,shown[i].On,shown[i].Open);
             return;
         }
+        if(w.Labs&&page is 10 or 12){
+            Tab("Мои модели",32,89,170,page==12&&!making&&!racing&&!classic,()=>Go(12));
+            Tab("Конструктор",212,89,170,making,()=>StartMaker(purpose>=0&&(purpose>=ForDocs||Niches.All[purpose].Era<=w.Era())?purpose:ForDocs));
+            Tab("Исследования",392,89,170,page==10&&!timeline,()=>{Go(10);topic=-1;});
+            Tab("Гонка моделей",572,89,170,racing,ShowRace);
+            if(classic)Tab("Модели для заказов",752,89,210,true,()=>{});
+            if(page==10)Tab("История и открытия",1048,89,200,timeline,()=>timeline=!timeline);
+            return;
+        }
         if(page==12&&w.Era()>0){
             if(making){Back("‹  Модели",130,()=>making=false);T("Новая модель",180,120,26,ink);return;}
             Tab("Для ниш",32,89,170,!classic,()=>{classic=false;scroll=0;});Tab("Для документов",212,89,190,classic,()=>{classic=true;scroll=0;});return;
@@ -117,7 +127,7 @@ public partial class Main {
     static string Num(int n)=>n.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
     static string Days(int minutes)=>Count(Math.Max(1,(int)Math.Ceiling(minutes/(double)Day)),"день","дня","дней");
     static string Client(Request o)=>"«"+o.Name[(o.Name.LastIndexOf('·')+1)..].Trim()+"»";
-    static string ModelName(Spec s)=>(s.Size<200?"Маленькая":s.Size<600?"Средняя":s.Size<1000?"Большая":"Очень большая")+(s.Public?" открытая":"");
+    string ModelName(Spec s)=>w.NetOf(w.Me,s)?.Name??(s.Size<200?"Маленькая":s.Size<600?"Средняя":s.Size<1000?"Большая":"Очень большая")+(s.Public?" открытая":"");
     int Upkeep()=>12000+w.Me.Payroll();
     string Runway(){
         int months=w.Me.Cash/Math.Max(1,Upkeep());

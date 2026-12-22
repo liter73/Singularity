@@ -47,6 +47,9 @@ public partial class Main {
         if(enabled)Link(box,s,a);
     }
     void Go(int tab){
+        // The old five-step maker belongs to old campaigns.
+        if(tab==5&&w.Labs){StartMaker(ForDocs);return;}
+        racing=false;report=-1;
         locations=compareCompute=rack=ledger=productMore=orderMore=false;slide=null;if(tab==7)feed=0;if(tab==1)ledgerMode=0;
         if(tab==3)standings=true;
         if(tab==10)timeline=false;
@@ -54,7 +57,8 @@ public partial class Main {
         page=tab;scroll=0;expert=library=help=history=analysis=lab=selling=classic=making=documents=false;niche=-1;confirm="";picker=null;moving=wire=-1;
         if(page==11)SyncApp();
         if(page==9)archiveIndex=0;
-        if(page==10){yearView=Math.Min(w.LastYear,Origin.AddMinutes(w.Now).Year);techNode=H.Routes(w.Now).First();if(w.Me.Build!=null)tech=w.Me.Build.Id;}
+        if(page==10&&w.Labs)yearView=Math.Min(w.LastYear,Origin.AddMinutes(w.Now).Year);
+        else if(page==10){yearView=Math.Min(w.LastYear,Origin.AddMinutes(w.Now).Year);techNode=H.Routes(w.Now).First();if(w.Me.Build!=null)tech=w.Me.Build.Id;}
         if(page==8){scienceTab=w.Me.Active()!=null?2:0;personIndex=reportIndex=0;plus=0;}
         if(page==4){
             if(LibraryHere.Length==0&&w.Me.Models.Count>0)segment=w.Me.Models[^1].Field;

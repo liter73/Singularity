@@ -91,7 +91,7 @@ public partial class Main {
         var p=new Plan(segment,channel,chosen.Spec,rate,review,replicas);
         var metric=Audit(chosen,w.Period,review);
         Button("‹",556,264,40,36,()=>modelIndex=(modelIndex+options.Length-1)%options.Length,false,options.Length>1);
-        Fit(chosen.Spec.Label+"   /   "+(modelIndex+1)+" из "+options.Length,609,289,274,17,ink);
+        Fit((w.NetOf(w.Me,chosen.Spec)?.Name??chosen.Spec.Label)+"   /   "+(modelIndex+1)+" из "+options.Length,609,289,274,17,ink);
         Button("›",886,264,40,36,()=>modelIndex=(modelIndex+1)%options.Length,false,options.Length>1);
         Button("Обучить новую модель",943,264,278,36,()=>lab=true);
         Fit($"Пропуски {metric.Miss:P1}   ·   ложные тревоги {metric.FalseAlarm:P1}",556,328,665,16,cyan);

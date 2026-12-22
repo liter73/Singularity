@@ -22,15 +22,16 @@ public partial class Main {
     void OpenNiche(int id){
         niche=id;var old=w.Me.Listings.Find(l=>l.Niche==id);
         // The strongest candidate comes first.
-        offerNet=old?.Net??Enumerable.Range(0,w.Me.Nets.Count).OrderByDescending(i=>w.WorthTo(w.Me,id,i)-Niches.Serving(Niches.All[id],w.Me.Nets[i].Plan)).FirstOrDefault();
+        offerNet=old?.Net??Enumerable.Range(0,w.Me.Nets.Count).OrderByDescending(i=>w.WorthTo(w.Me,id,i)-w.Serving(w.Me,Niches.All[id],w.Me.Nets[i])).FirstOrDefault();
         offerPrice=old?.Price??(w.Me.Nets.Count==0?0:Suggested());
     }
     int Suggested(){
-        double cost=Niches.Serving(Niches.All[niche],w.Me.Nets[offerNet].Plan),worth=w.WorthTo(w.Me,niche,offerNet);
+        double cost=w.Serving(w.Me,Niches.All[niche],w.Me.Nets[offerNet]),worth=w.WorthTo(w.Me,niche,offerNet);
         return Math.Max(1,(int)Math.Round(cost+Math.Max(0,worth-cost)*.42));
     }
-    void Make(NetPlan plan){Go(12);making=true;draft=plan;}
-    void MakeFor(int id)=>Make(new(id==2?0:id>=5?2:1,Niches.All[id].Skills,w.Liked(id)));
+    void Make(NetPlan plan){if(w.Labs){StartMaker(ForDocs);quick=false;draft=w.Advise(w.Me,plan);return;}Go(12);making=true;draft=plan;}
+    void MakeFor(int id){if(w.Labs)StartMaker(id);else MakeOld(id);}
+    void MakeOld(int id)=>Make(new(id==2?0:id>=5?2:1,Niches.All[id].Skills,w.Liked(id)));
 
     void NicheBoard(){
         if(niche>=0){NicheCard();return;}
@@ -88,20 +89,20 @@ public partial class Main {
         if(live?.Bill is {} bill)Fit($"{Count(bill.Clients,"клиент","клиента","клиентов")}, {DeltaCash(bill.Profit)} за месяц",925,195,300,16,bill.Profit<0?gold:cyan);
         void Turn(int step){offerNet=(offerNet+step+a.Nets.Count)%a.Nets.Count;if(live==null)offerPrice=Suggested();}
         Button("‹",663,215,42,40,()=>Turn(-1),false,a.Nets.Count>1);
-        Fit(NetName(net.Plan),718,241,450,17,ink);
+        Fit((net.Name!=null?net.Name+", ":"")+NetName(net.Plan).ToLower(),718,241,450,17,ink);
         Button("›",1181,215,42,40,()=>Turn(1),false,a.Nets.Count>1);
         int row=288;
         foreach(int s in Niches.Bits(n.Skills)){
             bool has=(net.Plan.Skills&s)!=0;double q=has?w.Quality(net,s):0;
             T(Niches.SkillName(s),663,row,16,dim);Meter(815,row-9,200,q,100,q>=n.Enough?cyan:gold);
-            T(has?q>=n.Enough?$"{q:F0}, этого достаточно":$"{q:F0} из нужных {n.Enough:F0}":"не умеет",1030,row,15,q>=n.Enough?cyan:gold);row+=28;
+            T(has?q>=n.Enough?$"{w.Show(q)}, этого достаточно":$"{w.Show(q)} из нужных {w.Show(n.Enough)}":"не умеет",1030,row,15,q>=n.Enough?cyan:gold);row+=28;
         }
         bool can=!w.Over&&w.Period<w.Months-1;
         T("Цена в месяц",663,421,17,ink);T(offerPrice+" $",820,424,26,ink);
         Slider(671,452,544,1,Math.Max(offerPrice,(int)(n.Budget*1.2)),1,offerPrice,v=>offerPrice=v);
         var guess=w.Estimate(a,id,offerNet,offerPrice);
         Fit(guess.Clients==0?"При такой цене покупателей не будет.":$"Постепенно придут около {Count(guess.Clients,"клиента","клиентов","клиентов")}. {(guess.Profit<0?"Убыток":"Прибыль")} {Cash(Math.Abs(guess.Profit))} в месяц.",663,494,560,17,guess.Profit<=0?gold:cyan);
-        Fit($"Серверы на одного клиента {Dollars(Niches.Serving(n,net.Plan))}, отдел продаж ниши {Cash(guess.Desk)} в месяц.",663,520,560,15,dim);
+        Fit($"Серверы на одного клиента {Dollars(w.Serving(a,n,net))}, отдел продаж ниши {Cash(guess.Desk)} в месяц.",663,520,560,15,dim);
         string why=w.Why(a,id,offerNet,offerPrice);
         if(why!=""){
             T(live==null?"Что может помешать":"Почему выбирают не вас",663,555,16,ink);Para(why,663,579,560,16,gold);

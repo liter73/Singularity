@@ -8,6 +8,7 @@ public partial class Main {
     int yearView=2019,tech,techNode;
     bool timeline;
     void Era(){
+        if(w.Labs){if(timeline)Chronology();else Tree();return;}
         Button("Древо исследований",415,89,255,42,()=>timeline=false,!timeline);
         Button("Хронология",681,89,186,42,()=>timeline=true,timeline);
         if(timeline){Chronology();return;}
@@ -69,7 +70,7 @@ public partial class Main {
         }
         T("Цветные отметки показывают прошедшие события.",55,635,16,dim);
         T("Исторический релиз не даёт компании в игре готовую модель.",55,668,16,gold);
-        Detail();
+        if(w.Labs)Discoveries();else Detail();
     }
     void Detail(){
         T(tech<3?"НАУЧНЫЙ МЕТОД":"ПРОЕКТ СТУДИИ",846,189,14,gold);

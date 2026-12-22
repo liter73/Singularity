@@ -16,7 +16,7 @@ public partial class Main {
             .Where(x=>x.q.Block=="").OrderBy(x=>x.q.Total).ThenBy(x=>x.q.End).ToArray();
         if(options.Length>0)D.Node=options[0].n;
     }
-    void Recipes(){
+    void Templates(){
         Panel(32,151,711,546);
         T("Выберите основу",55,197,24,ink);
         Button("Настроить блоки вручную",431,165,286,43,()=>guided=false);
@@ -46,7 +46,7 @@ public partial class Main {
         string[] descriptions={"Отключён. При удалении блока его связи исчезают.","Внимание учитывает все предыдущие токены.","Учитывает только ближайшие 64 позиции.","Преобразует признаки каждого токена.","Связывает три соседние позиции.","Экономит память за счёт общих ключей и значений."};
         for(int i=0;i<Ops.Length;i++){
             int j=i;char op=Ops[j];
-            Button(i==0?"Убрать":Titles[i],54+111*i,526,105,38,()=>graph=Change(graph,blockIndex,op),graph[blockIndex-1]==op);
+            Button(i==0?"Убрать":Titles[i],54+111*i,526,105,38,()=>graph=CellGraph.Change(graph,blockIndex,op),graph[blockIndex-1]==op);
             Tip(54+111*i,526,105,38,descriptions[j]);
         }
         T("Входы блока",54,605,16,dim);
@@ -86,7 +86,7 @@ public partial class Main {
         string[] next={"К архитектуре","К размеру сети","К данным","Проверить и запустить"};
         Button((step==0?"Выбрать основу":next[step])+"  ›",924,618,299,51,()=>step++,true,step!=1||error=="");
         if(step==1){
-            if(guided)Recipes();else Blocks(error);
+            if(guided)Templates();else Blocks(error);
             return;
         }
         Panel(32,151,711,546);
