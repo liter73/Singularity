@@ -8,10 +8,13 @@ public sealed partial class World {
     public int Led()=>Enumerable.Range(0,Niches.All.Length).Count(i=>Leader(i)==Me&&Latest(Me,i).Profit>0);
     [JsonIgnore] public bool NicheLead=>Eras&&Led()>=2;
     [JsonIgnore] public int ValueGoal=>Eras?3000000:1500000;
+    // With a laboratory strength is absolute: models keep their points and buyers ask for more every year.
+    public string Show(double quality)=>Labs?Points(quality+Norm(Now)).ToString():quality.ToString("F0");
+    public static int Points(double power)=>(int)Math.Round(power*10);
     // The character most buyers of a niche ask for.
     public int Liked(int niche)=>Terms(niche).Tone?Enumerable.Range(0,3).MaxBy(t=>ToneShare(niche,t)):0;
     // Niches a model could serve well today.
-    public int[] Suits(NetPlan p)=>Serves(new Net{Plan=p,Era=Era()});
+    public int[] Suits(NetPlan p)=>Serves(Probe(Me,p));
     public int[] Serves(Net net){
         var p=net.Plan;
         return OpenFor(Era()).Where(i=>Niches.Bits(Terms(i).Skills).All(s=>(p.Skills&s)!=0&&Quality(net,s)>=Terms(i).Enough-4)).ToArray();
@@ -20,7 +23,7 @@ public sealed partial class World {
     public NicheBill Estimate(Firm f,int niche,int net,int price){
         var r=Survey(f,niche,false);var item=f.Nets[net];int at=f.Listings.FindIndex(l=>l.Niche==niche);
         int clients=(int)Crowd(r,Worths(f,item,niche,r),price);
-        return new(Period,clients,clients*price,(int)Math.Ceiling(clients*Niches.Serving(r.Terms,item.Plan)),Niches.DeskCost(at<0?f.Listings.Count:at));
+        return new(Period,clients,clients*price,(int)Math.Ceiling(clients*Serving(f,r.Terms,item)),DeskCost(f,at<0?f.Listings.Count:at));
     }
     public double WorthTo(Firm f,int niche,int net){
         var r=Survey(f,niche,false);return Worths(f,f.Nets[net],niche,r).Zip(r.Tones,(x,share)=>x*share).Sum();
@@ -31,7 +34,7 @@ public sealed partial class World {
         var missing=Niches.Bits(n.Skills).Where(s=>(item.Plan.Skills&s)==0).ToArray();
         if(missing.Length>0)return "Модель не умеет: "+string.Join(", ",missing.Select(s=>Niches.SkillName(s).ToLower()))+". Клиенты готовы платить намного меньше.";
         double Mean(Func<int,double> worth)=>r.Tones.Select((share,t)=>share*worth(t)).Sum();
-        double At(NetPlan plan,Func<int,double> quality,double trust)=>Mean(t=>Niches.Worth(n,plan,quality,trust,t));
+        double At(NetPlan plan,Func<int,double> quality,double trust)=>Mean(t=>Niches.Worth(n,plan,quality,trust,t,Slowness(f,item)));
         double Own(int s)=>Quality(item,s);
         double worth=At(item.Plan,Own,f.Trust[niche]);
         var rivals=Firms.Where(o=>o!=f&&!o.Closed).SelectMany(o=>o.Listings.Where(l=>l.Niche==niche).Select(l=>(Firm:o,l.Price,
@@ -40,9 +43,9 @@ public sealed partial class World {
         if(mine>=idle&&(rivals.Length==0||mine>=rivals[0].Surplus))return "";
         var reasons=new List<(double Loss,string Text)>();
         foreach(int s in Niches.Bits(n.Skills))if(Own(s)<n.Enough)
-            reasons.Add((At(item.Plan,k=>k==s?n.Enough:Own(k),f.Trust[niche])-worth,$"Качество слабовато. {Niches.SkillName(s)}: {Own(s):F0} из нужных {n.Enough:F0}."));
-        if(Niches.Sizes[item.Plan.Size].Slow>0)
-            reasons.Add((worth/(1-.06*n.Speed*Niches.Sizes[item.Plan.Size].Slow)-worth,"Модель отвечает медленно, а здесь ценят скорость. Подойдёт модель поменьше."));
+            reasons.Add((At(item.Plan,k=>k==s?n.Enough:Own(k),f.Trust[niche])-worth,$"Качество слабовато. {Niches.SkillName(s)}: {Show(Own(s))} из нужных {Show(n.Enough)}."));
+        if(Slowness(f,item)>0)
+            reasons.Add((worth/Math.Max(.2,1-.06*n.Speed*Slowness(f,item))-worth,"Модель отвечает медленно, а здесь ценят скорость. Подойдёт модель поменьше."));
         if(f.Trust[niche]<.6)
             reasons.Add((At(item.Plan,Own,.6)-worth,"Вас пока мало знают в этой нише. Доверие растёт каждый месяц, если качества хватает."));
         if(n.Tone){

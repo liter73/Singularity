@@ -42,6 +42,7 @@ public sealed partial class Firm {
 }
 public sealed partial class World {
     public (Integration Job,string Block) PlanTool(Firm f,int id,int node){
+        if(Labs)return (null,"Этим занимается лаборатория");
         if(!Firms.Contains(f)||f.Closed||Over||Period>=Months||node is <0 or >5||id<0||id>=Methods.All.Length)return (null,"Работа недоступна");
         if(f.Installed[id]>0)return (null,"Метод уже внедрён");
         foreach(int parent in Methods.Parents[id])if(!f.Knows(parent))return (null,"Сначала внедрите "+Methods.All[parent].Name);

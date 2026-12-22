@@ -17,7 +17,7 @@ public sealed partial class World {
     public int Quarter(Firm f)=>f.Reports.Where(r=>r.Month>=Math.Min(Months,Period)-3).Sum(r=>r.Profit);
     [JsonIgnore] public bool ProductLead=>Me.Products.Sum(p=>p.Accounts.Count)>=100&&Quarter(Me)>36000&&Quarter(Me)>Firms.Skip(1).Max(Quarter);
     [JsonIgnore] public bool CapitalLead=>Me.Books.Count>=3&&Me.Books.TakeLast(3).All(b=>b.Operating>0)&&Me.FounderValue()>=ValueGoal&&Me.FounderValue()>Firms.Skip(1).Max(f=>f.FounderValue());
-    [JsonIgnore] public bool Victory=>Over&&!Sandbox&&!Me.Closed&&(SalesLead||(Eras?NicheLead:ProductLead)||CapitalLead);
+    [JsonIgnore] public bool Victory=>Over&&!Sandbox&&!Me.Closed&&(SalesLead||(Eras?NicheLead:ProductLead)||CapitalLead||ModelLead);
     [JsonIgnore] public IEnumerable<Request> Market=>Enumerable.Range(Period*3,Period>=Months?0:Period>=18?3:2).Select(Tender);
     public Dictionary<int,int> TenderLimits {get;set;}=new();
     public Request Tender(int id){
@@ -175,7 +175,7 @@ public sealed partial class World {
                         Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();Liquidate(f);
                     }
                 }
-                Lots.RemoveAll(l=>l.Until<=Period);
+                Lots.RemoveAll(l=>l.Until<=Period);RunLabs();Judge();
                 if(Period<Months&&!Me.Closed){SetTenderLimits();AwardService(order);Recruit();OpenMarket();OpenGrowth();OpenNiches();}
                 if(!Me.Closed&&Period<Months&&Me.AutoSales)Portfolio.Decide(this,Me,true);
                 if(!Me.Closed&&Period<Months)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);

@@ -54,7 +54,8 @@ public static class Bot {
             }
         }
         Portfolio.Decide(w,f);
-        if(f.Build==null)PlanScience(w,f);
+        if(w.Labs){w.PlanLab(f);w.Hire(f);}
+        else if(f.Build==null)PlanScience(w,f);
     }
     static void PlanInfrastructure(World w,Firm f){
         int left=w.Months-w.Period;

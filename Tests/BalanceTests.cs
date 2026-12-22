@@ -22,7 +22,7 @@ public static class BalanceTests {
         // Paths part only when the first niches open, so the opening is played once per seed.
         var openings=new string[count];
         Parallel.For(0,count,options,s=>{
-            var w=World.Start(first+s);w.Eras=w.Living=true;Bot.Act(w,w.Me);
+            var w=World.Start(first+s);w.Eras=w.Living=w.Labs=true;Bot.Act(w,w.Me);
             while(Month(w.Period+1)<EraStart[1]){w.Advance(Month(w.Period+1));Bot.Act(w,w.Me);}
             openings[s]=new Session(11,w,0,Presets[1],0,9000,"").Encode();});
         var ends=new ConcurrentDictionary<(int Seed,int Path),World>();
