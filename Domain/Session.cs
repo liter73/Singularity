@@ -18,6 +18,7 @@ public record Session(int Version,World Race,int Slot,Spec Model,int Node,int Bi
         if(s.Version<6)s.Race.RefreshMarket();
         if(s.Version<8)foreach(var f in s.Race.Firms)f.Opening=f.Cash;
         if(s.Version<10)foreach(var site in s.Race.Firms.SelectMany(f=>f.Sites))site.PublicBid=site.Bid;
+        s.Race.SettleOldFlows();
         return s with{Version=11};
     }
     public static Session New(int seed,string oldJson=null){
@@ -27,11 +28,11 @@ public record Session(int Version,World Race,int Slot,Spec Model,int Node,int Bi
             var old=d.RootElement.GetProperty("Game").Deserialize<Campaign>();
             summary=$"Архив 0.2 · {old.Index} раундов · {old.You.Wins} побед · {old.You.Cash} $ · сетей {old.You.Models.Count}";
         }catch(Exception){summary="Старое сохранение оставлено без изменений";}
-        var world=World.Start(seed);world.Eras=world.Living=world.Labs=world.Eventful=true;
+        var world=World.Start(seed);world.Eras=world.Living=world.Labs=true;
         return new(11,world,0,Presets[1],0,10000,summary);
     }
     public static Session Sandbox(int seed){
-        var world=World.FreePlay(seed);world.Eras=world.Living=world.Labs=world.Eventful=true;
+        var world=World.FreePlay(seed);world.Eras=world.Living=world.Labs=true;
         return new(11,world,0,Presets[1],0,10000,"");
     }
 }
