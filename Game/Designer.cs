@@ -158,7 +158,7 @@ public partial class Main {
     }
     async void HubTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
-        w=World.FreePlay(73);w.Labs=false;opened=2;await Press("События");bool ok=homeTab==1;
+        w=World.FreePlay(73);w.Labs=false;opened=2;await Press("Хроника");bool ok=homeTab==1;
         await Press("Модели");await Press("Создать модель");await Click(170,425);ok&=D.Corpus==Science.Mix[1];
         await Press("Собрать по блокам");await Press("Окно 64");ok&=step==1&&graph==Local;
         await Press("К размеру сети");await Click(85,322);ok&=D.Layers==23;

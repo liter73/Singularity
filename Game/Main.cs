@@ -49,7 +49,7 @@ public partial class Main:Node2D {
             if(args.Contains("sections-test")){SectionsTest();return;}
             if(args.Contains("niche-test")){NicheTest();return;}
             if(args.Contains("lab-test")){LabTest();return;}
-            if(args.Contains("affair-test")){AffairTest();return;}
+            if(args.Contains("results-test")){ResultsTest();return;}
             if(args.Contains("market-test")){MarketTest();return;}
             if(args.Contains("hub-test")){HubTest();return;}
             if(args.Contains("hub")){w.Submit(w.Me,new(0,spec,0,9000));w.Advance(10*Day);}
@@ -286,8 +286,6 @@ public partial class Main:Node2D {
             SignalNews(log,before!=w.Period);Save();
         }
         if(w.Over){confirm="";Go(7);}
-        else if(w.Case!=null&&w.Case!=known)Go(7);
-        known=w.Case;
     }
     public override void _Process(double delta){
         t+=(float)delta;PlayMusic((float)delta);

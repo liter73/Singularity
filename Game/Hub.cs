@@ -8,7 +8,7 @@ using System.Collections.Generic;
 public partial class Main {
     int step,goalView=-1;
     (string Title,string Body,string Next,Action Act) advice;
-    void Home(){Coach();if(homeTab==1)Events();else if(homeTab==2)Goals();else if(w.Over)Finale();else if(decided&&w.Story.Count>0)Outcome();else if(w.Case!=null&&!putOff)Decision();else Overview();}
+    void Home(){Coach();if(homeTab==1)Events();else if(homeTab==2)Goals();else if(w.Over)Finale();else Overview();}
     // Everything that waits for a decision, most urgent first. The first one is the advice of the day.
     List<(string Title,string Sub,string Next,Action Act)> Waiting(){
         var a=w.Me;var list=new List<(string,string,string,Action)>();
@@ -44,7 +44,6 @@ public partial class Main {
         foreach(var word in advice.Title.Split(' ')){if(line!=""&&Len(bold,line+" "+word,16)>width-28){Put(bold,line,x+14,y,16,ink);y+=22;line=word;}else line=line==""?word:line+" "+word;}
         Put(bold,line,x+14,y,16,ink);Para(advice.Body,x+14,y+22,width-28,14,dim);
         hit.Add((box,advice.Act));listY+=Math.Max(h,y+22+lines*21+12-listY)+8;
-        if(w.Case!=null)Item(Affairs.Titles[w.Case.Kind],"","Решить до "+DayOf(Month(w.Period+1)-Day),false,()=>putOff=false,null,true,"Вернуться к решению");
         if(Opened==0)Para("После первой оплаты откроются модели и наука, после первого продукта рынок, серверы и команда.",ListX+18,listY+20,ListW-36,14,dim);
         else foreach(var item in Waiting()){if(listY>510)break;Item(item.Title,"",item.Sub,false,item.Act,null,true,item.Next);}
         if(Opened>0){

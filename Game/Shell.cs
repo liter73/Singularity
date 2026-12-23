@@ -18,7 +18,7 @@ public partial class Main {
     bool OpenAt(int id)=>Opened>=Menu[id].Stage||Section()==id;
     record struct Leaf(string Name,bool On,Action Open,bool Shown=true);
     Leaf[] Leaves(int id)=>(id switch{
-        0=>new Leaf[]{new("Обзор",homeTab==0,()=>Go(7)),new("События",homeTab==1,()=>{Go(7);homeTab=1;},Opened>0),new("Цели",homeTab==2,()=>{Go(7);homeTab=2;})},
+        0=>new Leaf[]{new("Обзор",homeTab==0,()=>Go(7)),new("Хроника",homeTab==1,()=>{Go(7);homeTab=1;},Opened>0),new("Цели",homeTab==2,()=>{Go(7);homeTab=2;})},
         1=>[new("Ниши",page==3&&!documents&&!comparing,()=>ShowNiches(),w.Era()>0),new("Сравнение",page==3&&comparing,()=>{ShowNiches();comparing=true;},w.Era()>0),
             new("Компании",page==3&&documents,()=>OpenDemand(demandField,buyerGroup)),new("Приложение",page==11,()=>OpenBusiness(2))],
         2=>[new("Заявки",page==0,()=>Go(0)),new("Договоры",page==11,()=>OpenBusiness(3),Opened==2||page==11),new("Продукты",page==4,()=>Go(4),Opened>0||page==4),
@@ -67,7 +67,7 @@ public partial class Main {
     void Watch(){
         if(alertsOf==w&&t-alertsAt<.5f&&!preview)return;
         alertsOf=w;alertsAt=t;var a=w.Me;bool live=!w.Over&&w.Period<w.Months;
-        alerts=[live&&w.Case!=null,live&&(a.Listings.Any(l=>l.Bill?.Profit<0)||w.Era()>0&&Idle()>=0),live&&(a.Jobs.Count==0&&Pending()!=null||a.Clients.Any(c=>c.Bill?.Credit>0&&c.End()>w.Period)),
+        alerts=[false,live&&(a.Listings.Any(l=>l.Bill?.Profit<0)||w.Era()>0&&Idle()>=0),live&&(a.Jobs.Count==0&&Pending()!=null||a.Clients.Any(c=>c.Bill?.Credit>0&&c.End()>w.Period)),
             live&&(Awaits(w)||a.Fresh>=0&&a.Fresh<a.Nets.Count||Enumerable.Range(0,w.Lots.Count).Any(i=>w.LotBlock(a,i)==""&&w.Serves(w.Lots[i].Net).Length>0)),
             live&&w.Labs&&a.Lab.Plan.Count==0&&w.SuggestTopic(a)>=0,a.Sites.Any(s=>!s.Closing&&(s.Paused||s.Ready()&&s.Servers.Count==0)),live&&a.Forecast(w.Period)<0,false,false];
     }
@@ -168,8 +168,6 @@ public partial class Main {
     void Forward(){
         var a=w.Me;
         if(Opened==0&&page==7&&a.Models.Count==0&&a.Jobs.Count==0&&a.Research.Count==0&&w.Market.Any(Open)){Go(0);return;}
-        // An open event is shown once before time goes on.
-        if(w.Case!=null&&(page!=7||homeTab!=0||putOff)){Go(7);return;}
         Move(-2);
     }
     void NextMonth()=>Move(Month(w.Period+1));

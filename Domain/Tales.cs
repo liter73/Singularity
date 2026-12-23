@@ -112,11 +112,8 @@ public sealed partial class World {
         if(s.StartsWith("Большая модель"))return Own(s,2,3);
         if(s.StartsWith("Лаборатория"))return Own(s,2,4);
         if(s.StartsWith("Последние платежи"))return Own(s,2,6);
-        // Events with a choice and what came of them, then crises of rivals.
-        if(Affairs.Titles.Any(t=>s.StartsWith(t+". "))||s.StartsWith("Студия продана"))return Own(s,2,0);
-        if(Affairs.Echoes.Contains(s))return Own(s,2,1);
-        if(s.EndsWith(" не смогла вернуть долг.")||s.Contains(" вернула долг: "))return Own(s,2,6);
-        if(s.StartsWith("У студии ")&&s.Contains(" сорвалось большое обучение"))return new(s,2,8,false);
+        // Old saves remember events with a choice, which the game no longer has.
+        if(s.EndsWith(". Решить нужно до конца месяца.")||s.Contains(". Ваше решение: ")||s.Contains(". Решение не принято вовремя: "))return Own(s,0,0);
         if(Calendar.News.FirstOrDefault(n=>n.Text==s) is {Text:not null} news)return new(Tales.News(s),2,news.Entry==""?4:8,false);
         return Own(Tales.Plain(s)+(s.EndsWith('.')||s.EndsWith('!')?"":"."),1,p[0].StartsWith("Опыт")||p[0].StartsWith("Сер")||p[0].StartsWith("Срав")?4:0);
     }
