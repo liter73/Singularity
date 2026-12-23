@@ -16,85 +16,9 @@ public partial class Main {
         CellGraph.Normal(new[]{CellGraph.Local,CellGraph.Hybrid,CellGraph.Parallel}[template]));
     void Community(){
         Panel(32,151,774,546);Panel(822,151,426,546,true);
-        string[] labels={"Найм","Команда · "+w.Me.Team.Count,"Исследование","Отчёты","Публикации"};
-        int from=scienceTab<2?0:2,count=scienceTab<2?2:3;
-        for(int i=from;i<from+count;i++){
-            int k=i;
-            Button(labels[i],50+(i-from)*(735/count),168,735/count-7,39,()=>{scienceTab=k;personIndex=reportIndex=plus=0;confirm="";},i==scienceTab);
-        }
-        if(scienceTab<2)People();else if(scienceTab==2)ResearchDesk();else ReportsDesk();
-    }
-    void People(){
-        bool hire=scienceTab==0;
-        var me=w.Me;
-        var list=hire?w.Applicants.ToArray():me.Team.Select(c=>c.Person).ToArray();
-        personIndex=Math.Clamp(personIndex,0,Math.Max(0,list.Length-1));
-        T(hire?"Выберите специалиста":"Состав лаборатории",55,252,25,ink);
-        Fit(hire?"Ответ кандидатов "+Date(Month(w.Period+1)):"Нанятые специалисты",469,250,316,15,dim);
-        int start=personIndex/6*6;
-        for(int i=start;i<Math.Min(start+6,list.Length);i++){
-            int k=i,y=270+56*(i-start);var a=list[i];
-            var bid=me.Bids.Find(x=>x.Id==a.Id);var contract=me.Team.Find(x=>x.Person.Id==a.Id);
-            var box=new Rect2(52,y,731,50);
-            Box(52,y,731,50,k==personIndex?new("34303a"):box.HasPoint(pointer)?navy:panel,k==personIndex?gold:edge);
-            Fit(a.Name,66,y+31,157,17,ink);Fit(a.Title,232,y+31,178,16,dim);
-            Fit(a.Years+" г.",422,y+27,46,15,dim);Meter(422,y+35,47,a.Years,10,Accent);
-            T(Cash(bid?.Salary??contract?.Salary??a.Ask),488,y+31,16,ink);
-            Fit(hire?bid==null?"Желаемый оклад":"Предложено":contract.Leaving?"Уходит":me.Active()?.Crew.Contains(a.Id)==true||me.Build?.Crew.Contains(a.Id)==true?"В проекте":"В штате",625,y+31,145,15,bid!=null?cyan:dim);
-            hit.Add((box,()=>{personIndex=k;plus=(bid?.Salary??a.Ask)-a.Ask;}));
-        }
-        if(hire&&list.Length==4){
-            R(55,520,720,1,edge);
-            T("Один специалист на роль в каждой серии. Если их несколько,",55,555,16,dim);
-            T("команда выберет самого опытного. Все остаются на окладе.",55,585,16,dim);
-        }
-        if(list.Length>6){
-            Button("‹",52,622,54,39,()=>personIndex=start-1,false,start>0);
-            Button("›",114,622,54,39,()=>personIndex=start+6,false,start+6<list.Length);
-        }
-        if(list.Length==0){
-            T(hire?"Сейчас нет кандидатов":"Исследования ведут основатели",56,324,20,ink);
-            T("Дополнительные сотрудники меняют сроки и размер выборки.",56,369,17,dim);
-            T("Базовый бюджет команды и офиса уже включён в расходы.",56,408,17,dim);
-        }
-        Fit($"Офис и команда   {Cash(12000+me.Payroll())} / мес.    ·    с предложениями   {Cash(12000+me.Committed())}",list.Length>6?185:54,650,list.Length>6?590:726,17,cyan);
-        T(hire?"ПРЕДЛОЖЕНИЕ О РАБОТЕ":"ТРУДОВОЙ ДОГОВОР",846,193,14,gold);
-        if(list.Length==0){
-            T("Серия без найма",846,263,23,ink);
-            T("Основатели подготовят данные",846,313,17,dim);
-            T("за девять дней. Для повторения",846,342,17,dim);
-            T("открытой работы хватит дня.",846,371,17,dim);
-            Button("Спланировать серию",846,606,378,55,()=>scienceTab=2,true);return;
-        }
-        var p=list[personIndex];var offer=me.Bids.Find(x=>x.Id==p.Id);
-        T(p.Name,846,242,26,ink);
-        Fit(p.Title+"   ·   стаж "+p.Years+" г.",846,276,376,17,dim);
-        T("Интересы   /   "+Areas[p.Interest],846,311,16,dim);
-        string effect=p.Role switch{0=>$"Подготовка за {Math.Max(2,6-p.Years/2)} д. · анализ за 2 д.",1=>$"Настройка запуска за {Math.Max(30,110-p.Years*9)} мин.",_=>$"Выборка до {3000+p.Years*500} примеров"};
-        Fit(effect,846,353,372,18,cyan);
-        if(hire){
-            plus=Math.Clamp(plus,0,p.Ask);
-            int amount=p.Ask+plus;
-            T("Оклад за месяц",846,402,16,dim);
-            Button("−",846,418,54,43,()=>plus=Math.Max(0,plus-500),false,plus>0);
-            T(Cash(amount),974,447,21,ink);
-            Button("+",1170,418,54,43,()=>plus=Math.Min(p.Ask,plus+500),false,plus<p.Ask);
-            int monthly=12000+me.Committed()-(offer?.Salary??0)+amount;
-            Fit($"Запас без доходов   {me.Cash/(double)monthly:F1} мес.",846,495,372,17,monthly>me.Cash?gold:ink);
-            T("Кандидат сравнит оклады, темы",846,531,16,dim);
-            T("исследований и открытые работы.",846,555,16,dim);
-            Button(monthly>me.Cash?"Не хватает денег":offer==null?"Предложить работу":"Изменить предложение",846,577,378,47,()=>{
-                if(w.OfferJob(me,p.Id,amount))note="Ответ поступит в начале месяца. Оклад списывается за отработанный месяц.";
-            },true,!w.Over&&monthly<=me.Cash&&offer?.Salary!=amount);
-            Button("Отозвать предложение",846,634,378,39,()=>{w.CancelOffer(me,p.Id);plus=0;},false,offer!=null&&!w.Over);
-        }else{
-            var c=me.Team[personIndex];bool locked=me.Active()?.Crew.Contains(p.Id)==true||me.Build?.Crew.Contains(p.Id)==true;
-            T("С "+Date(c.Since)+"   ·   "+Cash(c.Salary)+" / мес.",846,413,17,ink);
-            T("В серию назначается самый опытный",846,464,16,dim);
-            T("сотрудник каждой специальности.",846,491,16,dim);
-            T("При уходе оплачивается весь месяц.",846,540,16,gold);
-            Button(locked?"Занят до завершения работы":c.Leaving?"Оставить в команде":"Уволить в конце месяца",846,601,378,56,()=>w.Notice(me,p.Id),false,!locked&&!w.Over);
-        }
+        string[] labels={"Исследование","Отчёты","Публикации"};
+        for(int i=0;i<3;i++){int k=i+2;Button(labels[i],50+i*245,168,238,39,()=>{scienceTab=k;personIndex=reportIndex=plus=0;confirm="";},k==scienceTab);}
+        if(scienceTab==2)ResearchDesk();else ReportsDesk();
     }
     void ResearchDesk(){
         var active=w.Me.Active();
@@ -205,31 +129,4 @@ public partial class Main {
         }else T(p.Released>0?"Методика опубликована":"Публикация "+Stamp(p.Submitted),846,623,17,cyan);
     }
     int archiveIndex;
-    void Archive(){
-        Panel(32,151,1216,546);
-        T("Журнал решений",55,199,26,ink);
-        Button("Вернуться к рейтингу",1057,167,168,45,()=>Go(3));
-        var companies=w.Firms.ToArray();
-        archiveIndex=Math.Min(archiveIndex,companies.Length-1);
-        for(int i=0;i<companies.Length;i++){
-            int k=i;
-            Button(companies[i].Name,55+i*166,224,159,40,()=>{archiveIndex=k;scroll=0;},archiveIndex==k);
-        }
-        var firm=companies[archiveIndex];
-        if(firm==w.Me||w.Over||firm.Closed)Fit("На счёте "+Cash(firm.Cash)+"  /  Оклады "+Cash(firm.Payroll())+"  /  Серий "+firm.Studies.Count,655,197,380,15,dim);
-        else Fit("Показаны решения за закрытые месяцы",620,197,410,16,dim);
-        var lines=w.ArchiveEntries(firm).OrderBy(l=>l.At).Reverse().ToArray();
-        if(lines.Length==0)T("Записи появятся после закрытия месяца.",56,310,17,dim);
-        scroll=Math.Min(scroll,Math.Max(0,(lines.Length-1)/8));
-        int y=307;
-        foreach(var l in lines.Skip(scroll*8).Take(8)){
-            R(51,y-15,4,17,l.Sum>0?cyan:l.Sum<0?gold:Accent);T(Stamp(l.At),65,y,16,dim);
-            Fit(l.Text,210,y,870,16,l.Sum==0?cyan:ink);
-            if(l.Sum!=0)Fit(Cash(l.Sum),1095,y,122,16,l.Sum>0?cyan:gold);
-            R(55,y+12,1167,1,edge);y+=39;
-        }
-        Button("‹ Новее",55,634,138,41,()=>scroll--,false,scroll>0);
-        Button("Старее ›",204,634,138,41,()=>scroll++,false,(scroll+1)*8<lines.Length);
-        Fit(w.Over?"Кампания завершена. Доступны внутренние журналы всех компаний.":"Журналы соперников откроются после их банкротства или в конце кампании.",375,661,830,16,dim);
-    }
 }

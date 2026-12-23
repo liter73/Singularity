@@ -17,7 +17,9 @@ public sealed partial class World {
     public int Quarter(Firm f)=>f.Reports.Where(r=>r.Month>=Math.Min(Months,Period)-3).Sum(r=>r.Profit);
     [JsonIgnore] public bool ProductLead=>Me.Products.Sum(p=>p.Accounts.Count)>=100&&Quarter(Me)>36000&&Quarter(Me)>Firms.Skip(1).Max(Quarter);
     [JsonIgnore] public bool CapitalLead=>Me.Books.Count>=3&&Me.Books.TakeLast(3).All(b=>b.Operating>0)&&Me.FounderValue()>=ValueGoal&&Me.FounderValue()>Firms.Skip(1).Max(f=>f.FounderValue());
-    [JsonIgnore] public bool Victory=>Over&&!Sandbox&&!Me.Closed&&(SalesLead||(Eras?NicheLead:ProductLead)||CapitalLead);
+    // Goals in the order of the goals tab.
+    public bool Reached(int goal)=>goal switch{0=>SalesLead,1=>Eras?NicheLead:ProductLead,2=>CapitalLead,_=>ModelLead};
+    [JsonIgnore] public bool Victory=>Over&&!Sandbox&&!Me.Closed&&Enumerable.Range(0,4).Any(Reached);
     [JsonIgnore] public IEnumerable<Request> Market=>Enumerable.Range(Period*3,Period>=Months?0:Period>=18?3:2).Select(Tender);
     public Dictionary<int,int> TenderLimits {get;set;}=new();
     public Request Tender(int id){
@@ -66,7 +68,7 @@ public sealed partial class World {
         string block=Over||f.Closed?"Компания закрыта":Period>=Months||p.RequestId/3!=Period||p.RequestId%3==2&&Period<18||o.Due<=Now?"Приём закрыт":
             f.Jobs.Any(j=>j.Plan.RequestId==o.Id)?"Заявка уже есть":
             Hardware.Private(o.Id,Seed)&&p.Node is 1 or 4 or 5?"Закрытые данные · нужен свой сервер":
-            !Available(s,Now)?"Веса ещё не открыты":!CellGraph.Shape(s)?"Недопустимая схема":
+            !Available(s,Now)?"Веса ещё не открыты":!(reuse&&NetOf(f,s)!=null)&&!CellGraph.Shape(s)?"Недопустимая схема":
             (!reuse&&(s.Graph!=null||s.Corpus!=null))?"Сначала завершите опыт в лаборатории":
             !reuse&&f.Trials.Any(t=>t.Model==s&&t.Field==o.Field)?"Продолжите начатый опыт":
             node.Problem(s)!=""?node.Problem(s):CellGraph.Span(s)<o.Context?$"Нужен охват {o.Context} токенов":s.Size>o.MaxSize?"Превышен лимит параметров":
@@ -175,7 +177,7 @@ public sealed partial class World {
                         Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();Liquidate(f);
                     }
                 }
-                Lots.RemoveAll(l=>l.Until<=Period);
+                Lots.RemoveAll(l=>l.Until<=Period);RunLabs();Judge();
                 if(Period<Months&&!Me.Closed){SetTenderLimits();AwardService(order);Recruit();OpenMarket();OpenGrowth();OpenNiches();}
                 if(!Me.Closed&&Period<Months&&Me.AutoSales)Portfolio.Decide(this,Me,true);
                 if(!Me.Closed&&Period<Months)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);

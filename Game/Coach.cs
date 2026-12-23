@@ -23,22 +23,19 @@ public partial class Main {
         }
         feedback.Stream=month?monthTone:clickTone;feedback.Play();
     }
-    void OpenBusiness(int tab){Go(11);section=tab;managing=false;layer=0;}
+    void ShowLoan(){Go(1);moneyTab=1;}
+    void OpenBusiness(int tab){if(tab==0){ShowLoan();return;}Go(11);section=tab;managing=false;layer=0;}
     static readonly string[] Does={"находит одинаковые вопросы клиентов","проверяет утверждения по документу","определяет тон отзыва"};
     // One card, one action. The first matching situation wins.
     void Coach(){
         var a=w.Me;var pending=Pending();
-        void Card(string title,string body,string next,Action act){
-            Fit(title,57,176,1160,30,ink);
-            Para(body,57,215,860,18,dim);
-            Primary(next,57,264,act);
-        }
+        void Card(string title,string body,string next,Action act)=>advice=(title,body,next,act);
         if(w.Over||w.Period>=w.Months){
             Card(a.Closed?"Деньги закончились, компания закрыта":w.Over?"Партия завершена":"Остались последние платежи","Посмотрите, чем закончилась гонка и как вы выглядите рядом с соперниками.","Посмотреть результаты",()=>Go(3));return;
         }
         int cash=a.Forecast(w.Period);
         if(cash<0){
-            Card("Деньги закончатся до конца месяца",$"После обязательных выплат останется {Cash(cash)}. Если ничего не сделать, компания обанкротится.","Найти деньги",()=>OpenBusiness(0));return;
+            Card("Деньги закончатся до конца месяца",$"После обязательных выплат останется {Cash(cash)}. Если ничего не сделать, компания обанкротится.","Найти деньги",()=>ShowLoan());return;
         }
         var issue=a.Clients.Find(c=>c.Bill?.Credit>0&&c.End()>w.Period);
         if(issue!=null&&issue.Misses==0){
@@ -51,7 +48,7 @@ public partial class Main {
             bool ready=w.Now>=job.Quote.Finish;
             Card(ready?"Модель готова":"Модель учится",(ready?"":$"Обучение закончится {DayOf(job.Quote.Finish)}. ")+$"Клиент выберет победителя {DayOf(due)}. Можно просто подождать.","Дождаться решения",()=>Move(due));return;
         }
-        if(NicheCoach(Card))return;
+        if(ReportCoach(Card)||NicheCoach(Card)||LabCoach(Card))return;
         if(a.Models.Count==0){
             if(a.Research.Count>0){
                 int end=a.Research.Min(r=>r.End);
@@ -77,7 +74,7 @@ public partial class Main {
         }
         var loss=w.Transfers.Where(t=>t.Month==w.Period&&t.From==0&&t.To>0).OrderByDescending(t=>t.Count).FirstOrDefault();
         if(loss!=null&&loss.Count>=5&&a.Products.Any(p=>p.Key==loss.OldKey)&&a.NextIntro==null){
-            Card("Клиенты уходят к сопернику",$"К {w.Firms[loss.To].Name} ушли {Count(loss.Count,"клиент","клиента","клиентов")}. Сравните цены или предложите скидку на первый месяц.","Предложить скидку",()=>{Go(4);OpenSales(loss.OldKey);poach=true;});return;
+            Card("Клиенты уходят к сопернику",$"К {w.Firms[loss.To].Name} ушли {Count(loss.Count,"клиент","клиента","клиентов")}. Сравните цены или предложите скидку на первый месяц.","Предложить скидку",()=>{Go(4);productMore=true;OpenSales(loss.OldKey);poach=true;});return;
         }
         var site=a.Sites.FirstOrDefault(s=>!s.Closing&&(s.Paused||s.Ready()&&s.Servers.Count==0));
         if(site!=null){

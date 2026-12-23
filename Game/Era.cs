@@ -8,9 +8,6 @@ public partial class Main {
     int yearView=2019,tech,techNode;
     bool timeline;
     void Era(){
-        Button("Древо исследований",415,89,255,42,()=>timeline=false,!timeline);
-        Button("Хронология",681,89,186,42,()=>timeline=true,timeline);
-        if(timeline){Chronology();return;}
         Panel(32,151,774,546);Panel(822,151,426,546,true);
         T("Программа разработки",54,191,22,ink);
         T($"Внедрено   {w.Me.Installed.Count(x=>x>0)} / 12",596,191,16,cyan);
@@ -40,7 +37,7 @@ public partial class Main {
                 bool ready=w.Now>=m.Earliest&&Methods.Parents[k].All(w.Me.Knows);
                 var color=done?cyan:running?gold:ready?ink:dim;
                 var rect=new Rect2(x,y,162,45);
-                Box(x,y,162,45,done?new("163738"):ready?new("24354c"):coal,tech==k?gold:rect.HasPoint(pointer)?ink:edge);
+                Box(x,y,162,45,done?pick:ready?panel:coal,tech==k?gold:rect.HasPoint(pointer)?ink:edge);
                 R(x+6,y+9,3,27,color);
                 Fit(m.Name,x+16,y+18,142,15,color);
                 T(done?"Внедрено":running?"В работе":w.Now<m.Earliest?"С "+Date(m.Earliest):ready?"Открыто":"Нужны методы",x+16,y+36,12,dim);
@@ -48,27 +45,6 @@ public partial class Main {
             }
         }
         Fit("Линии показывают зависимости. Для последнего узла нужны оба входа.",54,671,730,16,dim);
-        Detail();
-    }
-    void Chronology(){
-        Panel(32,151,774,546);Panel(822,151,426,546,true);
-        T("История технологий",54,199,26,ink);
-        T("Даты публикаций и поставок",544,197,15,dim);
-        for(int i=0;i<6;i++){
-            int y=2019+i;
-            Button(y.ToString(),54+i*122,221,115,41,()=>yearView=y,y==yearView,y<=w.LastYear);
-        }
-        var entries=News.Where(x=>Origin.AddMinutes(x.Time).Year==yearView).ToArray();
-        int top=303;
-        foreach(var n in entries){
-            bool past=n.Time<=w.Now;
-            DrawCircle(new(62,top-5),5,past?cyan:edge);
-            T(Date(n.Time)[..5],80,top,16,past?cyan:dim);
-            Fit(n.Text,151,top,628,16,past?ink:dim);
-            R(55,top+15,722,1,edge);top+=45;
-        }
-        T("Цветные отметки показывают прошедшие события.",55,635,16,dim);
-        T("Исторический релиз не даёт компании в игре готовую модель.",55,668,16,gold);
         Detail();
     }
     void Detail(){
@@ -83,7 +59,7 @@ public partial class Main {
         void Wrap(string line,int y,Color color){
             string buf="";
             foreach(var part in line.Split(' ')){
-                if(f.GetStringSize(buf+part,HorizontalAlignment.Left,-1,16).X>372){
+                if(Wide(buf+part,16)>372){
                     T(buf,846,y,16,color);buf="";y+=22;
                 }
                 buf+=part+" ";

@@ -33,10 +33,13 @@ public sealed partial class World {
     // Late studios bring what they raised elsewhere. The borrowed part is repaid like any loan.
     void Endow(Firm f){
         if(Character(f) is not {} p)return;
+        if(Labs)Read(f);
         if(p.Own>0)Book(f,p.Own,"Капитал основателей","capital");
         if(p.Name=="Google"){
-            var plan=new NetPlan(2,Niches.Writing|Niches.Talk|Niches.Teaching|Niches.Code);
-            Book(f,-TrainingCost(plan),"Обучение · модель, готовая к выходу");f.Nets.Add(new(){Plan=plan,Era=Era()});
+            var plan=Advise(f,new NetPlan(2,Niches.Writing|Niches.Talk|Niches.Teaching|Niches.Code),2);
+            Book(f,-TrainingCost(plan,f),"Обучение · модель, готовая к выходу");
+            if(Labs)Unveil(f,new(){Plan=plan,Era=Era(),Power=Predict(f,plan).Power,Name=NewName(f,plan)});
+            else f.Nets.Add(new(){Plan=plan,Era=Era()});
         }
         if(p.Debt==0)return;
         const double rate=.115;
@@ -54,14 +57,14 @@ public sealed partial class World {
     void Liquidate(Firm f){
         if(!Living||f==Me)return;
         var nets=f.Nets.TakeLast(2).ToArray();
-        foreach(var n in nets)Lots.Add(new(f.Name,n,TrainingCost(n.Plan with{Kind=0})/2,Period+3));
+        foreach(var n in nets)Lots.Add(new(f.Name,n,TrainingCost(n.Plan with{Kind=0},Labs?f:null)/2,Period+3));
         Announce(f.Name+" закрывается: закончились деньги."+(nets.Length>0?" Её модели продаются за полцены.":""));
     }
     public string LotBlock(Firm f,int id)=>id<0||id>=Lots.Count||Period>=Lots[id].Until?"Продажа закончилась":!Trading(f)?"До финала не хватит времени":f.Cash<Lots[id].Price?"Не хватает средств":"";
     public bool BuyLot(Firm f,int id){
         if(LotBlock(f,id)!="")return false;
         var lot=Lots[id];Lots.RemoveAt(id);
-        Book(f,-lot.Price,"Покупка модели · "+lot.Seller);f.Nets.Add(lot.Net);
+        Book(f,-lot.Price,"Покупка модели · "+lot.Seller);f.Nets.Add(lot.Net);Employ(f,lot.Net);
         Record(f,"Модель готова · куплена у "+lot.Seller);return true;
     }
 }

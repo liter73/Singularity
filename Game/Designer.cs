@@ -16,7 +16,7 @@ public partial class Main {
             .Where(x=>x.q.Block=="").OrderBy(x=>x.q.Total).ThenBy(x=>x.q.End).ToArray();
         if(options.Length>0)D.Node=options[0].n;
     }
-    void Recipes(){
+    void Templates(){
         Panel(32,151,711,546);
         T("Выберите основу",55,197,24,ink);
         Button("Настроить блоки вручную",431,165,286,43,()=>guided=false);
@@ -26,7 +26,7 @@ public partial class Main {
         for(int i=0;i<3;i++){
             int k=i,y=259+i*109;var model=Presets[i] with{Context=D.Context,Corpus=D.Corpus};
             bool on=model==Blueprint;
-            Box(54,y,664,97,on?new("163738"):coal,on?cyan:edge);
+            Box(54,y,664,97,on?pick:coal,on?cyan:edge);
             for(int j=0;j<=i;j++)R(74+j*12,y+59-j*13,8,15+j*13,cyan);
             T(labels[i],128,y+35,20,ink);Fit(text[i],128,y+68,414,16,dim);
             T(model.Size+" млн",564,y+36,18,cyan);
@@ -46,7 +46,7 @@ public partial class Main {
         string[] descriptions={"Отключён. При удалении блока его связи исчезают.","Внимание учитывает все предыдущие токены.","Учитывает только ближайшие 64 позиции.","Преобразует признаки каждого токена.","Связывает три соседние позиции.","Экономит память за счёт общих ключей и значений."};
         for(int i=0;i<Ops.Length;i++){
             int j=i;char op=Ops[j];
-            Button(i==0?"Убрать":Titles[i],54+111*i,526,105,38,()=>graph=Change(graph,blockIndex,op),graph[blockIndex-1]==op);
+            Button(i==0?"Убрать":Titles[i],54+111*i,526,105,38,()=>graph=CellGraph.Change(graph,blockIndex,op),graph[blockIndex-1]==op);
             Tip(54+111*i,526,105,38,descriptions[j]);
         }
         T("Входы блока",54,605,16,dim);
@@ -86,7 +86,7 @@ public partial class Main {
         string[] next={"К архитектуре","К размеру сети","К данным","Проверить и запустить"};
         Button((step==0?"Выбрать основу":next[step])+"  ›",924,618,299,51,()=>step++,true,step!=1||error=="");
         if(step==1){
-            if(guided)Recipes();else Blocks(error);
+            if(guided)Templates();else Blocks(error);
             return;
         }
         Panel(32,151,711,546);
@@ -97,7 +97,7 @@ public partial class Main {
             for(int i=0;i<3;i++){
                 int k=i,y=270+i*114;
                 bool selected=D.Corpus==Science.Mix[i];
-                Box(55,y,662,101,selected?new("183635"):coal,selected?cyan:edge);
+                Box(55,y,662,101,selected?pick:coal,selected?cyan:edge);
                 DrawCircle(new(85,y+50),12,selected?cyan:edge);
                 DrawCircle(new(85,y+50),6,selected?coal:dim);
                 T(Science.Sources[i],114,y+36,20,ink);Fit(examples[i],114,y+72,437,16,dim);
@@ -158,8 +158,8 @@ public partial class Main {
     }
     async void HubTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
-        w=World.FreePlay(73);await Press("Что впереди");bool ok=calendarView;
-        await Press("Модели");await Press("Обучить новую модель");await Click(170,425);ok&=D.Corpus==Science.Mix[1];
+        w=World.FreePlay(73);w.Labs=false;opened=2;await Press("События");bool ok=homeTab==1;
+        await Press("Модели");await Press("Создать модель");await Click(170,425);ok&=D.Corpus==Science.Mix[1];
         await Press("Собрать по блокам");await Press("Окно 64");ok&=step==1&&graph==Local;
         await Press("К размеру сети");await Click(85,322);ok&=D.Layers==23;
         await Press("К данным");await Click(85,477);ok&=D.Tokens==21;

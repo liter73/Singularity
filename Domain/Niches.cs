@@ -6,11 +6,18 @@ namespace Singularity.Race;
 public record Niche(string Name,int Skills,int Era,double Enough,double Budget,double Usage,int Buyers,
     int Quality,int Breadth,int Price,int Speed,int Trust,bool Tone=false);
 // Kind 0 is trained from scratch, 1 is a light version of an own large model, 2 adapts open weights.
-public record NetPlan(int Size,int Skills,int Tone=0,int Kind=0);
+public record NetPlan(int Size,int Skills,int Tone=0,int Kind=0){
+    public Recipe Recipe {get;init;} // only in campaigns with a laboratory
+}
 public sealed class Net {
     public NetPlan Plan {get;set;}
     public int Era {get;set;}
     public double Luck {get;set;}
+    // Campaigns with a laboratory measure every model once, on an absolute scale.
+    public double[] Power {get;set;}
+    public double[] Promise {get;set;}
+    public string Name {get;set;}
+    public int Made {get;set;}
 }
 public sealed class Training {
     public NetPlan Plan {get;set;}
@@ -21,6 +28,8 @@ public sealed class Training {
     public int Rest {get;set;}
     public int Forecast {get;set;}
     public double Luck {get;set;}
+    public double[] Power {get;set;}
+    public string Name {get;set;}
 }
 public record NicheBill(int Month,int Clients,int Sales,int Serving,int Desk){
     [JsonIgnore] public int Profit=>Sales-Serving-Desk;
@@ -38,9 +47,10 @@ public static class Niches {
     public static readonly string[] Skills={"Разбор текста","Тексты","Общение","Объяснение","Код","Действия"};
     public static readonly string[] Tones={"Тёплый","Деловой","Игровой"};
     public static readonly int[] SkillEra={0,1,1,2,2,3};
-    static readonly double[] Ease={5,4,8,0,-6,-10};
+    public static readonly double[] Ease={5,4,8,0,-6,-10};
     public static readonly (string Name,double Base,double Spread,int Cost,double Serve,double Slow,int Months)[] Sizes={
-        ("Маленькая",70,7,25000,.8,0,1),("Средняя",82,5,90000,2.4,.4,2),("Большая",93,2.8,300000,7.5,1,3)};
+        ("Маленькая",70,7,25000,.8,0,1),("Средняя",82,5,90000,2.4,.4,2),("Большая",93,2.8,300000,7.5,1,3),
+        ("Огромная",102,2,850000,17,1.4,4)};
     public static readonly double[] EraCost={.55,.55,1,1.1}; // training gets dearer with every era
     public static readonly string[] EraNames={"Классификаторы","Тексты","Чат-помощники","Агенты"};
     public static readonly int[] EraStart={0,At(2020,6,11),At(2022,11,30),At(2023,11,6)};
@@ -59,7 +69,7 @@ public static class Niches {
     public static double Score(NetPlan p,int skill)=>Sizes[p.Size].Base+Ease[System.Numerics.BitOperations.Log2((uint)skill)]
         -Sizes[p.Size].Spread*Math.Pow(Count(p.Skills)-1,.7)+(p.Kind==1?2:p.Kind==2?-3:0);
     // How much one buyer would pay a month before preferring to go without.
-    public static double Worth(Niche n,NetPlan plan,Func<int,double> quality,double trust,int tone){
+    public static double Worth(Niche n,NetPlan plan,Func<int,double> quality,double trust,int tone,double slow=-1){
         double sum=0;int covered=0,needed=0;
         foreach(int skill in Bits(n.Skills)){
             needed++;if((plan.Skills&skill)==0)continue;
@@ -68,7 +78,7 @@ public static class Niches {
             sum+=fit+Math.Clamp(q-n.Enough,0,15)*.002*n.Quality;
         }
         if(covered==0)return 0;
-        return n.Budget*sum/needed*Math.Pow(covered/(double)needed,.2*n.Breadth)*(1-.06*n.Speed*Sizes[plan.Size].Slow)*
+        return n.Budget*sum/needed*Math.Pow(covered/(double)needed,.2*n.Breadth)*Math.Max(.2,1-.06*n.Speed*(slow<0?Sizes[plan.Size].Slow:slow))*
             (1+.06*n.Trust*(trust-.5))*(!n.Tone?1:plan.Tone==tone?1.1:.9);
     }
     // Two niches fit one team. Each further one needs a dearer department.
@@ -109,37 +119,47 @@ public sealed partial class World {
         return all[..(int)(all.Length*Fade())];
     }
     public double Quality(Net n,int skill){
+        if(Labs&&n.Power!=null)return n.Power[System.Numerics.BitOperations.Log2((uint)skill)]-Norm(Now);
         double q=Niches.Score(n.Plan,skill)+n.Luck;
         for(int e=n.Era+1;e<=Era();e++)q-=6*Math.Min(1,(Now-Niches.EraStart[e])/(180d*Day));
         return q;
     }
-    public int TrainingCost(NetPlan p)=>(int)Math.Round(Niches.Sizes[p.Size].Cost*(1+.25*(Niches.Count(p.Skills)-1))*
-        Niches.EraCost[Era()]*(p.Kind==1?.5:p.Kind==2?.4:1));
-    public int TrainingMonths(NetPlan p)=>(p.Kind==0?Niches.Sizes[p.Size].Months:1)+(Now-Month(Period)>15*Day?1:0);
+    // The studio matters only in campaigns with a laboratory: its methods and servers cut the bill.
+    public int TrainingCost(NetPlan p,Firm f=null)=>(int)Math.Round(Niches.Sizes[p.Size].Cost*(1+.25*(Niches.Count(p.Skills)-1))*
+        (Labs&&Era()==0?.3:Niches.EraCost[Era()])*(p.Kind==1?.5:p.Kind==2?.4:1)*(Labs&&f!=null?RecipeCost(f,p):1));
+    public int TrainingMonths(NetPlan p)=>(p.Kind==0?Niches.Sizes[p.Size].Months:1)+(Now-Month(Period)>15*Day?1:0)+(p.Recipe?.Length==2?1:0);
+    // Servers and speed belong to the finished model, methods of running it to the studio.
+    public double Serving(Firm f,Niche n,Net net)=>!Labs?Niches.Serving(n,net.Plan):Serve(net.Plan)*(f.Lab.Knows(Topics.Stream)?.85:1)*n.Usage+.6;
+    public double Slowness(Firm f,Net net)=>!Labs?Niches.Sizes[net.Plan.Size].Slow:Drag(net.Plan)*(f.Lab.Knows(Topics.Draft)?.5:1);
+    public int DeskCost(Firm f,int order)=>(int)(Niches.DeskCost(order)*(Labs&&f.Lab.Knows(Topics.Platform)?.75:1));
     public string TrainingBlock(Firm f,NetPlan p){
-        if(!Eras||Era()==0)return "Эпоха ещё не началась";
+        if(!Eras||Era()==0&&!Labs)return "Эпоха ещё не началась";
         if(f.Closed)return "Компания закрыта";
         if(!Trading(f))return "До финала не хватит времени";
-        if(p.Size is <0 or >2||p.Tone is <0 or >2||p.Kind is <0 or >2||p.Skills<=0||p.Skills>=1<<Niches.Skills.Length)return "Выберите размер и умения";
+        if(p.Size<0||p.Size>(Labs?3:2)||p.Tone is <0 or >2||p.Kind is <0 or >2||p.Skills<=0||p.Skills>=1<<Niches.Skills.Length)return "Выберите размер и умения";
         if(Niches.Bits(p.Skills).Any(s=>Niches.SkillEra[System.Numerics.BitOperations.Log2((uint)s)]>Era()))return "Это умение появится в другой эпохе";
         if(f.Run!=null)return "Дождитесь конца обучения";
-        if(p.Kind==1&&(p.Size==2||!f.Nets.Any(n=>n.Plan.Size==2&&n.Era==Era()&&(n.Plan.Skills&p.Skills)==p.Skills)))return "Нужна своя большая модель с этими умениями";
-        if(p.Kind==2&&(p.Size!=1||Period<EraMonth(Era())+9))return "Открытой модели пока нет";
+        if(p.Kind==1&&(p.Size>=2||Teacher(f,p)==null))return "Нужна своя большая модель с этими умениями";
+        if(p.Kind==2&&(p.Size!=1||Era()==0||Period<EraMonth(Era())+9))return "Открытой модели пока нет";
+        if(Labs&&RecipeBlock(f,p) is {Length:>0} wrong)return wrong;
         if(Period+TrainingMonths(p)>=Months-1)return "До финала не хватит времени";
-        return f.Cash<TrainingCost(p)?"Не хватает средств":"";
+        return f.Cash<TrainingCost(p,f)?"Не хватает средств":"";
     }
-    public bool Train(Firm f,NetPlan p){
+    // The own large model a light version learns from.
+    Net Teacher(Firm f,NetPlan p)=>f.Nets.LastOrDefault(n=>n.Plan.Size>=2&&(n.Era==Era()||Labs&&Period-n.Made<=18)&&(n.Plan.Skills&p.Skills)==p.Skills);
+    public bool Train(Firm f,NetPlan p,string name=null){
         if(TrainingBlock(f,p)!="")return false;
-        int cost=TrainingCost(p),first=p.Size==2?cost*3/10:cost;double luck=0;int forecast=0;
-        if(p.Size==2){
+        int cost=TrainingCost(p,f),first=p.Size>=2?cost*3/10:cost;double luck=0;int forecast=0;
+        if(p.Size>=2){
             var rng=new Random(unchecked(Seed*887+Firms.IndexOf(f)*7919+Period*131+p.Skills));
-            double roll=rng.NextDouble();luck=roll<.2?-7:roll<.8?0:4;
+            double roll=rng.NextDouble();luck=roll<(Labs?Risk(f,p):.2)?-7:roll<.8?0:4;
             forecast=Math.Sign(luck);
-            if(rng.NextDouble()>.85)forecast=forecast==0?rng.Next(2)*2-1:0;
-        }else if(p.Kind==1)luck=f.Nets.Last(n=>n.Plan.Size==2&&n.Era==Era()&&(n.Plan.Skills&p.Skills)==p.Skills).Luck/2;
+            if(rng.NextDouble()>(Labs&&f.Lab.Knows(Topics.Transfer)?.97:.85))forecast=forecast==0?rng.Next(2)*2-1:0;
+        }else if(p.Kind==1)luck=Teacher(f,p).Luck/2;
         f.Run=new(){Plan=p,Era=Era(),Luck=luck,Forecast=forecast,Paid=first,Rest=cost-first,Check=Period+1,Due=Period+TrainingMonths(p)};
+        if(Labs){f.Run.Power=Predict(f,p).Power;f.Run.Name=NewName(f,p,name);}
         Book(f,-first,"Обучение · "+Niches.Sizes[p.Size].Name+" модель");
-        Record(f,$"Обучение · {Niches.Sizes[p.Size].Name} модель, умений {Niches.Count(p.Skills)}",true);
+        Record(f,$"Обучение · {(Labs?f.Run.Name+", ":"")}{Niches.Sizes[p.Size].Name} модель, умений {Niches.Count(p.Skills)}",true);
         return true;
     }
     // A large model waits at its check. The remaining 70 % is paid only on a go.
@@ -147,10 +167,11 @@ public sealed partial class World {
         var r=f.Run;
         if(!Trading(f)||r==null||r.Rest==0||Period<r.Check||go&&f.Cash<r.Rest)return false;
         if(!go){f.Run=null;Record(f,"Обучение остановлено");return true;}
-        Book(f,-r.Rest,"Обучение · вторая часть");r.Paid+=r.Rest;r.Rest=0;r.Due=Period+2;return true;
+        Book(f,-r.Rest,"Обучение · вторая часть");r.Paid+=r.Rest;r.Rest=0;r.Due=Period+(Labs?Math.Max(2,TrainingMonths(r.Plan)-1):2);return true;
     }
     void FinishTraining(Firm f){
         if(f.Run is not {} r||r.Rest>0||Period<r.Due)return;
+        if(Labs){Unveil(f,r);return;}
         f.Nets.Add(new(){Plan=r.Plan,Era=r.Era,Luck=r.Luck});f.Run=null;
         Record(f,$"Модель готова · {Niches.Sizes[r.Plan.Size].Name}, умений {Niches.Count(r.Plan.Skills)}",r.Plan.Size==2);
     }
@@ -173,7 +194,7 @@ public sealed partial class World {
         Book(f,b.Sales,"Продажи · "+name);Book(f,-b.Serving,"Серверы · "+name);Book(f,-b.Desk,"Отдел · "+name);
         f.Revenue+=b.Sales;
     }
-    double Appeal(Firm f,Net net,int niche,int tone)=>Niches.Worth(Terms(niche),net.Plan,s=>Quality(net,s),f.Trust[niche],tone);
+    double Appeal(Firm f,Net net,int niche,int tone)=>Niches.Worth(Terms(niche),net.Plan,s=>Quality(net,s),f.Trust[niche],tone,Slowness(f,net));
     // Logit with an option to buy nothing. Price-sensitive niches switch for smaller differences.
     static double[] Split(double[] surplus,Niche n){
         double heat=.36/n.Price*n.Budget;
@@ -203,13 +224,15 @@ public sealed partial class World {
             }
             foreach(var (f,l) in offers){
                 int clients=(int)Enumerable.Range(0,3).Sum(t=>size*ToneShare(i,t)*l.Share[t]);
-                l.Bill=new(Period,clients,clients*l.Price,(int)Math.Ceiling(clients*Niches.Serving(n,f.Nets[l.Net].Plan)),Niches.DeskCost(f.Listings.IndexOf(l)));
+                l.Bill=new(Period,clients,clients*l.Price,(int)Math.Ceiling(clients*Serving(f,n,f.Nets[l.Net])),DeskCost(f,f.Listings.IndexOf(l)));
             }
             foreach(var f in live){
                 var l=f.Listings.Find(x=>x.Niche==i);
                 bool good=l!=null&&Niches.Bits(n.Skills).All(s=>(f.Nets[l.Net].Plan.Skills&s)!=0&&Quality(f.Nets[l.Net],s)>=n.Enough-8);
-                f.Trust[i]=l==null?Math.Max(Math.Min(.3,f.Trust[i]),f.Trust[i]-.02):!good?Math.Max(0,f.Trust[i]-.03):
-                    f.Listings.Count<=2?Math.Min(1,f.Trust[i]+.05):f.Trust[i]>.7?Math.Max(.7,f.Trust[i]-.03):Math.Min(.7,f.Trust[i]+.03);
+                // A famous laboratory is trusted before it sells anything.
+                double known=Labs?.3+.003*f.Lab.Fame:.3;
+                f.Trust[i]=l==null&&Labs&&f.Trust[i]<known?Math.Min(known,f.Trust[i]+.03):l==null?Math.Max(Math.Min(known,f.Trust[i]),f.Trust[i]-.02):!good?Math.Max(0,f.Trust[i]-.03):
+                    f.Listings.Count<=2?Math.Min(1,f.Trust[i]+(Labs&&((f.Nets[l.Net].Plan.Recipe?.Polish??0)&32)!=0?.075:.05)):f.Trust[i]>.7?Math.Max(.7,f.Trust[i]-.03):Math.Min(.7,f.Trust[i]+.03);
             }
         }
     }

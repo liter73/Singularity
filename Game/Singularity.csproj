@@ -1,4 +1,4 @@
 <Project Sdk="Godot.NET.Sdk/4.5.1">
 <PropertyGroup><TargetFramework>net10.0</TargetFramework><EnableDynamicLoading>true</EnableDynamicLoading></PropertyGroup>
-<ItemGroup><EmbeddedResource Include="Atlas.txt"/><ProjectReference Include="../Domain/Domain.csproj" /></ItemGroup>
+<ItemGroup><EmbeddedResource Include="Atlas.txt"/><EmbeddedResource Include="Fonts/*.ttf" LogicalName="Singularity.Fonts.%(Filename)%(Extension)"/><ProjectReference Include="../Domain/Domain.csproj" /></ItemGroup>
 </Project>

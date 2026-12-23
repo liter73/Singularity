@@ -1,6 +1,7 @@
 config_version=5
 [application]
 config/name="Singularity"
+config/version="2.0.0"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.5", "C#", "GL Compatibility")
 [display]

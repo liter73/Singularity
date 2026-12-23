@@ -67,7 +67,7 @@ public sealed partial class World {
                 int pay=f.Bids.Single(x=>x.Id==person.Id).Salary;
                 bool topic=f.Studies.Any(p=>p.Field==person.Interest);
                 int open=f.Studies.Count(p=>p.Released>0);
-                double utility=pay/(double)person.Ask+(topic?.05:0)+Math.Min(3,open)*.025;
+                double utility=pay/(double)person.Ask+(topic?.05:0)+Math.Min(3,open)*.025+(Labs?f.Lab.Fame*.002:0);
                 int tie=new Random(Seed+person.Id*7+Firms.IndexOf(f)*121).Next();
                 return (Company:f,Pay:pay,Score:utility,Tie:tie);
             }).OrderByDescending(x=>x.Score).ThenBy(x=>x.Tie).ToArray();
