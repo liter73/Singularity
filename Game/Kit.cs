@@ -13,7 +13,7 @@ public partial class Main {
         int h=sub==""?46:62,x=ListX+14,w=ListW-28;var box=new Rect2(x,listY,w,h);bool hover=enabled&&box.HasPoint(pointer);
         Box(x,listY,w,h,on?pick:hover?over:panel,on||hover?copper:edge,12);
         if(on)Box(x,listY+9,4,h-18,copper,copper,2);
-        int side=right==""?0:(int)Len(bold,right,14)+10;var color=enabled?ink:new Color("b3a899");
+        int side=right==""?0:(int)Len(bold,right,14)+10;var color=enabled?ink:faint;
         if(side>0)Put(bold,right,x+w-side-2,listY+26,14,enabled?tint??dim:color);
         int size=Snug(bold,title,w-26-side,15);Put(bold,Cut(bold,title,w-26-side,size),x+14,listY+(sub==""?29:26),size,color);
         if(sub!="")Put(sans,Cut(sans,sub,w-26,14),x+14,listY+48,14,enabled?dim:color);
@@ -56,7 +56,7 @@ public partial class Main {
     }
     static GradientTexture2D dawn;
     static GradientTexture2D Dawn=>dawn??=new(){Width=256,Height=256,Fill=GradientTexture2D.FillEnum.Radial,FillFrom=new(.5f,.5f),FillTo=new(.5f,0),
-        Gradient=new(){Offsets=[0,1],Colors=[new Color("f6ecda"),new Color(.96f,.92f,.85f,0)]}};
+        Gradient=new(){Offsets=[0,1],Colors=[dawnTint,new Color(dawnTint,0)]}};
     // Short facts under the drawing.
     void Strip(params (string Name,string Value,Color? Tint)[] cells){
         int y=Top+High-72,x=midX,w=midW/cells.Length;
@@ -144,10 +144,10 @@ public partial class Main {
         if(lit<0)lit=values.Length-1;
         double top=Math.Max(0,values.Max()),low=Math.Min(0,values.Min()),span=Math.Max(1,top-low);
         float zero=y+(float)(h*top/span),step=midW/(float)values.Length,w=Math.Min(56,step*.68f);
-        for(int i=1;i<=3;i++)R(midX,y+h*i/3f-h/3f,midW,1,new Color("ebe2d2"));
+        for(int i=1;i<=3;i++)R(midX,y+h*i/3f-h/3f,midW,1,rule);
         for(int i=0;i<values.Length;i++){
             float len=(float)(h*Math.Abs(values[i])/span),x=midX+step*i+(step-w)/2,at=values[i]>=0?zero-len:zero;bool on=i==lit;
-            if(len>=1)Box(x,at,w,Math.Max(2,len),on?copper:values[i]<0?new Color("d8a493"):sand,on?copper:values[i]<0?new Color("d8a493"):sand,(int)Math.Min(6,len/2));
+            if(len>=1)Box(x,at,w,Math.Max(2,len),on?copper:values[i]<0?blush:sand,on?copper:values[i]<0?blush:sand,(int)Math.Min(6,len/2));
             Put(sans,names[i],x+(w-Len(sans,names[i],14))/2,y+h+24,14,dim);
             string v=show(values[i]);var area=new Rect2(midX+step*i,y,step,h);
             if(on||area.HasPoint(pointer))Put(bold,v,Math.Clamp(x+(w-Len(bold,v,15))/2,midX,midX+midW-Len(bold,v,15)),values[i]>=0?at-9:zero-9,15,ink);
@@ -159,7 +159,7 @@ public partial class Main {
         double most=Math.Max(1,rows.Max(r=>Math.Abs(r.Value)));bool both=rows.Any(r=>r.Value<0);
         float left=midX+names,room=midW-names-140,zero=both?left+room/2:left;if(both){room/=2;R(zero,y-24,1,gap*rows.Length,sand);}
         foreach(var r in rows){
-            float len=(float)(room*Math.Abs(r.Value)/most);var c=both?r.Value<0?new Color("bd6a57"):new Color("3f8d60"):r.On?copper:mark;
+            float len=(float)(room*Math.Abs(r.Value)/most);var c=both?r.Value<0?brick:leaf:r.On?copper:mark;
             Put(r.On?bold:sans,Cut(sans,r.Name,names-14,16),midX,y,16,ink);
             if(len>0)Box(r.Value<0?zero-len:zero,y-16,Math.Max(3,len),22,c,c,(int)Math.Min(6,len/2));
             Put(bold,r.Text,both?Math.Max(zero,r.Value<0?zero:zero+len)+10:midX+midW-Len(bold,r.Text,15),y,15,both?ink:r.On?ink:dim);
@@ -167,20 +167,20 @@ public partial class Main {
         }
     }
     void Ring(float x,float y,float r,double share,string text,string below){
-        DrawArc(new(x,y),r,0,Mathf.Tau,96,new Color("e6dccb"),20,true);
+        DrawArc(new(x,y),r,0,Mathf.Tau,96,track,20,true);
         share=Math.Clamp(share,0,1);
         if(share>0)DrawArc(new(x,y),r,-Mathf.Pi/2,-Mathf.Pi/2+(float)(share*Mathf.Tau),96,copper,20,true);
         Put(serif,text,x-Len(serif,text,40)/2,y+10,40,ink);Put(sans,below,x-Len(sans,below,15)/2,y+36,15,dim);
     }
     // A network whose width follows the size of the model and whose outputs are its skills.
     void NetArt(int y,int h,int size,string[] outputs){
-        for(int x=midX+10;x<midX+midW;x+=22)R(x,y,1,h,new Color("f0e6d6"));
-        for(int v=y;v<=y+h;v+=22)R(midX,v,midW,1,new Color("f0e6d6"));
+        for(int x=midX+10;x<midX+midW;x+=22)R(x,y,1,h,rule);
+        for(int v=y;v<=y+h;v+=22)R(midX,v,midW,1,rule);
         int[] layers=size switch{0=>[2,4,4],1=>[3,5,5,5],2=>[4,6,6,6,6],_=>[4,7,7,7,7,7]};
         float step=(midW-230f)/layers.Length,mid=y+h/2f,gap=Math.Min(40,(h-30f)/layers.Max());
         Vector2 At(int l,int i,int n)=>new(midX+40+l*step,mid+(i-(n-1)/2f)*gap);
         var ends=outputs.Select((_,i)=>new Vector2(midX+40+layers.Length*step,mid+(i-(outputs.Length-1)/2f)*Math.Min(38,(h-20f)/outputs.Length))).ToArray();
-        var wire=new Color("dcb89c",.75f);
+        var wire=wire_;
         for(int l=0;l<layers.Length;l++)for(int i=0;i<layers[l];i++){
             var from=At(l,i,layers[l]);
             if(l+1<layers.Length)for(int k=0;k<layers[l+1];k++)DrawLine(from,At(l+1,k,layers[l+1]),wire,1,true);
@@ -200,7 +200,7 @@ public partial class Main {
     bool RowBox(int y,int h,string name,Action act){
         var box=new Rect2(midX-8,y,midW+16,h);bool hover=act!=null&&box.HasPoint(pointer);
         if(hover)Box(box.Position.X,y+1,box.Size.X,h-2,over,over,8);
-        R(midX,y+h-1,midW,1,new Color("e9dfcf"));if(act!=null)Link(box,name,act);return hover;
+        R(midX,y+h-1,midW,1,rule);if(act!=null)Link(box,name,act);return hover;
     }
     // Two clicks for steps that cost money or cannot be taken back.
     (string,Action,bool) Sure(string code,string text,Func<bool> act,bool enabled=true)=>(confirm==code?"Подтвердить: "+text:text,()=>{

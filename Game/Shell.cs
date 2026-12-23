@@ -13,7 +13,7 @@ public partial class Main {
     int Opened=>opened=Math.Max(opened,w.Stage());
     static readonly (string Name,string About,int Stage)[] Menu={
         ("Главная","Студия с одного взгляда",0),("Рынок","Кому продавать модели",2),("Заказы","Работа для компаний",0),("Модели","Всё, что вы обучили",1),
-        ("Наука","Открытия, которые меняют модели",1),("Серверы","На чём работают модели",2),("Финансы","Деньги студии",0),("Команда","Люди студии",2),("Соперники","С кем вы делите рынок",0)};
+        ("Наука","Открытия, которые меняют модели",1),("Серверы","На чём работают модели",2),("Финансы","Деньги студии",0),("Команда","Люди студии",2),("Статистика","Все студии, модели и числа",0)};
     int Section()=>page switch{7=>0,3=>standings?8:1,0 or 2 or 4=>2,5 or 12=>3,10=>4,6=>5,1=>6,8=>scienceTab<2?7:4,9=>8,_=>section switch{0=>6,1=>5,2=>1,3=>2,_=>8}};
     bool OpenAt(int id)=>Opened>=Menu[id].Stage||Section()==id;
     record struct Leaf(string Name,bool On,Action Open,bool Shown=true);
@@ -35,14 +35,15 @@ public partial class Main {
         6=>[new("Доходы и расходы",page==1&&!ledger&&moneyTab==0,()=>Go(1)),new("Кредит",page==1&&!ledger&&moneyTab==1,()=>{Go(1);moneyTab=1;},Opened==2||moneyTab==1),
             new("Инвесторы",page==1&&!ledger&&moneyTab==2,()=>{Go(1);moneyTab=2;},Opened==2||moneyTab==2),new("Операции",ledger,()=>{Go(1);ledger=true;})],
         7=>[new("Сотрудники",scienceTab==1,()=>OpenScience(1)),new("Нанять",scienceTab==0,()=>OpenScience(0))],
-        _=>[new("Студии",page==3&&rivalTab==0,()=>{Go(3);rivalTab=0;}),new("Рейтинг",page==3&&rivalTab==1,()=>Go(3)),new("Кто где продаёт",page==3&&rivalTab==2,()=>{Go(3);rivalTab=2;},w.Era()>0),
+        _=>[new("Рейтинг",page==3&&rivalTab==1,()=>Go(3)),new("Студии",page==3&&rivalTab==0,()=>OpenStudio(compareFirm)),new("Все модели",page==3&&rivalTab==3,()=>{Go(3);rivalTab=3;},w.AllModels().Length>0||rivalTab==3),
+            new("Кто где продаёт",page==3&&rivalTab==2,()=>{Go(3);rivalTab=2;},w.Era()>0),new("Кто что изучил",page==3&&rivalTab==4,()=>{Go(3);rivalTab=4;},w.Labs&&Opened>0),
             new("Доходы",page==11,()=>OpenBusiness(4),Opened==2||page==11),new("Журнал",page==9,()=>Go(9),Opened==2||page==9)]}).Where(l=>l.Shown).ToArray();
     void OpenCategory(int id){
         if(!OpenAt(id)){note=Locked(id);return;}
         if(id==1&&w.Era()>0){ShowNiches();return;}
         if(id==4&&!w.Labs){Go(10);return;}
         if(id==7){OpenScience(w.Me.Team.Count>0?1:0);return;}
-        if(id==8){Go(3);rivalTab=0;return;}
+        if(id==8){Go(3);return;}
         Leaves(id)[0].Open();
     }
     static string Locked(int id)=>$"«{Menu[id].Name}»: "+(Menu[id].Stage==1?"откроется после первой оплаты.":"откроется после запуска первого продукта.");
@@ -110,7 +111,7 @@ public partial class Main {
     void RailItem(int id,int y,bool on){
         bool free=OpenAt(id);var box=new Rect2(-168,y,80,61);bool hover=box.HasPoint(mouse);
         if(on)Box(-168,y,80,61,copper,copper,13);else if(hover&&free)Box(-168,y,80,61,over,over,13);
-        var tint=on?white:free?dim:new Color("c4b8a8");
+        var tint=on?white:free?dim:faint;
         Icon(id,-128,y+23,1,tint,1.7f);
         Put(sans,Menu[id].Name,-128-Len(sans,Menu[id].Name,13)/2,y+52,13,on?white:free?ink:tint);
         if(free&&!on&&alerts[id]){DrawCircle(new(-111,y+13),6,panel,true,-1,true);DrawCircle(new(-111,y+13),4.6f,gold,true,-1,true);}
@@ -151,7 +152,7 @@ public partial class Main {
     void Tab(string text,int x,int y,int width,bool on,Action open)=>Button(text,x,y,width,42,open,on);
     void GameMenu(){
         overlay=true;hit.Clear();named.Clear();hint="";
-        DrawRect(new Rect2(-192,0,1472,768),new Color(.13f,.09f,.07f,.62f));int rows=w.Labs?6:5;Panel(364,186,344,74+rows*56);
+        DrawRect(new Rect2(-192,0,1472,768),veil);int rows=w.Labs?6:5;Panel(364,186,344,74+rows*56);
         T("Меню",392,232,26,ink);
         int y=252;
         void Row(string text,Action act,bool on=false){Button(text,392,y,288,46,()=>{menu=false;act();},on);y+=56;}

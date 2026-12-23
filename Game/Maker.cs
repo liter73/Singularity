@@ -256,7 +256,7 @@ public partial class Main {
         if(draft.Size==0&&r.Layers!=2&&w.Me.Lab.Knows(Topics.Experts))Put(sans,"Смесь экспертов подходит средним моделям и крупнее.",midX,Top+244,14,dim);
     }
     // Six quiet hues, one for each source of text.
-    static readonly Color[] Streams={new("a9643a"),new("6b7f9e"),new("5f8f6b"),new("c79a3c"),new("7c6a94"),new("b0606c")};
+    static Color[] Streams=>Series;
     void DataMix(Recipe r){
         int mix=r.Mix==0?Recipes.Even(draft.Skills):r.Mix;var parts=Recipes.Unpack(mix);
         Head("Всего 10 частей","«+» забирает часть там, где её больше всего.",Top+112);
@@ -310,7 +310,7 @@ public partial class Main {
         int known=w.Me.Lab.Combos,half=(midW-10)/2;Head($"Найдено {Recipes.Count(known)} из {Recipes.Combos.Length}","Угадаете рецепт, и модель выйдет сильнее прогноза.",Top+112);
         for(int i=0;i<Recipes.Combos.Length;i++){
             var c=Recipes.Combos[i];bool open=(known>>i&1)!=0;int x=midX+i%2*(half+10),y=Top+126+i/2*108;bool now=c.Fits(draft,draft.Recipe);
-            Box(x,y,half,98,open?new Color("dfeadd"):panel,now&&open?copper:edge,12,now&&open?2:1);
+            Box(x,y,half,98,open?meadow:panel,now&&open?copper:edge,12,now&&open?2:1);
             Put(bold,Cut(bold,(open?"":"? ")+c.Name,half-26,16),x+14,y+27,16,ink);Para(open?c.Exact+".":c.Riddle,x+14,y+50,half-24,14,dim);
         }
     }

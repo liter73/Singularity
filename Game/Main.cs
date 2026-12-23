@@ -22,7 +22,7 @@ public partial class Main:Node2D {
     void Restore(Session s){opened=0;slide=null;guided=true;timeline=standings=false;tech=3;demandField=buyerGroup=0;feed=step=0;servicePeriod=-1;dealView=clientSlot=awardBack=compareFirm=0;guide=managing=making=documents=racing=comparing=bargains=menu=settings=false;homeTab=moneyTab=rivalTab=labTab=0;alertsOf=null;report=topic=skillView=-1;quick=true;purpose=ForDocs;answers=[];seen=null;askDone=null;modelName="";niche=-1;draft=new(1,Niches.Talk);region=section=sku=layer=company=unitIndex=facilityTab=0;w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=0;page=7;picker=null;confirm="";bay=1;selectedServer=0;ResetScience();reset=library=expert=false;suggestedFor=w.Period*3+slot;Choose(0,0);RestoreBench();}
     public override void _Ready(){
         Position=new(192,0);Engine.MaxFps=30;
-        var args=OS.GetCmdlineUserArgs();preview=args.Contains("preview");OpenAudio();
+        var args=OS.GetCmdlineUserArgs();preview=args.Contains("preview");UseTheme(args.Contains("dark"));OpenAudio();
         string old="user://campaign-v1.json";
         Restore(Session.New(73,!preview&&FileAccess.FileExists(old)?FileAccess.GetFileAsString(old):null));
         if(!preview){
@@ -42,6 +42,7 @@ public partial class Main:Node2D {
             if(args.Contains("tree")){Go(10);tech=3;}
             if(args.Contains("first-order")){FirstOrderTest();return;}
             if(args.Contains("tabs-test")){TabsTest();return;}
+            if(args.Contains("stats-test")){StatsTest();return;}
             if(args.Contains("sound-test")){SoundTest();return;}
             if(args.Contains("sections-test")){SectionsTest();return;}
             if(args.Contains("niche-test")){NicheTest();return;}
@@ -336,7 +337,7 @@ public partial class Main:Node2D {
         Place(Vector2.Zero);
         if(picker!=null)Routes();
         if(reset){
-            overlay=true;hit.Clear();named.Clear();R(-192,0,1472,768,new Color(.13f,.09f,.07f,.62f));R(332,268,616,223,panel);
+            overlay=true;hit.Clear();named.Clear();R(-192,0,1472,768,veil);R(332,268,616,223,panel);
             T("Начать заново с января 2019 года?",361,326,24,ink);
             T("Текущая партия будет заменена.",361,369,17,dim);
             Button("Отмена",360,402,110,53,()=>reset=false);

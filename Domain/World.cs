@@ -183,6 +183,8 @@ public sealed partial class World {
                 if(!Me.Closed&&Period<Months&&Me.AutoSales)Portfolio.Decide(this,Me,true);
                 if(!Me.Closed&&Period<Months)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
                 Happen();
+                // After everything the first day of a month brings, so the last point equals what the screens show.
+                if(Period<=Months)foreach(var f in Firms.Where(f=>!f.Closed))Remember(f,Period-1);
                 if(Period==Months)Announce("Последние платежи поступят в январе.");
             }
             foreach(var n in News.Where(n=>n.Time==Now&&Now<Month(Months))){

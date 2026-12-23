@@ -94,7 +94,7 @@ public partial class Main {
         await Press("Скидки "+w.Firms[1].Name);Expect(promoOwner==1&&salesTab==1,"a rival's discounts");await Press("Вернуться к продукту");Expect(!selling&&page==4,"back to the product");
         await Press("Подробнее");Expect(productMore,"details");await Press("5 %");Expect(review==5,"checks by hand");await Press("Сохранить");Expect(ProductHere.Draft?.Review==5,"saved");
         await Press("Остановить продажи");await Press("Подтвердить");Expect(ProductHere.Retire,"stopped");
-        await Press("Соперники");await Press("Журнал");await Press("OpenAI");Expect(archiveIndex==1,"journal of a rival");
+        await Press("Статистика");await Press("Журнал");await Press("OpenAI");Expect(archiveIndex==1,"journal of a rival");
         GD.Print("Discounts, history, delegation, retention, rivals, details and stopping: "+ok);
         GetTree().Quit(ok?0:1);
     }

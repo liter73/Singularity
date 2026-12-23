@@ -14,7 +14,6 @@ public partial class Main {
     static string Often(int months)=>Count(months,"месяц","месяца","месяцев");
     void OpenTopic(int id){Go(10);topic=id;}
     static Rect2 Node(int id)=>new(ListX+22+112+id%Topics.Row*123,Top+76+id/Topics.Row*101,116,82);
-    static readonly Color[] BranchInk={new("6b7f9e"),new("5f8f6b"),new("c08a2e"),new("8a6fa3"),new("b5635a")};
     void Tree(){
         var a=w.Me;var lab=a.Lab;int advice=w.SuggestTopic(a);
         if(topic<0)topic=lab.Plan.Count>0?lab.Plan[0]:advice>=0?advice:0;
@@ -27,7 +26,7 @@ public partial class Main {
         for(int id=0;id<Topics.All.Length;id++)foreach(int need in Topics.All[id].Needs){
             bool own=need/Topics.Row==id/Topics.Row,lit=topic==id;
             if(!own&&!lit)continue;
-            var from=Node(need);var to=Node(id);var color=lit?copper:lab.Knows(need)?new Color("8fb59a"):edge;
+            var from=Node(need);var to=Node(id);var color=lit?copper:lab.Knows(need)?hedge:edge;
             if(own&&need==id-1)DrawLine(new(from.End.X,from.GetCenter().Y),new(to.Position.X,to.GetCenter().Y),color,lit?3:2);
             else if(own){
                 float top=from.Position.Y-8;DrawLine(new(from.GetCenter().X,from.Position.Y),new(from.GetCenter().X,top),color,lit?3:2);
@@ -44,7 +43,7 @@ public partial class Main {
     void TopicCard(int id,bool advised){
         var a=w.Me;var lab=a.Lab;var item=Topics.All[id];var box=Node(id);int x=(int)box.Position.X,y=(int)box.Position.Y,place=lab.Plan.IndexOf(id);
         bool known=lab.Knows(id),needs=item.Needs.All(lab.Knows),ripe=w.Now>=w.Earliest(id),early=w.Now<w.OpenSince(id),on=topic==id,hover=box.HasPoint(pointer),free=needs&&ripe;
-        var green=new Color("e3eee1");Box(x,y,116,82,known?green:place==0?pick:free?panel:coal,on?copper:hover?copper:place>=0?glow:known?new Color("a9c9b0"):edge,10,on?3:1);
+        Box(x,y,116,82,known?meadow:place==0?pick:free?panel:coal,on?copper:hover?copper:place>=0?glow:known?hedge:edge,10,on?3:1);
         // Three lines at most. A long word makes the text smaller.
         var words=item.Name.Split(' ');int size=13;while(size>11&&words.Max(v=>Len(bold,v,size))>98)size--;
         var lines=new System.Collections.Generic.List<string>();
@@ -126,13 +125,13 @@ public partial class Main {
         Mid($"{yearView} год","Настоящие публикации и поставки того времени.");int top=Top+88;
         foreach(var n in News.Where(x=>Origin.AddMinutes(x.Time).Year==yearView)){
             bool past=n.Time<=w.Now;DrawCircle(new(midX+6,top+18),5,past?copper:edge,true,-1,true);Put(bold,DayOf(n.Time),midX+22,top+24,15,past?ink:dim);
-            int end=Para(Tales.News(n.Text),midX+132,top+24,midW-136,15,past?ink:dim);R(midX,end-11,midW,1,new Color("e9dfcf"));top=end-10;
+            int end=Para(Tales.News(n.Text),midX+132,top+24,midW-136,15,past?ink:dim);R(midX,end-11,midW,1,rule);top=end-10;
         }
         // What studios of this campaign did in the same year.
         var done=w.Labs?w.Found.Where(d=>Origin.AddMinutes(d.At).Year==yearView).OrderBy(d=>d.At).ToArray():[];
         if(done.Length>0&&top+90<Top+High){
             T("В вашей партии",midX,top+42,18,ink);top+=54;
-            foreach(var d in done.Take((Top+High-14-top)/34)){bool me=d.Firm==w.Me.Name;Cell(DayOf(d.At),22,top+23,false,dim);Cell(Topics.All[d.Id].Name,132,top+23,false,me?copper:null,me,midW-330);Cell(me?"вы первые в мире":d.Firm,midW,top+23,true,me?copper:dim);R(midX,top+33,midW,1,new Color("e9dfcf"));top+=34;}
+            foreach(var d in done.Take((Top+High-14-top)/34)){bool me=d.Firm==w.Me.Name;Cell(DayOf(d.At),22,top+23,false,dim);Cell(Topics.All[d.Id].Name,132,top+23,false,me?copper:null,me,midW-330);Cell(me?"вы первые в мире":d.Firm,midW,top+23,true,me?copper:dim);R(midX,top+33,midW,1,rule);top+=34;}
         }
         Live("Кто опередил науку");
         if(w.Labs){

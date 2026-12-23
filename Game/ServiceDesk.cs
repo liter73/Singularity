@@ -32,7 +32,7 @@ public partial class Main {
         int w2=(midW-5*10)/6;
         for(int i=0;i<o.Months;i++){
             int month=o.Id+1+i,x=midX+i%6*(w2+10),y=top+i/6*86;var past=w.Me.ServiceHistory.Find(h=>h.Order==o.Id&&h.Month==month);bool now=month==w.Period&&past==null;
-            var fill=past==null?panel:past.Credit>0?new Color("f3ddd3"):new Color("dfeadd");Box(x,y,w2,76,fill,now?copper:past==null?edge:fill,12,now?2:1);
+            var fill=past==null?panel:past.Credit>0?rose:meadow;Box(x,y,w2,76,fill,now?copper:past==null?edge:fill,12,now?2:1);
             Put(sans,Capital(MonthTick(month))+" "+(2019+month/12),x+13,y+29,14,dim);string s=past==null?Cash(fee):past.Credit>0?"скидка":"оплачен";Put(bold,Cut(bold,s,w2-20,16),x+13,y+56,16,ink);
         }
     }
@@ -40,7 +40,7 @@ public partial class Main {
     void Bids(string title,int top,(string Name,ServiceScore Score,bool Mine)[] rows){
         int room=(Top+High-90-top-64)/38;if(rows.Length==0||room<1)return;
         T(title,midX,top+20,18,ink);Heads(top+46,("",0,false),("Цена в месяц",midW-330,true),("Верных ответов",midW-160,true),("Для клиента",midW,true));int y=top+58;
-        foreach(var r in rows.Take(room)){Cell(r.Name,0,y+25,false,r.Mine?copper:null,r.Mine,midW-450);Cell(Cash(r.Score.Fee),midW-330,y+25,true);Cell($"{r.Score.Quality:F1} %",midW-160,y+25,true);Cell(Cash(r.Score.Evaluated),midW,y+25,true);R(midX,y+37,midW,1,new Color("e9dfcf"));y+=38;}
+        foreach(var r in rows.Take(room)){Cell(r.Name,0,y+25,false,r.Mine?copper:null,r.Mine,midW-450);Cell(Cash(r.Score.Fee),midW-330,y+25,true);Cell($"{r.Score.Quality:F1} %",midW-160,y+25,true);Cell(Cash(r.Score.Evaluated),midW,y+25,true);R(midX,y+37,midW,1,rule);y+=38;}
     }
     void Winners(ServiceOrder o,int top)=>Bids("Кто выигрывал такие договоры",top,w.Awards.AsEnumerable().Reverse().Where(v=>v.Order.Field==o.Field&&v.Scores.Length>0).Select(v=>((v.Scores[0].Company==w.Me.Name?"Вы":v.Scores[0].Company)+", "+MonthYear(Month(v.Order.Id+1)),v.Scores[0],v.Scores[0].Company==w.Me.Name)).ToArray());
     static int Under(ServiceOrder o)=>Top+118+(o.Months+5)/6*86+18;
@@ -100,7 +100,7 @@ public partial class Main {
         Put(bold,$"{ServiceName(r.Order)}, {DayOf(Month(r.Order.Id+1))} {Origin.AddMonths(r.Order.Id+1).Year}",midX+112,Top+116,16,ink);
         Heads(Top+166,("Студия",0,false),("Цена",320,true),("Верных ответов",480,true),("Для клиента",midW,true));int y=Top+180;
         if(r.Scores.Length==0)Cell("Подходящих предложений не было.",0,y+30,false,dim);
-        foreach(var row in r.Scores){bool first=row==r.Scores[0],me=row.Company==w.Me.Name;Cell(me?"Вы":row.Company,0,y+30,false,first?cyan:null,me||first,200);Cell(Cash(row.Fee),320,y+30,true);Cell($"{row.Quality:F1} %",480,y+30,true);Cell(Cash(row.Evaluated),midW,y+30,true,first?cyan:null,true);R(midX,y+46,midW,1,new Color("e9dfcf"));y+=47;}
+        foreach(var row in r.Scores){bool first=row==r.Scores[0],me=row.Company==w.Me.Name;Cell(me?"Вы":row.Company,0,y+30,false,first?cyan:null,me||first,200);Cell(Cash(row.Fee),320,y+30,true);Cell($"{row.Quality:F1} %",480,y+30,true);Cell(Cash(row.Evaluated),midW,y+30,true,first?cyan:null,true);R(midX,y+46,midW,1,rule);y+=47;}
     }
     async void ServiceTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
@@ -110,7 +110,7 @@ public partial class Main {
         int suggested=contractFee,most=w.Contract().Budget/250*250;await Slide((suggested-1000-500)/(float)(most-500));Expect(contractFee==suggested-1000,"price");
         await Press("Подать заявку");NextMonth();Expect(w.Me.Clients.Count==1,"won");NextMonth();
         await Press(ServiceName(w.Me.Clients[0].Order));await Press("Каждый 20-й");Expect(w.Me.Clients.FirstOrDefault()?.Plan.Review==true,"review");
-        await Press("Прошлые конкурсы");Expect(dealView==1,"awards");NextMonth();await Press("Соперники");await Press("Доходы");
+        await Press("Прошлые конкурсы");Expect(dealView==1,"awards");NextMonth();await Press("Статистика");await Press("Доходы");
         Expect(section==4&&w.Me.Mix.Last().Services>0,"income");
         GD.Print("Service bid, withdrawal, award, review and payment: "+ok);
         GetTree().Quit(ok?0:1);

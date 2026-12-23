@@ -186,7 +186,7 @@ public partial class Main {
         var gone=w.Firms.Skip(1).First(f=>!f.Closed&&f.Nets.Count>0);gone.Cash=-9000000;w.Me.Cash=2000000;w.Advance(Month(w.Period+1));w.Me.Cash=2000000;
         await Press("Главная");await Press("Посмотреть модели");Expect(page==12&&!making,"lots from the home screen");
         int owned=w.Me.Nets.Count;await Press("Купить за");Expect(w.Me.Nets.Count==owned+1,"lot bought");
-        await Press("Соперники");await Press("Доходы");Expect(section==4,"rivals");
+        await Press("Статистика");await Press("Доходы");Expect(section==4,"rivals");
         Restore(Session.Decode(State().Encode()));Expect(w.Me.Nets.Count==owned+1&&w.Eras&&w.Living,"reloaded");
         GD.Print("Eras, maker, niche, price, leaving, large model, light version and a closed rival: "+ok);
         GetTree().Quit(ok?0:1);
@@ -262,6 +262,10 @@ public partial class Main {
         // Any tab by number: "cat1" and "leaf2".
         int cat=args.Where(a=>a.StartsWith("cat")&&int.TryParse(a[3..],out _)).Select(a=>int.Parse(a[3..])).DefaultIfEmpty(-1).First();
         if(cat>=0){OpenCategory(cat);int leaf=args.Where(a=>a.StartsWith("leaf")&&int.TryParse(a[4..],out _)).Select(a=>int.Parse(a[4..])).DefaultIfEmpty(0).First();Leaves(cat)[leaf].Open();}
+        // A second model beside the chosen one, a line of a rival and the pointer over the middle of the chart.
+        if(args.Contains("pair")){var all=w.AllModels().Where(m=>m.Net.Power!=null).OrderByDescending(m=>m.Net.Made).ToArray();pinnedNet=all[0].Net;chosenNet=all.First(m=>m.Firm!=all[0].Firm).Net;}
+        if(args.Contains("powers"))traitView="Сила";
+        if(args.Contains("over")){litFirm=1;mouse=new(midX+540,Top+320);}
         // Two servers in the room, for the shop that offers to replace one.
         if(args.Contains("two-servers")){for(int i=0;i<2;i++)w.Me.Hardware.Bays[i]=new(0,Hardware.Catalog[0].Price,0);w.Me.Hardware.Power=true;OpenShop();}
         if(args.Contains("cheaper")&&page==4)rate=rate*2/3;
@@ -311,10 +315,10 @@ public partial class Main {
         await Press("Заказы");foreach(var (tab,where) in new[]{("Договоры",11),("Продукты",4),("Прошлые заказы",2),("Заявки",0)}){await Press(tab);Expect(page==where&&Section()==2,tab);}
         await Press("Рынок");await Press("Приложение");Expect(page==11&&section==2,"app");
         await Press("Финансы");await Press("Операции");Expect(ledger,"ledger");await Press("Приход");Expect(ledgerMode==2,"filter");await Press("Доходы и расходы");Expect(!ledger&&moneyTab==0,"money");
-        await Press("Соперники");await Press("Рейтинг");Expect(page==3&&standings&&rivalTab==1,"rating");await Press("Журнал");Expect(page==9,"journal");await Press("OpenAI");Expect(archiveIndex==1,"journal of a rival");
+        await Press("Статистика");await Press("Рейтинг");Expect(page==3&&standings&&rivalTab==1,"rating");await Press("Журнал");Expect(page==9,"journal");await Press("OpenAI");Expect(archiveIndex==1,"journal of a rival");
         await Press("Главная");await Press("Цели");await Press(Aim(1).Name);await Press("Сделать главной");Expect(w.Me.Goal==1,"goal");
-        await Press("Соперники");await Press("Главная");
-        int wins=w.Me.Wins;w.Me.Wins=18;goalView=0;Expect(!w.SalesLead&&Aim(0).Share<1&&Aim(0).State=="не первые продажи","18 wins without the sales lead are not a victory");w.Me.Wins=wins;
+        await Press("Статистика");await Press("Главная");
+        int wins=w.Me.Wins;w.Me.Wins=18;goalView=0;Expect(!w.SalesLead&&Aim(0).Share<1&&Aim(0).State=="продажи не первые","18 wins without the sales lead are not a victory");w.Me.Wins=wins;
         await Press("Пуск");Expect(pace==360,"clock");await Press("Пауза");Expect(pace==0,"pause");
         GD.Print("Mix, arrows, compute, locations, tabs, goal and pause: "+ok);
         GetTree().Quit(ok?0:1);

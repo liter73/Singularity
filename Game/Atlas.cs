@@ -82,14 +82,15 @@ public partial class Main {
         StatePanel(site);
     }
     void StateMap(){
-        var a=w.Me;Mid("Где строить дата-центр",layer switch{1=>"Чем темнее штат, тем больше залов у соперников.",2=>"Чем темнее штат, тем больше клиентов ещё не нашли серверы в аренду.",_=>"Чем темнее штат, тем дороже электричество. Зелёным отмечены ваши залы."},true);
+        var a=w.Me;Mid("Где строить дата-центр",layer switch{1=>"Чем гуще цвет штата, тем больше залов у соперников.",2=>"Чем гуще цвет штата, тем больше клиентов ещё не нашли серверы в аренду.",_=>"Чем гуще цвет штата, тем дороже электричество. Зелёным отмечены ваши залы."},true);
         for(int i=0;i<3;i++){int j=i;Button(Layers[i],midX+midW-3*122+i*122,Top+20,114,36,()=>{layer=j;confirm="";},layer==j);}
-        Color[] ramp=[new("f0e5d2"),new("b9774c")];
+        Color[] ramp=[coolest,Of(Hex(0xb9774c),Hex(0x8f5633))];
         int hover=MapIndex(pointer);
         float Weight(int i)=>layer switch{1=>w.Firms.Skip(1).Count(v=>!v.Closed&&v.Sites.Any(s=>s.Region==i))/3f,2=>(w.Demand(i)-w.Booked(i))/10000f,_=>(float)(World.Zones[i].Rate(w.Period)-5)/9};
+        var fill=new Color[shapes.Count];
         for(int i=0;i<shapes.Count;i++){
             var sh=shapes[i];var mine=a.Sites.Find(s=>s.Region==i);
-            var color=mine!=null?mine.Ready()?new Color("7fb492"):new Color("e0bd72"):ramp[0].Lerp(ramp[1],Math.Clamp(Weight(i),0,1));
+            var color=fill[i]=mine!=null?mine.Ready()?moss:wheat:ramp[0].Lerp(ramp[1],Math.Clamp(Weight(i),0,1));
             DrawTextureRect(sh.Fill,new(sh.Origin,sh.Fill.GetSize()*MapK),false,hover==i?color.Darkened(.08f):color);
         }
         foreach(var sh in shapes)foreach(var line in sh.Lines)DrawPolyline(line,panel,1.3f,true);
@@ -100,7 +101,7 @@ public partial class Main {
                 DrawLine(sh.Pin,q-new Vector2(19,0),sand,1,true);DrawCircle(sh.Pin,2,dim,true,-1,true);
                 Box(q.X-19,q.Y-13,38,26,i==region?copper:hover==i?over:panel,i==region?copper:edge,7);
             }
-            Put(i==region?bold:sans,code,q.X-Len(sans,code,13)/2,q.Y+5,13,q!=sh.Pin&&i==region?white:ink);
+            Put(i==region?bold:sans,code,q.X-Len(sans,code,13)/2,q.Y+5,13,q!=sh.Pin?i==region?white:ink:Contrast(ink,fill[i])>=Contrast(white,fill[i])?ink:white);
             if(a.Sites.Any(s=>s.Region==i)){DrawCircle(q+new Vector2(13,-10),6,panel,true,-1,true);DrawCircle(q+new Vector2(13,-10),4,cyan,true,-1,true);}
         }
         if(hover>=0)hint=$"{World.Zones[hover].Name}. Ток {One(World.Zones[hover].Rate(w.Period))} цента, свободный спрос {Num(w.Demand(hover)-w.Booked(hover))} ч.";
@@ -207,9 +208,9 @@ public partial class Main {
     void RateChart(Site s,bool active){
         var curve=w.RentCurve(s);var best=curve.MaxBy(p=>p.Net);var now=curve[Math.Clamp(s.Bid/5-1,0,curve.Length-1)];
         int hi=Math.Max(0,best.Net),lo=Math.Min(0,curve.Min(p=>p.Net)),top=Top+150,h=280;float zero=top+h*(float)hi/Math.Max(1,hi-lo),step=midW/(float)curve.Length;
-        for(int i=1;i<=3;i++)R(midX,top+h*(i-1)/3f,midW,1,new Color("ebe2d2"));
+        for(int i=1;i<=3;i++)R(midX,top+h*(i-1)/3f,midW,1,rule);
         for(int i=0;i<curve.Length;i++){
-            var p=curve[i];float len=h*Math.Abs(p.Net)/(float)Math.Max(1,hi-lo),x=midX+i*step;bool on=p==now;var tint=on?copper:p.Net<0?new Color("d8a493"):p==best?new Color("7fb492"):sand;
+            var p=curve[i];float len=h*Math.Abs(p.Net)/(float)Math.Max(1,hi-lo),x=midX+i*step;bool on=p==now;var tint=on?copper:p.Net<0?blush:p==best?moss:sand;
             DrawRect(new Rect2(x+1,p.Net>=0?zero-len:zero,step-2,Math.Max(2,len)),tint);var area=new Rect2(x,top,step,h);
             if(area.HasPoint(pointer))hint=$"Цена {p.Cents} ¢: сдадите {Num(p.Hours)} ч, останется {Cash(p.Net)} в месяц.";if(active)hit.Add((area,()=>s.Bid=p.Cents));
         }
@@ -220,10 +221,10 @@ public partial class Main {
     // The hall from above: racks stand where servers are or could be.
     void Plant(Site s){
         float left=midX+midW/2f;Vector2 Iso(float i,float j,float h=0)=>new(left+(i-j)*62,Top+190+(i+j)*30-h);
-        DrawColoredPolygon([Iso(-.3f,-.3f),Iso(5.3f,-.3f),Iso(5.3f,5.3f),Iso(-.3f,5.3f)],new Color("e4d6bf"));
+        DrawColoredPolygon([Iso(-.3f,-.3f),Iso(5.3f,-.3f),Iso(5.3f,5.3f),Iso(-.3f,5.3f)],floor);
         for(int i=0;i<5;i++)for(int j=0;j<5;j++){
             var a=Iso(i,j);var b=Iso(i+1,j);var c=Iso(i+1,j+1);var d=Iso(i,j+1);
-            DrawColoredPolygon([a,b,c,d],(i+j)%2==0?new Color("f7efe2"):new Color("f1e6d5"));
+            DrawColoredPolygon([a,b,c,d],(i+j)%2==0?tileA:tileB);
             if(i!=1&&i!=3)continue;
             a=Iso(i+.1f,j+.12f);b=Iso(i+.9f,j+.12f);c=Iso(i+.9f,j+.88f);d=Iso(i+.1f,j+.88f);
             int n=(i-1)/2+2*(4-j),count=s.Servers.Count;if(n>=Math.Max(s.Slots(),count))continue;
