@@ -130,6 +130,15 @@ public static class LabTests {
         Check("a reading model serves orders and products",()=>{
             var w=Fresh();var p=w.Advise(w.Me,new(1,Reading));w.Train(w.Me,p,"Чтец");Skip(w,w.Predict(w.Me,p).Months);
             var model=w.Me.Models.FirstOrDefault(m=>w.NetOf(w.Me,m.Spec)!=null);return model!=null&&w.NetOf(w.Me,model.Spec).Name=="Чтец"&&w.Market.Any(o=>w.Price(w.Me,new(o.Id,model.Spec,0,9000)) is {Reuse:true});});
+        Check("an own model is accepted in an order, survives a save and gets an answer",()=>{
+            var w=Fresh();if(!w.Train(w.Me,new(1,Reading),"Чтец"))return false;Skip(w,w.Predict(w.Me,new(1,Reading)).Months+1);
+            var model=w.Me.Models.First(m=>w.NetOf(w.Me,m.Spec)!=null);
+            var bid=w.Market.SelectMany(o=>Enumerable.Range(0,6).Select(n=>new Proposal(o.Id,model.Spec,n,(int)(o.Limit*.7)))).FirstOrDefault(b=>w.Price(w.Me,b).Block=="");
+            if(bid==null||!w.Submit(w.Me,bid))return false;
+            w=Copy(w);if(w.Me.Jobs.Single().Plan!=bid)return false;
+            w.Advance(w.Tender(bid.RequestId).Due);return w.Results.Any(r=>r.Id==bid.RequestId&&r.Bids.Any(b=>b.Name==w.Me.Name));});
+        Check("a made-up shape is still refused",()=>{
+            var w=Fresh();return w.Price(w.Me,new(w.Market.First().Id,Presets[1] with{Tokens=100},0,9000)).Block=="Недопустимая схема";});
 
         Check("old campaigns keep their rules",()=>{
             var w=World.Start(73);w.Eras=true;while(w.Now<At(2021,1,1)){w.Me.Cash=Math.Max(w.Me.Cash,200000);w.Advance(Month(w.Period+1));}

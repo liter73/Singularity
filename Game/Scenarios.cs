@@ -229,6 +229,9 @@ public partial class Main {
         // Any tab by number: "cat1" and "leaf2".
         int cat=args.Where(a=>a.StartsWith("cat")&&int.TryParse(a[3..],out _)).Select(a=>int.Parse(a[3..])).DefaultIfEmpty(-1).First();
         if(cat>=0){OpenCategory(cat);int leaf=args.Where(a=>a.StartsWith("leaf")&&int.TryParse(a[4..],out _)).Select(a=>int.Parse(a[4..])).DefaultIfEmpty(0).First();Leaves(cat)[leaf].Open();}
+        if(args.Contains("own-order")){
+            foreach(var o in w.Market.Where(Open))foreach(var m in w.Me.Models.Where(m=>m.Field==o.Field&&w.NetOf(w.Me,m.Spec)!=null))if(Judge(o,m.Spec).Fits){OpenCategory(2);slot=Array.IndexOf(w.Market.ToArray(),o);spec=m.Spec;node=Judge(o,m.Spec).Node;orderMore=args.Contains("more");}
+        }
         var hover=args.FirstOrDefault(a=>a.StartsWith("hover"));
         if(hover!=null){var p=hover[5..].Split(',');mouse=new(int.Parse(p[0]),int.Parse(p[1]));}
     }
@@ -247,6 +250,8 @@ public partial class Main {
         await Press("Финансы");await Press("Операции");Expect(ledger,"ledger");await Press("Приход");Expect(ledgerMode==2,"filter");await Press("Доходы и расходы");Expect(!ledger&&moneyTab==0,"money");
         await Press("Соперники");await Press("Рейтинг");Expect(page==3&&standings&&rivalTab==1,"rating");await Press("Журнал");Expect(page==9,"journal");await Press("OpenAI");Expect(archiveIndex==1,"journal of a rival");
         await Press("Главная");await Press("Цели");await Press(Aim(1).Name);await Press("Сделать главной");Expect(w.Me.Goal==1,"goal");
+        await Press("Соперники");await Press("Главная");
+        int wins=w.Me.Wins;w.Me.Wins=18;goalView=0;Expect(!w.SalesLead&&Aim(0).Share<1&&Aim(0).State=="не первые продажи","18 wins without the sales lead are not a victory");w.Me.Wins=wins;
         await Press("Пуск");Expect(pace==360,"clock");await Press("Пауза");Expect(pace==0,"pause");
         GD.Print("Mix, arrows, compute, locations, tabs, goal and pause: "+ok);
         GetTree().Quit(ok?0:1);

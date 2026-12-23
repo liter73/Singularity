@@ -64,8 +64,8 @@ public partial class Main {
         Mid(Tasks[o.Field],$"Заказ от компании {Client(o)}. Клиент выберет студию {DayOf(o.Due)}, деньги придут {DayOf(o.Pay)}.");
         if(orderMore){
             var told=w.Price(a,new(o.Id,spec,node,1000));int row=Top+118;
-            foreach(var (name,value) in new[]{("Точность модели",$"около {told.Forecast:F1} %, нужно от {o.Pass} %"),("Размер модели",$"{spec.Size} млн параметров, можно до {o.MaxSize}"),("Данные и окно",$"{spec.Tokens} млрд токенов, окно {spec.Context}"),
-                ("Один процент ошибок",$"стоит клиенту {Cash(o.ErrorCost)}"),("Проверка",$"тест {Benchmarks[o.Field]}"+(Hardware.Private(o.Id,w.Seed)?", только свой сервер":""))}){Cell(name,0,row,false,dim);Cell(value,midW,row,true);R(midX,row+11,midW,1,edge);row+=31;}
+            foreach(var (name,value) in new[]{("Точность модели",$"около {told.Forecast:F1} %, нужно от {o.Pass} %"),("Размер модели",$"{spec.Size} млн параметров, можно до {o.MaxSize}"),w.NetOf(a,spec)!=null?("Окно",$"{spec.Context} токенов, модель из конструктора"):("Данные и окно",$"{spec.Tokens} млрд токенов, окно {spec.Context}"),
+                ("Бюджет клиента",$"до {Cash(o.Limit)}, один процент ошибок стоит {Cash(o.ErrorCost)}"),("Проверка",$"тест {Benchmarks[o.Field]}"+(Hardware.Private(o.Id,w.Seed)?", только свой сервер":""))}){Cell(name,0,row,false,dim);Cell(value,midW,row,true);R(midX,row+11,midW,1,edge);row+=31;}
             RouteButton(midX,row-6,midW,node,spec,told.Reuse?.15:spec.Public?.6:spec.Tokens,i=>node=i);
         }else{
             Box(midX,Top+112,midW,74,panel,edge,12);Box(midX,Top+112,4,74,copper,copper,2);Para("«"+Quotes[o.Field]+"»",midX+18,Top+142,midW-36,16,ink);
@@ -84,7 +84,8 @@ public partial class Main {
             Tip(x,top,width,98,text+$". Точность около {q.Forecast:F1} %.");
             if(fits)Link(rect,name,()=>{spec=model;node=best;});
         }
-        Strip(("Нужно точности",$"от {o.Pass} %",null),("Заплатит","до "+Cash(o.Limit),null),("Выбор",DayOf(o.Due),null));
+        // The open details already hold these numbers and need the room for two rows of models.
+        if(!orderMore)Strip(("Нужно точности",$"от {o.Pass} %",null),("Заплатит","до "+Cash(o.Limit),null),("Выбор",DayOf(o.Due),null));
         var plan=w.Price(a,new(o.Id,spec,node,1000));
         int loss=Loss(o,plan.Forecast),most=Math.Max(5000,Math.Min(o.Limit/1000,(o.Limit-loss)/1000+4)*1000);price=Math.Clamp(price,1000,most);
         var p=new Proposal(o.Id,spec,node,price);int left=o.Limit-loss-price;bool bad=plan.Block!=""||!Judge(o,spec).Fits,tight=plan.FreeCash<Upkeep();
@@ -180,7 +181,7 @@ public partial class Main {
         var lost=all.Select(r=>(r,b:r.Bids.FirstOrDefault(b=>b.Name==w.Me.Name))).Where(v=>v.b!=null&&v.r.Winner!=w.Me.Name).ToArray();
         if(lost.Length>0)Rows("Почему выбирали не вас",new[]{("Обошлись дороже","допуск"),("Мало точности","качество"),("Дороже бюджета","бюджет")}.Select(v=>(v.Item1,Count(lost.Count(l=>l.b.Status==v.Item2),"раз","раза","раз"),(Color?)null)).ToArray());
         if(pastOrder>=0)LiveLink("Все прошлые заказы",()=>pastOrder=-1);else LiveLink("Посмотреть новые заказы",()=>Go(0));
-        int more=18-w.Me.Wins;Foot(more>0?$"До цели «18 заказов» осталось {more}":"Цель «18 заказов» достигнута",true,pastOrder>=0?("Назад к списку",()=>pastOrder=-1,true):default);
+        int more=18-w.Me.Wins;Foot(more>0?$"До цели «18 заказов» осталось {more}":w.SalesLead?"Цель «18 заказов» достигнута":"18 заказов есть, осталось стать первым по продажам",true,pastOrder>=0?("Назад к списку",()=>pastOrder=-1,true):default);
     }
     int pastOrder=-1;
 }

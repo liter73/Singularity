@@ -90,7 +90,12 @@ public partial class Main {
     }
     static int PeriodOf(int time){var d=Origin.AddMinutes(time);return (d.Year-2019)*12+d.Month-1;}
     // Name, what is done, how much of it and what still separates the studio from the goal.
+    // The count alone does not win, so a full count with a missing condition names that condition.
     (string Name,string About,double Share,string State,string Need) Aim(int id){
+        var g=Tally(id);if(g.Share<1||w.Reached(id))return g;
+        g.Share=.99;g.State=id switch{0=>"не первые продажи",1=>"не первая прибыль",_=>w.Me.FounderValue()>w.Firms.Skip(1).Max(f=>f.FounderValue())?"мало прибыли":"есть доля дороже"};return g;
+    }
+    (string Name,string About,double Share,string State,string Need) Tally(int id){
         var a=w.Me;int clients=a.Products.Sum(p=>p.Accounts.Count);
         return id switch{
             1 when w.Eras=>("Стать первым в двух нишах","Нужно быть первым по клиентам сразу в двух нишах и зарабатывать в каждой.",w.Led()/2d,w.Era()==0?"ниши ещё закрыты":$"{w.Led()} из 2","2 ниши"),
