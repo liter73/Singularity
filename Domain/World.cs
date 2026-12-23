@@ -12,14 +12,14 @@ public sealed partial class World {
     public List<Line> Log {get;set;}=new();
     public List<Result> Results {get;set;}=new();
     [JsonIgnore] public Firm Me=>Firms[0];
-    [JsonIgnore] public bool Over=>Me.Closed||Now>=Month(Months+1);
+    [JsonIgnore] public bool Over=>Me.Closed||Sold||Now>=Month(Months+1);
     [JsonIgnore] public bool SalesLead=>Me.Wins>=18&&Me.Revenue>Firms.Skip(1).Max(f=>f.Revenue);
     public int Quarter(Firm f)=>f.Reports.Where(r=>r.Month>=Math.Min(Months,Period)-3).Sum(r=>r.Profit);
     [JsonIgnore] public bool ProductLead=>Me.Products.Sum(p=>p.Accounts.Count)>=100&&Quarter(Me)>36000&&Quarter(Me)>Firms.Skip(1).Max(Quarter);
     [JsonIgnore] public bool CapitalLead=>Me.Books.Count>=3&&Me.Books.TakeLast(3).All(b=>b.Operating>0)&&Me.FounderValue()>=ValueGoal&&Me.FounderValue()>Firms.Skip(1).Max(f=>f.FounderValue());
     // Goals in the order of the goals tab.
     public bool Reached(int goal)=>goal switch{0=>SalesLead,1=>Eras?NicheLead:ProductLead,2=>CapitalLead,_=>ModelLead};
-    [JsonIgnore] public bool Victory=>Over&&!Sandbox&&!Me.Closed&&Enumerable.Range(0,4).Any(Reached);
+    [JsonIgnore] public bool Victory=>Over&&!Sandbox&&!Me.Closed&&!Sold&&Enumerable.Range(0,4).Any(Reached);
     [JsonIgnore] public IEnumerable<Request> Market=>Enumerable.Range(Period*3,Period>=Months?0:Period>=18?3:2).Select(Tender);
     public Dictionary<int,int> TenderLimits {get;set;}=new();
     public Request Tender(int id){
@@ -165,10 +165,10 @@ public sealed partial class World {
             }
             foreach(var o in Market.Where(o=>o.Due==Now))Accept(o);
             if(Now==Month(Period+1)){
-                var order=Contract();
+                Expire();var order=Contract();
                 Period++;
                 if(Period<=Months)foreach(var f in Firms.Where(f=>!f.Closed)){
-                    SnapshotIncome(f);Settle(f);PayServices(f);SettleGrowth(f);foreach(var l in f.Listings)PayNiche(f,l);
+                    SnapshotIncome(f);Settle(f);PayServices(f);SettleGrowth(f);foreach(var l in f.Listings)PayNiche(f,l);PayFlows(f);
                     int payroll=f.Payroll();PayTeam(f);Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");PayStaff(f);
                     CloseBooks(f);
                     if(f.Cash<0){
@@ -177,10 +177,12 @@ public sealed partial class World {
                         Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();Liquidate(f);
                     }
                 }
+                if(Period<=Months){Trail.Add(Me.FounderValue());Field.Add(Firms.Skip(1).Max(f=>f.FounderValue()));}
                 Lots.RemoveAll(l=>l.Until<=Period);RunLabs();Judge();
-                if(Period<Months&&!Me.Closed){SetTenderLimits();AwardService(order);Recruit();OpenMarket();OpenGrowth();OpenNiches();}
+                if(Period<Months&&!Me.Closed){SetTenderLimits();AwardService(order);Recruit();OpenMarket();OpenGrowth();PlayEchoes();OpenNiches();}
                 if(!Me.Closed&&Period<Months&&Me.AutoSales)Portfolio.Decide(this,Me,true);
                 if(!Me.Closed&&Period<Months)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
+                Happen();
                 if(Period==Months)Announce("Последние платежи поступят в январе.");
             }
             foreach(var n in News.Where(n=>n.Time==Now&&Now<Month(Months))){

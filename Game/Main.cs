@@ -46,6 +46,7 @@ public partial class Main:Node2D {
             if(args.Contains("sections-test")){SectionsTest();return;}
             if(args.Contains("niche-test")){NicheTest();return;}
             if(args.Contains("lab-test")){LabTest();return;}
+            if(args.Contains("affair-test")){AffairTest();return;}
             if(args.Contains("market-test")){MarketTest();return;}
             if(args.Contains("hub-test")){HubTest();return;}
             if(args.Contains("hub")){w.Submit(w.Me,new(0,spec,0,9000));w.Advance(10*Day);}
@@ -274,13 +275,15 @@ public partial class Main:Node2D {
         int before=w.Period,log=w.Log.Count;
         if(target<0)w.NextOwnEvent();else w.Advance(target);
         confirm="";
-        if(w.Period!=before){feed=0;personIndex=plus=0;if(w.Period>=w.Months){standings=true;page=3;}slot=0;scroll=0;node=0;library=expert=false;}
+        if(w.Period!=before){feed=0;personIndex=plus=0;if(w.Period>=w.Months)Go(7);slot=0;scroll=0;node=0;library=expert=false;}
         if(log!=w.Log.Count||before!=w.Period||w.Over){
             // Running time stops only for a new month and for news worth reading.
             if(before!=w.Period||w.Over||w.Log.Skip(log).Any(l=>Story(l).Weight==2))pace=0;
             SignalNews(log,before!=w.Period);Save();
         }
-        if(w.Over){confirm="";standings=true;page=3;}
+        if(w.Over){confirm="";Go(7);}
+        else if(w.Case!=null&&w.Case!=known)Go(7);
+        known=w.Case;
     }
     public override void _Process(double delta){
         t+=(float)delta;PlayMusic((float)delta);

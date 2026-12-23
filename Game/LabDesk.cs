@@ -102,7 +102,7 @@ public partial class Main {
         else if(lab.Plan.Count==0)Para("Лаборатория ничем не занята.",ListX+18,listY+20,ListW-36,15,dim);
         var found=w.Found.Where(d=>d.Firm==a.Name).ToArray();
         Facts("Ваши открытия",("Раньше всех в мире",found.Length.ToString()),("Опубликовано статей",found.Count(d=>d.Opened>0).ToString()),("Изучено тем",$"{lab.Done.Count(d=>d>0)} из {Topics.All.Length}"));
-        Mid(now<0?"Лаборатория простаивает":Topics.All[now].Name,now<0?"Выберите исследование. Каждый открытый метод делает новые модели сильнее или дешевле.":Topics.All[now].Gives,false,now<0?gold:null);
+        Mid(now<0?Finished?"Лаборатория закончила работу":"Лаборатория простаивает":Topics.All[now].Name,now<0?Finished?"Все открытия этой партии видны во вкладке «Исследования».":"Выберите исследование. Каждый открытый метод делает новые модели сильнее или дешевле.":Topics.All[now].Gives,false,now<0&&!Finished?gold:null);
         Ring(midX+midW/2f,Top+276,112,now<0?0:lab.Part[now],now<0?"0 %":$"{Math.Floor(lab.Part[now]*100)} %",now<0?"ничего не изучаем":"готово");
         for(int b=0;b<5;b++){
             int done=Enumerable.Range(0,Topics.Row).Count(i=>lab.Knows(b*Topics.Row+i)),x=midX+b*(midW/5),k=b;
@@ -117,7 +117,7 @@ public partial class Main {
         Rows("Кто помогает",best.Select(c=>(c.Person.Name,One(w.Hands(c.Person,branch)),(Color?)null)).Prepend(("Основатели","4",null)).ToArray());
         Say($"Ветке «{Topics.Branches[branch]}» лучше всего помогает {new[]{"исследователь","инженер ML","аналитик данных"}[Topics.Expert[branch]]}.");
         LiveLink("Нанять специалиста",()=>OpenScience(0));
-        Foot(now<0?"Лаборатория свободна":"Лаборатория работает",now>=0,("Выбрать исследование",()=>{Go(10);topic=advice>=0?advice:-1;},!w.Over));
+        Foot(now<0?Finished?"Партия закончена":"Лаборатория свободна":"Лаборатория работает",Finished||now>=0,("Выбрать исследование",()=>{Go(10);topic=advice>=0?advice:-1;},!w.Over));
     }
     // What really happened in the field and who managed to get there first.
     void HistoryTab(){

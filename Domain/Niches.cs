@@ -177,7 +177,7 @@ public sealed partial class World {
     }
     public bool Offer(Firm f,int niche,int net,int price){
         if(!Eras||!Trading(f)||niche<0||niche>=Niches.All.Length||net<0||net>=f.Nets.Count||Era()<Niches.All[niche].Era||
-            (f.Nets[net].Plan.Skills&Niches.All[niche].Skills)==0||price<1||price>2*Niches.All[niche].Budget)return false;
+            (f.Nets[net].Plan.Skills&Niches.All[niche].Skills)==0||price<1||price>2*Niches.All[niche].Budget||f==Me&&Closed(niche))return false;
         var old=f.Listings.Find(l=>l.Niche==niche);
         if(old==null)f.Listings.Add(old=new(){Niche=niche});
         old.Net=net;old.Price=price;return true;

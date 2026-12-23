@@ -37,9 +37,9 @@ public static class Tales {
         string s=t.Text;
         if(Has(s,"мировой рекорд","Мировое открытие","Реванш"," снова впереди "))return "record";
         if(Has(s,"» ваш","Инвестор заплатил"))return "win";
-        if(Has(s," обошла вас"," не хват","недоволен","ушёл из-за","уходит в конце"," отозвано","закрылась"))return "bad";
-        if(Has(s,"На счёт поступило","Банк дал кредит","Продан сервер"))return "money";
-        return t.Weight==2&&Has(s,"готов","закончено","привезли","построен","теперь","новый зал","Внедрён")?"ready":"";
+        if(Has(s," обошла вас"," не хват","недоволен","ушёл из-за","уходит в конце"," отозвано","закрылась","не смогла вернуть","всё же попала","узнали все","показали не всё"))return "bad";
+        if(Has(s,"На счёт поступило","Банк дал кредит","Продан сервер","вернула долг","Студия продана"))return "money";
+        return t.Weight==2&&Has(s,"готов","закончено","привезли","построен","теперь","новый зал","Внедрён","Решить нужно")?"ready":"";
     }
     // Names of incomes and expenses in the book of operations.
     public static string Entry(string s){
@@ -112,6 +112,11 @@ public sealed partial class World {
         if(s.StartsWith("Большая модель"))return Own(s,2,3);
         if(s.StartsWith("Лаборатория"))return Own(s,2,4);
         if(s.StartsWith("Последние платежи"))return Own(s,2,6);
+        // Events with a choice and what came of them, then crises of rivals.
+        if(Affairs.Titles.Any(t=>s.StartsWith(t+". "))||s.StartsWith("Студия продана"))return Own(s,2,0);
+        if(Affairs.Echoes.Contains(s))return Own(s,2,1);
+        if(s.EndsWith(" не смогла вернуть долг.")||s.Contains(" вернула долг: "))return Own(s,2,6);
+        if(s.StartsWith("У студии ")&&s.Contains(" сорвалось большое обучение"))return new(s,2,8,false);
         if(Calendar.News.FirstOrDefault(n=>n.Text==s) is {Text:not null} news)return new(Tales.News(s),2,news.Entry==""?4:8,false);
         return Own(Tales.Plain(s)+(s.EndsWith('.')||s.EndsWith('!')?"":"."),1,p[0].StartsWith("Опыт")||p[0].StartsWith("Сер")||p[0].StartsWith("Срав")?4:0);
     }
