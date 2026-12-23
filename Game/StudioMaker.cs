@@ -281,11 +281,11 @@ public partial class Main {
             string v=score[i]<=0?"нет":score[i].ToString("0");Put(mono,v,x+w-Len(mono,v,14),liveY+17,14,score[i]<=0?peach:wanted?mint:ink);Link(row,"Оценка: "+Talent.Names[i],()=>gauge=k);liveY+=step;
         }
         liveY+=8;int about=what<Talent.Count&&score[what]>0?what:Array.IndexOf(score,score.Max());
-        Reasons(parts,about,seen>8?3:seen>6?4:5);
+        Reasons(parts,about,Math.Clamp((Top+High-14-liveY-94-53)/29-1,1,5));
         var (k0,level,gain)=Advice();int left=Top+High-14-liveY;
-        if(left<58)return;
+        if(left<90)return;
         string text=k0<0?"Заметных улучшений не видно. Уточните вершины пробными запусками.":$"{Knobs.All[k0].Name}: поставьте «{Knobs.All[k0].Levels[level].Name}». Польза для ниши {gain.ToString("+0.0 %",Ru)}.";
-        int high=Math.Min(left,84);var area=new Rect2(x,liveY,w,high);bool hot=k0>=0&&area.HasPoint(pointer);Box(x,liveY,w,high,hot?pick:coal,glow,11);
+        const int high=92;var area=new Rect2(x,liveY,w,high);bool hot=k0>=0&&area.HasPoint(pointer);Box(x,liveY,w,high,hot?pick:coal,glow,11);
         Put(bold,"Совет инженера",x+12,liveY+21,14,glow);int end=Para(text,x+12,liveY+41,w-24,14,ink);
         if(k0>=0){Link(area,"Совет инженера",()=>{knob=k0;group=Knobs.All[k0].Group;SetPlan(k0,level);});if(hot)hint="Нажмите, чтобы принять совет.";}
     }
