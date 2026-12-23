@@ -1,5 +1,5 @@
 using Godot;
-using Singularity.Race;
+using Singularity;
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -46,12 +46,6 @@ public partial class Main {
         sounded=true;if(preview||signals==null||signalLevel==0||Sound(name) is not {} sound)return;
         signals.Stream=sound;signals.Play();
     }
-    // One signal for everything that has just happened: the most important of the new lines.
-    void SignalNews(int from,bool month){
-        string best=w.Log.Skip(from).Select(l=>Tales.Signal(Story(l))).Append(month?"month":"").MaxBy(s=>Array.IndexOf(Tales.Signals,s));
-        if(w.Over&&w.Me.Closed)best="bad";
-        if(best!="")Signal(best);
-    }
     void Widen(bool on){
         wide=on;DisplayServer.WindowSetMode(on?DisplayServer.WindowMode.Fullscreen:DisplayServer.WindowMode.Windowed);
     }
@@ -61,7 +55,7 @@ public partial class Main {
     }
     void SettingsBox(){
         overlay=true;hit.Clear();named.Clear();hint="";
-        DrawRect(new Rect2(-192,0,1472,768),veil);Panel(314,150,444,450);
+        DrawRect(new Rect2(-192,0,1472,768),veil);Panel(314,150,444,402);
         T("Настройки",342,196,26,ink);
         void Level(string name,int y,int value,Action<int> set){
             T(name,342,y,17,ink);string now=value==0?"выключено":value+" %";Put(bold,now,730-Len(bold,now,16),y,16,value==0?dim:copper);
@@ -73,7 +67,6 @@ public partial class Main {
         T("Тема",342,393,17,ink);
         for(int i=0;i<2;i++){bool dark=i==1;Button(dark?"Тёмная":"Светлая",498+i*119,364,113,42,()=>{UseTheme(dark);KeepSettings();},dusk==dark);}
         Switch("Во весь экран  F11",416,wide,()=>{Widen(!wide);KeepSettings();});
-        Switch("Советы на главном экране",468,w.Me.Tutorial,()=>w.Me.Tutorial=!w.Me.Tutorial);
-        Button("Готово",342,534,388,46,()=>{settings=false;KeepSettings();},true);
+        Button("Готово",342,482,388,46,()=>{settings=false;KeepSettings();},true);
     }
 }

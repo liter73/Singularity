@@ -1,11 +1,11 @@
 using Godot;
-using Singularity.Next;
-using Talent=Singularity.Next.Skills;
+using Singularity;
+using Talent=Singularity.Skills;
 using System;
 using System.Linq;
 using System.Collections.Generic;
 
-// Studies of the campaign without orders: a tree of every branch, the lab, the race for discoveries
+// Studies: a tree of every branch, the lab, the race for discoveries
 // and the two questions that stop the time.
 public partial class Main {
     const int ScienceHall=6;

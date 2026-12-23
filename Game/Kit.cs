@@ -172,23 +172,6 @@ public partial class Main {
         if(share>0)DrawArc(new(x,y),r,-Mathf.Pi/2,-Mathf.Pi/2+(float)(share*Mathf.Tau),96,copper,20,true);
         Put(serif,text,x-Len(serif,text,40)/2,y+10,40,ink);Put(sans,below,x-Len(sans,below,15)/2,y+36,15,dim);
     }
-    // A network whose width follows the size of the model and whose outputs are its skills.
-    void NetArt(int y,int h,int size,string[] outputs){
-        for(int x=midX+10;x<midX+midW;x+=22)R(x,y,1,h,rule);
-        for(int v=y;v<=y+h;v+=22)R(midX,v,midW,1,rule);
-        int[] layers=size switch{0=>[2,4,4],1=>[3,5,5,5],2=>[4,6,6,6,6],_=>[4,7,7,7,7,7]};
-        float step=(midW-230f)/layers.Length,mid=y+h/2f,gap=Math.Min(40,(h-30f)/layers.Max());
-        Vector2 At(int l,int i,int n)=>new(midX+40+l*step,mid+(i-(n-1)/2f)*gap);
-        var ends=outputs.Select((_,i)=>new Vector2(midX+40+layers.Length*step,mid+(i-(outputs.Length-1)/2f)*Math.Min(38,(h-20f)/outputs.Length))).ToArray();
-        var wire=wire_;
-        for(int l=0;l<layers.Length;l++)for(int i=0;i<layers[l];i++){
-            var from=At(l,i,layers[l]);
-            if(l+1<layers.Length)for(int k=0;k<layers[l+1];k++)DrawLine(from,At(l+1,k,layers[l+1]),wire,1,true);
-            else foreach(var e in ends)DrawLine(from,e,wire,1,true);
-        }
-        for(int l=0;l<layers.Length;l++)for(int i=0;i<layers[l];i++){var p=At(l,i,layers[l]);Box(p.X-9,p.Y-9,18,18,panel,copper,5,2);}
-        for(int i=0;i<ends.Length;i++){Box(ends[i].X-10,ends[i].Y-10,20,20,copper,copper,5);Put(sans,outputs[i],ends[i].X+20,ends[i].Y+6,17,ink);}
-    }
     // Table columns: a name, the left edge and whether numbers are set to the right edge at that point.
     void Heads(int y,params (string Name,int X,bool Right)[] heads){
         foreach(var h in heads)Put(sans,h.Name,midX+h.X-(h.Right?Len(sans,h.Name,14):0),y,14,dim);
@@ -202,14 +185,6 @@ public partial class Main {
         if(hover)Box(box.Position.X,y+1,box.Size.X,h-2,over,over,8);
         R(midX,y+h-1,midW,1,rule);if(act!=null)Link(box,name,act);return hover;
     }
-    // Two clicks for steps that cost money or cannot be taken back.
-    (string,Action,bool) Sure(string code,string text,Func<bool> act,bool enabled=true)=>(confirm==code?"Подтвердить: "+text:text,()=>{
-        if(confirm!=code){confirm=code;note="Нажмите ещё раз, чтобы подтвердить.";return;}
-        confirm="";note=act()?"Готово.":"Сейчас это невозможно. Проверьте деньги и сроки.";},enabled&&!w.Over);
-    static string Short(int n)=>Math.Abs(n)>=1000000?(n/1000000d).ToString("0.0#",Ru)+" млн $":Math.Abs(n)>=100000?(n/1000)+" тыс. $":Cash(n);
     static readonly System.Globalization.CultureInfo Ru=System.Globalization.CultureInfo.GetCultureInfo("ru-RU");
-    static string Brief(int time){var d=Calendar_.AddMinutes(time);return d.Day+" "+new[]{"янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"}[d.Month-1];}
-    static DateTime Calendar_=>Singularity.Race.Calendar.Origin;
     static string MonthTick(int period)=>new[]{"янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"}[period%12];
-    static Color? Tone(int value)=>value<0?gold:value>0?cyan:null;
 }

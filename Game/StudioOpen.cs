@@ -1,6 +1,6 @@
 using Godot;
-using Singularity.Next;
-using Talent=Singularity.Next.Skills;
+using Singularity;
+using Talent=Singularity.Skills;
 using System;
 using System.Linq;
 

@@ -1,17 +1,17 @@
 using Godot;
-using Singularity.Next;
-using Talent=Singularity.Next.Skills;
+using Singularity;
+using Talent=Singularity.Skills;
 using System;
 using System.Linq;
 using System.Collections.Generic;
 
-// Statistics of the campaign without orders. The rating and the card of a studio are shared with the older one, see StatsDesk.cs.
+// What the statistics show. The drawings of the rating, the cards and the table of models are in StatsDesk.cs.
 public partial class Main {
     int newsOf=-1,shareGroup;
     void ShowStudio(int id){OpenHall(5,1);rivalAt=Math.Clamp(id,0,g.Studios.Count-1);}
     Board StudioBoard()=>new(){Groups=Measures.Groups,Names=g.Studios.Select((s,i)=>i==0?"Вы":s.Name).ToArray(),Closed=g.Studios.Select(s=>s.Closed).ToArray(),
         All=Measures.All.Where(g.Shown).Select(m=>new Metric(m.Code,m.Group,m.Name,m.Unit,m.About,m.Plain)).ToArray(),Now=(i,m)=>Measures.Find(m.Code).Read(g,g.Studios[i]),Past=(i,m)=>g.Studios[i].History(Measures.Find(m.Code)),
-        Say=Measures.Say,Last=g.Month-1,Over=g.Over,Card=ShowStudio,Gauge=(code,id)=>{OpenHall(5);statCode=code;litFirm=id>0?id:-1;}};
+        Say=Measures.Say,Last=g.Month-1,Card=ShowStudio,Gauge=(code,id)=>{OpenHall(5);statCode=code;litFirm=id>0?id:-1;}};
     void StudioRating()=>Rating(StudioBoard());
 
     void StudioCard(){

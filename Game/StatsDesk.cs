@@ -1,6 +1,5 @@
 using Godot;
-using Singularity.Race;
-using static Singularity.Race.Calendar;
+using Singularity;
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -9,9 +8,9 @@ using System.Collections.Generic;
 public partial class Main {
     string statCode="share",sortBy="made",traitView="Обзор";
     bool sortUp;
-    int litFirm=-1,modelFilter,branchView;
+    int litFirm=-1,modelFilter;
     object chosenKey,pinnedKey;
-    // A figure and the studios as the screens see them. Studio 0 is the player. Each campaign fills its own board.
+    // A figure and the studios as the screens see them. Studio 0 is the player.
     sealed record Metric(string Code,string Group,string Name,string Unit,string About,bool Plain);
     sealed class Board {
         public string[] Groups,Names;
@@ -21,21 +20,11 @@ public partial class Main {
         public Func<int,Metric,(int Month,double Value)[]> Past;
         public Func<string,double,string> Say;
         public int Last; // the month closed most recently
-        public string Title="Показатели",Goal="";
-        public bool Over;
         public Action<string,int> Gauge; // opens a figure with the line of a studio
         public Action<int> Card;
-        public Action Restart;
     }
-    Board OldBoard()=>new(){Groups=Figures.Groups,Names=w.Firms.Select((f,i)=>i==0?"Вы":f.Name).ToArray(),Closed=w.Firms.Select(f=>f.Closed).ToArray(),
-        All=Figures.Firms.Where(w.Shown).Select(g=>new Metric(g.Code,g.Group,g.Name,g.Unit,g.About,g.Plain)).ToArray(),Now=(i,m)=>Figures.Find(m.Code).Read(w,w.Firms[i]),Past=(i,m)=>w.Firms[i].History(Figures.Find(m.Code)),
-        Say=Figures.Say,Last=Math.Min(w.Period,w.Months)-1,Title=w.Over?Fate_():"Показатели",Over=w.Over,Gauge=OpenGauge,Card=OpenStudio,Restart=()=>reset=true,
-        Goal=w.Over?"":Aim(w.Me.Goal) is var aim?"Ваша цель: "+char.ToLower(aim.Name[0])+aim.Name[1..]+".":""};
-    string Who(Firm f)=>f==w.Me?"Вы":f.Name;
     // The player is always copper, the studio under study blue, the rest stay in the background.
     Color FirmTint(int id)=>id==0?copper:litFirm==id?second:mark;
-    void OpenGauge(string code,int firm=-1){Go(3);statCode=code;litFirm=firm>0?firm:-1;}
-    void OpenStudio(int id){Go(3);rivalTab=0;compareFirm=Math.Clamp(id,0,w.Firms.Count-1);}
     // Buttons in a row that go on to the next line. Returns the first free line.
     int Chips(IEnumerable<(string Name,bool On,Action Act)> chips,int x0,int y,int right){
         int x=x0;
@@ -44,12 +33,11 @@ public partial class Main {
     }
     static (int Id,double Value)[] Ranks(Board b,Metric m)=>b.Names.Select((_,i)=>(Id:i,Value:b.Closed[i]?0:b.Now(i,m))).OrderBy(v=>b.Closed[v.Id]).ThenByDescending(v=>v.Value).ToArray();
 
-    void RatingTab()=>Rating(OldBoard());
     // How many months the chart shows, 0 for all of them.
     int span;
     void Rating(Board b){
         var g=b.All.FirstOrDefault(v=>v.Code==statCode)??b.All[0];var ranks=Ranks(b,g);int firms=b.Names.Length;if(litFirm>=firms)litFirm=-1;
-        List(b.Title);
+        List("Показатели");
         foreach(string group in b.Groups){
             var here=b.All.Where(v=>v.Group==group).ToArray();int judged=here.Count(v=>!v.Plain);if(here.Length==0)continue;
             int first=here.Count(v=>!v.Plain&&Ranks(b,v)[0] is var top&&top.Id==0&&top.Value>0);
@@ -66,7 +54,7 @@ public partial class Main {
         else if(ranks.Any(r=>r.Value!=0)){Bars(ranks.Where(r=>!b.Closed[r.Id]).Select(r=>(b.Names[r.Id],Math.Max(0,r.Value),b.Say(g.Unit,r.Value),r.Id==0)).ToArray(),y+36,46,170);Put(sans,"График появится через два месяца.",midX,bottom,15,dim);}
         else Put(sans,"Здесь пока у всех ноль.",midX,y+36,16,dim);
         int place=1+ranks.Count(r=>r.Value>now);var mine=b.Past(0,g);var past=mine.Where(p=>p.Month<=b.Last-12).ToArray();
-        Strip(("Сейчас у вас",b.Say(g.Unit,now),null),("Место",b.Closed[0]||g.Plain?"—":$"{place}-е из {firms}",place==1&&now>0&&!g.Plain?cyan:(Color?)null),("Год назад",past.Length>0?b.Say(g.Unit,past[^1].Value):"—",null),(g.Plain?"Самый большой месяц":"Лучший месяц",mine.Length>0?MonthName(mine.MaxBy(p=>p.Value).Month):"—",null));
+        Strip(("Сейчас у вас",b.Say(g.Unit,now),null),("Место",b.Closed[0]||g.Plain?"—":$"{place}-е из {firms}",place==1&&now>0&&!g.Plain?cyan:(Color?)null),("Год назад",past.Length>0?b.Say(g.Unit,past[^1].Value):"—",null),(g.Plain?"Самый большой месяц":"Лучший месяц",mine.Length>0?Dates.Name(mine.MaxBy(p=>p.Value).Month):"—",null));
         Live("Все студии");int lx=LiveX+14;
         foreach(var (id,value) in ranks){
             var box=new Rect2(lx,liveY,LiveW-28,38);bool on=id>0&&litFirm==id,hover=box.HasPoint(pointer),shut=b.Closed[id];
@@ -76,8 +64,7 @@ public partial class Main {
             Link(box,"Линия: "+b.Names[id],()=>litFirm=id==0||litFirm==id?-1:id);liveY+=42;
         }
         liveY+=6;if(litFirm>0){int lit=litFirm;LiveLink("Всё о студии "+b.Names[lit],()=>b.Card(lit));}else Say("Нажмите на студию, чтобы выделить её на графике.");
-        if(g.Code=="share"&&b.Goal!=""&&liveY<Top+High-90)Say(b.Goal);
-        Foot(b.Over?b.Title:b.Closed[0]?"Студия закрылась":g.Plain?$"{g.Name}: {b.Say(g.Unit,now)}":$"{g.Name}: вы на {place}-м месте из {firms}",!b.Closed[0],b.Over&&b.Restart!=null?("Новая игра",b.Restart,true):("Всё о вашей студии",()=>b.Card(0),true));
+        Foot(b.Closed[0]?"Студия закрылась":g.Plain?$"{g.Name}: {b.Say(g.Unit,now)}":$"{g.Name}: вы на {place}-м месте из {firms}",!b.Closed[0],("Всё о вашей студии",()=>b.Card(0),true));
     }
     // One line for every studio, names at the right end. The pointer shows the figures of a month.
     void Lines(Board b,Metric g,(int Id,(int Month,double Value)[] Points)[] lines,int y,int bottom){
@@ -90,8 +77,8 @@ public partial class Main {
         for(double v=low;v<=top+step/2;v+=step){R(left,Y(v),width,1,Math.Abs(v)<step/100?sand:rule);string s=Math.Abs(v)<step/100?"0":b.Say(g.Unit=="$"?"":g.Unit,v);int size=13;while(size>10&&Len(sans,s,size)>side-8)size--;Put(sans,s,left-8-Len(sans,s,size),Y(v)+5,size,dim);}
         bool years=last-first>18;int skip=last-first>84?2:1;
         for(int m=first;m<=last;m++){
-            var date=Origin.AddMonths(m);if(years?date.Month!=1||(date.Year-2019)%skip!=0:(m-first)%2!=0)continue;
-            string s=years?date.Year.ToString():MonthTick(m);if(X(m)+Len(sans,s,13)>left+width+20)continue;Put(sans,s,X(m),bottom+20,13,dim);
+            if(years?m%12!=0||m/12%skip!=0:(m-first)%2!=0)continue;
+            string s=years?Dates.Year(m).ToString():MonthTick(m);if(X(m)+Len(sans,s,13)>left+width+20)continue;Put(sans,s,X(m),bottom+20,13,dim);
         }
         foreach(var (id,points) in lines.OrderBy(l=>l.Id==0?2:l.Id==litFirm?1:0)){
             var tint=FirmTint(id);bool strong=tint!=mark;var path=points.Where(p=>g.Unit!="б"||p.Value>0).Select(p=>new Vector2(X(p.Month),Y(p.Value))).ToArray();
@@ -106,7 +93,7 @@ public partial class Main {
         int month=first+(int)Math.Round((pointer.X-left)/width*(last-first));month=Math.Clamp(month,first,last);R(X(month),y,1,h,copper);
         var rows=lines.Select(l=>(l.Id,Value:l.Points.Where(p=>p.Month==month).Select(p=>(double?)p.Value).FirstOrDefault())).Where(r=>r.Value!=null).OrderByDescending(r=>r.Value).ToArray();
         int bw=208,bh=38+rows.Length*22;float bx=X(month)+14+bw>left+width+names?X(month)-14-bw:X(month)+14,by=y+4;Box(bx,by,bw,bh,panel,edge,10);
-        Put(bold,Capital(MonthName(month)),bx+12,by+22,14,ink);float line=by+44;
+        Put(bold,Capital(Dates.Name(month)),bx+12,by+22,14,ink);float line=by+44;
         foreach(var r in rows){Dot(bx+17,line-5,4,FirmTint(r.Id));Put(sans,b.Names[r.Id],bx+28,line,14,ink);string s=b.Say(g.Unit,r.Value.Value);Put(bold,s,bx+bw-12-Len(bold,s,14),line,14,ink);line+=22;}
     }
     // Two columns of figures of one studio: name, shape of the history, value and place. A press opens the chart.
@@ -121,26 +108,9 @@ public partial class Main {
             Link(box,"График: "+g.Name,()=>b.Gauge(g.Code,id));Tip(x-6,y,col+12,gap,g.About);
         }
     }
+    static string Capital(string s)=>s==""?s:char.ToUpper(s[0])+s[1..];
     static double Nice(double v){if(v<=0)return 1;double p=Math.Pow(10,Math.Floor(Math.Log10(v))),k=v/p;return Math.Max(k<=1?p:k<=2?2*p:k<=2.5?2.5*p:k<=5?5*p:10*p,p>=1?1:p);}
 
-    void StudiosTab(){
-        var a=w.Me;compareFirm=Math.Clamp(compareFirm,0,w.Firms.Count-1);List("Студии");
-        for(int i=0;i<w.Firms.Count;i++){int k=i;var v=w.Firms[i];Item(i==0?"Ваша студия":v.Name,v.Closed?"закрылась":i>0&&w.Nemesis==v.Name?"соперник":"",i==0?v.Name=="Ваша студия"?"Все ваши числа":v.Name:Rivals.Find(v.Name)?.Title??"Студия",compareFirm==i,()=>compareFirm=k,v.Closed?gold:copper);}
-        var f=w.Firms[compareFirm];var habit=Rivals.Find(f.Name);
-        Mid(f==a?w.Labs?f.Name:"Ваша студия":f.Name,f.Closed?"Студия закрылась и больше не продаёт модели.":f==a?"Все числа вашей студии. Место показано среди всех студий.":habit?.Habit??"");
-        var b=OldBoard();Card(b,compareFirm,b.All.Where(g=>g.Code=="niches"||!g.Code.StartsWith("niche",StringComparison.Ordinal)&&!g.Code.StartsWith("skill",StringComparison.Ordinal)).ToArray());
-        Live(f==a?"Где вы сильны":"Что о ней известно");
-        var mine=f.Listings.Where(l=>(l.Bill??l.Last)?.Clients>0).OrderByDescending(l=>(l.Bill??l.Last).Clients).Take(4).ToArray();
-        if(mine.Length>0)Rows("Клиенты в нишах",mine.Select(l=>(Niches.All[l.Niche].Name,Num((l.Bill??l.Last).Clients),w.Leader(l.Niche)==f?glow:(Color?)null)).ToArray());
-        var best=w.Labs?Enumerable.Range(0,Niches.Skills.Length).Where(s=>w.Best(f,s)>0).OrderByDescending(s=>w.Best(f,s)).Take(4).ToArray():[];
-        if(best.Length>0)Rows("Сила моделей",best.Select(s=>(Niches.Skills[s],Force(w.Best(f,s)),w.Crowns[s]?.Firm==f.Name?glow:(Color?)null)).ToArray());
-        var news=f==a?[]:w.Log.AsEnumerable().Reverse().Where(l=>(l.Text.StartsWith(f.Name+" ")||l.Text.Contains("("+f.Name+")"))&&Story(l).Weight>0).Take(liveY<Top+260?2:1).ToArray();
-        foreach(var n in news)if(liveY<Top+High-130){Say(Brief(n.At)+". "+Capital(Story(n).Text.Replace(f.Name+" ","")));liveY+=4;}
-        if(mine.Length+best.Length+news.Length==0)Say(f==a?"Числа появятся, когда вы начнёте продавать.":"Студия только начинает.");
-        if(f.Nets.Count>0)LiveLink(f==a?"Все ваши модели в таблице":"Модели студии",()=>{Go(3);rivalTab=3;modelFilter=f==a?1:3;chosenKey=null;});
-        if(f!=a&&w.Labs&&!f.Closed&&w.Nemesis!=f.Name&&w.NemesisBlock(f.Name)==""&&liveY<Top+High-30)LiveLink("Сделать главным соперником",()=>w.Challenge(f.Name));
-        Foot(f.Closed?"Студия закрылась":f==a?"Нажмите на число, чтобы увидеть его по месяцам":f.Revenue>a.Revenue?"Эта студия продаёт больше вас":"Вы продаёте больше",f.Closed||f.Revenue<=a.Revenue,w.Labs&&OpenAt(3)?("Сравнить модели",ShowRace,true):default);
-    }
     // The shape of a history without numbers.
     void Spark((int Month,double Value)[] points,float x,float y,float width,float h){
         if(points.Length<3)return;if(points.Length>36)points=points[^36..];double top=points.Max(p=>p.Value),low=Math.Min(0,points.Min(p=>p.Value));if(top-low<=0)return;
@@ -159,13 +129,6 @@ public partial class Main {
         public Action<int> Card;
         public int Firm; // the studio that the third filter keeps
         public string OpenName="Открыть модель";
-    }
-    void ModelsTab(){
-        var traits=Figures.Models.Where(w.Shown).ToArray();compareFirm=Math.Clamp(compareFirm,0,w.Firms.Count-1);
-        Catalog(new(){Firms=w.Firms.Select(Who).ToArray(),Overview=["size","strength","crowns","clients","sales","cost"],
-            Columns=traits.Select(t=>new Column(t.Code,t.Group,t.Name,t.Unit,t.About,t.Unit=="б"||t.Code is "clients" or "sales" or "crowns",t.Text!=null)).ToArray(),
-            All=w.AllModels().Select(m=>new Entry(w.Firms.IndexOf(m.Firm),m.Net,NetTitle(m.Net),$"{(m.Firm==w.Me?"Ваша модель":m.Firm.Name)}, {NetName(m.Net.Plan).ToLower()}.",m.Firm.Listings.Any(l=>m.Firm.Nets[l.Net]==m.Net),m.Net.Made,traits.Select(t=>t.Read(w,m.Firm,m.Net)).ToArray())).ToArray(),
-            Say=(t,v)=>Figures.Say(traits[t],v),Open=m=>{Go(12);ownModel=w.Me.Nets.Count-1-w.Me.Nets.IndexOf((Net)m.Key);},Card=OpenStudio,Firm=compareFirm});
     }
     // The table of all models. Heads sort, a row opens the card, a second model can be put beside it.
     void Catalog(Album c){
@@ -225,55 +188,14 @@ public partial class Main {
         }
     }
 
-    // Who has learned what and when.
-    void StudiesTab(){
-        var a=w.Me;var firms=w.Firms.Where(f=>f==a||!f.Closed||f.Lab.Done.Any(d=>d>0)).ToArray();List("Ветки");
-        for(int b=0;b<5;b++){int k=b;var row=Enumerable.Range(b*Topics.Row,Topics.Row);Item(Topics.Branches[b],$"{row.Count(a.Lab.Knows)} из {Topics.Row}",BranchAbout[b],branchView==b,()=>{branchView=k;topic=k*Topics.Row;});}
-        Facts("Изучено всего",firms.OrderByDescending(f=>f.Lab.Done.Count(d=>d>0)).Take(4).Select(f=>(Who(f),$"{f.Lab.Done.Count(d=>d>0)} из {Topics.All.Length}")).ToArray());
-        Mid("Кто что изучил","Когда закончено исследование. Цветом отмечены мировые открытия.");
-        const int left=170;int step=(midW-left)/firms.Length,y=Top+132;Heads(Top+118,firms.Select((f,k)=>(Cut(sans,Who(f),step-4,14),left+(k+1)*step,true)).Prepend(("Исследование",0,false)).ToArray());
-        if(topic/Topics.Row!=branchView||topic<0)topic=branchView*Topics.Row;
-        for(int i=0;i<Topics.Row;i++){
-            int id=branchView*Topics.Row+i;var box=new Rect2(midX-8,y,midW+16,58);bool on=topic==id;if(on||box.HasPoint(pointer))Box(midX-8,y+1,midW+16,56,on?pick:over,on?copper:over,9);else R(midX,y+57,midW,1,rule);
-            Para(Topics.All[id].Name,midX,y+(Len(sans,Topics.All[id].Name,15)>left-24?25:35),left-20,15,ink);var found=w.Found.Find(d=>d.Id==id);
-            for(int k=0;k<firms.Length;k++){
-                var f=firms[k];bool first=found?.Firm==f.Name,now=f.Lab.Plan.Count>0&&f.Lab.Plan[0]==id&&!f.Closed;string s=f.Lab.Knows(id)?f.Lab.Done[id]<Day?"до старта":Origin.AddMinutes(f.Lab.Done[id]).ToString("MM.yy"):now?"учит":"—";
-                float len=Len(first?bold:sans,s,14),x=midX+left+(k+1)*step-len;if(first)Box(x-7,y+15,len+14,27,copper,copper,8);Put(first?bold:sans,s,x,y+34,14,first?white:f.Lab.Knows(id)?ink:now?cyan:faint);
-            }
-            Link(box,"Тема: "+Topics.All[id].Name,()=>topic=id);y+=58;
+    // Rows of niches, columns of studios. A denser colour means a larger part of the row.
+    void Heat(string[] names,int mine,(string Name,double[] Values,Action Open)[] rows,Func<double,string> say){
+        int left=250,step=(midW-left)/names.Length,y=Top+128,h=Math.Min(56,(Top+High-16-y)/Math.Max(1,rows.Length));
+        Heads(Top+114,names.Select((n,k)=>(Cut(sans,n,step-10,14),left+(k+1)*step-14,true)).Prepend(("Ниша",0,false)).ToArray());
+        foreach(var (name,values,open) in rows){
+            double all=values.Sum(),most=Math.Max(.4*all,values.Max());RowBox(y,h,name,open);Cell(name,0,y+h/2+6,false,null,true,left-10);
+            for(int k=0;k<values.Length;k++){if(values[k]<=0)continue;var tint=coolest.Lerp(warmest,(float)(values[k]/most));Box(midX+left+k*step+3,y+3,step-6,h-7,tint,tint,7);Cell(say(values[k]),left+(k+1)*step-14,y+h/2+6,true,Contrast(ink,tint)>=Contrast(white,tint)?ink:white,k==mine);}
+            y+=h;
         }
-        var t=Topics.All[topic];Live(t.Name);var lead=w.Found.Find(d=>d.Id==topic);
-        Stats(("Знают студий",firms.Count(f=>f.Lab.Knows(topic)).ToString(),null),("У вас",a.Lab.Knows(topic)?"изучено":a.Lab.Plan.Contains(topic)?"в очереди":"нет",a.Lab.Knows(topic)?cyan:null));
-        Say(t.Gives);if(lead!=null)Say(lead.Firm==a.Name?"Вы изучили это первыми в мире.":$"Первой была студия {lead.Firm}, {MonthName(PeriodOf(lead.At))}.");
-        int goal=topic;LiveLink("Открыть в «Науке»",()=>{Go(10);topic=goal;});
-        Foot(a.Lab.Knows(topic)?"Метод вам известен":"Метод ещё не изучен",true);
-    }
-    // Every group and figure, both tables, the comparison, the way from a figure to a studio and back, and the two themes.
-    async void StatsTest(){
-        if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
-        bool ok=true;void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
-        w=Session.New(73).Race;opened=2;while(w.Period<50){Bot.Act(w,w.Me);w.Advance(Month(w.Period+1));}pace=0;
-        await Press("Статистика");Expect(page==3&&rivalTab==1,"rating opens first");
-        foreach(string group in Figures.Groups){await PressLast(group);Expect(Figures.Find(statCode).Group==group,group);}
-        await Press("Деньги");await Press("Доход за месяц");Expect(statCode=="income","figure");await Press("Год");Expect(span==12,"last year");await Press("Всё время");
-        await Press("Линия: OpenAI");Expect(litFirm==1,"line of a rival");await Press("Всё о студии OpenAI");Expect(rivalTab==0&&compareFirm==1,"studio");
-        await Press("График: Всего продаж");Expect(rivalTab==1&&statCode=="sales"&&litFirm==1,"from a figure to its chart");
-        await Press("Все модели");Expect(rivalTab==3,"models");await Press("Мои");Expect(chosenKey==null||w.AllModels().Any(m=>(object)m.Net==chosenKey),"filter");
-        await Press("Все");await Press("Сортировка: Сила");var strong=w.AllModels().Where(m=>m.Net.Power!=null).MaxBy(m=>Figures.Of("strength").Read(w,m.Firm,m.Net));
-        await Press("Модель: "+NetTitle(strong.Net));Expect(chosenKey==strong.Net,"the strongest model is on the first page");
-        await Press("Сравнить с другой");var other=w.AllModels().Where(m=>m.Net!=strong.Net&&m.Net.Power!=null).MaxBy(m=>Figures.Of("strength").Read(w,m.Firm,m.Net));
-        await Press("Модель: "+NetTitle(other.Net));Expect(pinnedKey==strong.Net&&chosenKey==other.Net,"two models");await Press("Убрать сравнение");Expect(pinnedKey==null,"comparison closed");
-        foreach(string view in new[]{"Устройство","Сила","Работа","Рынок"}){await PressLast(view);Expect(traitView==view,"columns: "+view);}
-        await Press("Кто что изучил");await Press("Данные");Expect(branchView==1&&topic==Topics.Row,"branch");await Press("Открыть в «Науке»");Expect(page==10&&topic==Topics.Row,"to the laboratory");
-        // Text must stay readable in both themes.
-        await Press("Меню");await Press("Настройки");await Press("Тёмная");Expect(dusk,"dark theme");await Press("Готово");
-        foreach(bool dark in new[]{true,false}){
-            UseTheme(dark);
-            foreach(var (name,text,back) in new[]{("ink on a panel",ink,panel),("ink on paper",ink,paper),("ink on the chosen row",ink,pick),("notes on a panel",dim,panel),("notes on the bar",dim,bar),("notes on the chosen row",dim,pick),
-                ("good",cyan,panel),("bad",gold,panel),("a button",white,copper),("a link",copper,panel)})Expect(Contrast(text,back)>=4.5,$"{(dark?"dark":"light")}: {name} {Contrast(text,back):F1}");
-            foreach(var tint in Series.Append(second).Append(mark))Expect(Contrast(tint,panel)>=3,$"{(dark?"dark":"light")}: line {tint.ToHtml(false)} {Contrast(tint,panel):F1}");
-        }
-        preview=false;UseTheme(true);KeepSettings();UseTheme(false);OpenAudio();Expect(dusk,"the theme is kept");preview=true;
-        GD.Print("Figures, studios, models, studies and themes: "+ok);GetTree().Quit(ok?0:1);
     }
 }

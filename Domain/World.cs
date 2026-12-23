@@ -1,204 +1,110 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
-using static Singularity.Race.Calendar;
-namespace Singularity.Race;
+namespace Singularity;
 
+public enum Costs{Clients,Investors,Machines,Places,Current,Rent,People}
+// Quiet news do not stop the time.
+public record Note(int Month,string Studio,string Text,bool Quiet=false);
+// One line of the books: money by kind for a month.
+public record Page(int Month,long Cash,long[] Sums){
+    [JsonIgnore] public long Income=>Sums[(int)Costs.Clients];
+    [JsonIgnore] public long Running=>-(Sums[(int)Costs.Current]+Sums[(int)Costs.Rent]+Sums[(int)Costs.People]);
+}
+public sealed partial class Studio {
+    public string Name {get;set;}
+    public long Cash {get;set;}
+    public bool Closed {get;set;}
+    public double Owned {get;set;}=1;
+    public int LastRound {get;set;}=-9;
+    public int Rounds {get;set;}
+    public long[] Open {get;set;}=new long[7]; // this month, not yet closed
+    public List<Page> Pages {get;set;}=new();
+    public long Sales(int months=3)=>Pages.Count==0?0:Pages.TakeLast(months).Sum(p=>p.Income)/Math.Min(months,Pages.Count);
+}
+// The campaign: studios train their own models and live on them.
 public sealed partial class World {
-    public int Months {get;set;}=72;
-    [JsonIgnore] public int LastYear=>Origin.AddMonths(Months-1).Year;
-    public int Seed {get;set;}=73;
-    public int Now {get;set;}
-    public int Period {get;set;}
-    public List<Firm> Firms {get;set;}=new();
-    public List<Line> Log {get;set;}=new();
-    public List<Result> Results {get;set;}=new();
-    [JsonIgnore] public Firm Me=>Firms[0];
-    [JsonIgnore] public bool Over=>Me.Closed||Now>=Month(Months+1);
-    [JsonIgnore] public bool SalesLead=>Me.Wins>=18&&Me.Revenue>Firms.Skip(1).Max(f=>f.Revenue);
-    public int Quarter(Firm f)=>f.Reports.Where(r=>r.Month>=Math.Min(Months,Period)-3).Sum(r=>r.Profit);
-    [JsonIgnore] public bool ProductLead=>Me.Products.Sum(p=>p.Accounts.Count)>=100&&Quarter(Me)>36000&&Quarter(Me)>Firms.Skip(1).Max(Quarter);
-    [JsonIgnore] public bool CapitalLead=>Me.Books.Count>=3&&Me.Books.TakeLast(3).All(b=>b.Operating>0)&&Me.FounderValue()>=ValueGoal&&Me.FounderValue()>Firms.Skip(1).Max(f=>f.FounderValue());
-    // Goals in the order of the goals tab.
-    public bool Reached(int goal)=>goal switch{0=>SalesLead,1=>Eras?NicheLead:ProductLead,2=>CapitalLead,_=>ModelLead};
-    [JsonIgnore] public bool Victory=>Over&&!Sandbox&&!Me.Closed&&Enumerable.Range(0,4).Any(Reached);
-    [JsonIgnore] public IEnumerable<Request> Market=>Enumerable.Range(Period*3,Period>=Months?0:Period>=18?3:2).Select(Tender);
-    public Dictionary<int,int> TenderLimits {get;set;}=new();
-    public Request Tender(int id){
-        var basic=Order(id,Seed);
-        return TenderLimits.TryGetValue(id,out int limit)?basic with{Limit=limit}:basic;
+    public int Seed {get;set;}
+    public int Month {get;set;}
+    public int Edition {get;set;} // rules that wrote the save
+    public List<Studio> Studios {get;set;}=new();
+    public List<Note> Notes {get;set;}=new();
+    [JsonIgnore] public Studio Me=>Studios[0];
+    [JsonIgnore] public bool Over=>Me.Closed||Month>=Dates.Last;
+    public bool Trading(Studio s)=>!s.Closed&&Month<Dates.Last;
+    public const string NoName="Ваша студия";
+    public const int NameLimit=20;
+    public static World Create(int seed,string name=NoName,long cash=600_000){
+        var w=new World{Seed=seed,Edition=3};
+        w.Studios.Add(new(){Name=name,Cash=cash});
+        w.Tell(w.Me,"Студия открыта. Первая задача: обучить свою модель и найти ей покупателей.");
+        w.Arrive();w.Suggest(w.Me,null,0);return w;
     }
-    // Set only at the start of a new month. Existing and imported bids keep their terms.
-    void SetTenderLimits(){
-        static int Kind(Request o)=>o.Context>1024?2:o.Id%3==2?1:0;
-        var past=Results.Where(r=>r.Winner!="Нет победителя").TakeLast(36)
-            .Select(r=>(Order:Order(r.Id,Seed),Total:r.Bids.First(x=>x.Name==r.Winner).Total)).ToArray();
-        foreach(var o in Market){
-            var ratios=past.Where(p=>Kind(p.Order)==Kind(o)).TakeLast(6)
-                .Select(p=>p.Total/(double)p.Order.Limit).Order().ToArray();
-            if(ratios.Length<3)continue;
-            double median=(ratios[(ratios.Length-1)/2]+ratios[ratios.Length/2])*.5;
-            TenderLimits[o.Id]=Math.Clamp((int)Math.Round(o.Limit*1.12*median/250)*250,o.Limit*4/5,o.Limit);
-        }
+    public string Encode()=>JsonSerializer.Serialize(this);
+    public static World Decode(string json)=>JsonSerializer.Deserialize<World>(json) is {Studios.Count:>0} w?w.Fresh():throw new FormatException();
+    // Saves from before the studies: everybody knows what the world has published by then.
+    World Fresh(){
+        if(Edition<2){foreach(var x in Science.Studies.Where(x=>x.From<=Month))Papers[x.Code]=new(x.From,"");foreach(var s in Studios)Study(s);Edition=2;}
+        if(Edition<3){foreach(var g in Singularity.Commons.Gifts.Where(g=>g.From<=Month))Arrive(g);Edition=3;}
+        // Niches added later.
+        if(Dawns.Length<Market.Niches.Length)Dawns=Market.Niches.Select((n,i)=>i<Dawns.Length?Dawns[i]:n.From).ToArray();
+        if(FreePart.Length<Dawns.Length)FreePart=new double[Dawns.Length];
+        return this;
     }
-    public static World Start(int seed=73,int months=72){
-        var w=new World{Seed=seed,Months=months is 36 or 72?months:throw new ArgumentOutOfRangeException(nameof(months))};
-        w.Firms.Add(new Firm{Name="Ваша студия"});
-        w.Record(w.Me,"Стартовый капитал 300 000 $ · один DGX-1");w.RefreshMarket();w.Enter("OpenAI");w.Announce("Начало гонки. Ваш соперник · OpenAI.");
-        return w;
-    }
-    void Enter(string name){
-        var f=new Firm{Name=name,Joined=Now,Ask=.59+new Random(unchecked(Seed*31+Now)).Next(10)*.01};
-        Firms.Add(f);Record(f,"Стартовый капитал 300 000 $ · один DGX-1",true);Endow(f);Bot.Act(this,f);
-    }
-    void Announce(string message)=>Log.Add(new(Now,0,message));
-    void Book(Firm f,int sum,string reason,string kind="ops"){
-        if(kind=="capital")f.CapitalIn+=sum;else if(kind=="debt")f.DebtPaid-=sum;else if(kind=="capex")f.Capex-=sum;else if(sum>0)f.Receipts+=sum;
-        f.Cash+=sum;f.Ledger.Add(new(Now,sum,reason,kind));
-    }
-    public Estimate Price(Firm f,Proposal p){
-        var o=Tender(p.RequestId);var s=p.Spec;var node=f.Hardware.Get(p.Node,Now);
-        var old=f.Models.FirstOrDefault(m=>m.Spec==s&&m.Field==o.Field);
-        bool reuse=old!=null;
-        double tokens=reuse?.15:s.Public?.6:s.Tokens;
-        int compute=node.Minutes(s,tokens);
-        int start=f.StartFor(p.Node,Now,compute+180);
-        int finish=start+compute+180;
-        int cost=(int)Math.Ceiling((compute+180)/60.0*node.Hourly)+(reuse?500:s.Public?(f.Knows(5)?650:1100):f.Knows(3)?1800:2200)+(o.Id%3==2?1800:0);
-        double forecast=old?.AtMonth(Period)??Science.Base(s,o.Field);
-        int cash=f.Cash-cost;
-        string block=Over||f.Closed?"Компания закрыта":Period>=Months||p.RequestId/3!=Period||p.RequestId%3==2&&Period<18||o.Due<=Now?"Приём закрыт":
-            f.Jobs.Any(j=>j.Plan.RequestId==o.Id)?"Заявка уже есть":
-            Hardware.Private(o.Id,Seed)&&p.Node is 1 or 4 or 5?"Закрытые данные · нужен свой сервер":
-            !Available(s,Now)?"Веса ещё не открыты":!(reuse&&NetOf(f,s)!=null)&&!CellGraph.Shape(s)?"Недопустимая схема":
-            (!reuse&&(s.Graph!=null||s.Corpus!=null))?"Сначала завершите опыт в лаборатории":
-            !reuse&&f.Trials.Any(t=>t.Model==s&&t.Field==o.Field)?"Продолжите начатый опыт":
-            node.Problem(s)!=""?node.Problem(s):CellGraph.Span(s)<o.Context?$"Нужен охват {o.Context} токенов":s.Size>o.MaxSize?"Превышен лимит параметров":
-            finish>o.Due?"Не успеете к приёмке":cash<0?"Недостаточно средств":
-            p.Price<1000||p.Price>o.Limit?"Цена вне бюджета":"";
-        return new(start,finish,cost,compute,forecast,reuse,cash,block);
-    }
-    public bool Submit(Firm f,Proposal p){
-        if(!Firms.Contains(f)||p.RequestId<0||p.Node<0||p.Node>5)return false;
-        var q=Price(f,p);
-        if(q.Block.Length!=0)return false;
-        var o=Order(p.RequestId,Seed);
-        var s=p.Spec;
-        var rnd=new Random(unchecked(Seed*701+s.Layers*73+s.Width+s.Tokens*11+o.Field*37));
-        var old=f.Models.Find(m=>m.Spec==s&&m.Field==o.Field);
-        double skill=old?.Quality??q.Forecast+(rnd.NextDouble()-.5)*4;
-        f.Jobs.Add(new(p,q,skill,old?.Vintage??Period));
-        int hardware=(int)Math.Ceiling((q.Compute+180)/60.0*f.Hardware.Get(p.Node,Now).Hourly);
-        int api=o.Id%3==2?1800:0;
-        f.Hardware.Meter(p.Node,Now,q.Compute+180);
-        Book(f,-hardware,(p.Node is 1 or 4 or 5?"Аренда · ":"Энергия · ")+f.Hardware.Get(p.Node,Now).Name+" / "+o.Name);
-        Book(f,-(q.Cost-hardware-api),"Подготовка данных · "+o.Name);
-        if(api>0)Book(f,-api,"Внедрение API · "+o.Name);
-        if(f==Me)Announce(o.Name+" · заявка принята, готовность "+Date(q.Finish));
+    // The world already uses these names for studios and for authors of open models.
+    public static string NameBlock(string name)=>string.IsNullOrWhiteSpace(name)?"Введите название":name.Trim().Length>NameLimit?$"Не длиннее {NameLimit} букв":
+        Bot.All.Select(p=>p.Name).Concat(Singularity.Commons.Gifts.Select(g=>g.Author)).Any(n=>n.Equals(name.Trim(),StringComparison.OrdinalIgnoreCase))?"Такая студия уже есть":"";
+    // News, papers and models keep studios by name, so a new name is written there as well.
+    public bool Rename(string name){
+        if(NameBlock(name)!="")return false;
+        string old=Me.Name;Me.Name=name=name.Trim();
+        for(int i=0;i<Notes.Count;i++)if(Notes[i].Studio==old)Notes[i]=new(Notes[i].Month,name,Notes[i].Text.StartsWith(old)?name+Notes[i].Text[old.Length..]:Notes[i].Text,Notes[i].Quiet);
+        foreach(var (code,paper) in Papers.ToArray())if(paper.Studio==old)Papers[code]=paper with{Studio=name};
+        foreach(var m in Studios.SelectMany(s=>s.Models).Where(m=>m.Owner==old))m.Owner=name;
+        foreach(var s in Studios)if(s.Project?.Owner==old)s.Project.Owner=name;
         return true;
     }
-    public double Actual(Job j){
-        // Same client split for all firms. Difficulty drifts as newer batches arrive.
-        return Math.Round(Math.Clamp(j.Quality-Math.Max(0,j.Plan.RequestId/3-j.Vintage)/18.0+(new Random(Seed+j.Plan.RequestId*311).NextDouble()-.5)*3,1,99),2);
+    void Tell(Studio s,string text,bool quiet=false)=>Notes.Add(new(Month,s.Name,text,quiet));
+    void Pay(Studio s,long sum,Costs kind){s.Cash+=sum;s.Open[(int)kind]+=sum;}
+    // Salaries grow with the business: more clients and servers need more people.
+    public long Payroll(Studio s)=>12_000+(long)(.16*s.Sales())+(long)(s.OwnPF()*Power.Machines[0].Price/Power.Machines[0].PF*.0004);
+    // Investors love studios that are known for their discoveries.
+    public long Valuation(Studio s)=>(long)((1+.03*Math.Min(15,s.Fame))*(1_500_000+s.Sales()*12*(s.Rounds<3?14:9)+
+        (s.Made.Any()?Math.Pow(Math.Max(0,s.Made.Max(m=>m.Scores.Max())-200),2.6)*3:0)+s.Fans()*30));
+    public string RoundBlock(Studio s)=>!Trading(s)?"Партия завершена":s.Models.Count==0?"Инвесторы ждут первую модель":
+        Month-s.LastRound<9?$"Следующий раунд через {9-Month+s.LastRound} мес.":s.Owned<.2?"У основателей осталось слишком мало доли":"";
+    // Investors take a fifth of the studio at most.
+    public bool Raise(Studio s,double share){
+        if(RoundBlock(s)!=""||!(share>0)||share>.2)return false;
+        long sum=(long)(Valuation(s)*share/(1-share));
+        s.Owned*=1-share;s.LastRound=Month;s.Rounds++;Pay(s,sum,Costs.Investors);
+        Tell(s,$"Инвесторы вложили {Dates.Short(sum)} $ за {share:P0} студии.");return true;
     }
-    void Accept(Request o){
-        var offers=new List<Offer>();
-        foreach(var f in Firms){
-            var j=f.Jobs.FirstOrDefault(x=>x.Plan.RequestId==o.Id);
-            if(j==null||f.Closed)continue;
-            double a=Actual(j);int loss=(int)Math.Round((100-a)*o.ErrorCost);
-            offers.Add(new(f.Name,j.Plan.Price,loss,a,a<o.Pass?"качество":loss+j.Plan.Price>o.Limit?"бюджет":"допуск"));
-            f.Jobs.Remove(j);
+    // Cash a month from now if nothing changes.
+    public long Forecast(Studio s)=>s.Cash+(long)s.Offers.Sum(o=>Outlook(s,o.Niche,s.Models[o.Model],o.Price).Soon*o.Price)
+        -Payroll(s)-PowerBill(s)-(long)(s.Rented*RentPrice())-s.Leases.Sum(l=>l.Monthly);
+    // News of the whole field have no studio.
+    void Report(){
+        void News(string text)=>Notes.Add(new(Month,"",text));
+        for(int i=0;i<Market.Niches.Length;i++)if(Dawns[i]==Month)News($"Открылась ниша «{Market.Niches[i].Name}». {Market.Niches[i].Buyers}.");
+        foreach(var m in Power.Machines.Where(m=>m.From==Month))News($"В продаже {m.Name}: {Dates.Short(m.PF)} ПФ за {Dates.Short(m.Price)} $.");
+        foreach(var p in Power.Places.Where(p=>p.From==Month&&Month>0))News($"Теперь можно строить {p.Name.ToLower()}: {Dates.Short(p.MW)} МВт.");
+        if(Month==Dates.At(2022,12))News("Чат-помощники нарасхват, серверов не хватает. Аренда мощности подорожала.");
+        if(Month==Dates.At(2024,9))News("Дефицит серверов закончился. Аренда мощности подешевела.");
+    }
+    public void Step(){
+        if(Over)return;
+        Month++;
+        // The world publishes first, so that a fresh discovery stays with its studio for a month.
+        RunScience();
+        foreach(var s in Studios.Where(s=>!s.Closed)){RunPower(s);RunTraining(s);RunLab(s);}
+        RunCommons();RunMarket();
+        foreach(var s in Studios.Where(s=>!s.Closed).ToArray()){
+            Pay(s,-Payroll(s),Costs.People);
+            s.Pages.Add(new(Month-1,s.Cash,s.Open));s.Open=new long[7];
+            if(s.Cash<0){s.Closed=true;s.Offers.Clear();s.Project=null;Tell(s,s==Me?"Деньги закончились. Студия закрыта.":$"{s.Name} закрывается: закончились деньги.");}
         }
-        var win=offers.Where(x=>x.Status=="допуск").OrderBy(x=>x.Total).ThenByDescending(x=>x.Quality).ThenBy(x=>(Firms.FindIndex(f=>f.Name==x.Name)+o.Id)%Firms.Count).FirstOrDefault();
-        Results.Add(new(o.Id,win?.Name??"Нет победителя",offers.ToArray()));
-        if(win!=null){
-            var f=Firms.Single(f=>f.Name==win.Name);
-            f.Wins++;f.Revenue+=win.Bid;f.Pending.Add(new(o.Id,o.Pay,win.Bid));
-        }
-        foreach(var f in Firms.Skip(1).Where(f=>offers.Any(x=>x.Name==f.Name)))
-            f.Ask=Math.Clamp(f.Ask+(win?.Name==f.Name?.035:-.04),.35,.86);
-        Announce("«"+o.Name+"» "+(win==null?"отклонил все заявки":win.Name==Me.Name?"выбрал вас · "+Sum(win.Bid):"выбрал "+win.Name+" · "+Sum(win.Bid)));
-    }
-    [JsonIgnore] public int Next {
-        get{
-            int next=Month(Period+1);
-            void Consider(int time){if(time>Now&&time<next)next=time;}
-            foreach(var n in News)if(n.Time<Month(Months))Consider(n.Time);
-            foreach(var o in Market)Consider(o.Due);
-            foreach(var f in Firms.Where(f=>!f.Closed)){
-                if(f.Build!=null)Consider(f.Build.End);
-                if(f.Active() is Project p){Consider(p.Plan.ComputeEnd);Consider(p.Plan.End);}
-                foreach(var pending in f.Studies.Where(x=>x.Submitted>0&&x.Released==0))Consider(pending.Submitted);
-                foreach(var d in f.Hardware.Orders)Consider(d.Due);
-                foreach(var study in f.Research)Consider(study.End);
-                foreach(var j in f.Jobs)Consider(j.Quote.Finish);
-                foreach(var i in f.Pending)Consider(i.Due);
-            }
-            return next;
-        }
-    }
-    public void Advance(int target){
-        while(!Over&&Now<target){
-            int next=Next;
-            Now=Math.Min(next,target);
-            if(Now<next)return;
-            foreach(var f in Firms.Where(f=>!f.Closed)){
-                Deliver(f);CompleteTool(f);FinishProject(f);PostPapers(f);
-                if(f==Me&&f.Active()?.Plan.ComputeEnd==Now)Announce("Серия · расчёты завершены, начался анализ.");
-                int known=f.Models.Count;
-                foreach(var study in f.Research.Where(x=>x.End==Now).ToArray()){
-                    f.Research.Remove(study);
-                    if(study.TrialId>0){FinishStage(f,study);continue;}
-                    if(!f.Models.Any(x=>x.Spec==study.Model&&x.Field==study.Field))Register(f,study.Model,study.Field,study.Skill,Period);
-                    if(f==Me)Announce("Сеть готова · "+Areas[study.Field]+" · откройте «Продукты»");
-                }
-                foreach(var j in f.Jobs.Where(j=>j.Quote.Finish==Now)){
-                    var o=Order(j.Plan.RequestId,Seed);
-                    if(!j.Quote.Reuse&&!f.Models.Any(x=>x.Spec==j.Plan.Spec&&x.Field==o.Field))f.Models.Add(new(j.Plan.Spec,o.Field,j.Quality,j.Vintage));
-                    if(f==Me)Announce(o.Name+" · модель готова, точность "+Actual(j).ToString("F1")+"%");
-                }
-                if(f!=Me&&known!=f.Models.Count&&Now!=Month(Period+1))PlanService(f);
-                if(f!=Me&&known==0&&f.Models.Count>0&&Now!=Month(Period+1))Portfolio.Decide(this,f);
-                foreach(var i in f.Pending.Where(x=>x.Due==Now).ToArray()){
-                    Book(f,i.Amount,"Оплата · "+Order(i.Id,Seed).Name);f.Pending.Remove(i);
-                    if(f==Me)Announce("На счёт поступило "+Sum(i.Amount));
-                }
-            }
-            foreach(var o in Market.Where(o=>o.Due==Now))Accept(o);
-            if(Now==Month(Period+1)){
-                var order=Contract();
-                Period++;
-                if(Period<=Months)foreach(var f in Firms.Where(f=>!f.Closed)){
-                    SnapshotIncome(f);Settle(f);PayServices(f);SettleGrowth(f);foreach(var l in f.Listings)PayNiche(f,l);
-                    int payroll=f.Payroll();PayTeam(f);Book(f,-10000,"Зарплаты");Book(f,-2000,"Офис и обслуживание");PayStaff(f);
-                    CloseBooks(f);
-                    if(f.Cash<0){
-                        f.Closed=true;f.Offer=null;f.NextIntro=null;f.Clients.Clear();
-                        Record(f,$"Банкротство · дефицит {Sum(-f.Cash)} после выплат {Sum(12000+payroll)} и расчётов по продуктам",true);
-                        Alumni.AddRange(f.Team.Select(c=>c.Person));f.Team.Clear();Liquidate(f);
-                    }
-                }
-                if(Period<=Months){Trail.Add(Me.FounderValue());Field.Add(Firms.Skip(1).Max(f=>f.FounderValue()));}
-                Lots.RemoveAll(l=>l.Until<=Period);RunLabs();Judge();
-                if(Period<Months&&!Me.Closed){SetTenderLimits();AwardService(order);Recruit();OpenMarket();OpenGrowth();OpenNiches();}
-                if(!Me.Closed&&Period<Months&&Me.AutoSales)Portfolio.Decide(this,Me,true);
-                if(!Me.Closed&&Period<Months)foreach(var f in Firms.Skip(1).Where(x=>!x.Closed))Bot.Act(this,f);
-                // After everything the first day of a month brings, so the last point equals what the screens show.
-                if(Period<=Months)foreach(var f in Firms.Where(f=>!f.Closed))Remember(f,Period-1);
-                if(Period==Months)Announce("Последние платежи поступят в январе.");
-            }
-            foreach(var n in News.Where(n=>n.Time==Now&&Now<Month(Months))){
-                Announce(n.Text);
-                if(n.Entry!="")Enter(n.Entry);
-            }
-        }
-    }
-    // Do not leak rival compute schedules through the time controls.
-    public void NextPublicEvent(){
-        int month=Period,log=Log.Count;
-        do{Advance(Next);}while(!Over&&Period==month&&Log.Count==log);
-    }
-    public void NextDecision(){
-        int month=Period,news=News.Count(x=>x.Time<=Now);
-        do{Advance(Next);}while(!Over&&Period==month&&News.Count(x=>x.Time<=Now)==news);
+        Arrive();Report();
+        if(!Over)foreach(var s in Studios.Skip(1).Where(s=>!s.Closed))Bot.Act(this,s);
+        Remember();
     }
 }
