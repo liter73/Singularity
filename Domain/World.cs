@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 namespace Singularity;
 
-public enum Costs{Clients,Investors,Machines,Places,Current,Rent,People,Ads,Spare}
+public enum Costs{Clients,Investors,Machines,Places,Current,Rent,People,Ads,Spare,Bank}
 // What a piece of news is about. The player chooses which of them stop the time.
 public enum Topic{Other,Model,Niche,Science,Money,Servers,Release}
 // Quiet news never stop the time.
@@ -10,10 +10,10 @@ public record Note(int Month,string Studio,string Text,bool Quiet=false,Topic Ab
 // One line of the books: money by kind for a month.
 public record Page(int Month,long Cash,long[] Sums){
     [JsonIgnore] public long Income=>Sums[(int)Costs.Clients];
-    [JsonIgnore] public long Running=>-(Sums[(int)Costs.Current]+Sums[(int)Costs.Rent]+Sums[(int)Costs.People]+Sums[(int)Costs.Spare]);
+    [JsonIgnore] public long Running=>-(Sums[(int)Costs.Current]+Sums[(int)Costs.Rent]+Sums[(int)Costs.People]+Sums[(int)Costs.Spare]+Sums[(int)Costs.Bank]);
 }
 public sealed partial class Studio {
-    public const int Kinds=9;
+    public const int Kinds=10;
     public string Name {get;set;}
     public long Cash {get;set;}
     public bool Closed {get;set;}
@@ -44,7 +44,13 @@ public sealed partial class World {
         w.Arrive();w.Suggest(w.Me,null,0);return w;
     }
     public string Encode()=>JsonSerializer.Serialize(this);
-    public static World Decode(string json)=>JsonSerializer.Deserialize<World>(json) is {Studios.Count:>0,Edition:Now} w?w:throw new FormatException();
+    public static World Decode(string json)=>JsonSerializer.Deserialize<World>(json) is {Studios.Count:>0,Edition:Now} w?Widen(w):throw new FormatException();
+    // Older saves have shorter books.
+    static World Widen(World w){
+        static long[] Full(long[] sums)=>sums.Length>=Studio.Kinds?sums:[..sums,..new long[Studio.Kinds-sums.Length]];
+        foreach(var s in w.Studios){s.Open=Full(s.Open);for(int i=0;i<s.Pages.Count;i++)if(s.Pages[i].Sums.Length<Studio.Kinds)s.Pages[i]=s.Pages[i] with{Sums=Full(s.Pages[i].Sums)};}
+        return w;
+    }
     // The world already uses these names for studios and for authors of open models.
     public static string NameBlock(string name)=>string.IsNullOrWhiteSpace(name)?"Введите название":name.Trim().Length>NameLimit?$"Не длиннее {NameLimit} букв":
         Bot.All.Select(p=>p.Name).Concat(Singularity.Commons.Gifts.Select(g=>g.Author)).Any(n=>n.Equals(name.Trim(),StringComparison.OrdinalIgnoreCase))?"Такая студия уже есть":"";
@@ -87,7 +93,7 @@ public sealed partial class World {
     }
     // Cash a month from now if nothing changes.
     public long Forecast(Studio s)=>s.Cash+(long)Outlook(s,OnSale(s)).Sum(l=>l.Soon*l.Pick.Pay*(l.Pick.Way==Way.Deal?1-Market.Staff:1))
-        -Payroll(s)-PowerBill(s)-HallBill(s)-WorkBill(s)-(long)((s.Rented+(Lent(s)?s.Boost:0))*RentPrice())-s.Leases.Sum(l=>l.Monthly)+(long)(Idle(s)*RentPrice()*Hourly);
+        -Payroll(s)-PowerBill(s)-HallBill(s)-WorkBill(s)-(long)((s.Rented+(Lent(s)?s.Boost:0))*RentPrice())-s.Leases.Sum(l=>l.Monthly)+(long)(Idle(s)*RentPrice()*Hourly)+(s.Owes>=0&&s.Cash<0?(long)(s.Cash*Interest):0);
     // News of the whole field have no studio.
     void Report(){
         void News(string text,Topic about)=>Notes.Add(new(Month,"",text,false,about));
@@ -106,9 +112,9 @@ public sealed partial class World {
         foreach(var s in Studios.Where(s=>!s.Closed)){RunPower(s);RunCrew(s);RunTraining(s);RunLab(s);}
         RunCommons();RunMarket();Compare();
         foreach(var s in Studios.Where(s=>!s.Closed).ToArray()){
-            Pay(s,-Payroll(s),Costs.People);
+            Pay(s,-Payroll(s),Costs.People);if(s.Owes>=0&&s.Cash<0)Pay(s,(long)(s.Cash*Interest),Costs.Bank);
             s.Pages.Add(new(Month-1,s.Cash,s.Open));s.Open=new long[Studio.Kinds];
-            if(s.Cash<0){s.Closed=true;s.Offers.Clear();s.Project=null;s.Side=null;Tell(s,s==Me?"Деньги закончились. Студия закрыта.":$"{s.Name} закрывается: закончились деньги.",false,s==Me?Topic.Money:Topic.Release);}
+            Settle(s);
         }
         Arrive();Report();
         Watch();

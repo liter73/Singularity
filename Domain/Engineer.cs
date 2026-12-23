@@ -19,7 +19,7 @@ public static class Engineer {
     public static readonly (int Skill,int Knob,int Level)[] Abilities={(Skills.Sight,Knobs.Images,1),(Skills.Docs,Knobs.Images,2),(Skills.Draw,Knobs.Images,3),(Skills.Voice,Knobs.Voice,1),(Skills.Video,Knobs.Video,1),(Skills.Act,Knobs.Act,1)};
     // Locked settings stay as they are. Size grows to the limit of the given number of months.
     public static Design Tune(World w,Studio s,Design d,double months,Func<double[],Demand,Design,double> aim,bool[] locked=null,int passes=2,Model teacher=null,double cap=double.PositiveInfinity){
-        var bend=w.Guess(s);long purse=s.Cash/6;
+        var bend=w.Guess(s);long purse=s.Purse/6;
         Design Sized(Design x){
             if(locked?[Knobs.Size]==true)return w.Fits(s,x,w.Needs(s,x,bend,teacher))?x:null;
             int most=Math.Min(w.LargestSize(s,x,months,teacher),Knobs.StepOf(cap));return most<0?null:x.With(Knobs.Size,most);
@@ -37,11 +37,20 @@ public static class Engineer {
         }
         return best;
     }
-    public static Design ForNiche(World w,Studio s,Design d,int niche,double months,bool[] locked=null,Model teacher=null){
+    // The other buyers count too: a model that pleases only one niche seldom feeds a studio.
+    public const double Others=.5;
+    public static (int Niche,double Weight)[] Crowd(World w,Studio s,int niche,double others=Others){
+        var n=Market.Niches[niche];if(others<=0)return [(niche,1)];
+        double Money(int k)=>Math.Sqrt(w.Size(k,Math.Max(w.Month+12,w.Dawn(k)+3))*Market.Niches[k].Budget);
+        var rest=Enumerable.Range(0,Market.Niches.Length).Where(k=>k!=niche&&Market.Niches[k].Home==n.Home&&w.Dawn(k)<=w.Month+8&&Abilities.All(a=>Market.Niches[k].Needs[a.Skill]<=0||n.Needs[a.Skill]>0)).OrderByDescending(Money).Take(3).ToArray();
+        double all=rest.Sum(Money);return all<=0?[(niche,1)]:[(niche,1-others),..rest.Select(k=>(k,others*Money(k)/all))];
+    }
+    public static Design ForNiche(World w,Studio s,Design d,int niche,double months,bool[] locked=null,Model teacher=null,double others=Others){
         if(locked?[Knobs.Home]!=true)d=d.With(Knobs.Home,Market.Niches[niche].Home);
         // The ability a niche needs is switched on first, otherwise a single step never pays.
         foreach(var (skill,knob,level) in Abilities)
             if(Market.Niches[niche].Needs[skill]>0&&d.Set[knob]<level&&locked?[knob]!=true&&s.Can(knob,level))d=d.With(knob,level);
-        return Tune(w,s,d,months,(t,n,x)=>Value(w,x,t,n,niche),locked,2,teacher);
+        var crowd=Crowd(w,s,niche,others);
+        return Tune(w,s,d,months,(t,n,x)=>crowd.Sum(c=>c.Weight*Math.Max(-1,Value(w,x,t,n,c.Niche))),locked,2,teacher);
     }
 }

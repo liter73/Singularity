@@ -37,9 +37,9 @@ public sealed partial class Model {
 public static class Market {
     static double[] Need(double facts=0,double text=0,double talk=0,double code=0,double reason=0,double sight=0,double docs=0,double draw=0,double voice=0,double video=0,double act=0)=>[facts,text,talk,code,reason,sight,docs,draw,voice,video,act];
     public static readonly Niche[] Niches={
-        new("Поиск и разбор","Компании, которым нужно находить нужное в текстах",0,Need(facts:1),230,190,26,14_000,900_000,.7,37),
-        new("Подсказки при наборе","Почта, клавиатуры и редакторы",0,Need(text:.8,talk:.2),210,190,6,60_000,60_000_000,.3,37),
-        new("Перевод","Магазины, издательства и путешественники",Dates.At(2019,9),Need(text:.5,facts:.5),240,190,11,40_000,20_000_000,.4,37),
+        new("Поиск и разбор","Компании, которым нужно находить нужное в текстах",0,Need(facts:1),230,190,26,35_000,900_000,.7,37),
+        new("Подсказки при наборе","Почта, клавиатуры и редакторы",0,Need(text:.8,talk:.2),210,190,6,150_000,60_000_000,.3,37),
+        new("Перевод","Магазины, издательства и путешественники",Dates.At(2019,9),Need(text:.5,facts:.5),240,190,11,100_000,20_000_000,.4,37),
         new("Реклама и статьи","Маркетинг и редакции",Dates.At(2020,8),Need(text:1),340,190,32,30_000,6_000_000,.8,36),
         new("Поддержка клиентов","Банки, связь и магазины",Dates.At(2021,3),Need(talk:.6,facts:.4),360,190,60,20_000,4_000_000,1.4,35),
         new("Помощник программиста","Разработчики",Dates.At(2021,7),Need(code:1),420,200,42,30_000,30_000_000,1.8,38),
@@ -147,22 +147,35 @@ public sealed partial class World {
     static double Talk(int niche,Model m)=>m.Buzz*Market.Niches[niche].Budget*(.05+.2*Market.Niches[niche].Needs[m.Star]);
     static double Heat(int niche)=>.16*Market.Niches[niche].Budget;
     // Weight of everybody else in a niche: rivals and those who buy nothing. Rival prices are public.
-    public double Rest(Studio s,int niche,int later=0){
+    // Pull is what a fresh model of the studio has there: a rival who releases one by then will be as good.
+    public double Rest(Studio s,int niche,int later=0,double pull=0){
         var n=Market.Niches[niche];double fade=n.Budget*n.Rise*later/12/n.Span,sum=Aside(niche);
-        foreach(var x in Studios)if(x!=s&&!x.Closed)foreach(var o in x.Offers)if(o.Niche==niche)sum+=Math.Exp((o.Gain-fade)/Heat(niche));
+        foreach(var x in Studios)if(x!=s&&!x.Closed){
+            double held=0;foreach(var o in x.Offers)if(o.Niche==niche)held+=Math.Exp((o.Gain-fade)/Heat(niche));
+            sum+=pull>0&&n.Home==0&&Due(x)<=later?Math.Max(held,Equal*pull):held;
+        }
+        // Studios that are only being founded need most of a year for their first model.
+        if(pull>0&&n.Home==0)sum+=Equal*pull*Bot.All.Count(p=>p.From>Month&&p.From+8<=Month+later);
         return sum;
     }
+    // Months until a rival has a new large model on sale. Everybody in the field knows who is training.
+    // Its buyers will keep the usual part of what it is worth to them, whatever the price of ours.
+    public const double Equal=1,Kept=.65;
+    double Due(Studio s)=>s.Models.Any(m=>m.Out<0&&m.Kind==Origin.New)?0:s.Project is {Kind:Origin.New} p?Math.Min(Ahead(s,p).Sum(),Year):Year;
+    const int Year=10; // in this time everybody has something new, and people change their habits about two months late
     // What the models of a studio would sell: clients after a month and after a year, niche by niche.
     public sealed record Look(int Niche,Pick Pick,double Soon,double Third,double Later);
-    public List<Look> Outlook(Studio s,IReadOnlyCollection<Model> mine){
+    // Lead is the number of months until the release. By then the buyers want more, and the rivals have more to offer.
+    public List<Look> Outlook(Studio s,IReadOnlyCollection<Model> mine,int lead=0){
         var list=new List<Look>();
         for(int i=0;i<Market.Niches.Length;i++){
-            if(Dawns[i]>Month||Choose(s,i,mine,1) is not {} now)continue;
-            double held=s.Offers.Find(o=>o.Niche==i)?.Share??0,talk=Talk(i,now.Model),habit=Habit+.35*now.Model.Buzz;
-            double part=Math.Exp((now.Gain+talk)/Heat(i));part/=part+Rest(s,i);double soon=held+habit*(part-held),third=part+(held-part)*Math.Pow(1-habit,Check);
-            var then=Choose(s,i,mine,10);double last=0; // people change their habits about two months late
-            if(then!=null){last=Math.Exp(then.Gain/Heat(i));last/=last+Rest(s,i,10);}
-            list.Add(new(i,now,Math.Floor(Size(i,Month+1)*soon),Math.Floor(Size(i,Month+Check)*third),Math.Floor(Size(i,Month+12)*last)));
+            if(Dawns[i]>Month||Choose(s,i,mine,1+lead) is not {} now)continue;
+            double held=lead>0?0:s.Offers.Find(o=>o.Niche==i)?.Share??0,talk=Talk(i,now.Model),habit=Habit+.35*now.Model.Buzz;
+            double fresh=Math.Exp(Kept*now.Worth/Heat(i)),pull=Math.Exp((now.Gain+talk)/Heat(i)),part=pull/(pull+Rest(s,i,lead,lead>0?fresh:0)),soon=held+habit*(part-held);
+            double calm=Math.Exp((now.Gain+talk*.55)/Heat(i)),third=calm/(calm+Rest(s,i,lead+Check,fresh));third+=(held-third)*Math.Pow(1-habit,Check);
+            var then=Choose(s,i,mine,lead+Year);double last=0;
+            if(then!=null){last=Math.Exp(then.Gain/Heat(i));last/=last+Rest(s,i,lead+Year,fresh);}
+            list.Add(new(i,now,Math.Floor(Size(i,Month+lead+1)*soon),Math.Floor(Size(i,Month+lead+Check)*third),Math.Floor(Size(i,Month+lead+12)*last)));
         }
         return list;
     }
@@ -238,7 +251,7 @@ public sealed partial class World {
         double heard=spend/(spend+AdScale(s));
         return gap>=0?(Math.Min(1,heard*1.25),.05*heard,gap):gap>-40?(heard*.8,0,gap):(heard*.4,-.08*heard,gap);
     }
-    public string LaunchBlock(Studio s,Model m,long spend,int star)=>!Trading(s)?"Партия завершена":m.Out>=0?"Модель уже вышла":spend<0||spend>s.Cash?"Не хватает денег":star<0||star>=Skills.Count||m.Scores[star]<=0?"Модель этого не умеет":PriceBlock(s,m,m.Price);
+    public string LaunchBlock(Studio s,Model m,long spend,int star)=>!Trading(s)?"Партия завершена":m.Out>=0?"Модель уже вышла":spend<0||spend>s.Purse?"Не хватает денег":star<0||star>=Skills.Count||m.Scores[star]<=0?"Модель этого не умеет":PriceBlock(s,m,m.Price);
     public bool Launch(Studio s,Model m,long spend=0,int star=0){
         if(m.Scores[star]<=0)star=Array.IndexOf(m.Scores,m.Scores.Max());
         if(LaunchBlock(s,m,spend,star)!="")return false;

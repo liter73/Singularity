@@ -194,7 +194,7 @@ public sealed partial class World {
         if((teacher==null?s.Project:s.Side)!=null)return teacher==null?"Главная команда занята":"Вторая команда занята";
         var n=Needs(s,d,Guess(s),teacher);
         return n.Memory>Room(s)?"Не помещается в видеопамять":n.Texts>Library(s)?"В мире не хватит текстов":n.Device>Rules.DeviceRoom(d.Set[Knobs.Home],Month)?"Не помещается в устройство":
-            Force(s)<=0?"Нет мощности для обучения":(long)n.Money>s.Cash?"Не хватает денег на людей и права":"";
+            Force(s)<=0?"Нет мощности для обучения":(long)n.Money>s.Purse?"Не хватает денег на людей и права":"";
     }
     void Begin(Studio s,Project p,bool side){
         if(side)s.Side=p;else s.Project=p;
