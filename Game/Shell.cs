@@ -226,6 +226,8 @@ public partial class Main {
         if(at<0){GD.PrintErr($"No button «{name}» on page {page}: "+string.Join(" | ",named.Select(b=>b.name)));GetTree().Quit(1);throw new InvalidOperationException(name);}
         ClickAt(named[at].box.GetCenter());
     }
+    // For a name that a category on the left has too: the category is drawn first.
+    async System.Threading.Tasks.Task PressLast(string name){await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);ClickAt(named.Last(b=>b.name==name).box.GetCenter());}
     async System.Threading.Tasks.Task Click(int x,int y){
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
         ClickAt(new Vector2(x,y)+Old);
