@@ -25,9 +25,27 @@ static class NextTests {
         }
     }
     public static int Run(){
-        failed=0;Pool();Learning();Making();Selling();Promises();Saving();Campaigns();
+        failed=0;Pool();Learning();Making();Selling();Promises();Saving();Statistics();Campaigns();
         Console.WriteLine(failed==0?"Pool of power, own models, niches from 2019, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
+    }
+    static void Statistics(){
+        var w=World.Create(7);while(w.Month<60&&!w.Over){Play(w,Even);w.Step();}
+        Expect(Measures.All.Select(m=>m.Code).Distinct().Count()==Measures.All.Length&&Measures.All.All(m=>Measures.Groups.Contains(m.Group)),"codes and groups of figures");
+        foreach(var s in w.Studios)foreach(var m in Measures.All){
+            double now=m.Read(w,s);var past=s.History(m);Expect(double.IsFinite(now)&&Measures.Say(m.Unit,now)!="",$"{s.Name}: {m.Code} is {now}");
+            Expect(past.Zip(past.Skip(1)).All(p=>p.Second.Month==p.First.Month+1),$"{s.Name}: {m.Code} has a gap");
+            // Rivals spend after the books are closed, so their cash today differs from the last page.
+            if(s.Closed||s.Pages.Count==0||m.Code=="cash")continue;
+            Expect(past.Length==0?now==0:past[^1].Month==w.Month-1&&Math.Abs(past[^1].Value-now)<=Math.Abs(now)*.001+1e-5,$"{s.Name}: {m.Code} ends with {(past.Length==0?0:past[^1].Value)}, now {now}");
+        }
+        foreach(var s in w.Studios)foreach(var m in s.Models)foreach(var f in Measures.Models){double v=f.Read(w,s,m);Expect(!double.IsInfinity(v)&&Measures.Say(f,v)!="",$"{m.Name}: {f.Code} is {v}");}
+        Expect(Enumerable.Range(0,Market.Niches.Length).Select(Measures.Shelf).Distinct().Count()==3,"three shelves of niches");
+        Expect(w.Studios.All(s=>s.Models.Sum(m=>Measures.Of("clients").Read(w,s,m))==Measures.Find("clients").Read(w,s)),"clients of models add up to clients of a studio");
+        Expect(Math.Abs(w.Studios.Sum(s=>Measures.Find("part").Read(w,s))-100)<1e-6,"shares of the market make a whole");
+        string save=w.Encode();var x=World.Decode(save);Expect(x.Me.History(Measures.Find("pf")).SequenceEqual(w.Me.History(Measures.Find("pf"))),"history is saved");
+        foreach(var s in x.Studios){s.Track=new();s.Tracked=-1;}int bare=x.Encode().Length;Expect(save.Length-bare<200*1024,"history takes "+(save.Length-bare)/1024+" KB");
+        x.Step();x.Step();Expect(x.Me.Closed||x.Me.History(Measures.Find("pf")).Length==2,"an older save starts its history anew");
     }
     static void Pool(){
         var w=World.Create(5);var s=w.Me;

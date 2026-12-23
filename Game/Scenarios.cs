@@ -263,7 +263,7 @@ public partial class Main {
         int cat=args.Where(a=>a.StartsWith("cat")&&int.TryParse(a[3..],out _)).Select(a=>int.Parse(a[3..])).DefaultIfEmpty(-1).First();
         if(cat>=0){OpenCategory(cat);int leaf=args.Where(a=>a.StartsWith("leaf")&&int.TryParse(a[4..],out _)).Select(a=>int.Parse(a[4..])).DefaultIfEmpty(0).First();Leaves(cat)[leaf].Open();}
         // A second model beside the chosen one, a line of a rival and the pointer over the middle of the chart.
-        if(args.Contains("pair")){var all=w.AllModels().Where(m=>m.Net.Power!=null).OrderByDescending(m=>m.Net.Made).ToArray();pinnedNet=all[0].Net;chosenNet=all.First(m=>m.Firm!=all[0].Firm).Net;}
+        if(args.Contains("pair")){var all=w.AllModels().Where(m=>m.Net.Power!=null).OrderByDescending(m=>m.Net.Made).ToArray();pinnedKey=all[0].Net;chosenKey=all.First(m=>m.Firm!=all[0].Firm).Net;}
         if(args.Contains("powers"))traitView="Сила";
         if(args.Contains("over")){litFirm=1;mouse=new(midX+540,Top+320);}
         // Two servers in the room, for the shop that offers to replace one.

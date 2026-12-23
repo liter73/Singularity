@@ -29,7 +29,7 @@ public partial class Main {
         ("Модели","Обучение и готовые модели",3,["Мои модели","Быстрая модель","Конструктор"]),
         ("Мощность","Один общий пул для всего",5,["Пул","Серверы","Облако","Места"]),
         ("Финансы","Деньги студии",6,["Доходы и расходы","Инвесторы"]),
-        ("Соперники","Кто впереди и почему",8,["Студии"])};
+        ("Статистика","Все студии и числа",8,["Рейтинг","Студии","Все модели","Кто где продаёт","Хроника"])};
 
     void BeginStudio(World world){g=world;hall=shelf=nicheAt=modelAt=machineAt=placeAt=rivalAt=rentAt=scroll=0;day=0;pace=0;askPrice=0;batchCount=1;confirm="";slide=null;menu=reset=guide=false;note="";ResetPlan();}
     bool LoadStudio(){
@@ -52,7 +52,7 @@ public partial class Main {
     }
     void ShowNiche(int id){nicheAt=id;askPrice=0;OpenHall(1,GroupOf(id));}
     // Shelves of the market: words, senses and devices.
-    static int GroupOf(int niche)=>Market.Niches[niche].Home>0?2:Enumerable.Range(Talent.Sight,Talent.Act-Talent.Sight).Any(i=>Market.Niches[niche].Needs[i]>0)?1:0;
+    static int GroupOf(int niche)=>Measures.Shelf(niche);
 
     // Time runs by days on the screen, the rules count whole months.
     void RunStudio(float delta){
@@ -108,7 +108,7 @@ public partial class Main {
             Link(box,Halls[i].Name,()=>OpenHall(k));if(hover)hint=$"{Halls[i].About}. Клавиша {i+1}.";
         }
         DrawRect(new Rect2(-192,706,1472,62),bar);DrawRect(new Rect2(-192,706,1472,1),edge);
-        ((Action)((hall,shelf) switch{(0,_)=>StudioHome,(1,_)=>StudioMarket,(2,0)=>StudioModels,(2,1)=>StudioQuick,(2,_)=>StudioMaker,(3,0)=>StudioPool,(3,1)=>StudioShop,(3,2)=>StudioCloud,(3,_)=>StudioPlaces,(4,0)=>StudioBooks,(4,_)=>StudioInvestors,_=>StudioRivals}))();
+        ((Action)((hall,shelf) switch{(0,_)=>StudioHome,(1,_)=>StudioMarket,(2,0)=>StudioModels,(2,1)=>StudioQuick,(2,_)=>StudioMaker,(3,0)=>StudioPool,(3,1)=>StudioShop,(3,2)=>StudioCloud,(3,_)=>StudioPlaces,(4,0)=>StudioBooks,(4,_)=>StudioInvestors,(5,0)=>StudioRating,(5,1)=>StudioCard,(5,2)=>StudioCatalog,(5,3)=>StudioShares,_=>StudioNews}))();
         if(!footed)Foot(Status(),Us.Cash>=0&&soon>=0);
         if(settings)SettingsBox();else if(menu)StudioMenu();else if(hint!="")Bubble(hint);
         Input.SetDefaultCursorShape(hit.Any(z=>z.box.HasPoint(mouse))?Input.CursorShape.PointingHand:Input.CursorShape.Arrow);
@@ -144,7 +144,6 @@ public partial class Main {
     async void StudioTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
         bool ok=true;void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
-        async System.Threading.Tasks.Task PressLast(string name){await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);ClickAt(named.Last(b=>b.name==name).box.GetCenter());}
         await Press("Меню");await Press("Проба версии 3.0");Expect(Studying&&g.Studios.Count>1,"new rules open from the menu");
         await Press("Модели");await Press("Быстрая модель");await Press("Подсказки при наборе");await Sees("");Expect(aim==1&&plan.Share(Knobs.Books)>.4,"the engineer reads books for a keyboard");
         await Press("Открыть в конструкторе");Expect(shelf==2,"the maker opens");
@@ -165,7 +164,12 @@ public partial class Main {
         await Press("Облако");await Slide(.6f);Expect(Us.Rented>0,"rent "+Us.Rented);await Slide(0);Expect(Us.Rented==0,"no rent");
         await Press("Финансы");await Press("Инвесторы");await Press("Продать");await Press("Подтвердить");Expect(Us.Rounds==1,"investors");
         await Press("Мощность");await Press("Места");await Press("Серверный зал");await Press("Построить");await Press("Подтвердить");Expect(Us.Building.Count==1,"building");
-        await Press("Соперники");await Press("Google");await Press("Главная");
+        await Press("Статистика");foreach(string group in Measures.All.Where(g.Shown).Select(m=>m.Group).Distinct()){await PressLast(group);Expect(Measures.Find(statCode).Group==group,group);}
+        await Press("Студии");await Press("Google");Expect(rivalAt==g.Studios.FindIndex(s=>s.Name=="Google"),"card of a rival");
+        await Press("График: Весь пул");Expect(shelf==0&&statCode=="pf"&&litFirm==rivalAt,"from a figure to its chart");await Press("Все модели");await Press("Чувства");await Press("Сортировка: Картинки");Expect(sortBy=="test"+Talent.Sight,"sorted by a test");await Press("Обзор");
+        await Press("Модель: "+Us.Models[0].Name);await Press("Сравнить с другой");await Press("Модель: "+g.Studios[1].Models[^1].Name);Expect(pinnedKey==Us.Models[0]&&chosenKey==g.Studios[1].Models[^1],"two models side by side");await Press("Убрать сравнение");
+        await Press("Кто где продаёт");await Press("Подсказки при наборе");Expect(hall==1&&nicheAt==1,"from the table to the niche");await Press("Статистика");await Press("Кто где продаёт");
+        int month=g.Month;g.Month=60;await Press("Картинки и речь");Expect(shareGroup==1,"another group of niches");await Press("Каталоги магазинов");Expect(hall==1&&shelf==1,"its niche");g.Month=month;await Press("Статистика");await Press("Хроника");await Press("Рынок и техника");Expect(newsOf==-2,"news of the market");await Press("Главная");
         preview=false;SaveStudio();preview=true;string kept=g.Encode();Expect(LoadStudio()&&g.Encode()==kept,"save and load");
         await Press("Меню");await Press("Вернуться в версию 2");Expect(!Studying,"back to version 2");
         GD.Print("Model, niche, pool, servers, cloud, investors, building and save: "+ok);GetTree().Quit(ok?0:1);
@@ -179,7 +183,7 @@ public partial class Main {
             Bot.Learn(g,Us,Enumerable.Repeat(1.0,Talent.Count).ToArray(),3);Bot.Trade(g,Us,1);Bot.Grow(g,Us,.65);g.Step();
         }
         foreach(var a in args){if(a.StartsWith("hall"))OpenHall(a[4]-'0',a.Length>5?a[5]-'0':0);}
-        if(args.Contains("free"))Us.Project=null;if(args.Contains("menu"))menu=true;
+        if(args.Contains("free"))Us.Project=null;if(args.Contains("menu"))menu=true;if(args.Contains("pair")){pinnedKey=Us.Models[^1];chosenKey=g.Studios[1].Models[^1];}foreach(var a in args)if(a.StartsWith("view"))traitView=new[]{"Обзор","Устройство","Умения","Тексты","Чувства","Работа","Рынок"}[a[4]-'0'];
         nicheAt=hall==1?Us.Offers.Select(o=>o.Niche).Where(i=>GroupOf(i)==shelf).DefaultIfEmpty(Enumerable.Range(0,Market.Niches.Length).First(i=>GroupOf(i)==shelf)).Last():0;PreviewPlan(args);modelAt=Math.Max(0,Us.Models.Count-1);machineAt=Power.Newest(g.Month);
     }
 }
