@@ -26,9 +26,9 @@ public static class Bot {
     static double Lean(World w,Studio s,int salt)=>.85+.3*new Random(unchecked(w.Seed*397+s.Name.Sum(c=>c)*31+salt)).NextDouble();
     // The price that brings most money while nobody answers it.
     public static double BestPrice(World w,Studio s,int niche,Model m){
-        double worth=w.Worth(niche,m,s.Trust),budget=Market.Niches[niche].Budget,best=0,price=worth*.5;
-        double cost=m.Load*Market.Niches[niche].Usage/1000*w.RentPrice()*.6;
-        var rivals=w.Studios.Where(x=>x!=s&&!x.Closed).SelectMany(x=>x.Offers.Where(o=>o.Niche==niche).Select(o=>w.Worth(niche,x.Models[o.Model],x.Trust)-o.Price)).ToArray();
+        var kit=w.BestKit(niche,m);double worth=w.Worth(niche,m,s.Trust,0,kit),budget=Market.Niches[niche].Budget,best=0,price=worth*.5;
+        double cost=m.Load*Market.Niches[niche].Usage/1000*w.RentPrice()*.6*World.KitLoad(kit);
+        var rivals=w.Studios.Where(x=>x!=s&&!x.Closed).SelectMany(x=>x.Offers.Where(o=>o.Niche==niche).Select(o=>w.Worth(niche,x.Models[o.Model],x.Trust,0,o.Kit)-o.Price)).ToArray();
         for(int i=1;i<20;i++){
             double p=worth*i/20,heat=.16*budget;
             double own=Math.Exp((worth-p)/heat),share=own/(own+w.Aside(niche)+rivals.Sum(r=>Math.Exp(r/heat)));
@@ -42,7 +42,7 @@ public static class Bot {
             if(w.Dawn(i)>w.Month)continue;
             int best=-1;double profit=0,price=0;
             for(int m=Math.Max(0,s.Models.Count-8);m<s.Models.Count;m++){
-                double p=BestPrice(w,s,i,s.Models[m])*greed,worth=w.Worth(i,s.Models[m],s.Trust);
+                double p=BestPrice(w,s,i,s.Models[m])*greed,worth=w.Worth(i,s.Models[m],s.Trust,0,w.BestKit(i,s.Models[m]));
                 double gain=(worth-p)*.5+p-s.Models[m].Load*Market.Niches[i].Usage/1000*w.RentPrice()*.6;
                 if(worth>0&&p<worth&&gain>profit){best=m;profit=gain;price=p;}
             }

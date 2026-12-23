@@ -43,7 +43,7 @@ public static class Commons {
     // People who try open models. Few in 2019, millions ten years later.
     public static double Makers(int month)=>20_000_000/(1+3_999*Math.Exp(-.95*month/12));
     // A copy at home costs a company its own work, on a device it is almost free.
-    public const double Handy=.3,Ready=.5;
+    public const double Handy=.4,Ready=.5;
     public const double Fee=.1,Quiet=1_000_000; // the part an author takes from a studio with more clients than this
     public const int Finds=6;
 }
@@ -57,6 +57,7 @@ public sealed partial class Model {
     [System.Text.Json.Serialization.JsonIgnore] public bool Own=>Owner==null;
 }
 public sealed partial class Studio {
+    public int Applause {get;set;}=-99;
     public double Fans()=>Models.Sum(m=>m.Fans);
     [System.Text.Json.Serialization.JsonIgnore] public IEnumerable<Model> Made=>Models.Where(m=>m.Own);
 }
@@ -70,10 +71,16 @@ public sealed partial class World {
         if(OpenBlock(s,m,to)!="")return false;
         bool best=Library().Where(x=>x.Model.Home==m.Home).All(x=>Appeal(x.Model)<Appeal(m));
         m.Open=to;m.Opened=Month;m.Fans=0;frees=null;
-        if(to==Licence.Free)s.Trust=Math.Min(1,s.Trust+.04);
-        if(best&&to!=Licence.Study){s.Fame++;s.Trust=Math.Min(1,s.Trust+.03);}
+        // Fame comes once a year, however many models are opened.
+        if(best&&to!=Licence.Study&&Month-s.Applause>=12){s.Applause=Month;s.Fame++;s.Trust=Math.Min(1,s.Trust+(to==Licence.Free?.015:.01));}
         Tell(s,$"{s.Name} открывает модель «{m.Name}»: {Next.Commons.Deals[(int)to].Name.ToLower()}."+(best?$" Это лучшая открытая модель {Market.Where[m.Home]}.":""));
         return true;
+    }
+    // What a year with this licence does to the income of a studio: some of its buyers take the free copy.
+    public (double Before,double After) OpenCost(Studio s,Model m,Licence to){
+        double Year()=>s.Offers.Sum(o=>Outlook(s,o.Niche,s.Models[o.Model],o.Price).Later*o.Price);
+        double before=Year();if(m.Open!=Licence.Closed)return (before,before);
+        m.Open=to;int was=m.Opened;m.Opened=Month;frees=null;double after=Year();m.Open=Licence.Closed;m.Opened=was;frees=null;return (before,after);
     }
     // The strongest side of a model among the niches of its place.
     public static double Appeal(Model m){double best=0;foreach(var n in Market.Niches)if(n.Home==m.Home)best=Math.Max(best,Market.Points(n,m.Scores));return best;}
@@ -87,8 +94,8 @@ public sealed partial class World {
         s.Models.Add(new(){Name=$"{m.Name} · {s.Name}",Design=m.Design,Made=Month,Done=m.Done,Scores=(double[])m.Scores.Clone(),Load=n.Load,Speed=Rules.SpeedOf(m.Design,n,Month),Kind=Origin.Recast,Parent=m.Name,Gift=m.Gift,Lift=m.Lift,Scars=m.Scars,Fixes=m.Fixes,Owner=x.Author});
         Tell(s,$"Вы взяли за основу модель «{m.Name}», автор {x.Author}.",true);return true;
     }
-    // Buyers trust a stranger's model less until the studio has taught it something.
-    public static double Borrowed(Model m)=>m.Own?1:.78+.07*Math.Min(3,m.Tunes);
+    // Anybody can sell an open model, so its author gets less for it. A stranger's model is worth less until the studio has taught it something.
+    public static double Borrowed(Model m)=>m.Own?m.Open>=Licence.Terms?.86:1:.78+.07*Math.Min(3,m.Tunes);
     // What the author of the base takes from the income of this offer.
     public double FeeOf(Studio s,Offer o){
         var m=s.Models[o.Model];if(m.Own||o.Clients<=Next.Commons.Quiet)return 0;
@@ -129,7 +136,7 @@ public sealed partial class World {
             var m=x.Model;m.Fans+=.15*(makers*Weight(x)/sum-m.Fans);
             if(x.Studio is not {Closed:false} s)continue;
             double part=m.Fans/makers;
-            if(part>.03)s.Trust=Math.Min(1,s.Trust+.004);
+            if(part>.05)s.Trust=Math.Min(1,s.Trust+.001);
             // Strangers find what the authors have missed.
             if(m.Finds<Next.Commons.Finds&&Dice(s,m.Name.Sum(c=>c)*3+m.Opened)<.3*Math.Sqrt(part)){
                 m.Finds++;int pick=(int)(Dice(s,m.Finds*17+5)*Knobs.Count);

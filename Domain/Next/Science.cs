@@ -145,7 +145,7 @@ public sealed partial class Studio {
     public List<string> Firsts {get;set;}=new(); // discovered before everybody else
     public int Fame {get;set;}
     public bool Helper {get;set;}=true; // the lab chooses published works itself
-    public string Ask {get;set;} // a discovery that waits for a decision
+    public bool Hide {get;set;} // new discoveries stay secret
     [System.Text.Json.Serialization.JsonIgnore] public Craft Craft=>craft??=new(Learned.Contains);
     Craft craft;
     public bool Has(string code)=>Learned.Contains(code);
@@ -207,18 +207,16 @@ public sealed partial class World {
         if(known){Tell(s,$"Лаборатория освоила: «{x.Name}».",s.Helper);return;}
         if(first)s.Firsts.Add(x.Code);
         s.Secrets.Add(x.Code);
-        if(s==Me){s.Ask=x.Code;Tell(s,first?$"Первое в мире открытие: «{x.Name}».":$"Вы открыли «{x.Name}» сами. Кто-то уже знает это, но молчит.");}
+        if(s==Me){Tell(s,(first?$"Первое в мире открытие: «{x.Name}».":$"Вы открыли «{x.Name}» сами.")+(s.Hide?" Оно остаётся вашим секретом.":" Оно опубликовано."),true);if(!s.Hide)Publish(s,x.Code);}
         else if(Dice(s,77)<(Bot.Of(s)?.Open??1))Publish(s,x.Code);
     }
     // Fame for a studio, a cheap study for everybody else.
     public bool Publish(Studio s,string code){
-        if(s.Ask==code)s.Ask=null;
         if(Published(code)||!s.Secrets.Contains(code))return false;
         var x=Science.Get(code);Papers[code]=new(Month,s.Name);s.Fame++;s.Trust=Math.Min(1,s.Trust+.05);
-        foreach(var o in Studios.Where(o=>o.Secrets.Remove(code)&&o!=s)){if(o.Ask==code)o.Ask=null;if(o==Me)Tell(o,$"{s.Name} публикует «{x.Name}». Ваш секрет больше не секрет.");}
-        int early=x.From-Month;Tell(s,$"{s.Name} публикует «{x.Name}»"+(early>1?$". Мир узнал об этом раньше на {early} мес.":"."),s!=Me);return true;
+        foreach(var o in Studios.Where(o=>o.Secrets.Remove(code)&&o!=s)){if(o==Me)Tell(o,$"{s.Name} публикует «{x.Name}». Ваш секрет больше не секрет.");}
+        int early=x.From-Month;Tell(s,$"{s.Name} публикует «{x.Name}»"+(early>1?$". Мир узнал об этом раньше на {early} мес.":"."),true);return true;
     }
-    public void Keep(Studio s){s.Ask=null;}
     // Chance that a secret gets out this month. A model on sale tells attentive people a lot.
     public double Leak(Studio s,string code){
         var x=Science.Get(code);bool seen=s.Offers.Any(o=>x.Opens.Any(p=>s.Models[o.Model].Design.Set[p.Knob] is var v&&v>=p.From&&v<=p.To));
@@ -237,7 +235,6 @@ public sealed partial class World {
     void Reveal(Study x,Studio from){
         Papers[x.Code]=new(Month,from?.Name??"");
         foreach(var o in Studios.Where(o=>o.Secrets.Remove(x.Code))){
-            if(o.Ask==x.Code)o.Ask=null;
             if(o==Me)Tell(o,o==from?$"Секрет утёк: «{x.Name}» теперь знают все.":$"Мир догнал вас: «{x.Name}» больше не секрет.");
         }
         if(from!=Me)Notes.Add(new(Month,"",from==null?$"Опубликована работа «{x.Name}».":$"Секрет студии {from.Name} раскрыт: «{x.Name}».",true));

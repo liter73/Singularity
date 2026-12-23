@@ -43,6 +43,9 @@ public sealed partial class World {
     World Fresh(){
         if(Edition<2){foreach(var x in Science.Studies.Where(x=>x.From<=Month))Papers[x.Code]=new(x.From,"");foreach(var s in Studios)Study(s);Edition=2;}
         if(Edition<3){foreach(var g in Next.Commons.Gifts.Where(g=>g.From<=Month))Arrive(g);Edition=3;}
+        // Niches added later.
+        if(Dawns.Length<Market.Niches.Length)Dawns=Market.Niches.Select((n,i)=>i<Dawns.Length?Dawns[i]:n.From).ToArray();
+        if(FreePart.Length<Dawns.Length)FreePart=new double[Dawns.Length];
         return this;
     }
     void Tell(Studio s,string text,bool quiet=false)=>Notes.Add(new(Month,s.Name,text,quiet));
@@ -75,7 +78,7 @@ public sealed partial class World {
     }
     public void Step(){
         if(Over)return;
-        Month++;Me.Ask=null;
+        Month++;
         // The world publishes first, so that a fresh discovery stays with its studio for a month.
         RunScience();
         foreach(var s in Studios.Where(s=>!s.Closed)){RunPower(s);RunTraining(s);RunLab(s);}

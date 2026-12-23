@@ -34,7 +34,6 @@ public sealed class Project {
     public double[] Fixes {get;set;}
     public string Owner {get;set;}
     public double Kept {get;set;}=1; // how complete the parent was
-    public bool Broken {get;set;} // a setback waits for a decision
     public bool Long=>Kind is Origin.New or Origin.Student;
 }
 // A small copy of a model that measures one setting.
@@ -47,7 +46,7 @@ public sealed partial class Studio {
     public List<Model> Models {get;set;}=new();
     public Project Project {get;set;}
     public List<Trial> Trial {get;set;}=new();
-    public double Shelf {get;set;}=1; // texts won or lost by decisions of the studio
+    public int Rescue {get;set;} // what to do when a training falls apart
     // How well the studio knows the peak of every setting, from nothing to one.
     public double[] Known {get;set;}=new double[Knobs.Count];
 }
@@ -79,7 +78,7 @@ public sealed partial class World {
         return n with{Memory=n.Memory*c.Memory,Work=n.Work*c.Work*(taught?.4:1),Load=n.Load*c.Load,Risk=n.Risk*c.Risk*(taught?.6:1),Texts=n.Texts*c.Texts*(taught?.5:1)};
     }
     // Good texts that a studio can find.
-    public double Library(Studio s)=>Rules.Library(Month)*s.Craft.Library*s.Shelf;
+    public double Library(Studio s)=>Rules.Library(Month)*s.Craft.Library;
     // A pupil gets a part of the strength that separates it from the teacher.
     static double[] Lesson(Model teacher,Design d){
         double gap=.4*Math.Max(0,Rules.Strength(teacher.Design.Size)*Rules.Ready(teacher.Done)-Rules.Strength(d.Size));
@@ -161,21 +160,20 @@ public sealed partial class World {
     }
     void RunTraining(Studio s){
         if(s.Project is not {} p)return;
-        if(p.Broken)Recover(s,0);
         var n=Needs(s,p.Design,Bends);
         // Without enough memory the training waits.
         if(p.Long&&n.Memory>TB(s))return;
         p.Done+=s.PF()*s.Train;
         if(p.Done>=p.Need-1e-9){Finish(s);return;}
         if(p.Long&&new Random(unchecked(Seed*31+Month*1009+s.Name.Sum(c=>c)*17)).NextDouble()*100<n.Risk*(p.Kind==Origin.Student?.6:1)){
-            p.Failures++;p.Broken=true;
-            if(s!=Me)Recover(s,0);else Tell(s,$"Обучение «{p.Name}» сорвалось. Решите, что делать дальше.");
+            p.Failures++;Recover(s,s.Rescue);
+            if(s==Me)Tell(s,$"Обучение «{p.Name}» сорвалось. "+(s.Rescue switch{0=>"Оно продолжается с запасной копии.",1=>"Оно продолжается с копии в более спокойном темпе.",_=>$"Модель учится дальше, но теряет {Scar} очков в каждом тесте."}),true);
         }
     }
-    // Ways out of a setback: back to the backup, back with calmer steps, or on with a damaged model.
+    // The studio chooses in advance. Ways out of a setback: back to the backup, back with calmer steps, or on with a damaged model.
     public bool Recover(Studio s,int way){
-        if(s.Project is not {Broken:true} p||way is <0 or >2)return false;
-        double loss=Rules.Setback(p.Design),part=p.Done/p.Need;p.Broken=false;
+        if(s.Project is not {} p||way is <0 or >2)return false;
+        double loss=Rules.Setback(p.Design),part=p.Done/p.Need;
         if(way==2){p.Scars++;return true;}
         if(way==1){var calm=p.Design.With(Knobs.Pace,Math.Max(0,p.Design.Set[Knobs.Pace]-2));p.Need*=Rules.Needs(calm,Bends).Work/Rules.Needs(p.Design,Bends).Work;p.Design=calm;}
         p.Done=part*(1-loss)*p.Need;return true;

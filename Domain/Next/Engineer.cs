@@ -9,7 +9,10 @@ public static class Engineer {
         double fit=(Market.Points(m,scores)-w.Floor(niche,Math.Max(w.Month+6,w.Dawn(niche))))/m.Span;
         fit=Math.Min(fit,1.5+.1*(fit-1.5));
         double ease=Market.Ease(m,Rules.SpeedOf(d,n,w.Month),d.Set[Knobs.Care]);
-        return (fit>0?fit*ease:fit)-n.Load*m.Usage/1000*w.RentPrice()*.6/m.Budget;
+        // Tools make a good model worth more, and they need power too.
+        double cost=n.Load*m.Usage/1000*w.RentPrice()*.6/m.Budget;
+        if(fit>0)foreach(var t in Tools.Best(niche,d,scores,w.Month+6,cost)){fit+=fit*Tools.Worth(t,niche)*Tools.Skill(t,scores);cost*=1+t.Load;}
+        return (fit>0?fit*ease:fit)-cost;
     }
     public static double Judge(World w,Studio s,Design d,double[] bend,Func<double[],Demand,Design,double> aim,Model teacher=null){var n=w.Needs(s,d,bend,teacher);return aim(w.Scores(s,d,bend,1,null,teacher),n,d)-.02*n.Risk*(.1+Rules.Setback(d));}
     // The ability a test asks for.
