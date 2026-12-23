@@ -31,7 +31,10 @@ public partial class Main {
         var live=a.Listings.Find(l=>l.Niche==id);
         bool able=a.Nets.Any(x=>(x.Plan.Skills&n.Skills)!=0),can=!w.Over&&w.Period<w.Months-1;
         if(able){offerNet=Math.Clamp(offerNet,0,a.Nets.Count-1);offerPrice=Math.Max(1,offerPrice);}
-        var net=able?a.Nets[offerNet]:null;var guess=able?w.Estimate(a,id,offerNet,offerPrice):null;
+        var net=able?a.Nets[offerNet]:null;
+        // The next month and the time when most buyers have got used to the offer.
+        int later=Math.Clamp(w.Months-w.Period-1,2,6);NicheBill Then(int months)=>w.Outlook(a,id,offerNet,offerPrice,months);
+        var soon=able?Then(1):null;var calm=able?Then(later):null;int first=able?Enumerable.Range(1,later).FirstOrDefault(m=>Then(m).Profit>=0,later):0;
         string why=able?w.Why(a,id,offerNet,offerPrice):"";
         Mid(n.Name,why!=""?why:able?$"Покупателей всё устраивает. Здесь нужно: {SkillList(n.Skills)}.":$"Нужна модель, которая умеет: {SkillList(n.Skills)}."+(a.Run!=null?" Сейчас учится другая модель.":""),false,why!=""?gold:null);
         Scatter(id,n,net);
@@ -50,23 +53,24 @@ public partial class Main {
             Stats(("Покупателей",size==0?"с 1-го числа":Num(size),null),("Заплатят",$"до {n.Budget:F0} $",null),("Студий здесь",offers.Length.ToString(),null),("Нужно качество",w.Show(n.Enough),null));
         }else{
             double grade=Grade(net,n);
-            Stats((live?.Bill!=null?"Клиенты сейчас":"Придут около",Num(live?.Bill?.Clients??guess.Clients),null),("Прибыль",DeltaCash(live?.Bill?.Profit??guess.Profit),Tone(live?.Bill?.Profit??guess.Profit)),
-                ("Качество",double.IsNaN(grade)?"не умеет":$"{w.Show(grade)} из {w.Show(n.Enough)}",double.IsNaN(grade)||grade<n.Enough?gold:cyan),("Заплатят",$"до {n.Budget:F0} $",null));
+            Twin("Через месяц","Через "+Often(later),("Клиенты",Num(soon.Clients),Num(calm.Clients),null,null),("Прибыль",DeltaCash(soon.Profit),DeltaCash(calm.Profit),Tone(soon.Profit),Tone(calm.Profit)));
+            Tip(LiveX+18,Top+52,LiveW-36,100,$"Клиенты привыкают к новой цене понемногу. Серверы на одного клиента {Dollars(w.Serving(a,n,net))}, отдел продаж ниши {Cash(soon.Desk)} в месяц.");
+            Stats(("Качество",double.IsNaN(grade)?"не умеет":$"{w.Show(grade)} из {w.Show(n.Enough)}",double.IsNaN(grade)||grade<n.Enough?gold:cyan),("Заплатят",$"до {n.Budget:F0} $",null));
             void Turn(int step){offerNet=(offerNet+step+a.Nets.Count)%a.Nets.Count;if(live==null)offerPrice=Suggested();}
             Picker("Модель",NetTitle(net),a.Nets.Count,Turn);
             SlideCard("Ваша цена",offerPrice+" $",1,Math.Max(offerPrice,(int)(n.Budget*1.2)),1,offerPrice,v=>offerPrice=v,can);
         }
-        if(offers.Length>0)Rows("Клиенты у студий",offers.Take(able?4:6).Select(v=>($"{(v.f==a?"Вы":v.f.Name)}, {v.l.Price} $",Num((v.l.Bill??v.l.Last)?.Clients??0),(Color?)(v.f==a?glow:null))).ToArray());
+        if(offers.Length>0)Rows("Клиенты у студий",offers.Take(able?3:6).Select(v=>($"{(v.f==a?"Вы":v.f.Name)}, {v.l.Price} $",Num((v.l.Bill??v.l.Last)?.Clients??0),(Color?)(v.f==a?glow:null))).ToArray());
         else Say("Здесь пока никто не продаёт. Можно стать первым.");
         if(!able){Foot("Для этой ниши нужна новая модель",false,("Создать такую модель",()=>MakeFor(id),can&&a.Run==null));return;}
-        string result=!can?"До конца партии не осталось месяца для продаж":guess.Clients==0?"При такой цене покупателей не будет":$"При этих условиях придут {Num(guess.Clients)}, {(guess.Profit<0?"убыток":"прибыль")} {Cash(Math.Abs(guess.Profit))} в месяц";
-        Tip(LiveX+18,Top+52,LiveW-36,124,$"Серверы на одного клиента {Dollars(w.Serving(a,n,net))}, отдел продаж ниши {Cash(guess.Desk)} в месяц.");
+        string result=!can?"До конца партии не осталось месяца для продаж":calm.Clients==0?"При такой цене покупателей не будет":soon.Profit<0&&calm.Profit>0?$"Сначала убыток, прибыль появится {(first>1?"через "+Often(first):"в следующем месяце")}":
+            calm.Profit<0?"При этих условиях ниша будет приносить убыток":$"Через {Often(later)} ниша будет приносить {Cash(calm.Profit)} в месяц";
         void Enter(){if(w.Offer(a,id,offerNet,offerPrice))note="Продажи начнутся с 1-го числа.";}
         if(live==null){
             bool better=a.Run==null&&!a.Nets.Any(x=>w.Serves(x).Contains(id));
-            if(better)Foot(result,guess.Profit>0,("Создать подходящую модель",()=>MakeFor(id),can),("Выйти с этой",Enter,can));
-            else Foot(result,guess.Profit>0,("Выйти в нишу",Enter,can));
-        }else Foot(result,guess.Profit>0,("Сохранить изменения",()=>{if(w.Offer(a,id,offerNet,offerPrice))note="Новые условия действуют с 1-го числа.";},can&&(live.Price!=offerPrice||live.Net!=offerNet)),
+            if(better)Foot(result,calm.Profit>0,("Создать подходящую модель",()=>MakeFor(id),can),("Выйти с этой",Enter,can));
+            else Foot(result,calm.Profit>0,("Выйти в нишу",Enter,can));
+        }else Foot(result,calm.Profit>0,("Сохранить изменения",()=>{if(w.Offer(a,id,offerNet,offerPrice))note="Новые условия действуют с 1-го числа.";},can&&(live.Price!=offerPrice||live.Net!=offerNet)),
             ("Уйти из ниши",()=>{w.Leave(a,id);OpenNiche(id);note="Продажи в этой нише закончены.";},can));
     }
     // Price against quality. Models in the green field are good enough for most buyers.

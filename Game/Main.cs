@@ -322,7 +322,7 @@ public partial class Main:Node2D {
         hint="";hit.Clear();named.Clear();Frame();Place(Old);
         if(Fresh() is {} screen)screen();else if(page==10)Era();else if(page==8)Community();else if(page==12)ModelMaker();
         else Engineering();
-        if(!footed)Foot(w.View().Latest,true);
+        if(!footed)Foot(Freshest(),true);
         Place(Vector2.Zero);
         if(picker!=null)Routes();
         if(reset){

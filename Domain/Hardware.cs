@@ -104,6 +104,18 @@ public sealed partial class World {
         Book(f,-cost,"Поставка · "+Hardware.Catalog[model].Name,"capex");
         Record(f,$"Заказ {Hardware.Catalog[model].Name} · {cost} $ · место {(slot==0?"A":"B")}",true);return true;
     }
+    // A new server instead of an old one: the old one is sold at once and helps to pay for the new one.
+    public string SwapBlock(Firm f,int slot,int model){
+        if(!Firms.Contains(f)||Over||f.Closed||slot is <0 or >1||f.Hardware.Bays[slot] is not {} old||model<0||model>=Hardware.Catalog.Length)return "Заменить нечего";
+        if(f.Available(slot*2,Now)>Now)return "Сервер обучает модель, дождитесь конца";
+        if(old.Model==model)return "Такой сервер здесь уже стоит";
+        var s=Hardware.Catalog[model];
+        if(s.Release>Now)return "В продаже с "+Date(s.Release);
+        if(f.Hardware.Reserved()-Hardware.Catalog[old.Model].KW+s.KW>f.Hardware.Limit())return "Сначала увеличьте лимит питания";
+        if(Now+Hardware.Lead(model,Now)*Day>=Month(Months))return "Поставка после конца сезона";
+        return f.Cash+f.Hardware.Resale(slot,Now)<Hardware.Price(model,Now)?"Недостаточно денег":"";
+    }
+    public bool Swap(Firm f,int slot,int model)=>SwapBlock(f,slot,model)==""&&Sell(f,slot)&&Buy(f,slot,model);
     public bool Sell(Firm f,int slot){
         if(!Firms.Contains(f)||Over||f.Closed||slot is <0 or >1||f.Hardware.Bays[slot]==null||f.Available(slot*2,Now)>Now)return false;
         var h=f.Hardware;

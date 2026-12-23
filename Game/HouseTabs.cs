@@ -166,7 +166,7 @@ public partial class Main {
         Heads(Top+92,("Дата",0,false),("Операция",130,false),("Раздел",620,false),("Сумма",midW,true));
         int from=Turn(rows.Length,10,midX,Top+High-50),y=Top+105;
         foreach(var l in rows.Skip(from).Take(10)){
-            bool wait=l.At>w.Now;Cell(DayOf(l.At),0,y+27,false,dim);Cell(l.Text.Replace(" · ",": "),130,y+27,false,null,false,470);Cell(wait?"ждём оплату":l.Kind=="capex"?"Вложения":l.Kind=="debt"?"Кредит":l.Kind=="capital"?"Капитал":Sort(l),620,y+27,false,dim,false,200);
+            bool wait=l.At>w.Now;Cell(DayOf(l.At),0,y+27,false,dim);Cell(Tales.Entry(l.Text),130,y+27,false,null,false,470);Cell(wait?"ждём оплату":l.Kind=="capex"?"Вложения":l.Kind=="debt"?"Кредит":l.Kind=="capital"?"Капитал":Sort(l),620,y+27,false,dim,false,200);
             Cell(DeltaCash(l.Sum),midW,y+27,true,Tone(l.Sum));R(midX,y+41,midW,1,new Color("e9dfcf"));y+=42;
         }
         if(rows.Length==0)Cell("Здесь пока нет операций.",0,y+30,false,dim);
