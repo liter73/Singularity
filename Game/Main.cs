@@ -37,6 +37,8 @@ public partial class Main:Node2D {
                 w=World.FreePlay(73);w.Me.Models.Add(new(spec,0,90));w.Publish(w.Me,new(0,0,spec,6,0,2));w.Advance(Month(6));OpenDemand(0);
                 if(args.Contains("report14"))Go(1);
             }
+            if(args.Contains("studio")){StudioPreview(args);Preview();return;}
+            if(args.Contains("studio-test")){StudioTest();return;}
             if(args.Contains("lab-screen"))LabPreview(args);
             if(args.Contains("recipes")){Go(5);step=1;}
             if(args.Contains("tree")){Go(10);tech=3;}
@@ -260,6 +262,7 @@ public partial class Main:Node2D {
         GetViewport().GetTexture().GetImage().SavePng(OS.GetEnvironment("LAB_SHOT"));GetTree().Quit();
     }
     void Save(){
+        if(Studying){SaveStudio();return;}
         if(preview)return;
         string tmp=Path+".tmp";
         using(var file=FileAccess.Open(tmp,FileAccess.ModeFlags.Write)){
@@ -288,7 +291,8 @@ public partial class Main:Node2D {
     }
     public override void _Process(double delta){
         t+=(float)delta;PlayMusic((float)delta);
-        if(pace>0&&!w.Over){
+        if(Studying)RunStudio((float)delta);
+        else if(pace>0&&!w.Over){
             fraction+=delta*pace;
             int n=(int)fraction;fraction-=n;
             if(n>0)Move(Math.Min(w.Next,w.Now+n));
@@ -303,6 +307,7 @@ public partial class Main:Node2D {
         if(e is InputEventMouseButton up&&!up.Pressed&&up.ButtonIndex==MouseButton.Left&&slide!=null){slide=null;if(settings){KeepSettings();Signal("click");}else Save();return;}
         if(e is InputEventKey full&&full.Pressed&&!full.Echo&&full.Keycode==Key.F11){Widen(!wide);KeepSettings();return;}
         if(Asking&&e is InputEventKey typed){AskKey(typed);return;}
+        if(Studying&&e is InputEventKey press){StudioKey(press);return;}
         if(settings&&e is InputEventKey{Keycode:not Key.Escape})return;
         if(e is InputEventKey key&&key.Pressed&&!key.Echo&&key.Keycode==Key.F1&&!reset&&picker==null){guide=!guide;pace=0;hit.Clear();return;}
         if(e is InputEventKey esc&&esc.Keycode==Key.Escape&&esc.Pressed){
@@ -330,7 +335,9 @@ public partial class Main:Node2D {
         T(s,x,y,size,color);
     }
     public override void _Draw(){
-        hint="";hit.Clear();named.Clear();Frame();Place(Old);
+        hint="";hit.Clear();named.Clear();
+        if(Studying){DrawStudio();return;}
+        Frame();Place(Old);
         if(Fresh() is {} screen)screen();else if(page==10)Era();else if(page==8)Community();else if(page==12)ModelMaker();
         else Engineering();
         if(!footed)Foot(Freshest(),true);

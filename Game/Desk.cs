@@ -83,7 +83,7 @@ public partial class Main {
         8 when scienceTab<2=>TeamTab,9=>JournalTab,3 when standings=>rivalTab switch{0=>StudiosTab,2=>MapTab,3=>ModelsTab,4=>StudiesTab,_=>RatingTab},3 when !standings=>documents||w.Era()==0?CompaniesTab:comparing?CompareTab:NicheTab,4=>selling?SalesTabs:productMore&&LibraryHere.Length>0?ProductDetail:ProductsTab,
         10 when timeline=>HistoryTab,10 when w.Labs=>labTab==1?LabTab:Tree,12 when making&&w.Labs=>Workshop,12 when racing=>RaceDesk,12 when bargains=>LotTab,12 when report>=0=>ReportDesk,12 when !making=>MyModels,
         11 when section==2=>AppTab,11 when section==3=>Contracts,11 when section==4=>IncomeTab,11 when section==1=>Atlas,11=>LoanTab,_=>null};
-    Vector2 Old=>Fresh()!=null?Vector2.Zero:new(-42,0);
+    Vector2 Old=>Studying||Fresh()!=null?Vector2.Zero:new(-42,0);
     void Go(int tab){
         // The old five-step maker belongs to old campaigns.
         if(tab==5&&w.Labs){StartMaker(ForDocs);return;}

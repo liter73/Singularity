@@ -1,0 +1,146 @@
+namespace Singularity.Next;
+
+// PF is computing power, TB is video memory, KW is what one unit draws from the wall.
+// The first five are real servers with rounded figures. The rest are invented for the years ahead.
+public record Machine(string Name,int From,double PF,double TB,double KW,long Price);
+public record Batch(int Machine,int Count,int Since,long Paid);
+public record Shipment(int Machine,int Count,int Due,long Paid);
+public record Place(string Name,string About,int From,double MW,long Price,int Months);
+public record Works(int Place,int Due);
+// Power promised by a cloud for years ahead. It is paid for even when it stands idle.
+public record Lease(double PF,double TB,long Monthly,int Until);
+
+public static class Power {
+    public static readonly Machine[] Machines={
+        new("DGX-1",Dates.At(2017,10),1,.128,3.5,149_000),
+        new("DGX A100",Dates.At(2020,6),2.5,.32,6.5,199_000),
+        new("DGX H100",Dates.At(2023,5),8,.64,10.2,400_000),
+        new("DGX B200",Dates.At(2025,2),36,1.44,14.3,515_000),
+        new("Vera Rubin NVL72",Dates.At(2026,9),1_260,20.7,190,7_500_000),
+        new("Стойка 2028",Dates.At(2028,3),4_200,60,260,14_000_000),
+        new("Стойка 2030",Dates.At(2030,1),13_000,160,340,24_000_000)};
+    public static readonly Place[] Places={
+        new("Офис","Несколько серверов в подсобке",0,.03,0,0),
+        new("Серверный зал","Первое отдельное помещение для серверов",0,.4,600_000,3),
+        new("Дата-центр","Свой корпус и своя подстанция",0,12,60_000_000,9),
+        new("Кампус","Несколько корпусов рядом с электростанцией",Dates.At(2022,1),250,1_100_000_000,12),
+        new("Энергокампус","Свои электростанции на гигаватты",Dates.At(2025,6),3_000,12_000_000_000,16)};
+    public const double Current=95; // dollars for a kilowatt a month, cooling included
+    public const int LeaseMonths=24;
+    public static int Newest(int month)=>Array.FindLastIndex(Machines,m=>m.From<=month);
+    // A server gets cheaper as it ages, and faster once the next generation is out.
+    public static long Price(int machine,int month){
+        var m=Machines[machine];double age=Math.Max(0,month-Math.Max(0,m.From))/12d;
+        double next=machine+1<Machines.Length?Math.Max(0,month-Machines[machine+1].From)/12d:0;
+        return (long)(m.Price*Math.Pow(.88,age)*Math.Pow(.72,next)/1000)*1000;
+    }
+    public static long Resale(Batch b,int month)=>(long)(Math.Min(b.Paid/Math.Max(1,b.Count),Price(b.Machine,month))*.62*Math.Pow(.85,(month-b.Since)/12d))*b.Count;
+    public static int Lead(int count)=>count<20?1:count<400?2:3;
+    // What clouds own in total. A single studio can rent a quarter of it from month to month.
+    public static double Supply(int month)=>400*Math.Pow(3.1,month/12d);
+}
+public sealed partial class Studio {
+    public List<Batch> Machines {get;set;}=new(){new(0,1,0,149_000)};
+    public List<Shipment> Coming {get;set;}=new();
+    public List<int> Places {get;set;}=new(){0};
+    public List<Works> Building {get;set;}=new();
+    public double Rented {get;set;} // PF taken from month to month
+    public List<Lease> Leases {get;set;}=new();
+    // Shares of the pool. What is left after training and clients belongs to trials.
+    public double Train {get;set;}=.6;
+    public double Serve {get;set;}=.3;
+
+    public double Site()=>Places.Sum(p=>Power.Places[p].MW);
+    public double Draw()=>(Machines.Sum(b=>b.Count*Power.Machines[b.Machine].KW)+Coming.Sum(b=>b.Count*Power.Machines[b.Machine].KW))/1000;
+    public double OwnPF()=>Machines.Sum(b=>b.Count*Power.Machines[b.Machine].PF);
+    public double OwnTB()=>Machines.Sum(b=>b.Count*Power.Machines[b.Machine].TB);
+    public double LeasedPF()=>Leases.Sum(l=>l.PF);
+    public double PF()=>OwnPF()+Rented+LeasedPF();
+    public double Trials()=>Math.Max(0,1-Train-Serve);
+}
+public sealed partial class World {
+    static double Density(int month){var m=Power.Machines[Power.Newest(month)];return m.TB/m.PF;}
+    public double TB(Studio s)=>s.OwnTB()+s.Rented*Density(Month)+s.Leases.Sum(l=>l.TB);
+    public double Crowding()=>Math.Clamp(Studios.Where(s=>!s.Closed).Sum(s=>s.Rented)/Power.Supply(Month),0,1);
+    // Dollars for one PF a month. Shortage years and crowded clouds make it dearer.
+    public double RentPrice(){
+        int id=Power.Newest(Month);var m=Power.Machines[id];
+        double fresh=Math.Clamp((Month-m.From)/9d,0,1); // clouds change generations slowly
+        double old=id==0?0:Power.Machines[id-1].Price/Power.Machines[id-1].PF,now=Power.Price(id,Month)/m.PF;
+        double unit=id==0?now:old+(now-old)*fresh;
+        return unit/13*Shortage()*(1+.8*Crowding());
+    }
+    // The run for video cards after the first chat assistants.
+    public double Shortage()=>Month<Dates.At(2022,12)||Month>=Dates.At(2024,9)?1:1.6;
+    public double RentLimit()=>Power.Supply(Month)/4;
+    public double LeaseLimit()=>Power.Supply(Month);
+    public long LeasePrice(double pf)=>(long)(pf*RentPrice()*.62);
+    public string BuyBlock(Studio s,int machine,int count){
+        if(!Trading(s))return "Партия завершена";
+        if(machine<0||machine>=Power.Machines.Length||count<1)return "Выберите серверы";
+        var m=Power.Machines[machine];
+        if(m.From>Month)return "В продаже с "+Dates.Name(m.From);
+        if(s.Draw()+count*m.KW/1000>s.Site()+1e-9)return "Не хватает электричества, нужно новое место";
+        return s.Cash<Power.Price(machine,Month)*count?"Не хватает денег":"";
+    }
+    public bool Buy(Studio s,int machine,int count){
+        if(BuyBlock(s,machine,count)!="")return false;
+        long cost=Power.Price(machine,Month)*count;
+        s.Coming.Add(new(machine,count,Month+Power.Lead(count),cost));Pay(s,-cost,Costs.Machines);return true;
+    }
+    public int Fits(Studio s,int machine)=>(int)Math.Max(0,Math.Min((s.Site()-s.Draw())*1000/Power.Machines[machine].KW+1e-6,s.Cash/(double)Power.Price(machine,Month)));
+    public bool Sell(Studio s,int batch){
+        if(!Trading(s)||batch<0||batch>=s.Machines.Count||s.Machines.Count==1&&s.Rented+s.LeasedPF()==0)return false;
+        Pay(s,Power.Resale(s.Machines[batch],Month),Costs.Machines);s.Machines.RemoveAt(batch);return true;
+    }
+    // One button for a new generation: everything older is sold and the money goes into new servers.
+    public (int Count,long Cost) RenewPlan(Studio s){
+        int best=Power.Newest(Month);var old=s.Machines.Where(b=>b.Machine<best).ToArray();
+        if(old.Length==0)return default;
+        double free=s.Site()-s.Draw()+old.Sum(b=>b.Count*Power.Machines[b.Machine].KW)/1000;
+        long back=old.Sum(b=>Power.Resale(b,Month)),price=Power.Price(best,Month);
+        double wanted=Math.Ceiling(old.Sum(b=>b.Count*Power.Machines[b.Machine].PF)/Power.Machines[best].PF);
+        int count=(int)Math.Min(Math.Min(wanted,free*1000/Power.Machines[best].KW+1e-6),(s.Cash+back)/(double)price);
+        return (count,count*price-back);
+    }
+    public bool Renew(Studio s){
+        var (count,cost)=RenewPlan(s);
+        if(!Trading(s)||count<1)return false;
+        int best=Power.Newest(Month);s.Machines.RemoveAll(b=>b.Machine<best);
+        s.Coming.Add(new(best,count,Month+Power.Lead(count),count*Power.Price(best,Month)));Pay(s,-cost,Costs.Machines);return true;
+    }
+    public string BuildBlock(Studio s,int place)=>!Trading(s)?"Партия завершена":place<1||place>=Power.Places.Length?"Выберите место":
+        Power.Places[place].From>Month?"Доступно с "+Dates.Name(Power.Places[place].From):s.Building.Count>0?"Дождитесь конца стройки":
+        s.Cash<Power.Places[place].Price?"Не хватает денег":"";
+    public bool Build(Studio s,int place){
+        if(BuildBlock(s,place)!="")return false;
+        var p=Power.Places[place];s.Building.Add(new(place,Month+p.Months));Pay(s,-p.Price,Costs.Places);return true;
+    }
+    public bool Rent(Studio s,double pf){
+        if(!Trading(s)||!(pf>=0)||pf>RentLimit())return false;
+        s.Rented=pf;return true;
+    }
+    public bool Sign(Studio s,double pf){
+        if(!Trading(s)||!(pf>0)||pf>LeaseLimit()-s.LeasedPF())return false;
+        s.Leases.Add(new(pf,pf*Density(Month),LeasePrice(pf),Month+Power.LeaseMonths));
+        Tell(s,$"Договор с облаком: {Dates.Short(pf)} ПФ на два года.");return true;
+    }
+    public bool Divide(Studio s,double train,double serve){
+        if(!(train>=0)||!(serve>=0)||train+serve>1+1e-9)return false;
+        s.Train=train;s.Serve=serve;return true;
+    }
+    long PowerBill(Studio s)=>(long)(s.Machines.Sum(b=>b.Count*Power.Machines[b.Machine].KW)*Power.Current);
+    void RunPower(Studio s){
+        foreach(var c in s.Coming.Where(c=>c.Due<=Month).ToArray()){
+            s.Coming.Remove(c);s.Machines.Add(new(c.Machine,c.Count,Month,c.Paid));
+            Tell(s,$"Серверы доставлены: {c.Count} × {Power.Machines[c.Machine].Name}.");
+        }
+        foreach(var w in s.Building.Where(w=>w.Due<=Month).ToArray()){
+            s.Building.Remove(w);s.Places.Add(w.Place);Tell(s,$"Готово новое место: {Power.Places[w.Place].Name.ToLower()}.");
+        }
+        Pay(s,-PowerBill(s),Costs.Current);
+        Pay(s,-(long)(s.Rented*RentPrice()),Costs.Rent);
+        Pay(s,-s.Leases.Sum(l=>l.Monthly),Costs.Rent);
+        s.Leases.RemoveAll(l=>l.Until<=Month);
+    }
+}
