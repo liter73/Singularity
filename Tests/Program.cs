@@ -6,6 +6,7 @@ switch(args.FirstOrDefault()){
     case "--labs":CampaignTests.Lab();break;
     case "--tools":CampaignTests.Kits();break;
     case "--open":CampaignTests.Open();break;
+    case "--pace":CampaignTests.Pace();break;
     case "--starts":CampaignTests.Starts();break;
     default:Console.Error.WriteLine("Unknown report "+args[0]);return 2;
 }

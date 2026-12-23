@@ -122,7 +122,7 @@ public static class Rules {
         int sees=set[Images],hears=set[Knobs.Voice],films=set[Knobs.Video],acts=set[Knobs.Act];
         double memory=size*.015*(set[Digits] switch{0=>1.7,3=>.65,_=>1})*(1+.09*crowd)*(1+.02*talk)*(1+.01*set[Words])*(set[Optimizer]==1?1.1:1)*(1+.05*sees+.04*hears+.15*films)*(set[Draft]==1?1.05:1);
         // Past a few hundred billion parameters every step up costs more and more.
-        double work=2*Math.Pow(size,1.15)*(1+Math.Pow(size/300,.55))*(.15+.85*Fed[set[Volume]])*(1.35-.07*pace)*
+        double work=2*Math.Pow(size,1.5)*(1+Math.Pow(size/300,.35))*(.15+.85*Fed[set[Volume]])*(1.35-.07*pace)*
             (set[Optimizer] switch{1=>1.05,2=>.8,_=>1})*(set[Digits] switch{0=>1.6,3=>.72,_=>1})*(set[Backups] switch{0=>1,1=>1.02,2=>1.05,_=>1.12})*
             (1+(sees switch{0=>0,1=>.08,2=>.15,_=>.4})+.08*hears+.35*films+.06*acts)*(1+.03*set[Raters]*(set[Method]==2?.4:1)+.06*set[Tasks])*(set[Fusion]==1?1.12:1)*(set[Draft]==1?1.04:1)*Math.Pow(.93,crowd);
         double answer=.022*Math.Pow(size,.62);

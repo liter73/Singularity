@@ -49,6 +49,7 @@ public static class Commons {
 }
 public sealed partial class Model {
     public Licence Open {get;set;}
+    public Licence Wish {get;set;} // the licence it will be released with
     public int Opened {get;set;}
     public double Fans {get;set;} // developers who use it
     public int Finds {get;set;} // improvements by strangers
@@ -66,7 +67,7 @@ public sealed partial class World {
     public record Shared(Model Model,string Author,Studio Studio);
     // Every open model of the world, also of studios that have closed.
     public IEnumerable<Shared> Library()=>Commons.Select(m=>new Shared(m,m.Owner,null)).Concat(Studios.SelectMany(s=>s.Made.Where(m=>m.Open!=Licence.Closed).Select(m=>new Shared(m,s.Name,s))));
-    public string OpenBlock(Studio s,Model m,Licence to)=>!Trading(s)?"Партия завершена":!m.Own?"Это чужая модель":m.Open!=Licence.Closed?"Модель уже открыта, вернуть её нельзя":to==Licence.Closed?"Выберите, что будет можно":"";
+    public string OpenBlock(Studio s,Model m,Licence to)=>!Trading(s)?"Партия завершена":!m.Own?"Это чужая модель":m.Out<0?"Сначала выпустите модель":m.Open!=Licence.Closed?"Модель уже открыта, вернуть её нельзя":to==Licence.Closed?"Выберите, что будет можно":"";
     public bool Release(Studio s,Model m,Licence to){
         if(OpenBlock(s,m,to)!="")return false;
         bool best=Library().Where(x=>x.Model.Home==m.Home).All(x=>Appeal(x.Model)<Appeal(m));
@@ -78,7 +79,7 @@ public sealed partial class World {
     }
     // What a year with this licence does to the income of a studio: some of its buyers take the free copy.
     public (double Before,double After) OpenCost(Studio s,Model m,Licence to){
-        double Year()=>s.Offers.Sum(o=>Outlook(s,o.Niche,s.Models[o.Model],o.Price).Later*o.Price);
+        double Year()=>Outlook(s,OnSale(s)).Sum(l=>l.Later*l.Pick.Pay);
         double before=Year();if(m.Open!=Licence.Closed)return (before,before);
         m.Open=to;int was=m.Opened;m.Opened=Month;frees=null;double after=Year();m.Open=Licence.Closed;m.Opened=was;frees=null;return (before,after);
     }
@@ -91,7 +92,7 @@ public sealed partial class World {
     public bool Take(Studio s,Shared x){
         if(TakeBlock(s,x)!="")return false;
         var m=x.Model;var n=Needs(s,m.Design,Bends);
-        s.Models.Add(new(){Name=$"{m.Name} · {s.Name}",Design=m.Design,Made=Month,Done=m.Done,Scores=(double[])m.Scores.Clone(),Load=n.Load,Speed=Rules.SpeedOf(m.Design,n,Month),Kind=Origin.Recast,Parent=m.Name,Gift=m.Gift,Lift=m.Lift,Scars=m.Scars,Fixes=m.Fixes,Owner=x.Author});
+        s.Models.Add(new(){Name=$"{m.Name} · {s.Name}",Design=m.Design,Made=Month,Done=m.Done,Scores=(double[])m.Scores.Clone(),Load=n.Load,Speed=Rules.SpeedOf(m.Design,n,Month),Kind=Origin.Recast,Parent=m.Name,Gift=m.Gift,Lift=m.Lift,Scars=m.Scars,Fixes=m.Fixes,Owner=x.Author});s.Models[^1].Price=Prices(s,s.Models[^1],Usual(s,m.Home));
         Tell(s,$"Вы взяли за основу модель «{m.Name}», автор {x.Author}.",true);return true;
     }
     // Anybody can sell an open model, so its author gets less for it. A stranger's model is worth less until the studio has taught it something.
@@ -149,7 +150,7 @@ public sealed partial class World {
         var d=Singularity.Commons.Plan(g);var n=Rules.Needs(d,Bends);
         // The authors know everything that is published.
         var craft=new Craft(Papers.ContainsKey);
-        Commons.Add(new(){Name=g.Name,Owner=g.Author,Design=d,Made=g.From,Open=g.Licence,Opened=g.From,Gift=craft.Points,Scores=Sum(d,Bends,1,craft.Points,null,Origin.New,0,null,null),Load=n.Load*craft.Load,Speed=Rules.SpeedOf(d,n,g.From)});
+        Commons.Add(new(){Name=g.Name,Owner=g.Author,Design=d,Made=g.From,Open=g.Licence,Opened=g.From,Out=g.From,Gift=craft.Points,Scores=Sum(d,Bends,1,craft.Points,null,Origin.New,0,null,null),Load=n.Load*craft.Load,Speed=Rules.SpeedOf(d,n,g.From)});
         frees=null;
         Notes.Add(new(Month,"",$"{g.Author} открывает модель «{g.Name}». {g.Real}",g.Licence==Licence.Study));
     }
@@ -174,10 +175,5 @@ public sealed partial class World {
         var n=Market.Niches[niche];if(n.Needs.Where((v,i)=>v>0&&small.Scores[i]<=0).Any())return 0;
         return .55*Math.Clamp((Market.Points(n,small.Scores)/Math.Max(1,Market.Points(n,big.Scores))-.45)/.4,0,1);
     }
-    public bool Pair(Studio s,int niche,int mate){
-        var o=s.Offers.Find(x=>x.Niche==niche);if(o==null||mate>=s.Models.Count)return false;
-        if(mate>=0&&Spare(niche,s.Models[o.Model],s.Models[mate])<=0)return false;
-        o.Mate=mate;return true;
-    }
-    public int BestMate(Studio s,int niche,Model big){int best=-1;double most=.05;for(int i=0;i<s.Models.Count;i++){double v=Spare(niche,big,s.Models[i]);if(v>most){most=v;best=i;}}return best;}
+    public int BestMate(Studio s,int niche,Model big){int best=-1;double most=.05;for(int i=0;i<s.Models.Count;i++)if(s.Models[i].Live){double v=Spare(niche,big,s.Models[i]);if(v>most){most=v;best=i;}}return best;}
 }

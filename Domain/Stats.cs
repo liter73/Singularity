@@ -18,7 +18,7 @@ public static class Measures {
     public static readonly string[] Shelves={"Тексты и код","Картинки и речь","На устройствах"};
     public static int Shelf(int niche)=>Market.Niches[niche].Home>0?2:Market.Niches[niche].Needs.Skip(Skills.Written).Take(Skills.Act-Skills.Written).Any(v=>v>0)?1:0;
     public static readonly string[] Groups=["Деньги","Рынок",..Shelves,"Модели",Tests,"Открытые модели","Наука","Мощность"];
-    static double Best(Studio s,Func<Model,double> f)=>s.Made.Select(f).DefaultIfEmpty(0).Max();
+    static double Best(Studio s,Func<Model,double> f)=>s.Made.Where(m=>m.Out>=0).Select(f).DefaultIfEmpty(0).Max();
     static bool Leads(World w,Studio s,Offer o)=>o.Clients>0&&w.Studios.All(x=>x==s||x.Offers.All(y=>y.Niche!=o.Niche||y.Clients<=o.Clients));
     public static readonly Measure[] All=[
         new("share","Деньги","Доля основателей","$","Сколько из стоимости студии принадлежит основателям.",(w,s)=>w.Valuation(s)*s.Owned),
@@ -28,6 +28,7 @@ public static class Measures {
         new("profit","Деньги","Прибыль за месяц","$","Выручка минус расходы, без покупки серверов и зданий.",(w,s)=>s.Pages.Count>0?s.Pages[^1].Income-s.Pages[^1].Running:0){Book=p=>p.Income-p.Running},
         new("cash","Деньги","Деньги на счёте","$","Сколько студия может потратить.",(w,s)=>s.Cash){Book=p=>p.Cash},
         new("spent","Деньги","Вложения","$","Новые серверы и здания за месяц за вычетом проданных.",(w,s)=>s.Pages.Count>0?Spent(s.Pages[^1]):0){Book=Spent,Plain=true},
+        new("ads","Деньги","Реклама","$","Сколько ушло на показы и рекламу новых моделей.",(w,s)=>s.Pages.Count>0?-s.Pages[^1].Sums[(int)Costs.Ads]:0){Book=p=>-p.Sums[(int)Costs.Ads],Plain=true},
         new("staff","Деньги","Зарплаты","$","Людей нужно больше, когда растут продажи и серверы.",(w,s)=>w.Payroll(s)){Plain=true},
         new("clients","Рынок","Всего клиентов","","Сколько покупателей платит студии.",(w,s)=>s.Offers.Sum(o=>o.Clients)),
         new("part","Рынок","Доля рынка","%","Часть всех денег, которые покупатели платят студиям.",(w,s)=>w.Studios.Sum(x=>x.Offers.Sum(o=>o.Income)) is var all&&all>0?100*s.Offers.Sum(o=>o.Income)/all:0),
@@ -35,7 +36,7 @@ public static class Measures {
         new("first","Рынок","Первых мест","","Где у студии больше клиентов, чем у остальных.",(w,s)=>s.Offers.Count(o=>Leads(w,s,o))),
         new("trust","Рынок","Доверие","%","Доверие растёт, когда клиенты не ждут ответов.",(w,s)=>100*s.Trust),
         ..Market.Niches.Select((n,i)=>new Measure("niche"+i,Shelves[Shelf(i)],n.Name,"",n.Buyers+".",(w,s)=>s.Offers.Find(o=>o.Niche==i)?.Clients??0){When=w=>w.Dawn(i)<=w.Month}),
-        new("models","Модели","Моделей выпущено","","Сколько своих моделей у студии.",(w,s)=>s.Made.Count()),
+        new("models","Модели","Моделей выпущено","","Сколько своих моделей выпустила студия.",(w,s)=>s.Made.Count(m=>m.Out>=0)),
         new("size","Модели","Размер модели","парам.","Число параметров самой большой модели студии.",(w,s)=>Best(s,m=>m.Design.Size)),
         new("records","Модели","Мировые рекорды","","В скольких тестах модель студии сильнее всех.",(w,s)=>Enumerable.Range(0,Skills.Count).Count(i=>Best(s,m=>m.Scores[i]) is var b&&b>0&&w.Studios.All(x=>x==s||Best(x,m=>m.Scores[i])<=b))),
         ..Skills.Names.Select((name,i)=>new Measure("test"+i,Tests,name,"б","Лучший результат моделей студии в этом тесте.",(w,s)=>Best(s,m=>m.Scores[i])){When=w=>i<Skills.Written||w.Studios.Any(s=>Best(s,m=>m.Scores[i])>0)}),
@@ -61,7 +62,7 @@ public static class Measures {
     static IEnumerable<Offer> Sold(Studio s,Model m)=>s.Offers.Where(o=>o.Model<s.Models.Count&&s.Models[o.Model]==m);
     static readonly string[] Origins={"новая","ученик","дообучена","новая форма"};
     public static readonly Feature[] Models=[
-        new("made","Выпуск","Выпуск","дата","Когда закончилось обучение.",(w,s,m)=>m.Made),
+        new("made","Выпуск","Выпуск","дата","Когда модель вышла в продажу.",(w,s,m)=>m.Out<0?m.Made:m.Out),
         new("size","Устройство","Размер","парам.","Число параметров.",(w,s,m)=>m.Design.Size),
         new("kind","Устройство","Откуда","","Новая модель, ученик большой модели или потомок готовой.",(w,s,m)=>(int)m.Kind){Text=v=>Origins[(int)v]},
         Set(Knobs.Depth,"Устройство"),Set(Knobs.Attention,"Устройство"),Set(Knobs.Experts,"Устройство"),Set(Knobs.Context,"Устройство","Память"),
@@ -76,7 +77,7 @@ public static class Measures {
         new("load","Работа","Мощность","ПФ","Сколько мощности занимает тысяча клиентов.",(w,s,m)=>m.Load),
         Set(Knobs.Home,"Работа"),Set(Knobs.Squeeze,"Работа"),
         new("done","Работа","Обучена","%","Меньше 100 %, если обучение остановили раньше.",(w,s,m)=>100*m.Done),
-        new("niches","Рынок","Ниш","","В скольких нишах студия продаёт модель.",(w,s,m)=>Sold(s,m).Count()){Good=true},
+        new("niches","Рынок","Ниш","","В скольких нишах у модели есть покупатели.",(w,s,m)=>Sold(s,m).Count(o=>o.Clients>0)){Good=true},
         new("clients","Рынок","Клиенты","","Сколько покупателей пользуется моделью.",(w,s,m)=>Sold(s,m).Sum(o=>o.Clients)){Good=true},
         new("income","Рынок","Доход","$","Сколько модель приносит в месяц до расходов.",(w,s,m)=>Sold(s,m).Sum(o=>o.Income)){Good=true},
         new("price","Рынок","Средняя цена","$","Сколько в среднем платит один клиент в месяц.",(w,s,m)=>Sold(s,m).Sum(o=>o.Clients) is var n&&n>0?Sold(s,m).Sum(o=>o.Income)/n:double.NaN)];

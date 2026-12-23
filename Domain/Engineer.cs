@@ -18,11 +18,11 @@ public static class Engineer {
     // The ability a test asks for.
     public static readonly (int Skill,int Knob,int Level)[] Abilities={(Skills.Sight,Knobs.Images,1),(Skills.Docs,Knobs.Images,2),(Skills.Draw,Knobs.Images,3),(Skills.Voice,Knobs.Voice,1),(Skills.Video,Knobs.Video,1),(Skills.Act,Knobs.Act,1)};
     // Locked settings stay as they are. Size grows to the limit of the given number of months.
-    public static Design Tune(World w,Studio s,Design d,double months,Func<double[],Demand,Design,double> aim,bool[] locked=null,int passes=2,Model teacher=null){
+    public static Design Tune(World w,Studio s,Design d,double months,Func<double[],Demand,Design,double> aim,bool[] locked=null,int passes=2,Model teacher=null,double cap=double.PositiveInfinity){
         var bend=w.Guess(s);long purse=s.Cash/6;
         Design Sized(Design x){
             if(locked?[Knobs.Size]==true)return w.Fits(s,x,w.Needs(s,x,bend,teacher))?x:null;
-            int most=w.LargestSize(s,x,months,teacher);return most<0?null:x.With(Knobs.Size,most);
+            int most=Math.Min(w.LargestSize(s,x,months,teacher),Knobs.StepOf(cap));return most<0?null:x.With(Knobs.Size,most);
         }
         for(int k=1;k<Knobs.Count;k++)if(!s.Can(k,d.Set[k]))d=d.With(k,s.Choices(k).Last(v=>v<=d.Set[k]||v==s.Choices(k)[0]));
         var best=Sized(d)??d;double score=Judge(w,s,best,bend,aim,teacher);

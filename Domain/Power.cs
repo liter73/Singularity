@@ -15,10 +15,10 @@ public static class Power {
         new("DGX-1",Dates.At(2017,10),1,.128,3.5,149_000),
         new("DGX A100",Dates.At(2020,6),2.5,.32,6.5,199_000),
         new("DGX H100",Dates.At(2023,5),8,.64,10.2,400_000),
-        new("DGX B200",Dates.At(2025,2),36,1.44,14.3,515_000),
-        new("Vera Rubin NVL72",Dates.At(2026,9),1_260,20.7,190,7_500_000),
-        new("Стойка 2028",Dates.At(2028,3),4_200,60,260,14_000_000),
-        new("Стойка 2030",Dates.At(2030,1),13_000,160,340,24_000_000)};
+        new("DGX B200",Dates.At(2025,2),20,1.44,14.3,515_000),
+        new("Vera Rubin NVL72",Dates.At(2026,9),500,20.7,190,7_500_000),
+        new("Стойка 2028",Dates.At(2028,3),1_300,60,260,14_000_000),
+        new("Стойка 2030",Dates.At(2030,1),3_200,160,340,24_000_000)};
     public static readonly Place[] Places={
         new("Офис","Несколько серверов в подсобке",0,.03,0,0),
         new("Серверный зал","Первое отдельное помещение для серверов",0,.4,600_000,3),
@@ -37,7 +37,7 @@ public static class Power {
     public static long Resale(Batch b,int month)=>(long)(Math.Min(b.Paid/Math.Max(1,b.Count),Price(b.Machine,month))*.62*Math.Pow(.85,(month-b.Since)/12d))*b.Count;
     public static int Lead(int count)=>count<20?1:count<400?2:3;
     // What clouds own in total. A single studio can rent a quarter of it from month to month.
-    public static double Supply(int month)=>400*Math.Pow(3.1,month/12d);
+    public static double Supply(int month)=>250*Math.Pow(2.2,month/12d);
 }
 public sealed partial class Studio {
     public List<Batch> Machines {get;set;}=new(){new(0,1,0,149_000)};
@@ -47,7 +47,7 @@ public sealed partial class Studio {
     public double Rented {get;set;} // PF taken from month to month
     public List<Lease> Leases {get;set;}=new();
     // Shares of the pool. What is left after training and clients belongs to trials.
-    public double Train {get;set;}=.6;
+    public double Train {get;set;} // only while something is learning
     public double Serve {get;set;}=.3;
 
     public double Site()=>Places.Sum(p=>Power.Places[p].MW);
@@ -61,7 +61,7 @@ public sealed partial class Studio {
 public sealed partial class World {
     static double Density(int month){var m=Power.Machines[Power.Newest(month)];return m.TB/m.PF;}
     public double TB(Studio s)=>s.OwnTB()+s.Rented*Density(Month)+s.Leases.Sum(l=>l.TB);
-    public double Crowding()=>Math.Clamp(Studios.Where(s=>!s.Closed).Sum(s=>s.Rented)/Power.Supply(Month),0,1);
+    public double Crowding()=>Math.Clamp(Studios.Where(s=>!s.Closed).Sum(s=>s.Rented+s.Boost)/Power.Supply(Month),0,1);
     // Dollars for one PF a month. Shortage years and crowded clouds make it dearer.
     public double RentPrice(){
         int id=Power.Newest(Month);var m=Power.Machines[id];
@@ -117,8 +117,13 @@ public sealed partial class World {
         var p=Power.Places[place];s.Building.Add(new(place,Month+p.Months));Pay(s,-p.Price,Costs.Places);return true;
     }
     public bool Rent(Studio s,double pf){
-        if(!Trading(s)||!(pf>=0)||pf>RentLimit())return false;
+        if(!Trading(s)||!(pf>=0)||pf>RentLimit()-s.Boost+1e-6)return false;
         s.Rented=pf;return true;
+    }
+    // Cloud power for one training. It is given back when the training ends.
+    public bool Lend(Studio s,double pf){
+        if(!Trading(s)||!(pf>=0)||pf>RentLimit()-s.Rented+1e-6)return false;
+        s.Boost=pf;return true;
     }
     public bool Sign(Studio s,double pf){
         if(!Trading(s)||!(pf>0)||pf>LeaseLimit()-s.LeasedPF())return false;
@@ -127,7 +132,7 @@ public sealed partial class World {
     }
     public bool Divide(Studio s,double train,double serve){
         if(!(train>=0)||!(serve>=0)||train+serve>1+1e-9)return false;
-        s.Train=train;s.Serve=serve;return true;
+        s.Serve=serve;if(train>0)s.Plan=train;s.Train=s.Project==null?0:train;return true;
     }
     long PowerBill(Studio s)=>(long)(s.Machines.Sum(b=>b.Count*Power.Machines[b.Machine].KW)*Power.Current);
     void RunPower(Studio s){
@@ -139,7 +144,7 @@ public sealed partial class World {
             s.Building.Remove(w);s.Places.Add(w.Place);Tell(s,$"Готово новое место: {Power.Places[w.Place].Name.ToLower()}.");
         }
         Pay(s,-PowerBill(s),Costs.Current);
-        Pay(s,-(long)(s.Rented*RentPrice()),Costs.Rent);
+        Pay(s,-(long)((s.Rented+(s.Project==null?0:s.Boost))*RentPrice()),Costs.Rent);
         Pay(s,-s.Leases.Sum(l=>l.Monthly),Costs.Rent);
         s.Leases.RemoveAll(l=>l.Until<=Month);
     }
