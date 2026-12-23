@@ -5,6 +5,7 @@ if(args.Contains("--niches")){NicheTests.Run();return;}
 if(args.Contains("--rivals")){RivalTests.Run();return;}
 if(args.Contains("--affairs")){AffairTests.Run();return;}
 if(args.Contains("--choices")){AffairTests.Choices(args);return;}
+if(args.Contains("--stats")){StatsTests.Run();return;}
 if(args.Contains("--tales")){TalesTests.Run();return;}
 if(args.Contains("--labs")){LabTests.Run();return;}
 if(args.Contains("--balance")){BalanceTests.Run(args);return;}

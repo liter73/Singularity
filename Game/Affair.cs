@@ -25,7 +25,7 @@ public partial class Main {
             int rows=Wide(v.Effect,15)>midW-76?2:1,up=y+(h-24-rows*22)/2;
             string side=!free?v.Block:i==Affairs.Quiet[e.Kind]?"если не решить":"";
             Put(sans,side,midX+midW-16-Len(sans,side,14),up+19,14,free?dim:gold);
-            Put(bold,v.Name,midX+54,up+20,18,free?ink:new Color("a5998b"));Para(v.Effect,midX+54,up+45,midW-76,15,free?dim:new Color("b3a899"));
+            Put(bold,v.Name,midX+54,up+20,18,free?ink:faint);Para(v.Effect,midX+54,up+45,midW-76,15,free?dim:faint);
             if(free)Link(box,v.Name,()=>way=k);
             y+=h+12;
         }

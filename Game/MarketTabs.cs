@@ -90,10 +90,10 @@ public partial class Main {
         float X(double p)=>(float)(left+(right-left)*Math.Clamp(p/wide,0,1));
         float Y(double q)=>(float)(bottom-(bottom-top)*Math.Clamp((q-low)/(high-low),0,1));
         float line=Y(n.Enough),end=X(n.Budget);
-        DrawRect(new Rect2(left,top,end-left,line-top),new Color("dfeadd"));
+        DrawRect(new Rect2(left,top,end-left,line-top),meadow);
         Put(sans,"Здесь клиентам хватает качества",left+10,top+20,14,cyan);
         for(int i=0;i<5;i++){
-            double q=low+(high-low)*(i+.5)/5;float y=Y(q);R(left,y,right-left,1,new Color("e6dccb"));
+            double q=low+(high-low)*(i+.5)/5;float y=Y(q);R(left,y,right-left,1,track);
             string s=w.Show(q);Put(sans,s,left-10-Len(sans,s,14),y+5,14,dim);
         }
         for(int x=left;x<right;x+=12)R(x,line-1,7,2,cyan);

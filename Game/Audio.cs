@@ -27,6 +27,7 @@ public partial class Main {
         if(!preview&&file.Load(SettingsPath)==Error.Ok){
             musicLevel=Math.Clamp((int)file.GetValue("sound","music",musicLevel),0,100);
             signalLevel=Math.Clamp((int)file.GetValue("sound","signals",signalLevel),0,100);
+            UseTheme((bool)file.GetValue("window","dark",false));
             if((bool)file.GetValue("window","full",false))Widen(true);
         }
         music=new();signals=new(){MaxPolyphony=4};AddChild(music);AddChild(signals);
@@ -56,21 +57,23 @@ public partial class Main {
     }
     void KeepSettings(){
         if(preview)return;
-        var file=new ConfigFile();file.SetValue("sound","music",musicLevel);file.SetValue("sound","signals",signalLevel);file.SetValue("window","full",wide);file.Save(SettingsPath);
+        var file=new ConfigFile();file.SetValue("sound","music",musicLevel);file.SetValue("sound","signals",signalLevel);file.SetValue("window","full",wide);file.SetValue("window","dark",dusk);file.Save(SettingsPath);
     }
     void SettingsBox(){
         overlay=true;hit.Clear();named.Clear();hint="";
-        DrawRect(new Rect2(-192,0,1472,768),new Color(.13f,.09f,.07f,.62f));Panel(314,176,444,398);
-        T("Настройки",342,222,26,ink);
+        DrawRect(new Rect2(-192,0,1472,768),veil);Panel(314,150,444,450);
+        T("Настройки",342,196,26,ink);
         void Level(string name,int y,int value,Action<int> set){
             T(name,342,y,17,ink);string now=value==0?"выключено":value+" %";Put(bold,now,730-Len(bold,now,16),y,16,value==0?dim:copper);
             Slider(352,y+26,368,0,100,5,value,v=>{if(v==value)return;set(v);Levels();});
         }
-        Level("Музыка",268,musicLevel,v=>musicLevel=v);
-        Level("Звуки",334,signalLevel,v=>signalLevel=v);
+        Level("Музыка",240,musicLevel,v=>musicLevel=v);
+        Level("Звуки",304,signalLevel,v=>signalLevel=v);
         void Switch(string name,int y,bool on,Action act){T(name,342,y+29,17,ink);Button(on?"Да":"Нет",630,y,100,42,act,on);}
-        Switch("Во весь экран  F11",394,wide,()=>{Widen(!wide);KeepSettings();});
-        Switch("Советы на главном экране",446,w.Me.Tutorial,()=>w.Me.Tutorial=!w.Me.Tutorial);
-        Button("Готово",342,510,388,46,()=>{settings=false;KeepSettings();},true);
+        T("Тема",342,393,17,ink);
+        for(int i=0;i<2;i++){bool dark=i==1;Button(dark?"Тёмная":"Светлая",498+i*119,364,113,42,()=>{UseTheme(dark);KeepSettings();},dusk==dark);}
+        Switch("Во весь экран  F11",416,wide,()=>{Widen(!wide);KeepSettings();});
+        Switch("Советы на главном экране",468,w.Me.Tutorial,()=>w.Me.Tutorial=!w.Me.Tutorial);
+        Button("Готово",342,534,388,46,()=>{settings=false;KeepSettings();},true);
     }
 }
