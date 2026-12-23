@@ -74,7 +74,7 @@ public sealed partial class World {
         m.Open=to;m.Opened=Month;m.Fans=0;frees=null;
         // Fame comes once a year, however many models are opened.
         if(best&&to!=Licence.Study&&Month-s.Applause>=12){s.Applause=Month;s.Fame++;s.Trust=Math.Min(1,s.Trust+(to==Licence.Free?.015:.01));}
-        Tell(s,$"{s.Name} открывает модель «{m.Name}»: {Singularity.Commons.Deals[(int)to].Name.ToLower()}."+(best?$" Это лучшая открытая модель {Market.Where[m.Home]}.":""));
+        Tell(s,$"{s.Name} открывает модель «{m.Name}»: {Singularity.Commons.Deals[(int)to].Name.ToLower()}."+(best?$" Это лучшая открытая модель {Market.Where[m.Home]}.":""),false,Topic.Release);
         return true;
     }
     // What a year with this licence does to the income of a studio: some of its buyers take the free copy.
@@ -152,7 +152,7 @@ public sealed partial class World {
         var craft=new Craft(Papers.ContainsKey);
         Commons.Add(new(){Name=g.Name,Owner=g.Author,Design=d,Made=g.From,Open=g.Licence,Opened=g.From,Out=g.From,Gift=craft.Points,Scores=Sum(d,Bends,1,craft.Points,null,Origin.New,0,null,null),Load=n.Load*craft.Load,Speed=Rules.SpeedOf(d,n,g.From)});
         frees=null;
-        Notes.Add(new(Month,"",$"{g.Author} открывает модель «{g.Name}». {g.Real}",g.Licence==Licence.Study));
+        Notes.Add(new(Month,"",$"{g.Author} открывает модель «{g.Name}». {g.Real}",g.Licence==Licence.Study,Topic.Release));
     }
     // Changes made after the release stay in the reasons of the marks.
     static void Mend(Model m,int skill,double points){

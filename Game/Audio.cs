@@ -27,7 +27,9 @@ public partial class Main {
         if(!preview&&file.Load(SettingsPath)==Error.Ok){
             musicLevel=Math.Clamp((int)file.GetValue("sound","music",musicLevel),0,100);
             signalLevel=Math.Clamp((int)file.GetValue("sound","signals",signalLevel),0,100);
-            UseTheme((bool)file.GetValue("window","dark",false));halts=(bool)file.GetValue("time","halts",true);
+            UseTheme((bool)file.GetValue("window","dark",false));halts=(bool)file.GetValue("time","halts",true);large=(bool)file.GetValue("window","large",false);
+            slot=Math.Clamp((int)file.GetValue("game","slot",0),0,Slots-1);
+            for(int i=0;i<stops.Length;i++)stops[i]=(bool)file.GetValue("time","stop"+i,stops[i]);
             if((bool)file.GetValue("window","full",false))Widen(true);
         }
         music=new();signals=new(){MaxPolyphony=4};AddChild(music);AddChild(signals);
@@ -51,26 +53,31 @@ public partial class Main {
     }
     void KeepSettings(){
         if(preview)return;
-        var file=new ConfigFile();file.SetValue("sound","music",musicLevel);file.SetValue("sound","signals",signalLevel);file.SetValue("window","full",full);file.SetValue("window","dark",dusk);file.SetValue("time","halts",halts);file.Save(SettingsPath);
+        var file=new ConfigFile();file.SetValue("sound","music",musicLevel);file.SetValue("sound","signals",signalLevel);file.SetValue("window","full",full);file.SetValue("window","dark",dusk);file.SetValue("game","slot",slot);file.SetValue("window","large",large);file.SetValue("time","halts",halts);for(int i=0;i<stops.Length;i++)file.SetValue("time","stop"+i,stops[i]);file.Save(SettingsPath);
     }
     void SettingsBox(){
         overlay=true;hit.Clear();named.Clear();hint="";
-        Veil();Panel(284,120,504,500);const int left=316,wide=440;
-        T("Настройки",left,168,26,ink);
+        Veil();Panel(284,74,504,600);const int left=316,wide=440;
+        T("Настройки",left,122,26,ink);
         void Level(string name,int y,int value,Action<int> set){
             T(name,left,y,17,ink);string now=value==0?"выключено":value+" %";Put(bold,now,left+wide-Len(bold,now,16),y,16,value==0?dim:copper);
             Slider(left+10,y+26,wide-20,0,100,5,value,v=>{if(v==value)return;set(v);Levels();});
         }
-        Level("Музыка",212,musicLevel,v=>musicLevel=v);
-        Level("Звуки",276,signalLevel,v=>signalLevel=v);
+        Level("Музыка",162,musicLevel,v=>musicLevel=v);
+        Level("Звуки",224,signalLevel,v=>signalLevel=v);
         // A row with two answers.
         void Either(string name,int y,string a,string b,bool second,Action<bool> set,string tip=""){
             T(name,left,y+29,17,ink);if(tip!="")Tip(left,y,wide-240,42,tip);
             for(int i=0;i<2;i++){bool other=i==1;Button(other?b:a,left+wide-226+i*116,y,110,42,()=>{set(other);KeepSettings();},second==other);}
         }
-        Either("Тема",336,"Светлая","Тёмная",dusk,UseTheme);
-        Either("Во весь экран  F11",392,"Нет","Да",full,Widen);
-        Either("Пауза при событиях",448,"Нет","Да",halts,v=>halts=v,"С паузой время останавливается, когда модель готова, открылась ниша или кончаются деньги. Без неё оно идёт дальше, а готовую модель можно выпустить кнопкой наверху.");
-        Button("Готово",left,548,wide,46,()=>{settings=false;KeepSettings();},true);
+        Either("Тема",280,"Светлая","Тёмная",dusk,UseTheme);
+        Either("Во весь экран  F11",332,"Нет","Да",full,Widen);
+        Either("Крупный текст",384,"Нет","Да",large,v=>large=v,"Подписи и пояснения станут больше. Длинные названия могут сократиться, целиком их видно при наведении.");
+        Either("Пауза при событиях",436,"Нет","Да",halts,v=>halts=v,"С паузой время останавливается, когда случается что-то из отмеченного ниже. Без неё оно идёт дальше, а готовую модель можно выпустить кнопкой наверху.");
+        T("О чём останавливать время",left,506,15,halts?dim:faint);
+        for(int i=0,x=left;i<Stops.Length;i++){
+            int k=i,w=(int)Len(bold,Stops[i].Name,15)+22;Button(Stops[i].Name,x,520,w,38,()=>{stops[k]=!stops[k];KeepSettings();},halts&&stops[i],halts);if(halts)Tip(x,520,w,38,Stops[i].Say);x+=w+8;
+        }
+        Button("Готово",left,604,wide,46,()=>{settings=false;KeepSettings();},true);
     }
 }

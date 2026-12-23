@@ -178,7 +178,7 @@ public sealed partial class World {
         if(m.Auto)m.Price=Prices(s,m,m.Price.Select(v=>v>0).ToArray());
         s.Models.Add(m);
         if(p.Long)for(int k=0;k<Knobs.Count;k++)s.Known[k]+=.05*done*(1-s.Known[k]);
-        s.Project=null;s.Train=0;s.Boost=0;Tell(s,$"Модель «{p.Name}» готова к выпуску.");return true;
+        s.Project=null;s.Train=0;s.Boost=0;Tell(s,$"Модель «{p.Name}» готова к выпуску.",false,Topic.Model);return true;
     }
     void RunTraining(Studio s){
         if(s.Project is not {} p)return;
@@ -189,7 +189,7 @@ public sealed partial class World {
         if(p.Done>=p.Need-1e-9){Finish(s);return;}
         if(p.Long&&new Random(unchecked(Seed*31+Month*1009+s.Name.Sum(c=>c)*17)).NextDouble()*100<n.Risk*(p.Kind==Origin.Student?.6:1)){
             p.Failures++;Recover(s,s.Rescue);
-            if(s==Me)Tell(s,$"Обучение «{p.Name}» сорвалось. "+(s.Rescue switch{0=>"Оно продолжается с запасной копии.",1=>"Оно продолжается с копии в более спокойном темпе.",_=>$"Модель учится дальше, но теряет {Scar} очков в каждом тесте."}),true);
+            if(s==Me)Tell(s,$"Обучение «{p.Name}» сорвалось. "+(s.Rescue switch{0=>"Оно продолжается с запасной копии.",1=>"Оно продолжается с копии в более спокойном темпе.",_=>$"Модель учится дальше, но теряет {Scar} очков в каждом тесте."}),true,Topic.Model);
         }
     }
     // The studio chooses in advance. Ways out of a setback: back to the backup, back with calmer steps, or on with a damaged model.
@@ -213,7 +213,7 @@ public sealed partial class World {
             var t=s.Trial[0];double use=Math.Min(have,t.Need-t.Done);t.Done+=use;have-=use;
             if(t.Done<t.Need-1e-9)break;
             s.Known[t.Knob]=1-(1-s.Known[t.Knob])*.35;s.Trial.RemoveAt(0);
-            Tell(s,$"Опыт закончен: «{Knobs.All[t.Knob].Name}» изучено на {s.Known[t.Knob]:P0}.");
+            Tell(s,$"Опыт закончен: «{Knobs.All[t.Knob].Name}» изучено на {s.Known[t.Knob]:P0}.",false,Topic.Science);
         }
         return have;
     }

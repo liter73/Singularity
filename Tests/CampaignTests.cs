@@ -31,7 +31,7 @@ static class CampaignTests {
         }
     }
     public static int Run(){
-        failed=0;Pool();Learning();Making();Studying();Children();Selling();Tooling();Openness();Names();Promises();Saving();Statistics();Campaigns();
+        failed=0;Pool();Queue();Learning();Making();Studying();Children();Selling();Tooling();Openness();Names();Promises();Saving();Statistics();Campaigns();
         Console.WriteLine(failed==0?"Pool of power, own models, niches from 2019, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
     }
@@ -64,14 +64,32 @@ static class CampaignTests {
         Expect(w.BuyBlock(s,0,10).Contains("электричества"),"the office is short of current");
         Expect(w.BuyBlock(s,2,1).Contains("2023"),"no servers from the future");
         long cash=s.Cash;w.Build(s,1);Expect(cash-s.Cash==Power.Places[1].Price&&w.BuildBlock(s,1)!="","one building site at a time");
-        for(int i=0;i<3;i++)w.Step();Expect(s.Places.Contains(1)&&w.BuyBlock(s,0,10)=="","a hall brings current");
+        for(int i=0;i<3;i++)w.Step();Expect(s.Places.Contains(1)&&w.BuyBlock(s,0,2)=="","a hall brings current");
         double before=s.PF();Expect(w.Rent(s,10)&&s.PF()==before+10&&!w.Rent(s,-1)&&!w.Rent(s,1e12)&&!w.Rent(s,double.NaN),"rent");
         long month=(long)(10*w.RentPrice());cash=s.Open[(int)Costs.Rent];w.Step();Expect(Math.Abs(-s.Pages[^1].Sums[(int)Costs.Rent]-month)<month*.1+2,"rent is paid monthly");
-        w.Rent(s,0);Expect(w.Sign(s,20)&&s.LeasedPF()==20&&s.Leases[0].Monthly<20*w.RentPrice()*.7,"a contract is cheaper than rent");
+        w.Rent(s,0);Expect(w.Sign(s,10)&&s.LeasedPF()==10&&s.Leases[0].Monthly<=10*w.RentPrice()*.7,"a contract is cheaper than rent");
         Expect(!w.Divide(s,.8,.4)&&!w.Divide(s,double.NaN,0)&&w.Divide(s,.5,.4)&&s.Plan==.5&&s.Train==0&&Math.Abs(s.Trials()-.6)<1e-9,"three shares make one pool");
         s.Cash=50_000_000;while(w.Month<Dates.At(2020,8))w.Step();
         double old=s.OwnPF();var plan=w.RenewPlan(s);Expect(plan.Count>0&&w.Renew(s)&&s.Machines.Count==0,"renewal sells the old servers");
         w.Step();Expect(s.OwnPF()>=old&&s.Machines.All(b=>b.Machine==1),"and brings at least as much power");
+    }
+    // Servers and clouds are the same for everybody, so nobody can buy the whole world.
+    static void Queue(){
+        var w=World.Create(6);w.Me.Cash=1_000_000_000;for(int i=0;i<Dates.At(2025,6);i++)w.Step();
+        var s=w.Me;s.Cash=1_000_000_000_000;s.Places=[3,3,3];s.Machines=[new(3,10,w.Month,0)];s.Coming.Clear();s.Taken=0;
+        int fits=w.Fits(s,3);long price=w.Price(3);double part=fits*Power.Machines[3].PF/w.Output();
+        Expect(part>.13&&part<=Power.Part+1e-9,$"one studio gets a sixth of the servers: {part:P0}");
+        Expect(w.Buy(s,3,fits)&&w.Fits(s,3)==0&&w.BuyBlock(s,3,1).Contains("не продадут"),"the queue ends");
+        Expect(w.Price(3)>price&&w.Price(3)<=price*1.5,"a rush makes servers dearer for all");
+        w.Step();Expect(w.Fits(s,3)>0,"the next month opens the queue again");
+        double room=w.Vacant(s);Expect(room>0&&!w.Rent(s,room*1.01)&&w.Rent(s,room)&&w.Vacant(s)<1e-3&&!w.Sign(s,room*.1),"rent and contracts share one part of the cloud");
+        Expect(w.Rent(s,0)&&w.Sign(s,room*.5)&&w.Vacant(s)<room*.51,"a contract takes its part");
+        // Attention costs a large studio more than a small one.
+        Expect(w.AdScale(w.Studios.MaxBy(x=>x.Sales()))>w.AdScale(new(){Name="Малая"})*3,"advertising grows with the studio");
+        // The place counts the last year and not the last month.
+        var a=w.Studios[1];var b=w.Studios[2];foreach(var x in w.Studios)x.Track["share"]=[1];
+        a.Track["share"]=[..Enumerable.Repeat(10d,11),0];b.Track["share"]=[..Enumerable.Repeat(1d,11),30];Expect(w.Place(a)==1&&w.Place(b)==2,"one good month does not win");
+        a.Track["share"]=[1000,..Enumerable.Repeat(2d,12)];Expect(w.Place(b)==1,"old glory does not win either");
     }
     static void Learning(){
         var w=World.Create(5);var s=w.Me;var d=Design.Basic(40);
@@ -82,7 +100,7 @@ static class CampaignTests {
         Expect(months>=Math.Ceiling(need)&&s.Models.Count==1&&s.Known.All(k=>k>0),"training takes the promised time "+months+" "+need);
         w.Start(s,d,"Рано");Expect(!w.Finish(s),"nothing to stop yet");for(int i=0;i<2;i++)w.Step();
         Expect(w.Finish(s)&&s.Models[1].Scores.Sum()<s.Models[0].Scores.Sum(),"an unfinished model is weaker");
-        s.Cash=100_000_000;w.Rent(s,50);w.Divide(s,.5,.3);double before=s.Known[Knobs.Depth];
+        s.Cash=100_000_000;w.Rent(s,15);w.Divide(s,.5,.3);double before=s.Known[Knobs.Depth];
         Expect(w.Try(s,d,Knobs.Depth)&&!w.Try(s,d,Knobs.Depth)&&!w.Try(s,d,Knobs.Attention),"a trial measures a smooth setting");
         w.Step();Expect(s.Known[Knobs.Depth]>before+.3&&s.Trial.Count==0,"a trial teaches");
         var doubt=w.Doubt(s,Knobs.Depth);double truth=w.Guess(s)[Knobs.Depth]/s.Known[Knobs.Depth];Expect(doubt.Low<=truth+1e-9&&truth<=doubt.High+1e-9&&doubt.High-doubt.Low<1.3,"the peak is inside the doubt");
@@ -231,7 +249,7 @@ static class CampaignTests {
         Bot.Learn(w,s,Even,2,.9);Bot.Trade(w,s,1);
         int newest=Power.Newest(w.Month);if(s.Machines.Any(b=>b.Machine<newest)&&w.Month-Power.Machines[newest].From>=4)w.Renew(s);
         int count=Math.Min(w.Fits(s,newest),(int)(s.Cash*.4/Power.Price(newest,w.Month)));if(count>0&&s.Places.Count==1)w.Buy(s,newest,count);
-        double lack=Math.Max(0,s.Busy*1.2-s.PF()*.45+s.Rented);w.Rent(s,Math.Min(Math.Min(lack+3,w.RentLimit()),Math.Max(0,s.Cash*.08)/w.RentPrice()));
+        double lack=Math.Max(0,s.Busy*1.2-s.PF()*.45+s.Rented);w.Rent(s,Math.Min(Math.Min(lack+3,w.Vacant(s)+s.Rented),Math.Max(0,s.Cash*.08)/w.RentPrice()));
         double serve=Math.Clamp(s.Busy*1.15/Math.Max(1e-9,s.PF()),.05,.7);w.Divide(s,(1-serve)*.85,serve);
     }
     static (World,Studio) Rich(int month,int seed=5){
@@ -266,10 +284,14 @@ static class CampaignTests {
         double most=Money(all);var ways=x.Outlook(me,[p]).Where(l=>l.Later>0).Select(l=>l.Pick.Way).Distinct().Count();Expect(ways==3,"three ways are in use: "+ways);
         for(int k=0;k<3;k++){var one=new bool[4];one[k]=true;double alone=Money(x.Prices(me,p,one));Expect(alone>0&&alone<most*1.02,$"way {k} alone brings {alone/most:P0}");}
         // A loud release with a record brings people, an empty boast costs trust.
-        p.Price=all;int star=Enumerable.Range(0,Skills.Count).First(i=>p.Scores[i]>0);long ad=(long)x.AdScale();p.Scores[star]=x.Record(star,me)+10;
+        p.Price=all;int star=Enumerable.Range(0,Skills.Count).First(i=>p.Scores[i]>0);long ad=(long)x.AdScale(me);p.Scores[star]=x.Record(star,me)+10;
         var good=x.Promise(me,p,ad,star);p.Scores[star]-=200;var bad=x.Promise(me,p,ad,star);p.Scores[star]+=200;Expect(good.Buzz>bad.Buzz&&good.Trust>0&&bad.Trust<0&&x.Promise(me,p,0,star).Buzz==0,"what a show brings");
         var loud=World.Decode(x.Encode());long cash=loud.Me.Cash;Expect(loud.Launch(loud.Me,loud.Me.Models[^1],ad,star)&&loud.Me.Cash==cash-ad&&x.Launch(me,p),"two releases");x.Step();loud.Step();
         Expect(loud.Me.Offers.Sum(o=>o.Clients)>me.Offers.Sum(o=>o.Clients)*1.1,"people come faster after a show");Expect(loud.Me.Pages[^1].Sums[(int)Costs.Ads]==-ad,"advertising is in the books");
+        // Three months later the forecast meets the books.
+        me.Machines.Add(new(Power.Newest(x.Month),400_000,x.Month,0));x.Divide(me,.1,.85);Expect(p.Hoped is [>0,>0]&&p.Came==null,"a forecast at the release");for(int i=1;i<World.Check;i++)x.Step();
+        Expect(p.Came is [>0,>0]&&p.Verdict.Length>10&&p.Came[1]/p.Hoped[1] is >.6 and <1.6,$"the forecast comes true: {p.Came?[1]/p.Hoped?[1]:P0}");
+        Expect(x.Notes.Any(z=>z.About==Topic.Release&&z.Quiet&&z.Text.StartsWith("Итог релиза"))&&x.Notes.Where(z=>z.Text.StartsWith("Модель")&&z.Text.Contains("готова")).All(z=>z.About==Topic.Model),"news know what they are about");
         for(int k=0;k<Market.Niches.Length;k++){var n=Market.Niches[k];
             Expect(n.Needs.Length==Skills.Count&&Math.Abs(n.Needs.Sum()-1)<1e-9,"needs of "+n.Name);
             for(int t=n.From;t<Dates.Last;t++)Expect(w.Size(k,t+1)>=w.Size(k,t)&&w.Size(k,t)<=n.Peak,"size of "+n.Name);}

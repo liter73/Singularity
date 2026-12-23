@@ -21,8 +21,8 @@ public partial class Main {
         if(Len(bold,title,size)>w-26-side||Len(sans,sub,14)>w-26)Tip(x,listY,w,h,sub==""?title:title+". "+sub);
         listY+=h+8;
     }
-    // The largest size, down to 13, at which the text still fits.
-    static int Snug(Font face,string text,float width,int size){while(size>13&&Len(face,text,size)>width)size--;return size;}
+    // The largest size, down to 12, at which the text still fits.
+    static int Snug(Font face,string text,float width,int size){while(size>12&&Len(face,text,size)>width)size--;return size;}
     static string Cut(Font face,string text,float width,int size){
         if(Len(face,text,size)<=width)return text;
         while(text.Length>1&&Len(face,text+"…",size)>width)text=text[..^1];
@@ -143,15 +143,20 @@ public partial class Main {
     void Columns(double[] values,string[] names,int y,int h,Func<double,string> show,int lit=-1){
         if(lit<0)lit=values.Length-1;
         double top=Math.Max(0,values.Max()),low=Math.Min(0,values.Min()),span=Math.Max(1,top-low);
-        float zero=y+(float)(h*top/span),step=midW/(float)values.Length,w=Math.Min(56,step*.68f);
+        float zero=y+(float)(h*top/span),step=midW/(float)values.Length,w=Math.Min(56,step*.68f);var labels=new List<(string,float,float)>();
         for(int i=1;i<=3;i++)R(midX,y+h*i/3f-h/3f,midW,1,rule);
         for(int i=0;i<values.Length;i++){
             float len=(float)(h*Math.Abs(values[i])/span),x=midX+step*i+(step-w)/2,at=values[i]>=0?zero-len:zero;bool on=i==lit;
             if(len>=1)Box(x,at,w,Math.Max(2,len),on?copper:values[i]<0?blush:sand,on?copper:values[i]<0?blush:sand,(int)Math.Min(6,len/2));
             Put(sans,names[i],x+(w-Len(sans,names[i],14))/2,y+h+24,14,dim);
             string v=show(values[i]);var area=new Rect2(midX+step*i,y,step,h);
-            if(on||area.HasPoint(pointer))Put(bold,v,Math.Clamp(x+(w-Len(bold,v,15))/2,midX,midX+midW-Len(bold,v,15)),values[i]>=0?at-9:zero-9,15,ink);
+            if(!on&&!area.HasPoint(pointer))continue;
+            // The value stands above every column that it covers.
+            float wide=Len(bold,v,15),left=Math.Clamp(x+(w-wide)/2,midX,midX+midW-wide),above=zero;
+            for(int k=0;k<values.Length;k++){float side=midX+step*k+(step-w)/2;if(side<left+wide&&side+w>left)above=Math.Min(above,zero-(float)(h*Math.Max(0,values[k])/span));}
+            labels.Add((v,left,above-9));
         }
+        foreach(var (v,left,at) in labels)Put(bold,v,left,at,15,ink);
         R(midX,zero,midW,1,sand);
     }
     // Names on the left, bars, values on the right. A bar may run left of zero.

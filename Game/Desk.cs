@@ -17,17 +17,19 @@ public partial class Main {
 
     // Where the drawing starts and where the pointer is.
     Vector2 shift,mouse,pointer;
+    float zoom=1;
+    Rect2 Seen(Rect2 box)=>new(box.Position*zoom+shift,box.Size*zoom);
     sealed class Hits(Main m):List<(Rect2 box,Action action)>{
-        public new void Add((Rect2 box,Action action) x)=>base.Add((new Rect2(x.box.Position+m.shift,x.box.Size),x.action));
+        public new void Add((Rect2 box,Action action) x)=>base.Add((m.Seen(x.box),x.action));
     }
-    void Place(Vector2 at){shift=at;pointer=mouse-at;DrawSetTransform(at);}
+    void Place(Vector2 at,float scale=1){shift=at;zoom=scale;pointer=(mouse-at)/scale;DrawSetTransform(at,0,new(scale,scale));}
 
     // Dark panels. Everything drawn inside one uses the evening colours.
     readonly List<Rect2> nights=new();
     bool overlay;
     bool Night(float x,float y){
         if(overlay||dusk)return false;
-        foreach(var n in nights)if(n.HasPoint(new Vector2(x,y)+shift))return true;
+        foreach(var n in nights)if(n.HasPoint(new Vector2(x,y)*zoom+shift))return true;
         return false;
     }
     readonly Dictionary<(Color,Color,int,int),StyleBoxFlat> styles=new();
@@ -42,7 +44,7 @@ public partial class Main {
     }
     void Panel(int x,int y,int width,int height,bool dark=false){
         if(!dark||overlay){Box(x,y,width,height,panel,edge,16);return;}
-        nights.Add(new Rect2(x+shift.X,y+shift.Y,width,height));
+        nights.Add(Seen(new Rect2(x,y,width,height)));
         if(dusk){Box(x,y,width,height,night,edge,16);return;}
         Box(x,y,width,height,night,night,16);Shade(x,y,width,height,new("352a24"),new("201916"),15);
     }
@@ -62,9 +64,16 @@ public partial class Main {
     }
     void Dot(float x,float y,float r,Color c)=>DrawCircle(new(x,y),r,Night(x,y)?Evening(c):c,true,-1,true);
     void T(string text,int x,int y,int size,Color color)=>Put(Pick(text,size),text,x,y,size,color);
-    void Put(Font face,string text,float x,float y,int size,Color color)=>
-        DrawString(face,new(x,y),text,HorizontalAlignment.Left,-1,size,Night(x+2,y-3)?Evening(color):color);
-    static float Len(Font face,string text,int size)=>face.GetStringSize(text,HorizontalAlignment.Left,-1,size).X;
+    // Small letters grow for those who ask for it in the settings. Drawing and measuring go through the same place, so nothing runs over its frame.
+    static bool large;
+    static int Sized(int size)=>large&&size<18?size+2:size;
+    void Put(Font face,string text,float x,float y,int size,Color color){
+        if(Night(x+2,y-3))color=Evening(color);
+        if(zoom==1){DrawString(face,new(x,y),text,HorizontalAlignment.Left,-1,Sized(size),color);return;}
+        // Scaled letters would be blurred, so a smaller size is drawn in place.
+        DrawSetTransform(Vector2.Zero);DrawString(face,new Vector2(x,y)*zoom+shift,text,HorizontalAlignment.Left,-1,Math.Max(9,(int)Math.Round(Sized(size)*zoom)),color);DrawSetTransform(shift,0,new(zoom,zoom));
+    }
+    static float Len(Font face,string text,int size)=>face.GetStringSize(text,HorizontalAlignment.Left,-1,Sized(size)).X;
     void Tip(int x,int y,int width,int h,string text){if(new Rect2(x,y,width,h).HasPoint(pointer))hint=text;}
     void Button(string s,int x,int y,int w,int h,Action a,bool on=false,bool enabled=true){
         Rect2 box=new(x,y,w,h);
