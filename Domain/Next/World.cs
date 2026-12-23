@@ -1,0 +1,68 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+namespace Singularity.Next;
+
+public enum Costs{Clients,Investors,Machines,Places,Current,Rent,People}
+public record Note(int Month,string Studio,string Text);
+// One line of the books: money by kind for a month.
+public record Page(int Month,long Cash,long[] Sums){
+    [JsonIgnore] public long Income=>Sums[(int)Costs.Clients];
+    [JsonIgnore] public long Running=>-(Sums[(int)Costs.Current]+Sums[(int)Costs.Rent]+Sums[(int)Costs.People]);
+}
+public sealed partial class Studio {
+    public string Name {get;set;}
+    public long Cash {get;set;}
+    public bool Closed {get;set;}
+    public double Owned {get;set;}=1;
+    public int LastRound {get;set;}=-9;
+    public int Rounds {get;set;}
+    public long[] Open {get;set;}=new long[7]; // this month, not yet closed
+    public List<Page> Pages {get;set;}=new();
+    public long Sales(int months=3)=>Pages.Count==0?0:Pages.TakeLast(months).Sum(p=>p.Income)/Math.Min(months,Pages.Count);
+}
+// A campaign without orders: studios train their own models and live on them.
+public sealed partial class World {
+    public int Seed {get;set;}
+    public int Month {get;set;}
+    public List<Studio> Studios {get;set;}=new();
+    public List<Note> Notes {get;set;}=new();
+    [JsonIgnore] public Studio Me=>Studios[0];
+    [JsonIgnore] public bool Over=>Me.Closed||Month>=Dates.Last;
+    public bool Trading(Studio s)=>!s.Closed&&Month<Dates.Last;
+    public static World Create(int seed,string name="Ваша студия"){
+        var w=new World{Seed=seed};
+        w.Studios.Add(new(){Name=name,Cash=600_000});
+        w.Tell(w.Me,"Студия открыта. Первая задача: обучить свою модель и найти ей покупателей.");
+        w.Arrive();return w;
+    }
+    public string Encode()=>JsonSerializer.Serialize(this);
+    public static World Decode(string json)=>JsonSerializer.Deserialize<World>(json) is {Studios.Count:>0} w?w:throw new FormatException();
+    void Tell(Studio s,string text)=>Notes.Add(new(Month,s.Name,text));
+    void Pay(Studio s,long sum,Costs kind){s.Cash+=sum;s.Open[(int)kind]+=sum;}
+    // Salaries grow with the business: more clients and servers need more people.
+    public long Payroll(Studio s)=>12_000+(long)(.16*s.Sales())+(long)(s.OwnPF()*Power.Machines[0].Price/Power.Machines[0].PF*.0004);
+    public long Valuation(Studio s)=>1_500_000+(long)(s.Sales()*12*(s.Rounds<3?14:9))+
+        (long)(s.Models.Count==0?0:Math.Pow(Math.Max(0,s.Models.Max(m=>m.Scores.Max())-200),2.6)*3);
+    public string RoundBlock(Studio s)=>!Trading(s)?"Партия завершена":s.Models.Count==0?"Инвесторы ждут первую модель":
+        Month-s.LastRound<9?$"Следующий раунд через {9-Month+s.LastRound} мес.":s.Owned<.2?"У основателей осталось слишком мало доли":"";
+    // Investors take a fifth of the studio at most.
+    public bool Raise(Studio s,double share){
+        if(RoundBlock(s)!=""||!(share>0)||share>.2)return false;
+        long sum=(long)(Valuation(s)*share/(1-share));
+        s.Owned*=1-share;s.LastRound=Month;s.Rounds++;Pay(s,sum,Costs.Investors);
+        Tell(s,$"Инвесторы вложили {Dates.Short(sum)} $ за {share:P0} студии.");return true;
+    }
+    public void Step(){
+        if(Over)return;
+        Month++;
+        foreach(var s in Studios.Where(s=>!s.Closed)){RunPower(s);RunTraining(s);}
+        RunMarket();
+        foreach(var s in Studios.Where(s=>!s.Closed).ToArray()){
+            Pay(s,-Payroll(s),Costs.People);
+            s.Pages.Add(new(Month-1,s.Cash,s.Open));s.Open=new long[7];
+            if(s.Cash<0){s.Closed=true;s.Offers.Clear();s.Project=null;Tell(s,s==Me?"Деньги закончились. Студия закрыта.":$"{s.Name} закрывается: закончились деньги.");}
+        }
+        Arrive();
+        if(!Over)foreach(var s in Studios.Skip(1).Where(s=>!s.Closed))Bot.Act(this,s);
+    }
+}
