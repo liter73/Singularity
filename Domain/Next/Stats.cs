@@ -55,11 +55,12 @@ public static class Measures {
     // Words start with a small letter in a table, names such as MLA keep theirs.
     static string Plainly(string s)=>s.Length>1&&char.IsLower(s[1])&&s[0]>'z'?char.ToLower(s[0])+s[1..]:s;
     static IEnumerable<Offer> Sold(Studio s,Model m)=>s.Offers.Where(o=>o.Model<s.Models.Count&&s.Models[o.Model]==m);
+    static readonly string[] Origins={"новая","ученик","дообучена","новая форма"};
     public static readonly Feature[] Models=[
         new("made","Выпуск","Выпуск","дата","Когда закончилось обучение.",(w,s,m)=>m.Made),
         new("size","Устройство","Размер","парам.","Число параметров.",(w,s,m)=>m.Design.Size),
+        new("kind","Устройство","Откуда","","Новая модель, ученик большой модели или потомок готовой.",(w,s,m)=>(int)m.Kind){Text=v=>Origins[(int)v]},
         Set(Knobs.Depth,"Устройство"),Set(Knobs.Attention,"Устройство"),Set(Knobs.Experts,"Устройство"),Set(Knobs.Context,"Устройство","Память"),
-        new("done","Устройство","Обучена","%","Меньше 100 %, если обучение остановили раньше.",(w,s,m)=>100*m.Done),
         Set(Knobs.Images,"Умения"),Set(Knobs.Voice,"Умения"),Set(Knobs.Video,"Умения"),Set(Knobs.Act,"Умения"),
         new("top","Тексты","Оценка","б","Самый сильный из всех тестов модели.",(w,s,m)=>m.Scores.Max()){Good=true},
         ..Skills.Names.Select((name,i)=>new Feature("test"+i,i<Skills.Written?"Тексты":"Чувства",name,"б","Оценка в этом тесте.",(w,s,m)=>m.Scores[i]>0?m.Scores[i]:double.NaN){Good=true}),
@@ -67,6 +68,7 @@ public static class Measures {
         new("speed","Работа","Скорость","","Слов в секунду. Медленные ответы раздражают собеседников и программистов.",(w,s,m)=>m.Speed){Good=true},
         new("load","Работа","Мощность","ПФ","Сколько мощности занимает тысяча клиентов.",(w,s,m)=>m.Load),
         Set(Knobs.Home,"Работа"),Set(Knobs.Squeeze,"Работа"),
+        new("done","Работа","Обучена","%","Меньше 100 %, если обучение остановили раньше.",(w,s,m)=>100*m.Done),
         new("niches","Рынок","Ниш","","В скольких нишах студия продаёт модель.",(w,s,m)=>Sold(s,m).Count()){Good=true},
         new("clients","Рынок","Клиенты","","Сколько покупателей пользуется моделью.",(w,s,m)=>Sold(s,m).Sum(o=>o.Clients)){Good=true},
         new("income","Рынок","Доход","$","Сколько модель приносит в месяц до расходов.",(w,s,m)=>Sold(s,m).Sum(o=>o.Income)){Good=true},

@@ -43,7 +43,10 @@ static class NextTests {
         Expect(Enumerable.Range(0,Market.Niches.Length).Select(Measures.Shelf).Distinct().Count()==3,"three shelves of niches");
         Expect(w.Studios.All(s=>s.Models.Sum(m=>Measures.Of("clients").Read(w,s,m))==Measures.Find("clients").Read(w,s)),"clients of models add up to clients of a studio");
         Expect(Math.Abs(w.Studios.Sum(s=>Measures.Find("part").Read(w,s))-100)<1e-6,"shares of the market make a whole");
-        string save=w.Encode();var x=World.Decode(save);Expect(x.Me.History(Measures.Find("pf")).SequenceEqual(w.Me.History(Measures.Find("pf"))),"history is saved");
+        foreach(var s in w.Studios)Expect(s.LearnedAt.Keys.ToHashSet().SetEquals(s.Learned)&&s.LearnedAt.Values.All(m=>m>=0&&m<=w.Month),$"{s.Name}: every study has its month");
+        Expect(w.Papers.All(p=>p.Value.Studio==""||w.Studios.Find(s=>s.Name==p.Value.Studio).LearnedAt[p.Key]<=p.Value.Month),"nobody publishes before learning");
+        foreach(var s in w.Studios)foreach(var m in s.Models)Expect(Measures.Say(Measures.Of("kind"),Measures.Of("kind").Read(w,s,m))==m.Kind switch{Origin.New=>"новая",Origin.Student=>"ученик",Origin.Tuned=>"дообучена",_=>"новая форма"},$"{m.Name}: origin");
+        string save=w.Encode();var x=World.Decode(save);Expect(x.Me.LearnedAt.SequenceEqual(w.Me.LearnedAt),"months of studies are saved");Expect(x.Me.History(Measures.Find("pf")).SequenceEqual(w.Me.History(Measures.Find("pf"))),"history is saved");
         foreach(var s in x.Studios){s.Track=new();s.Tracked=-1;}int bare=x.Encode().Length;Expect(save.Length-bare<200*1024,"history takes "+(save.Length-bare)/1024+" KB");
         x.Step();x.Step();Expect(x.Me.Closed||x.Me.History(Measures.Find("pf")).Length==2,"an older save starts its history anew");
     }
@@ -236,7 +239,7 @@ static class NextTests {
         Expect(a.Encode()==b.Encode(),"a loaded campaign goes the same way");
         // A save from before the studies: nobody loses the settings that were open by then.
         var json=System.Text.Json.Nodes.JsonNode.Parse(a.Encode());foreach(var name in new[]{"Edition","Papers","Dawns"})json.AsObject().Remove(name);
-        foreach(var s in json["Studios"].AsArray())foreach(var name in new[]{"Learned","Queue","Reached","Secrets","Firsts","Fame","Helper","Ask"})s.AsObject().Remove(name);
+        foreach(var s in json["Studios"].AsArray())foreach(var name in new[]{"Learned","LearnedAt","Queue","Reached","Secrets","Firsts","Fame","Helper","Ask"})s.AsObject().Remove(name);
         var old=World.Decode(json.ToJsonString());Expect(Science.Studies.All(x=>x.From>old.Month||old.Studios.All(s=>s.Has(x.Code))&&old.Published(x.Code))&&old.Me.Models.Count==a.Me.Models.Count&&old.Dawn(6)==Market.Niches[6].From,"an older save opens");for(int i=0;i<6;i++)old.Step();
     }
     static void Campaigns(){

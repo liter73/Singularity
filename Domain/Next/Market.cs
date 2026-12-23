@@ -12,6 +12,7 @@ public sealed class Offer {
     public double Share {get;set;}
     public double Clients {get;set;}
     public double Income {get;set;}
+    public int Mate {get;set;}=-1; // a small model on the device of the client
 }
 public static class Market {
     static double[] Need(double facts=0,double text=0,double talk=0,double code=0,double reason=0,double sight=0,double docs=0,double draw=0,double voice=0,double video=0,double act=0)=>[facts,text,talk,code,reason,sight,docs,draw,voice,video,act];
@@ -76,7 +77,7 @@ public sealed partial class World {
     }
     public double Worth(int niche,Model m,double trust,int later=0){
         var n=Market.Niches[niche];if(m.Home!=n.Home)return 0;
-        return n.Budget*Fit(niche,m.Scores,Month+later)*Market.Ease(n,m.Speed,m.Design.Set[Knobs.Care])*(.8+.4*trust);
+        return n.Budget*Fit(niche,m.Scores,Month+later)*Market.Ease(n,m.Speed,m.Design.Set[Knobs.Care])*(.8+.4*trust)*Borrowed(m);
     }
     public string OfferBlock(Studio s,int niche,int model,double price)=>!Trading(s)?"Партия завершена":
         niche<0||niche>=Market.Niches.Length||Dawns[niche]>Month?"Ниша ещё не открылась":
@@ -90,9 +91,9 @@ public sealed partial class World {
     }
     public bool Leave(Studio s,int niche)=>s.Offers.RemoveAll(o=>o.Niche==niche)>0;
     // How buyers would split between offers, with the choice to buy nothing.
-    static double[] Split(double[] gains,double budget){
+    static double[] Split(double[] gains,double budget,double aside){
         double heat=.16*budget;var e=gains.Select(g=>double.IsNegativeInfinity(g)?0:Math.Exp(g/heat)).ToArray();
-        double all=e.Sum()+Math.Exp(.22*budget/heat);
+        double all=e.Sum()+aside;
         return e.Select(x=>x/all).ToArray();
     }
     // What an offer would bring: clients after a month and after the habit has settled. Rival prices are public.
@@ -101,7 +102,7 @@ public sealed partial class World {
         double Part(int later){
             double Gain(Studio x,Model y,double p){double worth=Worth(niche,y,x.Trust,later);return worth<=0?double.NegativeInfinity:worth-p;}
             var rivals=Studios.Where(x=>x!=s&&!x.Closed).SelectMany(x=>x.Offers.Where(o=>o.Niche==niche).Select(o=>Gain(x,x.Models[o.Model],o.Price)));
-            return Split(rivals.Prepend(Gain(s,m,price)).ToArray(),n.Budget)[0];
+            return Split(rivals.Prepend(Gain(s,m,price)).ToArray(),n.Budget,Aside(niche))[0];
         }
         double held=mine?.Share??0,soon=0;
         for(int k=1;k<=12;k++){held+=Habit*(Part(k)-held);if(k==1)soon=held;}
@@ -109,7 +110,7 @@ public sealed partial class World {
     }
     // This part of the buyers reconsiders every month.
     const double Habit=.3;
-    public double LoadOf(Studio s,Offer o)=>o.Clients/1000*s.Models[o.Model].Load*Market.Niches[o.Niche].Usage;
+    public double LoadOf(Studio s,Offer o)=>o.Clients/1000*s.Models[o.Model].Load*Market.Niches[o.Niche].Usage*(1-Spared(s,o));
     // Below one, some clients wait for answers and part of them leaves.
     public static double Service(double have,double need)=>need<=0?1:Math.Min(1,have/need);
     void RunMarket(){
@@ -119,7 +120,8 @@ public sealed partial class World {
             var offers=live.SelectMany(s=>s.Offers.Where(o=>o.Niche==i).Select(o=>(Studio:s,Offer:o))).ToArray();
             var target=Split(offers.Select(x=>{
                 double worth=Worth(i,x.Studio.Models[x.Offer.Model],x.Studio.Trust);
-                return worth<=0?double.NegativeInfinity:worth-x.Offer.Price;}).ToArray(),Market.Niches[i].Budget);
+                return worth<=0?double.NegativeInfinity:worth-x.Offer.Price;}).ToArray(),Market.Niches[i].Budget,Aside(i));
+            FreePart[i]=FreeAt(i).Gain>0?(1-target.Sum())*(1-Math.Exp(.22/.16)/Aside(i)):0;
             for(int k=0;k<offers.Length;k++){
                 var o=offers[k].Offer;o.Share+=Habit*(target[k]-o.Share);o.Clients=Math.Floor(crowd*o.Share);
             }
@@ -131,6 +133,8 @@ public sealed partial class World {
                 if(service<1){o.Clients=Math.Floor(o.Clients*service);o.Share*=.5+.5*service;}
                 o.Income=o.Clients*o.Price;income+=(long)o.Income;
             }
+            foreach(var o in s.Offers)income-=(long)FeeOf(s,o);
+            income+=(long)Royalty(s);
             Pay(s,income,Costs.Clients);
             s.Trust=Math.Clamp(s.Trust+(s.Offers.Count==0?0:service<.9?-.04:.01),0,1);
         }

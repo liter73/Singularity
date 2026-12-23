@@ -138,6 +138,7 @@ public sealed class Craft {
 public record Paper(int Month,string Studio);
 public sealed partial class Studio {
     public List<string> Learned {get;set;}=new();
+    public SortedDictionary<string,int> LearnedAt {get;set;}=new(); // unknown for studies from an older save
     public List<string> Queue {get;set;}=new();
     public SortedDictionary<string,double> Reached {get;set;}=new(); // from nothing to one
     public List<string> Secrets {get;set;}=new();
@@ -148,7 +149,7 @@ public sealed partial class Studio {
     [System.Text.Json.Serialization.JsonIgnore] public Craft Craft=>craft??=new(Learned.Contains);
     Craft craft;
     public bool Has(string code)=>Learned.Contains(code);
-    public void Learn(string code){if(!Learned.Contains(code))Learned.Add(code);craft=null;Queue.Remove(code);Reached.Remove(code);}
+    public void Learn(string code,int month=-1){if(!Learned.Contains(code)){Learned.Add(code);if(month>=0)LearnedAt[code]=month;}craft=null;Queue.Remove(code);Reached.Remove(code);}
     public bool Can(int knob,int level)=>level>=0&&level<Knobs.All[knob].Levels.Length&&(Science.Gate(knob,level)<0||Has(Science.Studies[Science.Gate(knob,level)].Code));
     public int[] Choices(int knob)=>Craft.Choices[knob];
 }
@@ -200,7 +201,7 @@ public sealed partial class World {
     double Dice(Studio s,int salt)=>new Random(unchecked(Seed*613+Month*911+s.Name.Sum(c=>c)*29+salt)).NextDouble();
     void Discover(Studio s,Study x){
         bool known=Published(x.Code),first=!known&&Studios.All(o=>!o.Has(x.Code));
-        s.Learn(x.Code);
+        s.Learn(x.Code,Month);
         foreach(var (knob,level) in x.Sharp)s.Known[knob]=Math.Max(s.Known[knob],level);
         if(x.Trust>0)s.Trust=Math.Min(1,s.Trust+x.Trust);
         if(known){Tell(s,$"Лаборатория освоила: «{x.Name}».",s.Helper);return;}
@@ -229,7 +230,7 @@ public sealed partial class World {
             if(Dice(s,Science.Of(code)*7+3)<Leak(s,code))Reveal(Science.Get(code),s);
         foreach(var s in Studios.Where(s=>!s.Closed)){
             var old=Science.Studies.Where(x=>Papers.TryGetValue(x.Code,out var p)&&p.Month+Common<=Month&&!s.Has(x.Code)).ToArray();
-            foreach(var x in old)s.Learn(x.Code);
+            foreach(var x in old)s.Learn(x.Code,Month);
             if(s==Me&&old.Length>0)Tell(s,"Теперь это знает каждый: "+string.Join(", ",old.Select(x=>$"«{x.Name}»"))+".",true);
         }
     }
@@ -242,5 +243,5 @@ public sealed partial class World {
         if(from!=Me)Notes.Add(new(Month,"",from==null?$"Опубликована работа «{x.Name}».":$"Секрет студии {from.Name} раскрыт: «{x.Name}».",true));
     }
     // A studio that starts late has read everything that is published.
-    void Study(Studio s){foreach(string code in Papers.Keys)s.Learn(code);}
+    void Study(Studio s){foreach(string code in Papers.Keys)s.Learn(code,Edition<2?-1:Month);}
 }

@@ -29,7 +29,7 @@ public partial class Main {
         ("Модели","Обучение и готовые модели",3,["Мои модели","Быстрая модель","Конструктор"]),
         ("Мощность","Один общий пул для всего",5,["Пул","Серверы","Облако","Места"]),
         ("Финансы","Деньги студии",6,["Доходы и расходы","Инвесторы"]),
-        ("Статистика","Все студии и числа",8,["Рейтинг","Студии","Все модели","Кто где продаёт","Хроника"]),
+        ("Статистика","Все студии и числа",8,["Рейтинг","Студии","Все модели","Кто где продаёт","Кто что изучил","Хроника"]),
         ("Наука","Исследования и открытия",4,["Исследования","Лаборатория","Открытия мира"])};
     // The rail shows the halls in this order.
     static readonly int[] Rail={0,1,2,6,3,4,5};
@@ -111,7 +111,7 @@ public partial class Main {
             Link(box,Halls[k].Name,()=>OpenHall(k));if(hover)hint=$"{Halls[k].About}. Клавиша {i+1}.";
         }
         DrawRect(new Rect2(-192,706,1472,62),bar);DrawRect(new Rect2(-192,706,1472,1),edge);
-        ((Action)((hall,shelf) switch{(0,_)=>StudioHome,(1,_)=>StudioMarket,(2,0)=>StudioModels,(2,1)=>StudioQuick,(2,_)=>StudioMaker,(3,0)=>StudioPool,(3,1)=>StudioShop,(3,2)=>StudioCloud,(3,_)=>StudioPlaces,(4,0)=>StudioBooks,(4,_)=>StudioInvestors,(5,0)=>StudioRating,(5,1)=>StudioCard,(5,2)=>StudioCatalog,(5,3)=>StudioShares,(6,0)=>StudioScience,(6,1)=>StudioLab,(6,_)=>StudioPapers,_=>StudioNews}))();
+        ((Action)((hall,shelf) switch{(0,_)=>StudioHome,(1,_)=>StudioMarket,(2,0)=>StudioModels,(2,1)=>StudioQuick,(2,_)=>StudioMaker,(3,0)=>StudioPool,(3,1)=>StudioShop,(3,2)=>StudioCloud,(3,_)=>StudioPlaces,(4,0)=>StudioBooks,(4,_)=>StudioInvestors,(5,0)=>StudioRating,(5,1)=>StudioCard,(5,2)=>StudioCatalog,(5,3)=>StudioShares,(5,4)=>StudioStudies,(6,0)=>StudioScience,(6,1)=>StudioLab,(6,_)=>StudioPapers,_=>StudioNews}))();
         if(!footed)Foot(Status(),Us.Cash>=0&&soon>=0);
         if(settings)SettingsBox();else if(menu)StudioMenu();else if(Undecided)StudioAsk();else if(hint!="")Bubble(hint);
         Input.SetDefaultCursorShape(hit.Any(z=>z.box.HasPoint(mouse))?Input.CursorShape.PointingHand:Input.CursorShape.Arrow);
@@ -178,7 +178,7 @@ public partial class Main {
         await Press("График: Весь пул");Expect(shelf==0&&statCode=="pf"&&litFirm==rivalAt,"from a figure to its chart");await Press("Все модели");await Press("Чувства");await Press("Сортировка: Картинки");Expect(sortBy=="test"+Talent.Sight,"sorted by a test");await Press("Обзор");
         await Press("Модель: "+Us.Models[0].Name);await Press("Сравнить с другой");await Press("Модель: "+g.Studios[1].Models[^1].Name);Expect(pinnedKey==Us.Models[0]&&chosenKey==g.Studios[1].Models[^1],"two models side by side");await Press("Убрать сравнение");
         await Press("Кто где продаёт");await Press("Подсказки при наборе");Expect(hall==1&&nicheAt==1,"from the table to the niche");await Press("Статистика");await Press("Кто где продаёт");
-        int month=g.Month;g.Month=60;await Press("Картинки и речь");Expect(shareGroup==1,"another group of niches");await Press("Каталоги магазинов");Expect(hall==1&&shelf==1,"its niche");g.Month=month;await Press("Статистика");await Press("Хроника");await Press("Рынок и техника");Expect(newsOf==-2,"news of the market");await Press("Главная");
+        int month=g.Month;g.Month=60;await Press("Картинки и речь");Expect(shareGroup==1,"another group of niches");await Press("Каталоги магазинов");Expect(hall==1&&shelf==1,"its niche");g.Month=month;await Press("Статистика");await Press("Кто что изучил");await Press("Обучение");await Press("Работа: Числа BF16");Expect(branch==3&&study=="bf16","a row of the studies");await Press("Открыть в «Науке»");Expect(hall==ScienceHall&&study=="bf16","from the table to the tree");await Press("Статистика");await Press("Хроника");await Press("Рынок и техника");Expect(newsOf==-2,"news of the market");await Press("Главная");
         preview=false;SaveStudio();preview=true;string kept=g.Encode();Expect(LoadStudio()&&g.Encode()==kept,"save and load");
         await Press("Меню");await Press("Вернуться в версию 2");Expect(!Studying,"back to version 2");
         GD.Print("Model, niche, pool, servers, cloud, investors, building and save: "+ok);GetTree().Quit(ok?0:1);

@@ -2,7 +2,7 @@ namespace Singularity.Next;
 
 // Where a model comes from: its own training, lessons of a larger model, extra lessons or another form of release.
 public enum Origin{New,Student,Tuned,Recast}
-public sealed class Model {
+public sealed partial class Model {
     public string Name {get;set;}
     public Design Design {get;set;}
     public int Made {get;set;}
@@ -31,6 +31,8 @@ public sealed class Project {
     public double[] Lift {get;set;}
     public int Tunes {get;set;}
     public int Scars {get;set;}
+    public double[] Fixes {get;set;}
+    public string Owner {get;set;}
     public double Kept {get;set;}=1; // how complete the parent was
     public bool Broken {get;set;} // a setback waits for a decision
     public bool Long=>Kind is Origin.New or Origin.Student;
@@ -45,6 +47,7 @@ public sealed partial class Studio {
     public List<Model> Models {get;set;}=new();
     public Project Project {get;set;}
     public List<Trial> Trial {get;set;}=new();
+    public double Shelf {get;set;}=1; // texts won or lost by decisions of the studio
     // How well the studio knows the peak of every setting, from nothing to one.
     public double[] Known {get;set;}=new double[Knobs.Count];
 }
@@ -55,9 +58,9 @@ public sealed partial class World {
     public double[] Guess(Studio s)=>Bends.Select((b,k)=>b*s.Known[k]).ToArray();
     // The lowest and the highest place where the peak of a setting can still be.
     public (double Low,double High) Doubt(Studio s,int knob){double b=Bends[knob]*s.Known[knob],off=1-s.Known[knob];return (Math.Max(-1,b-off),Math.Min(1,b+off));}
-    public double[] Truth(Model m,List<Part> parts=null)=>Sum(m.Design,Bends,m.Done,m.Gift,m.Lift,m.Kind,m.Scars,parts);
+    public double[] Truth(Model m,List<Part> parts=null)=>Sum(m.Design,Bends,m.Done,m.Gift,m.Lift,m.Kind,m.Scars,m.Fixes,parts);
     // The rules of the maker, then everything the studio adds to them.
-    static double[] Sum(Design d,double[] bend,double done,double[] gift,double[] lift,Origin kind,int scars,List<Part> parts){
+    static double[] Sum(Design d,double[] bend,double done,double[] gift,double[] lift,Origin kind,int scars,double[] fixes,List<Part> parts){
         var t=Rules.Scores(d,bend,done,parts);
         void Add(double[] more,string why){
             if(more==null)return;
@@ -65,17 +68,18 @@ public sealed partial class World {
         }
         Add(gift,"Открытия лаборатории");Add(lift,kind==Origin.Student?"Уроки большой модели":"Дообучение");
         if(scars>0)Add(Enumerable.Repeat(-(double)Scar*scars,t.Length).ToArray(),"След от срыва");
+        Add(fixes,"Правки после выпуска");
         return t;
     }
     public const int Scar=18;
-    public double[] Scores(Studio s,Design d,double[] bend,double done=1,List<Part> parts=null,Model teacher=null)=>Sum(d,bend,done,s.Craft.Points,teacher==null?null:Lesson(teacher,d),Origin.Student,0,parts);
-    public double[] Scores(Project p,double[] bend,double done,List<Part> parts=null)=>Sum(p.Design,bend,p.Long?done:p.Kept,p.Gift,p.Lift,p.Kind,p.Scars,parts);
+    public double[] Scores(Studio s,Design d,double[] bend,double done=1,List<Part> parts=null,Model teacher=null)=>Sum(d,bend,done,s.Craft.Points,teacher==null?null:Lesson(teacher,d),Origin.Student,0,null,parts);
+    public double[] Scores(Project p,double[] bend,double done,List<Part> parts=null)=>Sum(p.Design,bend,p.Long?done:p.Kept,p.Gift,p.Lift,p.Kind,p.Scars,p.Fixes,parts);
     public Demand Needs(Studio s,Design d,double[] bend,Model teacher=null){
         var n=Rules.Needs(d,bend);var c=s.Craft;bool taught=teacher!=null;
         return n with{Memory=n.Memory*c.Memory,Work=n.Work*c.Work*(taught?.4:1),Load=n.Load*c.Load,Risk=n.Risk*c.Risk*(taught?.6:1),Texts=n.Texts*c.Texts*(taught?.5:1)};
     }
     // Good texts that a studio can find.
-    public double Library(Studio s)=>Rules.Library(Month)*s.Craft.Library;
+    public double Library(Studio s)=>Rules.Library(Month)*s.Craft.Library*s.Shelf;
     // A pupil gets a part of the strength that separates it from the teacher.
     static double[] Lesson(Model teacher,Design d){
         double gap=.4*Math.Max(0,Rules.Strength(teacher.Design.Size)*Rules.Ready(teacher.Done)-Rules.Strength(d.Size));
@@ -106,6 +110,7 @@ public sealed partial class World {
         int early=Array.FindIndex(d.Set.Select((v,k)=>s.Can(k,v)).ToArray(),can=>!can);
         if(early>=0)return $"{Knobs.All[early].Name}: сначала нужно исследование «{Science.Studies[Science.Gate(early,d.Set[early])].Name}»";
         if(teacher!=null&&!s.Has("distil"))return $"Учитель: сначала нужно исследование «{Science.Get("distil").Name}»";
+        if(teacher!=null&&!Teaches(s,teacher))return "Лицензия не разрешает учить по этой модели";
         if(teacher!=null&&d.Set[Knobs.Size]>Below(teacher))return "Ученик должен быть хотя бы вдвое меньше учителя";
         if(s.Project!=null)return "Дождитесь конца обучения";
         var n=Needs(s,d,Guess(s),teacher);
@@ -129,7 +134,7 @@ public sealed partial class World {
         if(TuneBlock(s,m,skill)!="")return false;
         // Lessons of a teacher stay with the pupil for good.
         bool pupil=m.Kind==Origin.Student&&m.Lift!=null;var lift=Lessons(m,skill);
-        s.Project=new(){Design=m.Design,Name=name,Need=TuneWork(s,m),Started=Month,Kind=Origin.Tuned,Parent=m.Name,Kept=m.Done,Scars=m.Scars,Tunes=m.Tunes+1,Gift=m.Gift,Lift=pupil?lift.Zip(m.Lift,(a,b)=>a+b).ToArray():lift};return true;
+        s.Project=new(){Design=m.Design,Name=name,Need=TuneWork(s,m),Started=Month,Kind=Origin.Tuned,Parent=m.Own?m.Name:m.Parent,Owner=m.Owner,Fixes=m.Fixes,Kept=m.Done,Scars=m.Scars,Tunes=m.Tunes+1,Gift=m.Gift,Lift=pupil?lift.Zip(m.Lift,(a,b)=>a+b).ToArray():lift};return true;
     }
     // The same model in another form: compression, a helper for speed, another place of work.
     public Design Recut(Model m,int squeeze,int draft,int home)=>m.Design.With(Knobs.Squeeze,squeeze).With(Knobs.Draft,draft).With(Knobs.Home,home);
@@ -142,14 +147,14 @@ public sealed partial class World {
     }
     public bool Recast(Studio s,Model m,Design d,string name){
         if(RecastBlock(s,m,d)!="")return false;
-        s.Project=new(){Design=d,Name=name,Need=RecastWork(m),Started=Month,Kind=Origin.Recast,Parent=m.Name,Kept=m.Done,Scars=m.Scars,Tunes=m.Tunes,Gift=m.Gift,Lift=m.Lift};return true;
+        s.Project=new(){Design=d,Name=name,Need=RecastWork(m),Started=Month,Kind=Origin.Recast,Parent=m.Own?m.Name:m.Parent,Owner=m.Owner,Fixes=m.Fixes,Kept=m.Done,Scars=m.Scars,Tunes=m.Tunes,Gift=m.Gift,Lift=m.Lift};return true;
     }
-    public double[] Recasted(Model m,Design d)=>Sum(d,Bends,m.Done,m.Gift,m.Lift,m.Kind,m.Scars,null);
+    public double[] Recasted(Model m,Design d)=>Sum(d,Bends,m.Done,m.Gift,m.Lift,m.Kind,m.Scars,m.Fixes,null);
     // Stopping early gives a weaker model at once. A finished model teaches a little about every setting.
     public bool Finish(Studio s){
         if(s.Project is not {} p||p.Done<p.Need*(p.Long?.2:1)-1e-9)return false;
         double done=p.Long?Math.Min(1,p.Done/p.Need):p.Kept;var n=Needs(s,p.Design,Bends);
-        var m=new Model{Name=p.Name,Design=p.Design,Made=Month,Done=done,Scores=Scores(p,Bends,done),Load=n.Load,Speed=Rules.SpeedOf(p.Design,n,Month),Kind=p.Kind,Parent=p.Parent,Gift=p.Gift,Lift=p.Lift,Tunes=p.Tunes,Scars=p.Scars};
+        var m=new Model{Name=p.Name,Design=p.Design,Made=Month,Done=done,Scores=Scores(p,Bends,done),Load=n.Load,Speed=Rules.SpeedOf(p.Design,n,Month),Kind=p.Kind,Parent=p.Parent,Gift=p.Gift,Lift=p.Lift,Tunes=p.Tunes,Scars=p.Scars,Owner=p.Owner,Fixes=p.Fixes};
         s.Models.Add(m);
         if(p.Long)for(int k=0;k<Knobs.Count;k++)s.Known[k]+=.05*done*(1-s.Known[k]);
         s.Project=null;Tell(s,$"Модель «{p.Name}» готова.");Awaken(s,m);return true;
