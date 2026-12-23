@@ -151,15 +151,16 @@ public partial class Main {
     void Tab(string text,int x,int y,int width,bool on,Action open)=>Button(text,x,y,width,42,open,on);
     void GameMenu(){
         overlay=true;hit.Clear();named.Clear();hint="";
-        DrawRect(new Rect2(-192,0,1472,768),new Color(.13f,.09f,.07f,.62f));Panel(364,186,344,w.Labs?396:340);
+        DrawRect(new Rect2(-192,0,1472,768),new Color(.13f,.09f,.07f,.62f));int rows=w.Labs?6:5;Panel(364,186,344,74+rows*56);
         T("Меню",392,232,26,ink);
         int y=252;
-        void Row(string text,Action act){Button(text,392,y,288,46,()=>{menu=false;act();});y+=56;}
+        void Row(string text,Action act,bool on=false){Button(text,392,y,288,46,()=>{menu=false;act();},on);y+=56;}
+        Row("Продолжить",()=>{},true);
         Row("Помощь  F1",()=>guide=true);
+        Row("Настройки",()=>settings=true);
         if(w.Labs)Row(w.Me.Name=="Ваша студия"?"Назвать компанию":"Название: "+w.Me.Name,AskCompany);
-        Button(w.Me.Sound?"Звуки включены":"Звуки выключены",392,y,288,46,()=>w.Me.Sound=!w.Me.Sound);y+=56;
         Row("Новая игра",()=>reset=true);
-        Row("Продолжить",()=>{});
+        Row("Сохранить и выйти",()=>{Save();KeepSettings();GetTree().Quit();});
     }
     // At the very start "next" leads to the only thing there is to do.
     void Forward(){

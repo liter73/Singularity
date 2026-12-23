@@ -36,10 +36,19 @@ public partial class Main {
             Put(sans,Capital(MonthTick(month))+" "+(2019+month/12),x+13,y+29,14,dim);string s=past==null?Cash(fee):past.Credit>0?"скидка":"оплачен";Put(bold,Cut(bold,s,w2-20,16),x+13,y+56,16,ink);
         }
     }
+    // Who offered what: the bids for one contract, or the winners of the last contracts of this kind.
+    void Bids(string title,int top,(string Name,ServiceScore Score,bool Mine)[] rows){
+        int room=(Top+High-90-top-64)/38;if(rows.Length==0||room<1)return;
+        T(title,midX,top+20,18,ink);Heads(top+46,("",0,false),("Цена в месяц",midW-330,true),("Верных ответов",midW-160,true),("Для клиента",midW,true));int y=top+58;
+        foreach(var r in rows.Take(room)){Cell(r.Name,0,y+25,false,r.Mine?copper:null,r.Mine,midW-450);Cell(Cash(r.Score.Fee),midW-330,y+25,true);Cell($"{r.Score.Quality:F1} %",midW-160,y+25,true);Cell(Cash(r.Score.Evaluated),midW,y+25,true);R(midX,y+37,midW,1,new Color("e9dfcf"));y+=38;}
+    }
+    void Winners(ServiceOrder o,int top)=>Bids("Кто выигрывал такие договоры",top,w.Awards.AsEnumerable().Reverse().Where(v=>v.Order.Field==o.Field&&v.Scores.Length>0).Select(v=>((v.Scores[0].Company==w.Me.Name?"Вы":v.Scores[0].Company)+", "+MonthYear(Month(v.Order.Id+1)),v.Scores[0],v.Scores[0].Company==w.Me.Name)).ToArray());
+    static int Under(ServiceOrder o)=>Top+118+(o.Months+5)/6*86+18;
     void Running(Agreement c){
         var a=w.Me;var b=c.Bill;var o=c.Order;int left=Math.Max(0,c.End()-w.Period+1);
         Mid($"{ServiceName(o)}: {Areas[o.Field].ToLower()}",b==null?"Обслуживание начнётся 1-го числа.":b.Credit==0?$"Модель верна в {b.Quality:F1} % случаев, обещали {o.Target} %.":c.Misses>0?"Второе нарушение подряд. Клиент уйдёт 1-го числа.":$"Слишком много ошибок, скидка {Cash(b.Credit)}. Ещё одно нарушение подряд, и клиент уйдёт.",false,b?.Credit>0?gold:null);
-        MonthBoxes(o,c.Plan.Fee,Top+170);
+        MonthBoxes(o,c.Plan.Fee,Top+118);
+        Bids("Кто хотел этот договор",Under(o),(w.Awards.Find(v=>v.Order.Id==o.Id)?.Scores??[]).Select(s=>(s.Company==a.Name?"Вы":s.Company,s,s.Company==a.Name)).ToArray());
         Strip(("Платит в месяц",Cash(c.Plan.Fee),null),("Осталось",Often(left),null),("Верных ответов",b==null?"—":$"{b.Quality:F1} %",b?.Credit>0?gold:null),("Обещали",$"от {o.Target} %",null));
         Live("Идущий договор");
         if(b!=null)Stats(("Оплата",Cash(b.Paid),null),("Расходы",Cash(b.Paid-b.Net),null),("Останется",DeltaCash(b.Net),Tone(b.Net)),("Места",a.Clients.Count+" из 2",null));
@@ -56,7 +65,7 @@ public partial class Main {
         var a=w.Me;var ids=Qualified(o.Field);
         Mid($"{ServiceName(o)}: {Areas[o.Field].ToLower()}",$"Клиент ищет студию на {Often(o.Months)}. Каждый месяц нужно проверять около {Num(o.Volume)} тысяч документов.");
         if(ids.Length==0){
-            MonthBoxes(o,o.Budget,Top+170);Strip(("Точность",$"от {o.Target} %",null),("Бюджет в месяц",Cash(o.Budget),null),("Выбор",DayOf(Month(w.Period+1)),null));
+            MonthBoxes(o,o.Budget,Top+118);Winners(o,Under(o));Strip(("Точность",$"от {o.Target} %",null),("Бюджет в месяц",Cash(o.Budget),null),("Выбор",DayOf(Month(w.Period+1)),null));
             Live("Ваше предложение");Stats(("Места",a.Clients.Count+" из 2",null),("Моделей","нет",gold));Say("Для этой задачи нужна модель. Обучите её до конца месяца и вернитесь к договору.");
             Foot("Нет модели для этой задачи",false,("Обучить модель",()=>{Go(5);if(!w.Labs)D.Field=o.Field;},!w.Over));return;
         }
@@ -64,7 +73,7 @@ public partial class Main {
         int pos=Array.IndexOf(ids,proposalModel);var recent=w.RecentAwards(o.Field);int errors=World.Score(a,o,new(o.Id,proposalModel,0,checkWork)).Evaluated;
         int suggested=Math.Max(500,((int)(o.Budget*World.PriceRatio(recent))-errors)/250*250);if(contractFee==0)contractFee=suggested;
         var p=new ServiceBid(o.Id,proposalModel,contractFee,checkWork);var score=World.Score(a,o,p);
-        MonthBoxes(o,contractFee,Top+170);
+        MonthBoxes(o,contractFee,Top+118);Winners(o,Under(o));
         Strip(("Точность",$"от {o.Target} %",score.Quality<o.Target?gold:null),("Бюджет в месяц",Cash(o.Budget),score.Evaluated>o.Budget?gold:null),("Ошибка в 1 % стоит",Cash(o.ErrorPrice),null),("Выбор",DayOf(Month(w.Period+1)),null));
         var first=World.ServiceEstimate(a,o,p,w.Period+1,o.Volume);var stress=World.ServiceEstimate(a,o,p,w.Period+o.Months,o.Volume*13/10,-1.6);
         Live("Ваше предложение");int steady=first.Net+a.Onboarding();

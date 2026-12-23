@@ -28,6 +28,19 @@ public static class Tales {
         var p=tail.Split(" / ");int way=Array.IndexOf(Products.Names,p[0]);
         return p.Length<2||way<0?tail:$"{p[1].ToLower()}, {Ways[way]}";
     }
+    // Sounds of the events, the most important last.
+    public static readonly string[] Signals={"","month","money","ready","bad","win","record","era"};
+    static bool Has(string s,params string[] words)=>Array.Exists(words,s.Contains);
+    public static string Signal(Tale t){
+        if(t.Text.Contains(" эпоха"))return "era";
+        if(!t.Mine)return "";
+        string s=t.Text;
+        if(Has(s,"мировой рекорд","Мировое открытие","Реванш"," снова впереди "))return "record";
+        if(Has(s,"» ваш","Инвестор заплатил"))return "win";
+        if(Has(s," обошла вас"," не хват","недоволен","ушёл из-за","уходит в конце"," отозвано","закрылась"))return "bad";
+        if(Has(s,"На счёт поступило","Банк дал кредит","Продан сервер"))return "money";
+        return t.Weight==2&&Has(s,"готов","закончено","привезли","построен","теперь","новый зал","Внедрён")?"ready":"";
+    }
     // Names of incomes and expenses in the book of operations.
     public static string Entry(string s){
         int at=s.IndexOf(Gap);string head=at<0?s:s[..at],tail=at<0?"":s[(at+3)..];

@@ -123,10 +123,16 @@ public partial class Main {
     void HistoryTab(){
         List("Годы");
         for(int y=2019;y<=w.LastYear;y++){int k=y,at=y;var all=News.Where(n=>Origin.AddMinutes(n.Time).Year==at).ToArray();Item(y.ToString(),all.Length.ToString(),"",yearView==y,()=>yearView=k);}
-        Mid($"{yearView} год","Настоящие публикации и поставки того времени.");int top=Top+92;
+        Mid($"{yearView} год","Настоящие публикации и поставки того времени.");int top=Top+88;
         foreach(var n in News.Where(x=>Origin.AddMinutes(x.Time).Year==yearView)){
-            bool past=n.Time<=w.Now;DrawCircle(new(midX+6,top+15),5,past?copper:edge,true,-1,true);Put(bold,DayOf(n.Time),midX+22,top+21,15,past?ink:dim);
-            Put(sans,Cut(sans,n.Text,midW-132,15),midX+132,top+21,15,past?ink:dim);Tip(midX,top,midW,36,n.Text);R(midX,top+35,midW,1,new Color("e9dfcf"));top+=37;
+            bool past=n.Time<=w.Now;DrawCircle(new(midX+6,top+18),5,past?copper:edge,true,-1,true);Put(bold,DayOf(n.Time),midX+22,top+24,15,past?ink:dim);
+            int end=Para(Tales.News(n.Text),midX+132,top+24,midW-136,15,past?ink:dim);R(midX,end-11,midW,1,new Color("e9dfcf"));top=end-10;
+        }
+        // What studios of this campaign did in the same year.
+        var done=w.Labs?w.Found.Where(d=>Origin.AddMinutes(d.At).Year==yearView).OrderBy(d=>d.At).ToArray():[];
+        if(done.Length>0&&top+90<Top+High){
+            T("В вашей партии",midX,top+42,18,ink);top+=54;
+            foreach(var d in done.Take((Top+High-14-top)/34)){bool me=d.Firm==w.Me.Name;Cell(DayOf(d.At),22,top+23,false,dim);Cell(Topics.All[d.Id].Name,132,top+23,false,me?copper:null,me,midW-330);Cell(me?"вы первые в мире":d.Firm,midW,top+23,true,me?copper:dim);R(midX,top+33,midW,1,new Color("e9dfcf"));top+=34;}
         }
         Live("Кто опередил науку");
         if(w.Labs){
