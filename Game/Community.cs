@@ -36,7 +36,7 @@ public partial class Main {
             int k=i,y=270+56*(i-start);var a=list[i];
             var bid=me.Bids.Find(x=>x.Id==a.Id);var contract=me.Team.Find(x=>x.Person.Id==a.Id);
             var box=new Rect2(52,y,731,50);
-            Box(52,y,731,50,k==personIndex?new("34303a"):box.HasPoint(pointer)?navy:panel,k==personIndex?gold:edge);
+            Box(52,y,731,50,k==personIndex?pick:box.HasPoint(pointer)?navy:panel,k==personIndex?gold:edge);
             Fit(a.Name,66,y+31,157,17,ink);Fit(a.Title,232,y+31,178,16,dim);
             Fit(a.Years+" г.",422,y+27,46,15,dim);Meter(422,y+35,47,a.Years,10,Accent);
             T(Cash(bid?.Salary??contract?.Salary??a.Ask),488,y+31,16,ink);

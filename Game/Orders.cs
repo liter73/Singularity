@@ -62,7 +62,7 @@ public partial class Main {
             var model=cards[i];var (_,best,text,fits)=Judge(o,model);
             int x=57+i*(width+14);bool on=model==spec&&fits;
             var rect=new Rect2(x,271+d,width,68);
-            Box(x,271+d,width,68,on?new("193a39"):fits&&rect.HasPoint(pointer)?new("334766"):fits?new("222e42"):navy,on?cyan:edge,8);
+            Box(x,271+d,width,68,on?pick:fits&&rect.HasPoint(pointer)?over:fits?over:navy,on?cyan:edge,8);
             string name=i<3?ModelName(model):"Своя: "+ModelName(model).ToLowerInvariant();
             T(name,x+16,299+d,18,fits?ink:dim);Fit(text,x+16,324+d,width-28,15,dim);
             if(fits)Link(rect,name,()=>{spec=model;node=best;});

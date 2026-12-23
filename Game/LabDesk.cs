@@ -43,7 +43,7 @@ public partial class Main {
     void TopicCard(int id,bool advised){
         var a=w.Me;var lab=a.Lab;var item=Topics.All[id];var box=Node(id);int x=(int)box.Position.X,y=(int)box.Position.Y,place=lab.Plan.IndexOf(id);
         bool known=lab.Knows(id),needs=item.Needs.All(lab.Knows),ripe=w.Now>=w.Earliest(id),early=w.Now<w.OpenSince(id);
-        Box(x,y,145,56,known?new("193a39"):place==0?new("33301f"):needs&&ripe?new("24354c"):coal,topic==id?ink:place>=0?gold:box.HasPoint(pointer)?dim:known?new("2f6660"):edge,7);
+        Box(x,y,145,56,known?pick:place==0?pick:needs&&ripe?panel:coal,topic==id?ink:place>=0?gold:box.HasPoint(pointer)?dim:known?new("2f6660"):edge,7);
         // Two lines at most. Names are chosen to fit.
         string line="",rest="";
         foreach(var word in item.Name.Split(' ')){string longer=line==""?word:line+" "+word;if(rest==""&&Wide(longer,13)<=128)line=longer;else rest=rest==""?word:rest+" "+word;}
@@ -52,7 +52,7 @@ public partial class Main {
         string state=known?w.First(id)?.Firm==a.Name?"✓ открыли вы":"✓ изучено":place==0?"ещё "+Often(w.MonthsLeft(a,id)):place>0?"в очереди: "+(place+1):!ripe?"с "+MonthGen(w.Earliest(id)):!needs?"закрыто":early?"опередить всех":Often(w.MonthsLeft(a,id));
         Fit(state,x+9,y+49,130,12,known?new("6fbfae"):place>=0?gold:needs&&ripe&&early?gold:dim);
         if(!known&&lab.Part[id]>.01){R(x+4,y+53,137,2,edge);R(x+4,y+53,(float)(137*lab.Part[id]),2,gold);}
-        if(advised){DrawCircle(new(x+136,y+9),7,gold);DrawString(f,new(x+133,y+14),"!",HorizontalAlignment.Left,-1,13,navy);}
+        if(advised){DrawCircle(new(x+136,y+9),7,gold);DrawString(bold,new(x+133,y+14),"!",HorizontalAlignment.Left,-1,13,white);}
         Link(box,item.Name,()=>topic=id);
         Tip(x,y,145,56,(advised?"Совет инженера. ":"")+item.Gives);
     }
@@ -127,12 +127,12 @@ public partial class Main {
         int y=268;
         foreach(var firm in firms){
             bool foe=w.Nemesis==firm.Name;
-            Box(48,y,768,42,firm==a?new("193a39"):coal,foe?gold:edge);
+            Box(48,y,768,42,firm==a?pick:coal,foe?gold:edge);
             Fit(firm.Name,62,y+(foe?20:27),176,foe?16:17,firm==a?cyan:ink);if(foe)T("главный соперник",62,y+36,12,gold);
             for(int k=0;k<open.Length;k++){
                 double best=w.Best(firm,open[k]);bool record=w.Crowns[open[k]]?.Firm==firm.Name;
                 if(record)Box(left-6+k*step,y+8,54,26,gold,gold,6);
-                string v=best<=0?"—":Force(best);DrawString(f,new(left+k*step,y+27),v,HorizontalAlignment.Left,-1,16,record?navy:best<=0?edge:ink);
+                string v=best<=0?"—":Force(best);DrawString(bold,new(left+k*step,y+27),v,HorizontalAlignment.Left,-1,16,record?white:best<=0?edge:ink);
                 if(best>0)Tip(left-8+k*step,y,step-4,42,(firm.Nets.Where(n=>n.Power!=null).MaxBy(n=>n.Power[open[k]])?.Name??"")+(record?": рекорд с "+MonthGen(w.Crowns[open[k]].Since):""));
             }
             y+=48;
@@ -148,7 +148,7 @@ public partial class Main {
             y=286;
             foreach(var firm in w.Firms.Skip(1).Where(f=>!f.Closed)){
                 var habit=Rivals.Find(firm.Name);var box=new Rect2(862,y,372,52);
-                Box(862,y,372,52,box.HasPoint(pointer)?new("222e42"):panel,box.HasPoint(pointer)?gold:edge);
+                Box(862,y,372,52,box.HasPoint(pointer)?over:panel,box.HasPoint(pointer)?gold:edge);
                 T(firm.Name,878,y+22,17,ink);Fit(habit?.Title??"",878,y+43,340,14,dim);
                 Link(box,"Соперник: "+firm.Name,()=>w.Challenge(firm.Name));Tip(862,y,372,52,habit?.Habit??"");y+=58;
             }
@@ -183,7 +183,7 @@ public partial class Main {
         T(net.Name,57,200,30,ink);
         Fit($"{Niches.Sizes[net.Plan.Size].Name} модель{(net.Plan.Kind==1?", копия большой":net.Plan.Kind==2?", на открытой основе":"")}. Готова {LongDate(Month(net.Made))}.",57,230,560,16,dim);
         int gold1=ids.Count(s=>w.Crowns[s]?.Model==net.Name&&w.Crowns[s]?.Firm==a.Name);
-        if(gold1>0){string text=gold1==1?"Мировой рекорд":"Мировых рекордов: "+gold1;int width=Wide(text,18)+40;Box(1224-width,172,width,40,gold,gold,8);DrawString(f,new(1244-width,199),text,HorizontalAlignment.Left,-1,18,navy);}
+        if(gold1>0){string text=gold1==1?"Мировой рекорд":"Мировых рекордов: "+gold1;int width=Wide(text,18)+40;Box(1224-width,172,width,40,gold,gold,8);DrawString(bold,new(1244-width,199),text,HorizontalAlignment.Left,-1,18,white);}
         T("Сила по умениям",57,276,18,ink);T("Белая черта — прогноз",330,276,14,dim);
         int y=306;
         foreach(int s in ids){

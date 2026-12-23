@@ -41,7 +41,7 @@ public partial class Main {
         int y=191;
         void Row(string name,string needs,string pay,string crowd,string leader,string you,Color tint,Action open){
             var row=new Rect2(48,y,1184,58);
-            Box(48,y,1184,58,row.HasPoint(pointer)?new("222e42"):coal,edge);
+            Box(48,y,1184,58,row.HasPoint(pointer)?over:coal,edge);
             T(name,64,y+25,18,ink);Fit(needs,64,y+46,375,14,dim);
             T(pay,455,y+35,16,ink);T(crowd,620,y+35,16,ink);Fit(leader,775,y+35,195,16,dim);Fit(you,985,y+35,225,16,tint);
             Link(row,name,open);y+=61;
@@ -68,7 +68,7 @@ public partial class Main {
         T("Что здесь важно",57,320,18,ink);
         var weights=new[]{("Качество",n.Quality),("Универсальность",n.Breadth),("Низкая цена",n.Price),("Скорость",n.Speed),("Доверие",n.Trust)};
         for(int i=0;i<5;i++){
-            int y=351+i*28;T(weights[i].Item1,57,y,16,dim);Meter(225,y-9,180,weights[i].Item2,5,weights[i].Item2>=4?cyan:new("506784"));T(Heavy[weights[i].Item2-1],425,y,15,weights[i].Item2>=4?ink:dim);
+            int y=351+i*28;T(weights[i].Item1,57,y,16,dim);Meter(225,y-9,180,weights[i].Item2,5,weights[i].Item2>=4?cyan:mark);T(Heavy[weights[i].Item2-1],425,y,15,weights[i].Item2>=4?ink:dim);
         }
         if(n.Tone)T($"Чаще просят характер: {Niches.Tones[w.Liked(id)].ToLower()}.",57,500,16,dim);
         T("Кто здесь продаёт",57,540,18,ink);
@@ -122,7 +122,7 @@ public partial class Main {
         T(a.Nets.Count==0?w.Labs?"Своих моделей пока нет":"Моделей для ниш пока нет":"Ваши модели",57,199,26,ink);
         int y=218;
         if(a.Run is {} run){
-            Box(54,y,1172,Awaits(w)?142:62,new("193a39"),cyan);
+            Box(54,y,1172,Awaits(w)?142:62,pick,cyan);
             if(Awaits(w)){
                 Fit($"{Called(run.Name,run.Plan)}. Готов прогноз",72,y+31,1130,19,ink);
                 Fit(run.Forecast>0?"Модель обещает выйти сильнее обычной.":run.Forecast<0?"Модель обещает выйти слабее обычной. Остановка сохранит оставшиеся деньги.":"Модель идёт по плану, без сюрпризов.",72,y+57,1130,17,run.Forecast<0?gold:cyan);
@@ -152,7 +152,7 @@ public partial class Main {
             else{
                 T(net.Name,72,y+30,18,ink);int won=Enumerable.Range(0,6).Count(s=>w.Crowns[s] is {} c&&c.Firm==a.Name&&c.Model==net.Name);
                 Fit(NetName(net.Plan).ToLower()+"  ·  сила "+string.Join(", ",Skills(net.Plan.Skills).Select(s=>Force(net.Power[s]))),90+Wide(net.Name,18),y+30,790-Wide(net.Name,18),15,dim);
-                if(won>0){Box(900,y+24,112,25,gold,gold,6);DrawString(f,new(910,y+42),Count(won,"рекорд","рекорда","рекордов"),HorizontalAlignment.Left,-1,14,navy);}
+                if(won>0){Box(900,y+24,112,25,gold,gold,6);DrawString(bold,new(910,y+42),Count(won,"рекорд","рекорда","рекордов"),HorizontalAlignment.Left,-1,14,white);}
                 Button("Итоги",sells.Length>0||suits.Length>0?1024:1118,y+14,94,44,()=>OpenReport(id));
             }
             Fit(sells.Length>0?"Продаётся: "+NicheNames(sells.Select(l=>l.Niche).ToArray()):suits.Length>0?"Подойдёт для: "+NicheNames(suits):"Уступает тому, чего ждут клиенты. Лучше обучить новую.",72,y+55,800,15,sells.Length>0?cyan:suits.Length>0?dim:gold);
@@ -174,7 +174,7 @@ public partial class Main {
         string[] pace={"отвечает быстро","средняя скорость","отвечает медленно"};
         for(int i=0;i<3;i++){
             int size=i,x=57+i*244;bool on=draft.Size==i;var box=new Rect2(x,202,234,92);
-            Box(x,202,234,92,on?new("193a39"):box.HasPoint(pointer)?new("222e42"):coal,on?cyan:edge);
+            Box(x,202,234,92,on?pick:box.HasPoint(pointer)?over:coal,on?cyan:edge);
             T(Niches.Sizes[i].Name,x+16,230,18,on?cyan:ink);
             T("от "+Cash(w.TrainingCost(new(i,Niches.Talk))),x+16,256,15,dim);T(pace[i],x+16,280,15,dim);
             Link(box,Niches.Sizes[i].Name,()=>draft=draft with{Size=size,Kind=0});

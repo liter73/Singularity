@@ -10,10 +10,10 @@ public partial class Main {
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
         bool ok=true;
         void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
-        async System.Threading.Tasks.Task Sections(int count,string when){
-            for(int i=0;i<Menu.Length;i++)Expect(await Sees(Menu[i].Name)==i<count,$"{when}: {Menu[i].Name}");
+        async System.Threading.Tasks.Task Sections(int stage,string when){
+            foreach(var item in Menu)Expect(await Sees(item.Name)==(item.Stage<=stage),$"{when}: {item.Name}");
         }
-        await Sections(2,"start");Expect(named.Count<=8,"few buttons at the start: "+named.Count);
+        await Sections(0,"start");Expect(named.Count<=13,"few buttons at the start: "+named.Count);
         await Press("Дальше  ›");Expect(page==0&&w.Now==0,"next leads to the order");
         Expect(!await Sees("Мои модели"),"no advanced choices yet");
         Expect(spec==Presets[1]&&price==10000,"suggested model");
@@ -34,19 +34,58 @@ public partial class Main {
         for(int i=0;i<9;i++)await Press("+");
         await Press("Подать заявку на "+Cash(10000));
         Expect(page==7&&w.Me.Jobs.Count==1,"bid sent");
-        await Press("Дождаться решения");Expect(w.Me.Wins==1,"order won");await Sections(2,"won");
-        await Press("Дождаться оплаты");Expect(w.Me.Pending.Count==0,"paid");await Sections(3,"paid");
+        await Press("Дождаться решения");Expect(w.Me.Wins==1,"order won");await Sections(0,"won");
+        await Press("Дождаться оплаты");Expect(w.Me.Pending.Count==0,"paid");await Sections(1,"paid");
         await Press("Запустить продукт");Expect(page==4&&segment==0,"product form");
-        await Press("Запустить продукт за");Expect(page==7&&w.Me.Products.Count==1,"product sold");await Sections(5,"product");
+        await Press("Запустить продукт за");Expect(page==7&&w.Me.Products.Count==1,"product sold");await Sections(2,"product");
         await Press("Выбрать исследование");Expect(page==10,"the lab is the next step");await Press("Изучать");Expect(w.Me.Lab.Plan.Count==1,"first study");
         await Press("Главная");await Press("К началу месяца");await Press("Дальше  ›");
         Expect(w.Period>=1&&w.Me.Products.Single().Bill!=null,"first clients");
-        foreach(var item in Menu){await Press(item.Name);Expect(page==item.Page,item.Name);}
+        for(int i=0;i<Menu.Length;i++){await Press(Menu[i].Name);Expect(Section()==i,Menu[i].Name);}
         var copy=Session.Decode(State().Encode());
-        Restore(copy);await Sections(5,"reloaded");
+        Restore(copy);await Sections(2,"reloaded");
         // A new game starts closed again.
-        Restore(Session.New(74));await Sections(2,"new game");
+        Restore(Session.New(74));await Sections(0,"new game");
         GD.Print("First order, slider, unlocking, product and reload: "+ok);
+        GetTree().Quit(ok?0:1);
+    }
+    // Walks through every category and tab at four moments of the game: each must open, stay inside the window and keep its buttons apart.
+    async void TabsTest(){
+        if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
+        bool ok=true;int seen=0;
+        void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
+        void Hit(Key key)=>_Input(new InputEventKey{Keycode=key,Pressed=true});
+        var window=new Rect2(-192,0,1472,768);
+        async System.Threading.Tasks.Task Look(string where){
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            foreach(var (box,name) in named)Expect(window.Encloses(box),$"{where}: «{name}» leaves the window {box}");
+            for(int i=0;i<named.Count;i++)for(int k=i+1;k<named.Count;k++){
+                var common=named[i].box.Intersection(named[k].box);
+                if(common.Size.X>3&&common.Size.Y>3)Expect(false,$"{where}: «{named[i].name}» covers «{named[k].name}»");
+            }
+            seen++;
+        }
+        async System.Threading.Tasks.Task Walk(string when){
+            for(int i=0;i<Menu.Length;i++){
+                if(!OpenAt(i)){Go(7);Hit(Key.Key1+i);Expect(Section()==0&&note!="",$"{when}: {Menu[i].Name} stays closed and says why");continue;}
+                Go(7);Hit(Key.Key1+i);Expect(Section()==i,$"{when}: key {i+1}");
+                await Look($"{when}, {Menu[i].Name}");
+                foreach(var leaf in Leaves(i)){
+                    await Press(leaf.Name);Expect(Section()==i,$"{when}: {leaf.Name} left {Menu[i].Name}");
+                    var on=Leaves(i).Where(l=>l.On).Select(l=>l.Name).ToArray();
+                    Expect(on.Length==1&&on[0]==leaf.Name,$"{when}: {leaf.Name} is lit as {string.Join(", ",on)}");
+                    await Look($"{when}, {leaf.Name}");
+                }
+            }
+        }
+        await Walk("start");
+        Hit(Key.Key1);Hit(Key.Right);Expect(homeTab==2,"arrow turns the tab");Hit(Key.Left);Expect(homeTab==0,"arrow back");
+        await Press("Меню");await Look("menu");await Press("Продолжить");Expect(!menu,"menu closed");
+        void Run(int month){while(w.Period<month&&!w.Over){Bot.Act(w,w.Me);w.Advance(Month(w.Period+1));}pace=0;}
+        Run(10);await Walk("2019");Run(30);await Walk("2021");Run(57);await Walk("2023");
+        w.Labs=false;await Walk("old save");w.Labs=true;
+        while(!w.Over)w.Advance(Month(w.Period+1));await Walk("the end");
+        GD.Print($"Categories, tabs, keys and menu, {seen} screens: "+ok);
         GetTree().Quit(ok?0:1);
     }
     // Naming the studio, studies, both ways of making a model, its report, a niche and the race.
@@ -188,7 +227,7 @@ public partial class Main {
         if(args.Contains("own-goal")){w.Me.Goal=3;Go(7);}
         if(args.Contains("lab-help"))guide=true;
         var hover=args.FirstOrDefault(a=>a.StartsWith("hover"));
-        if(hover!=null){var p=hover[5..].Split(',');pointer=new(int.Parse(p[0]),int.Parse(p[1]));}
+        if(hover!=null){var p=hover[5..].Split(',');mouse=new(int.Parse(p[0]),int.Parse(p[1]));}
     }
     async void SectionsTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}

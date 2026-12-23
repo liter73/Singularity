@@ -43,7 +43,7 @@ public partial class Main {
         for(int i=0;i<5;i++){
             int k=i,y=313+i*68;
             var rect=new Rect2(51,y,526,61);
-            Box(51,y,526,61,i==buyerGroup?new("193a39"):coal,i==buyerGroup?cyan:rect.HasPoint(pointer)?dim:edge);
+            Box(51,y,526,61,i==buyerGroup?pick:coal,i==buyerGroup?cyan:rect.HasPoint(pointer)?dim:edge);
             T(Segments[i],66,y+25,17,ink);
             Fit(i==4?$"Заявки   {served[i]} / {totals[i]}":$"{served[i]:N0} / {totals[i]:N0}",397,y+25,162,16,dim);
             Meter(66,y+40,491,served[i],Math.Max(1,totals[i]),i==4?gold:cyan);
@@ -71,7 +71,7 @@ public partial class Main {
         int free=totals[g]-served[g];
         string[] stat={"Ваша студия","У соперников",g==3?"Без подписки":"Вручную"};
         int[] values={ours[g],served[g]-ours[g],free};
-        Color[] colors={cyan,new("89a9ff"),gold};
+        Color[] colors={cyan,mark,gold};
         float start=638;
         R(start,372,580,18,edge);
         for(int j=0;j<3;j++){

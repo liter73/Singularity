@@ -89,9 +89,9 @@ public partial class Main {
         int height=Math.Min(236,683-top),wide=Math.Min(370,(765-answers.Length*10)/answers.Length);
         for(int i=0;i<answers.Length;i++){
             int k=i,x=57+i*(wide+10);var p=answers[i];var q=w.Predict(w.Me,p);bool on=offerIndex==i;var box=new Rect2(x,top,wide,height);
-            Box(x,top,wide,height,on?new("193a39"):box.HasPoint(pointer)?new("222e42"):coal,on?cyan:edge);
+            Box(x,top,wide,height,on?pick:box.HasPoint(pointer)?over:coal,on?cyan:edge);
             T(answerNames[i],x+16,top+30,20,on?cyan:ink);
-            if(i==advised){Box(x+wide-80,top+13,66,23,new("ffbc6b"),new("ffbc6b"),6);DrawString(f,new(x+wide-69,top+30),"Совет",HorizontalAlignment.Left,-1,14,navy);}
+            if(i==advised){Box(x+wide-80,top+13,66,23,new("ffbc6b"),new("ffbc6b"),6);DrawString(bold,new(x+wide-69,top+30),"Совет",HorizontalAlignment.Left,-1,14,white);}
             Fit(Niches.Sizes[p.Size].Name+(p.Kind==1?" копия вашей большой":p.Kind==2?" на открытой основе":" модель"),x+16,top+56,wide-30,15,dim);
             var ids=Skills(p.Skills);int best=ids.MinBy(s=>PlaceOf(s,q.Power[s]));
             int y=top+84;
@@ -120,7 +120,7 @@ public partial class Main {
     void Promise(NetPlan p){
         var a=w.Me;var q=seen;string name=modelName==""?w.NextName(a,p):modelName;
         var field=new Rect2(868,165,360,42);
-        Box(868,165,360,42,field.HasPoint(pointer)?new("222e42"):navy,field.HasPoint(pointer)?gold:edge);
+        Box(868,165,360,42,field.HasPoint(pointer)?over:navy,field.HasPoint(pointer)?gold:edge);
         Fit(name,882,192,270,19,ink);T("имя  ✎",1168,191,14,dim);
         Link(field,"Имя модели",()=>Ask("Как назвать модель?",name,22,"Это имя увидят в мировой таблице.",s=>string.IsNullOrWhiteSpace(s)?"Введите название":"",s=>modelName=s.Trim()));
         Tip(868,165,360,42,"Нажмите, чтобы придумать своё имя. Иначе игра продолжит вашу серию.");
@@ -129,7 +129,7 @@ public partial class Main {
             int skill=s;double top=w.Firms.Where(f=>f!=a&&!f.Closed).Select(f=>w.Best(f,s)).DefaultIfEmpty(0).Max(),most=Math.Max(q.Power[s],top);
             float Bar(double v)=>(float)(130*Math.Clamp((v-55)/Math.Max(20,most-55),.02,1));
             var row=new Rect2(862,y-20,372,27);bool on=skillView==s;
-            if(on||row.HasPoint(pointer))Box(862,y-20,372,27,on?new("193a39"):panel,on?cyan:edge,5);
+            if(on||row.HasPoint(pointer))Box(862,y-20,372,27,on?pick:panel,on?cyan:edge,5);
             Fit(Niches.Skills[s],870,y,112,15,on?cyan:ink);
             R(988,y-10,130,8,edge);R(988,y-10,Bar(q.Power[s]),8,q.Power[s]>top?gold:cyan);
             if(top>0)R(988+Bar(top)-1,y-14,3,16,ink);
@@ -156,7 +156,7 @@ public partial class Main {
             if(block!=""&&block!="Не хватает средств")Para(block+".",870,Math.Max(y+14,520),356,16,gold);
             else if(tip!=null&&y<520){
                 int box=Math.Max(y+4,quick?520:484),h=tip.Fix!=null?112:70;box=Math.Min(box,606-h);
-                Box(862,box,372,h,new("2b2a20"),gold);
+                Box(862,box,372,h,pick,gold);
                 Para(tip.Text,876,box+24,346,15,ink);
                 if(tip.Fix!=null)Button("Применить совет",876,box+h-41,170,32,()=>{draft=tip.Fix;note="Совет применён.";});
                 if(tip.Fix!=null&&seenTips.Count>1)T($"ещё {Count(seenTips.Count-1,"совет","совета","советов")}",1062,box+h-20,14,dim);
@@ -211,7 +211,7 @@ public partial class Main {
         int width=(750-(list.Length-1)*10)/list.Length;
         for(int i=0;i<list.Length;i++){
             int k=i,x=57+i*(width+10);var v=list[i];bool open=v.Topic<0||w.Me.Lab.Knows(v.Topic),on=chosen==i;var box=new Rect2(x,y,width,height);
-            Box(x,y,width,height,on?new("193a39"):box.HasPoint(pointer)?new("222e42"):coal,on?cyan:edge);
+            Box(x,y,width,height,on?pick:box.HasPoint(pointer)?over:coal,on?cyan:edge);
             Fit((on?"✓  ":"")+v.Name,x+14,y+27,width-26,17,on?cyan:open?ink:dim);
             if(open){
                 string text=on?"выбрано":Change(with(i));Para(text,x+14,y+52,width-26,14,on?dim:ink);
@@ -227,7 +227,7 @@ public partial class Main {
         Head("Размер","Чем больше модель, тем она сильнее, дороже и медленнее.",240);
         for(int i=0;i<4;i++){
             int size=i,x=57+i*190;bool on=draft.Size==i;int need=i==2?Topics.Cards:i==3?Topics.Cluster:-1;bool open=need<0||w.Me.Lab.Knows(need);var box=new Rect2(x,254,180,76);
-            Box(x,254,180,76,on?new("193a39"):box.HasPoint(pointer)?new("222e42"):coal,on?cyan:edge);
+            Box(x,254,180,76,on?pick:box.HasPoint(pointer)?over:coal,on?cyan:edge);
             T(Niches.Sizes[i].Name,x+14,281,18,on?cyan:open?ink:dim);
             var other=draft with{Size=size,Kind=0};if(size==0&&other.Recipe?.Layers==2)other=other with{Recipe=other.Recipe with{Layers=0}};
             if(open)Fit("около "+Cash(w.TrainingCost(other,w.Me)/1000*1000),x+14,307,156,14,dim);else Para("Нужно: "+Topics.All[need].Name,x+14,303,162,13,gold);
@@ -268,7 +268,7 @@ public partial class Main {
     void DataMix(Recipe r){
         int mix=r.Mix==0?Recipes.Even(draft.Skills):r.Mix;var parts=Recipes.Unpack(mix);int spare=Recipes.Parts-parts.Sum();
         Head("На чём учить модель?","Всего 10 частей. «+» забирает часть там, где её больше всего.",240);
-        float at=57;for(int k=0;k<6;k++){float len=75f*parts[k];if(len>0){R(at,254,len-2,26,Streams[k]);if(parts[k]>1)DrawString(f,new(at+8,272),Short(Recipes.Sources[k],(int)len-14,13),HorizontalAlignment.Left,-1,13,navy);}at+=len;}
+        float at=57;for(int k=0;k<6;k++){float len=75f*parts[k];if(len>0){R(at,254,len-2,26,Streams[k]);if(parts[k]>1)DrawString(bold,new(at+8,272),Short(Recipes.Sources[k],(int)len-14,13),HorizontalAlignment.Left,-1,13,white);}at+=len;}
         var ids=Skills(draft.Skills);
         string[] helps={"основа для любых умений","тексты и объяснение","общение и объяснение","код и действия","разбор текста и действия","код и объяснение, до 3 частей"};
         for(int k=0;k<6;k++){
@@ -308,7 +308,7 @@ public partial class Main {
         string places=$"Занято мест: {used} из {slots}";T(places,807-Wide(places,16),240,16,used<slots?gold:dim);
         for(int i=0;i<Recipes.Polish.Length;i++){
             int bit=1<<i,x=57+i%2*380,y=254+i/2*92;var v=Recipes.Polish[i];bool open=w.Me.Lab.Knows(v.Topic),on=(r.Polish&bit)!=0;var box=new Rect2(x,y,370,84);
-            Box(x,y,370,84,on?new("193a39"):box.HasPoint(pointer)?new("222e42"):coal,on?cyan:edge);
+            Box(x,y,370,84,on?pick:box.HasPoint(pointer)?over:coal,on?cyan:edge);
             T((on?"✓  ":"")+v.Name,x+14,y+26,17,on?cyan:open?ink:dim);
             var flip=draft with{Recipe=r with{Polish=r.Polish^bit}};
             if(!open){Para("Нужно: "+Topics.All[v.Topic].Name,x+14,y+52,345,14,gold);Link(box,"Изучить: "+Topics.All[v.Topic].Name,()=>OpenTopic(v.Topic));}
@@ -326,7 +326,7 @@ public partial class Main {
         for(int i=0;i<Recipes.Combos.Length;i++){
             var c=Recipes.Combos[i];bool open=(known>>i&1)!=0;int x=57+i%2*380,y=254+i/2*92;
             bool now=c.Fits(draft,draft.Recipe);
-            Box(x,y,370,84,open?new("193a39"):coal,now&&open?gold:edge);
+            Box(x,y,370,84,open?pick:coal,now&&open?gold:edge);
             T(open?c.Name:"?   "+c.Name,x+14,y+26,17,open?cyan:ink);
             Para(open?c.Exact+".":c.Riddle,x+14,y+48,345,14,open?ink:dim);
         }

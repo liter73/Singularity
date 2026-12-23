@@ -174,7 +174,7 @@ public partial class Main {
             _=>""};
     }
     void Tooltips(){
-        if(Opened>0)Tip(30,0,190,70,"К 1-му числу останется примерно "+Cash(w.Me.Forecast(w.Period))+" с учётом известных оплат и расходов.");
+        Place(Old);
         if(page==4&&(productMore||selling)){
             Tip(552,210,220,43,"API — клиент отправляет документы вашей программе и платит за объём.");
             Tip(775,210,220,43,"Подписка — фиксированная плата с каждой организации за месяц.");
@@ -208,18 +208,20 @@ public partial class Main {
                 Tip(655,412,560,55,"В месяц уходит 350 $ плюс 2 $ за клиента и 3% выручки за приём платежей.");
             }
         }
+        Place(Vector2.Zero);
         if(hint=="")return;
+        overlay=true;
         // Up to three lines, never wider than the longest of them.
         var lines=new System.Collections.Generic.List<string>();
         foreach(var word in hint.Split(' ')){
             if(lines.Count>0&&Wide(lines[^1]+" "+word,15)<=480)lines[^1]+=" "+word;else lines.Add(word);
         }
         int width=lines.Max(l=>Wide(l,15))+26,h=lines.Count*22+20;
-        int x=Math.Clamp((int)pointer.X-width/2,18,1262-width),y=(int)pointer.Y+(pointer.Y+h+30>760?-h-14:24);
-        Box(x,y,width,h,navy,cyan);for(int i=0;i<lines.Count;i++)T(lines[i],x+13,y+27+i*22,15,ink);
+        int x=Math.Clamp((int)pointer.X-width/2,-180,1262-width),y=(int)pointer.Y+(pointer.Y+h+30>760?-h-14:24);
+        Box(x,y,width,h,night,night);for(int i=0;i<lines.Count;i++)T(lines[i],x+13,y+27+i*22,15,new("f3eadf"));
     }
     void DeskGuide(){
-        hit.Clear();named.Clear();overlay=true;R(0,0,1280,768,new Color(0,0,0,.79f));Panel(209,163,862,440);
+        hit.Clear();named.Clear();overlay=true;R(-192,0,1472,768,new Color(.13f,.09f,.07f,.62f));Panel(209,163,862,440);
         var lines=Lessons[page].Split('|');
         if(page==11&&section==1)lines=(managing?
             "Управление дата-центром|Аренда показывает доход. В «Серверах» выберите новую машину и узел для замены.|В «Расширении» можно добавить зал, улучшить охлаждение или закрыть площадку.":

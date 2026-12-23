@@ -5,112 +5,163 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 
-// Menu, top bar, page header and the small text helpers shared by the plain screens.
+// The frame around every screen: categories on the left, their tabs on top, the main action below.
 public partial class Main {
-    int opened;
-    bool rack,ledger,productMore,orderMore;
+    int opened,homeTab,moneyTab,rivalTab,labTab;
+    bool rack,ledger,productMore,orderMore,comparing,bargains,menu;
     // Sections stay open once they have appeared, even if the reason is gone.
     int Opened=>opened=Math.Max(opened,w.Stage());
-    static readonly string[] Rooms={"Заказы","Все операции","Итоги заказов","Спрос","Продукты","Новая модель","Оборудование","Главная","Опыты","Журнал решений","Технологии","Бизнес","Модели"};
-    static readonly string[] Offices={"Кредиты и инвестиции","Дата-центры в США","Приложение","Договоры","Соперники"};
-    static readonly (string Name,int Page,int Stage)[] Menu={("Главная",7,0),("Продажи",0,0),("Модели",12,1),("Серверы",6,2),("Компания",1,2)};
-    int Section()=>page switch{
-        7 or 9=>0,0 or 2 or 4=>1,3=>standings?4:1,5 or 10 or 12=>2,8=>scienceTab<2?4:2,6=>3,1=>4,
-        _=>section switch{0 or 4=>4,1=>3,_=>1}};
-    string Title()=>page switch{11=>Offices[section],3=>standings?"Рейтинг и цели":"Спрос",8=>scienceTab<2?"Команда":"Опыты",
-        6=>compareCompute?"Свой сервер или аренда":rack?"Оборудование":"Серверы",1=>ledger?"Все операции":"Компания",_=>Rooms[page]};
+    static readonly (string Name,string About,int Stage)[] Menu={
+        ("Главная","Студия с одного взгляда",0),("Рынок","Кому продавать модели",2),("Заказы","Работа для компаний",0),("Модели","Всё, что вы обучили",1),
+        ("Наука","Открытия, которые меняют модели",1),("Серверы","На чём работают модели",2),("Финансы","Деньги студии",0),("Команда","Люди студии",2),("Соперники","С кем вы делите рынок",0)};
+    int Section()=>page switch{7=>0,3=>standings?8:1,0 or 2 or 4=>2,5 or 12=>3,10=>4,6=>5,1=>6,8=>scienceTab<2?7:4,9=>8,_=>section switch{0=>6,1=>5,2=>1,3=>2,_=>8}};
+    bool OpenAt(int id)=>Opened>=Menu[id].Stage||Section()==id;
+    record struct Leaf(string Name,bool On,Action Open,bool Shown=true);
+    Leaf[] Leaves(int id)=>(id switch{
+        0=>new Leaf[]{new("Обзор",homeTab==0,()=>Go(7)),new("События",homeTab==1,()=>{Go(7);homeTab=1;},Opened>0),new("Цели",homeTab==2,()=>{Go(7);homeTab=2;})},
+        1=>[new("Ниши",page==3&&!documents&&!comparing,()=>ShowNiches(),w.Era()>0),new("Сравнение",page==3&&comparing,()=>{ShowNiches();comparing=true;},w.Era()>0),
+            new("Компании",page==3&&documents,()=>OpenDemand(demandField,buyerGroup)),new("Приложение",page==11,()=>OpenBusiness(2))],
+        2=>[new("Заявки",page==0,()=>Go(0)),new("Договоры",page==11,()=>OpenBusiness(3),Opened==2||page==11),new("Продукты",page==4,()=>Go(4),Opened>0||page==4),
+            new("Прошлые заказы",page==2,()=>Go(2),Opened>0||page==2)],
+        3=>w.Labs?[new("Мои модели",page==12&&!making&&!racing&&!bargains,()=>Go(12)),new("Конструктор",making,()=>StartMaker(BestPurpose())),new("Гонка моделей",racing,ShowRace),
+                new("Распродажа",bargains,()=>{Go(12);bargains=true;},w.Lots.Count>0||bargains)]:
+            [new("Для ниш",page==12&&!classic&&!making,()=>Go(12),w.Era()>0),new("Новая модель",making,()=>{Go(12);making=true;},w.Era()>0),
+                new(w.Era()>0?"Для документов":"Мои модели",page==12&&(classic||w.Era()==0),()=>{Go(12);classic=true;}),new("Мастерская",page==5,()=>Go(5))],
+        4=>w.Labs?[new("Исследования",!timeline&&labTab==0,()=>{Go(10);topic=-1;}),new("Лаборатория",!timeline&&labTab==1,()=>{Go(10);labTab=1;}),new("История и открытия",timeline,()=>{Go(10);timeline=true;})]:
+            [new("Технологии",page==10&&!timeline,()=>Go(10)),new("Опыты",page==8&&scienceTab==2,()=>OpenScience(2)),new("Отчёты",page==8&&scienceTab==3,()=>OpenScience(3)),
+                new("Публикации",page==8&&scienceTab==4,()=>OpenScience(4)),new("История",timeline,()=>{Go(10);timeline=true;})],
+        5=>[new("Мои серверы",page==6&&!rack&&!compareCompute,()=>Go(6)),new("Магазин",page==6&&rack,()=>{Go(6);rack=true;}),new("Аренда",page==6&&compareCompute,()=>{Go(6);compareCompute=true;}),
+            new("Дата-центры",page==11,()=>OpenBusiness(1))],
+        6=>[new("Доходы и расходы",page==1&&!ledger&&moneyTab==0,()=>Go(1)),new("Кредит",page==1&&!ledger&&moneyTab==1,()=>{Go(1);moneyTab=1;},Opened==2||moneyTab==1),
+            new("Инвесторы",page==1&&!ledger&&moneyTab==2,()=>{Go(1);moneyTab=2;},Opened==2||moneyTab==2),new("Операции",ledger,()=>{Go(1);ledger=true;})],
+        7=>[new("Сотрудники",scienceTab==1,()=>OpenScience(1)),new("Нанять",scienceTab==0,()=>OpenScience(0))],
+        _=>[new("Студии",page==3&&rivalTab==0,()=>{Go(3);rivalTab=0;}),new("Рейтинг",page==3&&rivalTab==1,()=>Go(3)),new("Кто где продаёт",page==3&&rivalTab==2,()=>{Go(3);rivalTab=2;},w.Era()>0),
+            new("Доходы",page==11,()=>OpenBusiness(4),Opened==2||page==11),new("Журнал",page==9,()=>Go(9),Opened==2||page==9)]}).Where(l=>l.Shown).ToArray();
+    void OpenCategory(int id){
+        if(!OpenAt(id)){note=Locked(id);return;}
+        if(id==1&&w.Era()>0){ShowNiches();return;}
+        if(id==4&&!w.Labs){Go(10);return;}
+        if(id==7){OpenScience(w.Me.Team.Count>0?1:0);return;}
+        if(id==8){Go(3);rivalTab=0;return;}
+        Leaves(id)[0].Open();
+    }
+    static string Locked(int id)=>$"«{Menu[id].Name}»: "+(Menu[id].Stage==1?"откроется после первой оплаты.":"откроется после запуска первого продукта.");
+    // Number keys open categories, arrows turn tabs.
+    bool ShortcutKey(InputEventKey key){
+        if(!key.Pressed||key.Echo)return false;
+        if(key.Keycode is >=Key.Key1 and <=Key.Key9){OpenCategory((int)(key.Keycode-Key.Key1));return true;}
+        if(key.Keycode is Key.Left or Key.Right){
+            var all=Leaves(Section());int at=Array.FindIndex(all,l=>l.On);
+            if(at<0||all.Length<2)return false;
+            all[(at+(key.Keycode==Key.Right?1:all.Length-1))%all.Length].Open();return true;
+        }
+        return false;
+    }
 
     public override void _Input(InputEvent e)=>LocalInput(e.XformedBy(new Transform2D(0,-Position)));
 
+    // Red marks in the menu. Counted twice a second, because some checks look through all models.
+    bool[] alerts=new bool[9];
+    float alertsAt=-9;World alertsOf;
+    void Watch(){
+        if(alertsOf==w&&t-alertsAt<.5f&&!preview)return;
+        alertsOf=w;alertsAt=t;var a=w.Me;bool live=!w.Over&&w.Period<w.Months;
+        alerts=[false,live&&(a.Listings.Any(l=>l.Bill?.Profit<0)||w.Era()>0&&Idle()>=0),live&&(a.Jobs.Count==0&&Pending()!=null||a.Clients.Any(c=>c.Bill?.Credit>0&&c.End()>w.Period)),
+            live&&(Awaits(w)||a.Fresh>=0&&a.Fresh<a.Nets.Count||Enumerable.Range(0,w.Lots.Count).Any(i=>w.LotBlock(a,i)==""&&w.Serves(w.Lots[i].Net).Length>0)),
+            live&&w.Labs&&a.Lab.Plan.Count==0&&w.SuggestTopic(a)>=0,a.Sites.Any(s=>!s.Closing&&(s.Paused||s.Ready()&&s.Servers.Count==0)),live&&a.Forecast(w.Period)<0,false,false];
+    }
+    // A finished model that could be sold in a niche but is not on sale anywhere.
+    int Idle()=>Enumerable.Range(0,w.Me.Nets.Count).Where(i=>w.Me.Listings.All(l=>l.Net!=i)&&w.Serves(w.Me.Nets[i]).Any(k=>w.Me.Listings.All(l=>l.Niche!=k))).DefaultIfEmpty(-1).Last();
+
+    bool footed;
     void Frame(){
-        overlay=false;
-        R(-192,0,1472,768,navy);
-        R(-192,0,192,768,coal);R(-1,0,1,768,edge);
-        for(int i=0;i<3;i++)R(-172+i*7,41-i*6,5,10+i*6,cyan);
-        T("Singularity",-140,47,21,ink);
-        int here=Section(),y=92;
-        for(int i=0;i<Menu.Length;i++)if(Opened>=Menu[i].Stage||here==i){MenuItem(i,y,here==i);y+=54;}
-        if(Opened<2)Para(Opened==0?"Остальное откроется после первой оплаты":"Серверы и компания откроются после запуска продукта",-169,y+20,150,14,dim);
-        R(0,0,1280,73,coal);R(0,72,1280,1,edge);
-        T("Деньги",33,25,14,dim);Fit(Cash(w.Me.Cash),33,54,190,22,ink);
-        T("Дата",250,25,14,dim);Fit(LongDate(w.Now),250,54,300,22,ink);
-        if(w.Sandbox)T("Песочница",560,54,15,dim);
-        if(pace>0)Button(pace>360?"Быстро":"Обычно",850,16,110,42,()=>pace=pace>360?360:2880);
+        overlay=false;nights.Clear();footed=false;Place(Vector2.Zero);Watch();
+        DrawRect(new Rect2(-192,0,1472,768),paper);
+        DrawRect(new Rect2(-192,0,1472,101),bar);DrawRect(new Rect2(-192,57,1472,1),edge);DrawRect(new Rect2(-192,100,1472,1),edge);
+        int here=Section();
+        Icon(here,-163,29,1.15f,copper,2);
+        Put(bold,Menu[here].Name,-134,25,18,ink);Put(sans,w.Sandbox?"Песочница, без условий победы":Menu[here].About,-134,45,14,dim);
+        int x=1262;
+        void Chip(string text,int width,Font face,Color color){x-=width;Box(x,8,width,42,panel,edge,12);Put(face,text,x+(width-Len(face,text,16))/2,35,16,color);x-=10;}
+        void Top(string text,int width,Action act,bool enabled=true,bool on=false){x-=width;Button(text,x,8,width,42,act,on,enabled);x-=10;}
+        Top("Меню",78,()=>{menu=true;pace=0;});
+        Top("Дальше  ›",108,Forward,!w.Over);
         // A click stops the clock before the action runs, so the label drawn on the button decides.
         bool running=pace>0;
-        Button(running?"Пауза":"Пуск",970,16,120,42,()=>pace=running?0:360,false,!w.Over);
-        Button("Дальше  ›",1100,16,148,42,Forward,false,!w.Over);
-        if(page!=7)Header();
-        DrawCircle(new(41,733),5,note==""?cyan:gold);
-        Fit(note==""?w.View().Latest:note,57,739,page==5||page==4&&productMore?721:945,16,note==""?dim:gold);
-        if(w.Labs&&page==7&&w.Me.Name=="Ваша студия"&&w.Period<3&&!w.Over)Button("Назвать компанию",820,712,180,40,AskCompany);
-        if(page!=5){
-            Button("Помощь  F1",1010,712,116,40,()=>guide=true);
-            Button("Новая игра",1132,712,116,40,()=>reset=true);
+        Top(running?"Пауза":"Пуск",86,()=>pace=running?0:360,!w.Over,running);
+        if(running)Top(pace>360?"Быстро":"Обычно",92,()=>pace=pace>360?360:2880);
+        string date=LongDate(w.Now),cash=Cash(w.Me.Cash);
+        Chip(date,(int)Len(bold,date,16)+32,bold,ink);
+        int money=(int)Len(mono,cash,16)+32;Tip(x-money,8,money,42,"К 1-му числу останется примерно "+Cash(w.Me.Forecast(w.Period))+" с учётом известных оплат и расходов.");
+        Chip(cash,money,mono,w.Me.Cash<0||w.Me.Forecast(w.Period)<0?gold:cyan);
+
+        var tabs=Leaves(here);
+        int total=tabs.Sum(l=>(int)Len(bold,l.Name,16)+48);x=536-total/2;
+        foreach(var l in tabs){
+            int width=(int)Len(bold,l.Name,16)+48;var box=new Rect2(x,58,width,42);bool hover=box.HasPoint(mouse);
+            Put(l.On?bold:sans,l.Name,x+(width-Len(l.On?bold:sans,l.Name,16))/2,85,16,l.On||hover?ink:dim);
+            if(l.On)DrawRect(new Rect2(x,97,width,4),copper);
+            Link(box,l.Name,l.Open);x+=width;
+        }
+        Box(-174,112,92,585,panel,edge,16);
+        for(int i=0;i<Menu.Length;i++)RailItem(i,116+i*64,here==i);
+        DrawRect(new Rect2(-192,706,1472,62),bar);DrawRect(new Rect2(-192,706,1472,1),edge);
+    }
+    void RailItem(int id,int y,bool on){
+        bool free=OpenAt(id);var box=new Rect2(-168,y,80,61);bool hover=box.HasPoint(mouse);
+        if(on)Box(-168,y,80,61,copper,copper,13);else if(hover&&free)Box(-168,y,80,61,over,over,13);
+        var tint=on?white:free?dim:new Color("c4b8a8");
+        Icon(id,-128,y+23,1,tint,1.7f);
+        Put(sans,Menu[id].Name,-128-Len(sans,Menu[id].Name,13)/2,y+52,13,on?white:free?ink:tint);
+        if(free&&!on&&alerts[id]){DrawCircle(new(-111,y+13),6,panel,true,-1,true);DrawCircle(new(-111,y+13),4.6f,gold,true,-1,true);}
+        if(free){Link(box,Menu[id].Name,()=>OpenCategory(id));if(hover)hint=$"{Menu[id].About}. Клавиша {id+1}.";}
+        else{hit.Add((box,()=>note=Locked(id)));if(hover)hint=Locked(id);}
+    }
+    // Line icons in a 24-pixel square around (x, y).
+    void Icon(int id,float x,float y,float k,Color c,float line){
+        Vector2 P(float a,float b)=>new(x+a*k,y+b*k);
+        void L(params float[] v){for(int i=0;i+3<v.Length;i+=2)DrawLine(P(v[i],v[i+1]),P(v[i+2],v[i+3]),c,line,true);}
+        void O(float a,float b,float r)=>DrawArc(P(a,b),r*k,0,Mathf.Tau,24,c,line,true);
+        switch(id){
+            case 0:L(-9,-1,0,-9,9,-1);L(-7,-3,-7,8,7,8,7,-3);L(-2.5f,8,-2.5f,2,2.5f,2,2.5f,8);break;
+            case 1:O(0,0,8.5f);O(0,0,3.6f);break;
+            case 2:L(-7,-9,3,-9,7,-5,7,9,-7,9,-7,-9);L(-3.5f,-2,3.5f,-2);L(-3.5f,3,3.5f,3);break;
+            case 3:O(0,0,2.4f);foreach(var (a,b) in new[]{(-8f,-6f),(8f,-6f),(-8f,6f),(8f,6f)}){O(a,b,2.1f);L(a*.76f,b*.72f,a*.26f,b*.28f);}break;
+            case 4:L(-3,-9,-3,-2,-8,8,8,8,3,-2,3,-9);L(-5,-9,5,-9);L(-5,3,5,3);break;
+            case 5:foreach(float b in new[]{-8f,1.5f}){L(-8,b,8,b,8,b+6.5f,-8,b+6.5f,-8,b);L(-4.5f,b+3.2f,-2.5f,b+3.2f);L(1,b+3.2f,5,b+3.2f);}break;
+            case 6:L(-9,-7,9,-7,9,7,-9,7,-9,-7);L(-9,-3,9,-3);L(3,3,6,3);break;
+            case 7:O(-3,-4,3.6f);DrawArc(P(-3,9),7*k,Mathf.Pi,Mathf.Tau,20,c,line,true);DrawArc(P(3.5f,-4),3.6f*k,-1.4f,1.5f,14,c,line,true);DrawArc(P(3,9),7*k,-1.1f,0,12,c,line,true);break;
+            default:L(-9,8,9,8);L(-7,8,-7,0,-3,0,-3,8);L(-2,8,-2,-8,2,-8,2,8);L(3,8,3,-3,7,-3,7,8);break;
         }
     }
-    void MenuItem(int id,int y,bool active){
-        var rect=new Rect2(-181,y,170,46);
-        if(active||rect.HasPoint(pointer))Box(-181,y,170,46,active?new("193a39"):panel,active?new("193a39"):edge);
-        var tint=active?cyan:dim;
-        void Line(int ax,int ay,int bx,int by)=>DrawLine(new(-162+ax,y+23+ay),new(-162+bx,y+23+by),tint,1.7f,true);
-        if(id==0){Line(-8,0,0,-7);Line(0,-7,8,0);Line(-6,0,-6,6);Line(6,0,6,6);Line(-6,6,6,6);}
-        else if(id==1)for(int k=0;k<3;k++){Line(-2,-5+k*5,7,-5+k*5);DrawCircle(new(-168,y+18+k*5),1.6f,tint);}
-        else if(id==2){
-            Line(-6,5,0,-6);Line(6,5,0,-6);Line(-6,5,6,5);
-            foreach(var v in new[]{new Vector2(0,-6),new(-6,5),new(6,5)})DrawCircle(new Vector2(-162,y+23)+v,3,tint);
+    // The strip below: what is going on and the one action that matters here.
+    void Foot(string status,bool good,params (string Text,Action Act,bool On)[] buttons){
+        footed=true;var kept=shift;Place(Vector2.Zero);
+        int x=1262;
+        for(int i=0;i<buttons.Length;i++){
+            var (text,act,on)=buttons[i];if(text==null)continue;
+            int width=Math.Max(120,(int)Len(bold,text,16)+44);x-=width;
+            Button(text,x,714,width,46,act,i==0,on);x-=12;
         }
-        else if(id==3)for(int k=0;k<2;k++)DrawRect(new Rect2(-169,y+16+8*k,14,5),tint,false,1.5f);
-        else for(int k=0;k<3;k++)R(-169+k*5,y+24-k*4,3,6+k*4,tint);
-        T(Menu[id].Name,-142,y+29,17,active?cyan:ink);
-        Hint(rect,Menu[id].Name);
-        Link(rect,Menu[id].Name,()=>Go(Menu[id].Page));
+        bool fresh=note!="";
+        DrawCircle(new(-168,737),5,fresh?copper:good?cyan:gold,true,-1,true);
+        Fit(fresh?note:status,-154,743,x+140,16,fresh?ink:dim);
+        Place(kept);
     }
-    void Header(){
-        if(page==5){
-            Back("‹  Модели",130,()=>Go(12));
-            if(history||help){T(history?"Мои опыты":"Как собрать модель",180,119,26,ink);return;}
-            string[] names={"Тексты","Устройство","Размер","Данные","Обучение"};
-            for(int i=0;i<5;i++){int k=i;Button($"{i+1}   {names[i]}",174+i*216,89,206,42,()=>step=k,step==i);}
-            return;
-        }
-        if(Section()==1){
-            var tabs=new (string Name,bool On,int Stage,Action Open)[]{
-                ("Заказы",page==0,0,()=>Go(0)),("Продукты",page==4,1,()=>Go(4)),
-                ("Приложение",page==11&&section==2,2,()=>OpenBusiness(2)),("Договоры",page==11&&section==3,2,()=>OpenBusiness(3)),
-                ("Спрос",page==3,2,()=>{if(w.Era()>0)ShowNiches();else OpenDemand(demandField,buyerGroup);}),("Итоги",page==2,2,()=>Go(2))};
-            var shown=tabs.Where(t=>t.Stage<=Opened||t.On).ToArray();
-            if(shown.Length==1){T(shown[0].Name,32,122,28,ink);return;}
-            for(int i=0;i<shown.Length;i++)Tab(shown[i].Name,32+i*(shown.Length>3?204:180),89,shown.Length>3?196:170,shown[i].On,shown[i].Open);
-            return;
-        }
-        if(w.Labs&&page is 10 or 12){
-            Tab("Мои модели",32,89,170,page==12&&!making&&!racing&&!classic,()=>Go(12));
-            Tab("Конструктор",212,89,170,making,()=>StartMaker(BestPurpose()));
-            Tab("Исследования",392,89,170,page==10&&!timeline,()=>{Go(10);topic=-1;});
-            Tab("Гонка моделей",572,89,170,racing,ShowRace);
-            if(classic)Tab("Модели для заказов",752,89,210,true,()=>{});
-            if(page==10)Tab("История и открытия",1048,89,200,timeline,()=>timeline=!timeline);
-            return;
-        }
-        if(page==12&&w.Era()>0){
-            if(making){Back("‹  Модели",130,()=>making=false);T("Новая модель",180,120,26,ink);return;}
-            Tab("Для ниш",32,89,170,!classic,()=>{classic=false;scroll=0;});Tab("Для документов",212,89,190,classic,()=>{classic=true;scroll=0;});return;
-        }
-        int home=Menu[Section()].Page;
-        bool landing=page==home&&!rack&&!compareCompute&&!ledger;
-        if(landing){T(Title(),32,122,28,ink);return;}
-        string back="‹  "+Menu[Section()].Name;
-        Back(back,130,()=>Go(home));
-        Fit(Title(),180,120,page==10?225:560,26,ink);
-    }
-    void Back(string text,int width,Action act)=>Button(text,32,89,width,42,act);
-    void Tab(string text,int x,int y,int width,bool on,Action open){
-        if(!on){Button(text,x,y,width,42,open);return;}
-        Box(x,y,width,42,ink,ink,7);
-        float len=f.GetStringSize(text,HorizontalAlignment.Left,-1,16).X;
-        DrawString(f,new(x+(width-len)/2,y+27),text,HorizontalAlignment.Left,-1,16,navy);
-        Link(new Rect2(x,y,width,42),text,open);
+    // Leads from a deep screen back to its tab.
+    void Back(string text,Action act,string title){Button("‹  "+text,32,112,(int)Len(sans,"‹  "+text,15)+34,34,act);Fit(title,58+(int)Len(sans,"‹  "+text,15)+30,137,700,22,ink);}
+    void Tab(string text,int x,int y,int width,bool on,Action open)=>Button(text,x,y,width,42,open,on);
+    void GameMenu(){
+        overlay=true;hit.Clear();named.Clear();hint="";
+        DrawRect(new Rect2(-192,0,1472,768),new Color(.13f,.09f,.07f,.62f));Panel(364,186,344,w.Labs?396:340);
+        T("Меню",392,232,26,ink);
+        int y=252;
+        void Row(string text,Action act){Button(text,392,y,288,46,()=>{menu=false;act();});y+=56;}
+        Row("Помощь  F1",()=>guide=true);
+        if(w.Labs)Row(w.Me.Name=="Ваша студия"?"Назвать компанию":"Название: "+w.Me.Name,AskCompany);
+        Button(w.Me.Sound?"Звуки включены":"Звуки выключены",392,y,288,46,()=>w.Me.Sound=!w.Me.Sound);y+=56;
+        Row("Новая игра",()=>reset=true);
+        Row("Продолжить",()=>{});
     }
     // At the very start "next" leads to the only thing there is to do.
     void Forward(){
@@ -138,7 +189,7 @@ public partial class Main {
         string line="";
         foreach(var word in text.Split(' ')){
             string longer=line==""?word:line+" "+word;
-            if(line!=""&&f.GetStringSize(longer,HorizontalAlignment.Left,-1,size).X>width){T(line,x,y,size,color);y+=size*3/2;line=word;}
+            if(line!=""&&Wide(longer,size)>width){T(line,x,y,size,color);y+=size*3/2;line=word;}
             else line=longer;
         }
         T(line,x,y,size,color);return y+size*3/2;
@@ -148,26 +199,26 @@ public partial class Main {
         while(text.Length>1&&Wide(text+"…",size)>width)text=text[..^1];
         return text.TrimEnd()+"…";
     }
-    int Wide(string text,int size)=>(int)f.GetStringSize(text,HorizontalAlignment.Left,-1,size).X;
+    static int Wide(string text,int size)=>(int)Len(Pick(text,size),text,size);
     int Primary(string text,int x,int y,Action act,bool enabled=true){
-        int width=Math.Max(230,Wide(text,17)+56);Button(text,x,y,width,52,act,true,enabled);return x+width+12;
+        int width=Math.Max(230,Wide(text,16)+56);Button(text,x,y,width,52,act,true,enabled);return x+width+12;
     }
     int Second(string text,int x,int y,Action act,bool on=false){
-        int width=Wide(text,17)+40;Button(text,x,y,width,52,act,on);return x+width+12;
+        int width=(int)Len(bold,text,16)+40;Button(text,x,y,width,52,act,on);return x+width+12;
     }
 
     Action<float> slide;
     void Slider(int x,int y,int width,int min,int max,int each,int value,Action<int> set){
         float at=width*Math.Clamp((value-min)/(float)Math.Max(1,max-min),0,1);
-        Box(x,y-3,width,6,edge,edge,3);Box(x,y-3,Math.Max(6,at),6,cyan,cyan,3);
-        DrawCircle(new(x+at,y),slide!=null?12:10,cyan);
+        Box(x,y-3,width,6,edge,edge,3);Box(x,y-3,Math.Max(6,at),6,copper,copper,3);
+        Dot(x+at,y,slide!=null?11:9,copper);
         void To(float px)=>set(Math.Clamp(min+(int)Math.Round((px-x)/width*(max-min)/each)*each,min,max));
         hit.Add((new Rect2(x-14,y-18,width+28,36),()=>{slide=To;To(pointer.X);}));
     }
 
     // Names of clickable areas, so that UI scenarios press what a player reads instead of fixed coordinates.
     readonly List<(Rect2 box,string name)> named=new();
-    void Link(Rect2 box,string name,Action act){named.Add((box,name));hit.Add((box,act));}
+    void Link(Rect2 box,string name,Action act){named.Add((new Rect2(box.Position+shift,box.Size),name));hit.Add((box,act));}
     async System.Threading.Tasks.Task Press(string name){
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
         int at=named.FindIndex(b=>b.name==name);
@@ -177,7 +228,7 @@ public partial class Main {
     }
     async System.Threading.Tasks.Task Click(int x,int y){
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-        ClickAt(new(x,y));
+        ClickAt(new Vector2(x,y)+Old);
     }
     void ClickAt(Vector2 at){
         _Input(new InputEventMouseButton{Position=at+Position,ButtonIndex=MouseButton.Left,Pressed=true});

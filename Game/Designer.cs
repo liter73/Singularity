@@ -26,7 +26,7 @@ public partial class Main {
         for(int i=0;i<3;i++){
             int k=i,y=259+i*109;var model=Presets[i] with{Context=D.Context,Corpus=D.Corpus};
             bool on=model==Blueprint;
-            Box(54,y,664,97,on?new("163738"):coal,on?cyan:edge);
+            Box(54,y,664,97,on?pick:coal,on?cyan:edge);
             for(int j=0;j<=i;j++)R(74+j*12,y+59-j*13,8,15+j*13,cyan);
             T(labels[i],128,y+35,20,ink);Fit(text[i],128,y+68,414,16,dim);
             T(model.Size+" млн",564,y+36,18,cyan);
@@ -97,7 +97,7 @@ public partial class Main {
             for(int i=0;i<3;i++){
                 int k=i,y=270+i*114;
                 bool selected=D.Corpus==Science.Mix[i];
-                Box(55,y,662,101,selected?new("183635"):coal,selected?cyan:edge);
+                Box(55,y,662,101,selected?pick:coal,selected?cyan:edge);
                 DrawCircle(new(85,y+50),12,selected?cyan:edge);
                 DrawCircle(new(85,y+50),6,selected?coal:dim);
                 T(Science.Sources[i],114,y+36,20,ink);Fit(examples[i],114,y+72,437,16,dim);

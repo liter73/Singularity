@@ -41,7 +41,7 @@ public partial class Main {
                 bool ready=w.Now>=m.Earliest&&Methods.Parents[k].All(w.Me.Knows);
                 var color=done?cyan:running?gold:ready?ink:dim;
                 var rect=new Rect2(x,y,162,45);
-                Box(x,y,162,45,done?new("163738"):ready?new("24354c"):coal,tech==k?gold:rect.HasPoint(pointer)?ink:edge);
+                Box(x,y,162,45,done?pick:ready?panel:coal,tech==k?gold:rect.HasPoint(pointer)?ink:edge);
                 R(x+6,y+9,3,27,color);
                 Fit(m.Name,x+16,y+18,142,15,color);
                 T(done?"Внедрено":running?"В работе":w.Now<m.Earliest?"С "+Date(m.Earliest):ready?"Открыто":"Нужны методы",x+16,y+36,12,dim);
@@ -84,7 +84,7 @@ public partial class Main {
         void Wrap(string line,int y,Color color){
             string buf="";
             foreach(var part in line.Split(' ')){
-                if(f.GetStringSize(buf+part,HorizontalAlignment.Left,-1,16).X>372){
+                if(Wide(buf+part,16)>372){
                     T(buf,846,y,16,color);buf="";y+=22;
                 }
                 buf+=part+" ";

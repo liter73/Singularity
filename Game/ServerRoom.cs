@@ -19,7 +19,7 @@ public partial class Main {
         Button(c.Name+"   /   "+c.Hourly.ToString("F2")+" $/ч      "+(enabled?"Сравнить серверы  ›":"Нельзя сменить"),x,y,width,37,()=>Pick(s,amount,current,accept),false,enabled);
     }
     void Routes(){
-        overlay=true;hit.Clear();R(0,0,1280,768,new(0,0,0,.54f));Panel(136,106,1008,564);
+        overlay=true;hit.Clear();named.Clear();R(-192,0,1472,768,new(.13f,.09f,.07f,.62f));Panel(136,106,1008,564);
         T("Где обучать модель?",165,158,28,ink);
         Button("Вернуться",982,126,133,40,()=>picker=null);
         Fit($"Полный цикл · {workload.Size} млн весов · {tokens:F2} млрд токенов · контекст {workload.Context}",165,199,932,17,dim);
@@ -29,7 +29,7 @@ public partial class Main {
             var c=H.Get(n,w.Now);
             int minutes=c.Minutes(workload,tokens)+180;
             int start=w.Me.StartFor(n,w.Now,minutes);
-            Box(158,y,958,50,n==route?new("163e3c"):navy,edge);
+            Box(158,y,958,50,n==route?pick:navy,edge);
             Fit(c.Name+$" · {c.Memory(workload):F1}/{c.GB} ГБ",173,y+31,265,15,ink);string why=c.Problem(workload);
             if(page==0&&Hardware.Private(w.Period*3+slot,w.Seed)&&n is 1 or 4 or 5)why="Закрытые данные клиента";
             if(why==""){
@@ -53,7 +53,7 @@ public partial class Main {
         var c=H.Get(n,w.Now);int free=w.Me.Available(n,w.Now);
         var s=h==null?null:Hardware.Catalog[h.Model];
         bool active=free>w.Now,chosen=bay==slot;
-        Box(x,y,223,277,chosen?new("393241"):panel,chosen?gold:edge,12);
+        Box(x,y,223,277,chosen?pick:panel,chosen?gold:edge,12);
         T(slot==0?"УЗЕЛ   A":"УЗЕЛ   B",x+16,y+29,14,chosen?gold:dim);
         DrawCircle(new(x+198,y+23),5,h==null?dim:active?gold:cyan);
         if(h!=null){
@@ -118,7 +118,7 @@ public partial class Main {
             int y=234+82*i,id=i;var item=Hardware.Catalog[i];bool ready=w.Now>=item.Release;
             bool selected=i==selectedServer;
             Rect2 rect=new(48,y,251,78);
-            Box(48,y,251,78,selected?new("22374c"):rect.HasPoint(pointer)?navy:panel,selected?gold:edge);
+            Box(48,y,251,78,selected?pick:rect.HasPoint(pointer)?navy:panel,selected?gold:edge);
             T(item.Name,61,y+25,17,ready?ink:dim);
             T(item.Label,61,y+48,14,dim);
             T(ready?Cash(Hardware.Price(i,w.Now))+"   /   "+Lead(i,w.Now)+" д.":"С "+Date(item.Release),61,y+70,15,ready?cyan:dim);

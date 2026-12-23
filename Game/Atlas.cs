@@ -137,7 +137,7 @@ public partial class Main {
                 Box(q.X-19,q.Y-12,38,24,i==region?new Color("3966ae"):coal,edge,5);
             }
             string code=World.Zones[i].Code;
-            T(code,(int)(q.X-f.GetStringSize(code,HorizontalAlignment.Left,-1,13).X/2),(int)q.Y+5,13,hover==j?gold:ink);
+            T(code,(int)(q.X-Wide(code,13)/2),(int)q.Y+5,13,hover==j?gold:ink);
             if(marked){DrawCircle(q+new Vector2(12,-8),6,navy);DrawCircle(q+new Vector2(12,-8),4,layer==1?gold:cyan);}
         }
         if(hover>=0){

@@ -6,7 +6,7 @@ using System.Linq;
 
 public partial class Main {
     int ledgerMode;
-    Color Accent=>page switch{5 or 6 or 8 or 10=>new("94b6ff"),_=>cyan};
+    static Color Accent=>copper;
     void Scorecard(){
         var a=w.Me;
         void Row(int index,string name,string value,int amount,int target){

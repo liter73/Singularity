@@ -15,11 +15,11 @@ public partial class Main:Node2D {
     float t;
     string note="",legacy="";
     string Path=>OS.GetEnvironment("SINGULARITY_SANDBOX")=="isolated"?"user://test-14.json":"user://campaign-v11.json";
-    readonly List<(Rect2 box,Action action)> hit=new();
+    readonly Hits hit;
+    public Main()=>hit=new(this);
     Vector2 pointer;
-    Font f=>ThemeDB.FallbackFont;
     Session State()=>new(11,w,slot,spec,node,price,legacy);
-    void Restore(Session s){opened=0;slide=null;guided=true;timeline=standings=false;tech=3;demandField=buyerGroup=0;feed=step=0;calendarView=false;servicePeriod=-1;dealView=clientSlot=awardBack=compareFirm=0;guide=managing=classic=making=documents=racing=false;report=topic=skillView=-1;quick=true;purpose=ForDocs;answers=[];seen=null;askDone=null;modelName="";niche=-1;draft=new(1,Niches.Talk);region=section=sku=layer=company=unitIndex=facilityTab=0;w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=0;page=7;picker=null;confirm="";bay=1;selectedServer=0;ResetScience();reset=library=expert=false;suggestedFor=w.Period*3+slot;Choose(0,0);RestoreBench();}
+    void Restore(Session s){opened=0;slide=null;guided=true;timeline=standings=false;tech=3;demandField=buyerGroup=0;feed=step=0;calendarView=false;servicePeriod=-1;dealView=clientSlot=awardBack=compareFirm=0;guide=managing=classic=making=documents=racing=comparing=bargains=menu=false;homeTab=moneyTab=rivalTab=labTab=0;alertsOf=null;report=topic=skillView=-1;quick=true;purpose=ForDocs;answers=[];seen=null;askDone=null;modelName="";niche=-1;draft=new(1,Niches.Talk);region=section=sku=layer=company=unitIndex=facilityTab=0;w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=0;page=7;picker=null;confirm="";bay=1;selectedServer=0;ResetScience();reset=library=expert=false;suggestedFor=w.Period*3+slot;Choose(0,0);RestoreBench();}
     public override void _Ready(){
         Position=new(192,0);Engine.MaxFps=30;
         var args=OS.GetCmdlineUserArgs();preview=args.Contains("preview");
@@ -41,6 +41,7 @@ public partial class Main:Node2D {
             if(args.Contains("recipes")){Go(5);step=1;}
             if(args.Contains("tree")){Go(10);tech=3;}
             if(args.Contains("first-order")){FirstOrderTest();return;}
+            if(args.Contains("tabs-test")){TabsTest();return;}
             if(args.Contains("sections-test")){SectionsTest();return;}
             if(args.Contains("niche-test")){NicheTest();return;}
             if(args.Contains("lab-test")){LabTest();return;}
@@ -284,23 +285,24 @@ public partial class Main:Node2D {
     }
     void LocalInput(InputEvent e){
         if(e is InputEventMouseMotion m){
-            pointer=m.Position;
-            if(slide!=null&&(m.ButtonMask&MouseButtonMask.Left)!=0){slide(m.Position.X);return;}
+            mouse=m.Position;pointer=mouse-Old;
+            if(slide!=null&&(m.ButtonMask&MouseButtonMask.Left)!=0){slide(pointer.X);return;}
         }
         if(e is InputEventMouseButton up&&!up.Pressed&&up.ButtonIndex==MouseButton.Left&&slide!=null){slide=null;Save();return;}
         if(Asking&&e is InputEventKey typed){AskKey(typed);return;}
         if(e is InputEventKey key&&key.Pressed&&!key.Echo&&key.Keycode==Key.F1&&!reset&&picker==null){guide=!guide;pace=0;hit.Clear();return;}
         if(e is InputEventKey esc&&esc.Keycode==Key.Escape&&esc.Pressed){
-            if(guide)guide=false;else if(picker!=null)picker=null;else if(reset)reset=false;else if(confirm!="")confirm="";else if(page==11&&section==1&&managing)managing=false;else Go(7);
+            if(menu)menu=false;else if(guide)guide=false;else if(picker!=null)picker=null;else if(reset)reset=false;else if(confirm!="")confirm="";else if(page==11&&section==1&&managing)managing=false;else Go(7);
             return;
         }
-        if(!guide&&page==5&&!reset&&picker==null&&step==1&&GraphInput(e))return;
+        if(!guide&&page==5&&!reset&&picker==null&&step==1&&!menu&&GraphInput(e.XformedBy(new Transform2D(0,-Old))))return;
+        if(!guide&&!menu&&picker==null&&confirm==""&&!reset&&e is InputEventKey quick&&ShortcutKey(quick)){pace=0;Save();return;}
         if(e is InputEventKey k&&k.Pressed&&!k.Echo&&k.Keycode==Key.Space&&!guide&&picker==null&&confirm==""&&!reset&&!w.Over){
             pace=pace==0?360:0;Save();
         }
         if(e is InputEventKey n&&n.Pressed&&!n.Echo&&n.PhysicalKeycode==Key.M&&!guide&&picker==null&&confirm==""&&!reset&&!w.Over)NextMonth();
         if(e is InputEventMouseButton b&&b.Pressed&&b.ButtonIndex==MouseButton.Left){
-            pointer=b.Position;
+            mouse=b.Position;pointer=mouse-Old;
             foreach(var h in hit.ToArray())if(h.box.HasPoint(b.Position)){
                 int before=w.Period;note="";pace=0;h.action();SoundCue(w.Period!=before);Save();hit.Clear();named.Clear();break;
             }
@@ -309,11 +311,12 @@ public partial class Main:Node2D {
     static string Cash(int n)=>Num(n)+"\u00a0$";
     static string Stamp(int n)=>Origin.AddMinutes(n).ToString("dd.MM HH:mm");
     void Fit(string s,int x,int y,int width,int size,Color color){
-        while(size>12&&f.GetStringSize(s,HorizontalAlignment.Left,-1,size).X>width)size--;
+        while(size>12&&Wide(s,size)>width)size--;
+        if(Wide(s,size)>width+4)s=Short(s,width,size);
         T(s,x,y,size,color);
     }
     public override void _Draw(){
-        hint="";hit.Clear();named.Clear();Frame();
+        hint="";hit.Clear();named.Clear();Frame();Place(Old);
         if(page==3)Demand();else if(page==11)Business();else if(page==10)Era();else if(page==9)Archive();else if(page==8)Community();else if(page==7)Home();else if(page==12){if(making&&w.Labs)Workshop();else if(racing)RaceDesk();else if(report>=0)ReportDesk();else if(w.Era()==0&&!w.Labs||classic)ModelsHome();else if(making)ModelMaker();else NetsHome();}else if(page==0)Market();
         else if(page==1&&!ledger)CompanyHome();else if(page==4&&!productMore&&!selling&&!analysis&&!lab)ProductForm();
         else if(page==6){if(rack||compareCompute)ServerRoom();else ServersHome();}
@@ -323,9 +326,11 @@ public partial class Main:Node2D {
             if(page!=4)Brief();
             if(page==4)Catalog();else if(page==1)Finance();else if(page==2)Results();else Race();
         }
+        if(!footed)Foot(w.View().Latest,true);
+        Place(Vector2.Zero);
         if(picker!=null)Routes();
         if(reset){
-            overlay=true;hit.Clear();named.Clear();R(0,0,1280,768,new Color(0,0,0,.72f));R(332,268,616,223,panel);
+            overlay=true;hit.Clear();named.Clear();R(-192,0,1472,768,new Color(.13f,.09f,.07f,.62f));R(332,268,616,223,panel);
             T("Начать заново с января 2019 года?",361,326,24,ink);
             T("Текущая партия будет заменена.",361,369,17,dim);
             Button("Отмена",360,402,110,53,()=>reset=false);
@@ -334,8 +339,8 @@ public partial class Main:Node2D {
             Button("Песочница · 1,5 млн $",480,402,224,53,()=>Begin(Session.Sandbox(w.Seed+1)));
             Button("Кампания · 300 тыс. $",714,402,204,53,()=>Begin(Session.New(w.Seed+1)),true);
         }
-        if(Asking)AskBox();else if(guide)DeskGuide();else if(!reset&&picker==null)Tooltips();
-        Input.SetDefaultCursorShape(hit.Any(h=>h.box.HasPoint(pointer))?Input.CursorShape.PointingHand:Input.CursorShape.Arrow);
+        if(Asking)AskBox();else if(menu)GameMenu();else if(guide)DeskGuide();else if(!reset&&picker==null)Tooltips();
+        Input.SetDefaultCursorShape(hit.Any(h=>h.box.HasPoint(mouse))?Input.CursorShape.PointingHand:Input.CursorShape.Arrow);
     }
     void Paging(int count,int per){
         int max=Math.Max(0,(count-1)/per);
@@ -349,7 +354,7 @@ public partial class Main:Node2D {
         Fit(r.Winner=="Нет победителя"?"Клиент отклонил все заявки":"Победитель · "+r.Winner,x,y,650,22,cyan);
         T("Компания",x,y+37,16,dim);T("Точность",x+152,y+37,16,dim);T("Цена + потери, $",x+259,y+37,16,dim);T("Решение",x+539,y+37,16,dim);y+=72;
         foreach(var a in r.Bids){
-            R(x,y+4,645,1,edge);R(x,y+4,(float)(645*a.Quality/100),2,a.Name==r.Winner?cyan:new("506784"));T(a.Name,x,y,16,ink);T(a.Quality.ToString("F1")+"%",x+152,y,16,ink);
+            R(x,y+4,645,1,edge);R(x,y+4,(float)(645*a.Quality/100),2,a.Name==r.Winner?cyan:mark);T(a.Name,x,y,16,ink);T(a.Quality.ToString("F1")+"%",x+152,y,16,ink);
             Fit($"{a.Bid} + {a.Loss} = {a.Total}",x+259,y,267,15,ink);
             Fit(a.Name==r.Winner?"Победа":a.Status=="допуск"?"Не выбрана":a.Status=="качество"?"Мала точность":"Выше бюджета",x+539,y,115,16,a.Name==r.Winner?cyan:gold);y+=30;
         }
