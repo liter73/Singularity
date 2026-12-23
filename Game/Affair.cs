@@ -8,7 +8,7 @@ using System.Collections.Generic;
 // An event with a choice takes the home screen until the player decides or puts it off.
 public partial class Main {
     int way=-1;
-    bool putOff,told;
+    bool putOff,decided;
     Affair known;
     static string MonthName(int month){var d=Origin.AddMonths(month);return new[]{"январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"}[d.Month-1]+" "+d.Year;}
     void Decision(){
@@ -34,11 +34,11 @@ public partial class Main {
         Live("Что известно");
         Stats(("Доверие",Percent(Faith(e.Niche)),null),("Слава",$"{a.Lab.Fame:F0} из 100",null));
         var facts=CaseFacts(e);if(facts.Length>0)Rows(e.Niche>=0?Niches.All[e.Niche].Name:"Подробности",facts);
-        if(w.Story.Count>0){var last=w.Story[^1];Rows("Прошлое решение",(last.Took,Brief(Month(last.Month)),null));Say(last.After);LiveLink("Все решения",()=>told=true);}
+        if(w.Story.Count>0){var last=w.Story[^1];Rows("Прошлое решение",(last.Took,Brief(Month(last.Month)),null));Say(last.After);LiveLink("Все решения",()=>decided=true);}
         else Say("Последствия написаны на каждом варианте. Самые важные решения вспомнит финал партии.");
         Foot(way<0?"Выберите вариант. Если не успеть, сработает помеченный":"Можно решить сейчас",way>=0,("Решить",()=>{if(w.Resolve(way)){way=-1;known=null;Opened_();}},way>=0),("Позже",()=>putOff=true,true));
     }
-    void Opened_(){past=-1;if(w.Over)Go(7);else told=true;}
+    void Opened_(){past=-1;if(w.Over)Go(7);else decided=true;}
     static string Percent(double x)=>$"{x*100:F0} из 100";
     double Faith(int niche)=>niche>=0?w.Me.Trust[niche]:w.Me.Listings.Count>0?w.Me.Listings.Average(l=>w.Me.Trust[l.Niche]):w.Me.Trust.Average();
     // Money an option takes at once. Monthly payments are named on the option.
@@ -74,6 +74,6 @@ public partial class Main {
         Stats(("Доверие",Percent(Faith(-1)),null),("Цена доли",Short(a.FounderValue()),null));
         if(a.Flows.Count>0)Rows("Ещё впереди",a.Flows.Select(x=>(x.Reason,x.From==x.Until?Brief(Month(x.Until)):DeltaCash(x.Sum),x.Sum<0?gold:(Color?)null)).Take(4).ToArray());
         Say("Решения складываются в историю студии. Её покажет финал.");
-        Foot("Партия продолжается",true,("Продолжить",()=>{told=false;past=-1;},true));
+        Foot("Партия продолжается",true,("Продолжить",()=>{decided=false;past=-1;},true));
     }
 }

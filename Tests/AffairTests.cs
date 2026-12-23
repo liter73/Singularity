@@ -65,7 +65,7 @@ public static class AffairTests {
         Check("a price war lowers the rival's price and passes",()=>{
             var w=With(Affairs.War,1,out var e);w.Advance(Month(w.Period+1));var l=w.Firms.Find(f=>f.Name==e.Who).Listings.Find(l=>l.Niche==e.Niche);return l==null||l.Price<=e.Id;});
         Check("old campaigns have no events and end as before",()=>{
-            var w=Session.New(73).Race;w.Tales=false;for(int i=0;i<14;i++)Month1(w);return w.Case==null&&w.Story.Count==0&&w.LastCrisis==-99;});
+            var w=Session.New(73).Race;w.Eventful=false;for(int i=0;i<14;i++)Month1(w);return w.Case==null&&w.Story.Count==0&&w.LastCrisis==-99;});
         Check("a broke studio knows its best month",()=>{
             var w=Grown();w.Me.Cash=-90000000;w.Advance(Month(w.Period+1));return w.Me.Closed&&w.Fate()==World.Broke&&w.Peak()<w.Trail.Count&&w.Trail[w.Peak()]==w.Trail.Max();});
         Check("three moments in the order they happened",()=>{

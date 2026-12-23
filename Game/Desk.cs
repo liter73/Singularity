@@ -94,7 +94,7 @@ public partial class Main {
         // The old five-step maker belongs to old campaigns.
         if(tab==5&&w.Labs){StartMaker(ForDocs);return;}
         racing=false;report=-1;
-        locations=compareCompute=rack=ledger=productMore=orderMore=comparing=bargains=false;homeTab=moneyTab=labTab=0;told=putOff=false;pastOrder=-1;goalView=-1;ownModel=-1;rivalTab=1;slide=null;if(tab==7)feed=0;if(tab==1)ledgerMode=0;
+        locations=compareCompute=rack=ledger=productMore=orderMore=comparing=bargains=false;homeTab=moneyTab=labTab=0;decided=putOff=false;pastOrder=-1;goalView=-1;ownModel=-1;rivalTab=1;slide=null;if(tab==7)feed=0;if(tab==1)ledgerMode=0;
         if(tab==3)standings=true;
         if(tab==10)timeline=false;
         if(tab==5&&page!=5)step=Selected!=null?4:0;
@@ -116,7 +116,10 @@ public partial class Main {
         }
     }
     // The shop starts from a free place, the list of servers from a taken one.
-    void OpenShop(){Go(6);rack=true;int free=Enumerable.Range(0,2).FirstOrDefault(i=>H.Bays[i]==null&&H.Orders.All(o=>o.Slot!=i),-1);if(free>=0)bay=free;}
+    void OpenShop(){Go(6);rack=true;int free=Enumerable.Range(0,2).FirstOrDefault(i=>H.Bays[i]==null&&H.Orders.All(o=>o.Slot!=i),-1);if(free>=0){bay=free;return;}
+        // Both places are taken: offer the fastest server on sale instead of the slowest one here.
+        if(H.Bays.All(b=>b!=null)){bay=Hardware.Catalog[H.Bays[1].Model].Speed<Hardware.Catalog[H.Bays[0].Model].Speed?1:0;selectedServer=Enumerable.Range(0,Hardware.Catalog.Length).Where(i=>Hardware.Catalog[i].Release<=w.Now).MaxBy(i=>Hardware.Catalog[i].Speed);}
+    }
     Fleet H=>w.Me.Hardware;
     bool Open(Request o)=>o.Due>w.Now&&!w.Me.Jobs.Any(j=>j.Plan.RequestId==o.Id);
 }

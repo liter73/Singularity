@@ -6,9 +6,9 @@ using System.Linq;
 using System.Collections.Generic;
 
 public partial class Main {
-    int feed,step,goalView=-1;
+    int step,goalView=-1;
     (string Title,string Body,string Next,Action Act) advice;
-    void Home(){Coach();if(homeTab==1)Events();else if(homeTab==2)Goals();else if(w.Over)Finale();else if(told&&w.Story.Count>0)Outcome();else if(w.Case!=null&&!putOff)Decision();else Overview();}
+    void Home(){Coach();if(homeTab==1)Events();else if(homeTab==2)Goals();else if(w.Over)Finale();else if(decided&&w.Story.Count>0)Outcome();else if(w.Case!=null&&!putOff)Decision();else Overview();}
     // Everything that waits for a decision, most urgent first. The first one is the advice of the day.
     List<(string Title,string Sub,string Next,Action Act)> Waiting(){
         var a=w.Me;var list=new List<(string,string,string,Action)>();
@@ -48,7 +48,7 @@ public partial class Main {
         if(Opened==0)Para("После первой оплаты откроются модели и наука, после первого продукта рынок, серверы и команда.",ListX+18,listY+20,ListW-36,14,dim);
         else foreach(var item in Waiting()){if(listY>510)break;Item(item.Title,"",item.Sub,false,item.Act,null,true,item.Next);}
         if(Opened>0){
-            var news=w.Log.AsEnumerable().Reverse().Where(Mine).Take(3).Select(l=>(l.Text,Brief(l.At))).ToArray();
+            var news=Stories(0).Take(3).Select(l=>(Story(l).Text.TrimEnd('.'),Brief(l.At))).ToArray();
             if(news.Length>0&&listY<Top+High-150)Facts("Недавно",news);
         }
         if(fresh){
@@ -72,22 +72,6 @@ public partial class Main {
         var goal=Aim(a.Goal);Say("Главная цель: "+char.ToLower(goal.Name[0])+goal.Name[1..]+". Сейчас "+goal.State+".");
         LiveLink("Все цели",()=>{Go(7);homeTab=2;});
         Foot(w.Over?"Партия закончена":advice.Title,!(a.Forecast(w.Period)<0),(advice.Next,advice.Act,true));
-    }
-    void Events(){
-        var lines=w.Log.AsEnumerable().Reverse().Where(Mine).ToArray();
-        Mid("События","Нажмите на строку, чтобы открыть подробности.",true);
-        feed=Math.Clamp(feed,0,Math.Max(0,(lines.Length-1)/10));int y=Top+92;
-        foreach(var l in lines.Skip(feed*10).Take(10)){
-            RowBox(y,42,l.Text,()=>Open(l.At,l.Text,Target(l.Text)));
-            Cell(DayOf(l.At),0,y+27,false,dim);Cell(l.Text,150,y+27,false,l.Text.Contains("на счёт",StringComparison.OrdinalIgnoreCase)?cyan:ink,false,midW-160);y+=42;
-        }
-        if(lines.Length>10){Button("‹",midX,Top+High-52,46,36,()=>feed--,false,feed>0);Button("›",midX+54,Top+High-52,46,36,()=>feed++,false,feed*10+10<lines.Length);Put(sans,$"{feed+1} из {(lines.Length+9)/10}",midX+112,Top+High-28,14,dim);}
-        Live("Что впереди");
-        int next=w.Eras?Array.FindIndex(Niches.EraStart,v=>v>w.Now):-1;
-        Stats(("Новая эпоха",next<0?"—":MonthOf(PeriodOf(Niches.EraStart[next])),null),("Конец партии","дек. "+w.LastYear,null));
-        Rows("Календарь",Ahead().Take(8).Select(e=>(e.Title,Brief(e.At),(Color?)null)).ToArray());
-        if(Opened==2)LiveLink("Журнал решений",()=>Go(9));
-        Foot(w.View().Latest,true);
     }
     static int PeriodOf(int time){var d=Origin.AddMinutes(time);return (d.Year-2019)*12+d.Month-1;}
     // Name, what is done, how much of it and what still separates the studio from the goal.

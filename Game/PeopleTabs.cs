@@ -99,8 +99,8 @@ public partial class Main {
         Strip(("Продуктов",f.Products.Count.ToString(),null),("Дата-центров",f.Sites.Count.ToString(),null),("Моделей",f.Nets.Count.ToString(),null),("Договоров",f.Clients.Count.ToString(),null));
         Live("Что о ней известно");
         Stats(("Продажи",Short(f.Revenue),null),("Доля хозяев",Short(f.FounderValue()),null),("Ниш",mine.Length.ToString(),null),("Побед",f.Wins.ToString(),null));
-        var news=w.Log.AsEnumerable().Reverse().Where(l=>l.Text.Contains(f.Name)).Take(3).ToArray();
-        if(news.Length>0){Put(bold,"Последние новости",LiveX+18,liveY+14,15,ink);liveY+=26;foreach(var n in news){Say(Brief(n.At)+". "+n.Text.Replace(f.Name+" · ","").Replace(" · ",", "));liveY+=2;}}
+        var news=w.Log.AsEnumerable().Reverse().Where(l=>(l.Text.StartsWith(f.Name+" ")||l.Text.Contains("("+f.Name+")"))&&Story(l).Weight>0).Take(3).ToArray();
+        if(news.Length>0){Put(bold,"Последние новости",LiveX+18,liveY+14,15,ink);liveY+=26;foreach(var n in news){Say(Brief(n.At)+". "+Capital(Story(n).Text.Replace(f.Name+" ","")));liveY+=2;}}
         if(w.Labs&&!f.Closed&&w.Nemesis!=f.Name&&w.NemesisBlock(f.Name)==""&&liveY<Top+High-60)LiveLink("Сделать главным соперником",()=>w.Challenge(f.Name));
         Foot(f.Closed?"Студия закрылась":f.Revenue>a.Revenue?"Эта студия продаёт больше вас":"Вы продаёте больше",f.Closed||f.Revenue<=a.Revenue,w.Labs&&OpenAt(3)?("Сравнить модели",ShowRace,true):default);
     }
@@ -136,12 +136,25 @@ public partial class Main {
             for(int j=0;j<5;j++){float len=(midW-310f)*r.sums[j]/max;if(len>=1){Box(at,y+gap/2-14,Math.Max(2,len-2),24,SourceTint[j],SourceTint[j],4);Tip((int)at,y,(int)len,gap-6,$"{Sources[j]}: {Cash(r.sums[j])}.");}at+=len;}
             string s=Short(r.total);Put(bold,s,midX+midW-6-Len(bold,s,15),y+gap/2+3,15,ink);Link(box,r.firm.Name,()=>compareFirm=r.id);y+=gap;
         }
-        var chosen=rows.First(r=>r.id==compareFirm);Live(chosen.firm==a?"Ваши доходы":chosen.firm.Name);
+        var chosen=rows.First(r=>r.id==compareFirm);YearBars(chosen.firm,y+16);Live(chosen.firm==a?"Ваши доходы":chosen.firm.Name);
         Stats(("Всего",Short(chosen.total),null),("Дата-центры",chosen.firm.Sites.Count.ToString(),null),("Договоры",chosen.firm.Clients.Count+" из 2",null),("Людей",chosen.firm.Team.Count.ToString(),null));
         Rows("Источники",Sources.Select((s,i)=>(s,chosen.total==0?"0 %":$"{100d*chosen.sums[i]/chosen.total:F0} %",(Color?)(chosen.sums[i]==chosen.sums.Max()&&chosen.total>0?glow:null))).ToArray());
         if(chosen.firm.Sites.Count>0&&!chosen.firm.Closed)LiveLink("Дата-центры на карте",()=>{OpenBusiness(1);layer=chosen.firm==a?0:1;company=Math.Max(0,w.Firms.Skip(1).Where(v=>!v.Closed).ToList().IndexOf(chosen.firm)+1);SelectState(chosen.firm.Sites[0].Region);});
         if(chosen.id>0)LiveLink("Подробнее о студии",()=>OpenStudio(chosen.id));
         Foot("Нажмите на студию, чтобы увидеть её доходы",true);
+    }
+    // Income of one studio month by month, in the colours of the sources above.
+    void YearBars(Firm f,int top){
+        var months=f.Mix.Where(v=>v.Month<=w.Period).TakeLast(12).ToArray();int h=Top+High-top-84;if(months.Length<2||h<70)return;
+        T((f==w.Me?"Ваш последний год":f.Name+", последний год"),midX,top+22,18,ink);top+=36;
+        float step=midW/12f;int max=Math.Max(1,months.Max(m=>m.Parts().Sum()));
+        for(int i=0;i<months.Length;i++){
+            var p=months[i].Parts();float x=midX+i*step,at=top+h;int sum=p.Sum();
+            for(int j=0;j<5;j++){float len=(h-20f)*p[j]/max;if(len<1)continue;Box(x+6,at-len,step-12,Math.Max(1,len-1),SourceTint[j],SourceTint[j],3);at-=len;}
+            if(sum>0){string s=sum>=1000000?(sum/1000000d).ToString("0.0",Ru)+" млн":sum>=1000?sum/1000+" тыс.":sum.ToString();Put(sans,s,x+step/2-Len(sans,s,13)/2,at-6,13,sum==max?copper:dim);}
+            string name=MonthTick(months[i].Month);Put(sans,name,x+step/2-Len(sans,name,14)/2,top+h+20,14,dim);
+        }
+        R(midX,top+h,midW,1,edge);
     }
     void JournalTab(){
         archiveIndex=Math.Clamp(archiveIndex,0,w.Firms.Count-1);List("Чьи решения");
@@ -149,8 +162,8 @@ public partial class Main {
         var firm=w.Firms[archiveIndex];bool whole=firm==w.Me||w.Over||firm.Closed;var lines=w.ArchiveEntries(firm).OrderBy(l=>l.At).Reverse().ToArray();
         Mid(archiveIndex==0?"Журнал студии":"Журнал "+firm.Name,whole?"Все решения и движения денег.":"Видны только решения за закрытые месяцы.");int from=Turn(lines.Length,10,midX,Top+High-50),y=Top+88;
         foreach(var l in lines.Skip(from).Take(10)){
-            Cell(Brief(l.At)+" "+Origin.AddMinutes(l.At).Year,0,y+27,false,dim);string sum=l.Sum==0?"":DeltaCash(l.Sum);Cell(l.Text.Replace(" · ",": "),124,y+27,false,null,false,midW-134-(sum==""?0:110));if(sum!="")Cell(sum,midW,y+27,true,Tone(l.Sum));
-            R(midX,y+41,midW,1,new Color("e9dfcf"));if(Len(sans,l.Text,16)>midW-250)Tip(midX,y,midW,42,l.Text);y+=43;
+            Cell(Brief(l.At)+" "+Origin.AddMinutes(l.At).Year,0,y+27,false,dim);string sum=l.Sum==0?"":DeltaCash(l.Sum);string text=w.Tell(firm,l).Text;Cell(text,124,y+27,false,null,false,midW-134-(sum==""?0:110));if(sum!="")Cell(sum,midW,y+27,true,Tone(l.Sum));
+            R(midX,y+41,midW,1,new Color("e9dfcf"));if(Len(sans,text,16)>midW-134-(sum==""?0:110))Tip(midX,y,midW,42,text);y+=43;
         }
         if(lines.Length==0)Cell("Записи появятся, когда закончится месяц.",0,y+30,false,dim);
         Live(archiveIndex==0?"Ваша студия":firm.Name);

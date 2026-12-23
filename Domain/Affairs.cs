@@ -16,6 +16,13 @@ public static class Affairs {
     public static readonly string[] Titles={"Модель утекла в сеть","Не хватает видеокарт","Сотрудника зовёт соперник","Модель дала вредный совет","Особый клиент",
         "Вопросы о чужих текстах","Соперник обрушил цены","Вашу студию хотят купить","Соперник попал в беду","Школы просят бесплатный доступ",
         "Старую модель просят открыть","Смелая идея команды","Агент удалил данные клиента","Проверка на безопасность"};
+    // What becomes known a month after a hidden choice.
+    public static readonly string[] Echoes={"История о вредных советах всё же попала в газеты.",
+        "Вредные советы исправили раньше, чем о них узнали.",
+        "О вредных советах узнали все, и о вашем молчании тоже.",
+        "О вредных советах никто не узнал.",
+        "Эксперты поняли, что им показали не всё.",
+        "Эксперты поставили хорошую оценку и ничего не заподозрили."};
     // What happens when nobody decides: the option that risks least.
     public static readonly int[] Quiet={1,1,2,0,1,2,0,2,2,2,2,2,1,2};
     // These may come back after two and a half years, each time with other people and sums.
@@ -28,7 +35,7 @@ public sealed partial class Firm {
 }
 public sealed partial class World {
     // Off in saves made before the events. Those campaigns finish under their own rules.
-    public bool Tales {get;set;}
+    public bool Eventful {get;set;}
     public Affair Case {get;set;}
     public int NextCase {get;set;}=8;
     public List<Verdict> Story {get;set;}=new();
@@ -170,8 +177,8 @@ public sealed partial class World {
             case (Affairs.Poach,1):{var c=Hired(e.Id);if(c!=null)f.Team[f.Team.IndexOf(c)]=c with{Person=c.Person with{Years=c.Person.Years+2}};f.Ownership*=.98;after=c?.Person.Name+" теперь совладелец студии.";break;}
             case (Affairs.Poach,2):{var c=Hired(e.Id);if(c!=null)f.Team.Remove(c);if(Firms.Find(x=>x.Name==e.Who) is {Closed:false} o)Boost(o,.25);Boost(f,-.25);after=c?.Person.Name+" теперь работает в "+e.Who+".";break;}
             case (Affairs.Harm,0):if(listing?.Bill is {} b)listing.Bill=b with{Clients=0,Sales=0,Serving=0};Believe(.1,i=>i==e.Niche);honest=2;after="Вы признали ошибку сами, и это запомнили.";break;
-            case (Affairs.Harm,1):Pay(e.Sum);after="Ошибку исправляют без шума.";Echoes.Add(dice.NextDouble()<.25?new(Period+1,e.Kind,e.Niche,-.3,.25,"История о вредных советах всё же попала в газеты."):new(Period+1,e.Kind,e.Niche,0,0,"Вредные советы исправили раньше, чем о них узнали."));honest=-1;break;
-            case (Affairs.Harm,2):after="Вы промолчали. Пока тихо.";Echoes.Add(dice.NextDouble()<.5?new(Period+1,e.Kind,e.Niche,-.4,.5,"О вредных советах узнали все, и о вашем молчании тоже."):new(Period+1,e.Kind,e.Niche,0,0,"О вредных советах никто не узнал."));honest=-2;break;
+            case (Affairs.Harm,1):Pay(e.Sum);after="Ошибку исправляют без шума.";Echoes.Add(dice.NextDouble()<.25?new(Period+1,e.Kind,e.Niche,-.3,.25,Affairs.Echoes[0]):new(Period+1,e.Kind,e.Niche,0,0,Affairs.Echoes[1]));honest=-1;break;
+            case (Affairs.Harm,2):after="Вы промолчали. Пока тихо.";Echoes.Add(dice.NextDouble()<.5?new(Period+1,e.Kind,e.Niche,-.4,.5,Affairs.Echoes[2]):new(Period+1,e.Kind,e.Niche,0,0,Affairs.Echoes[3]));honest=-2;break;
             case (Affairs.Client,0):GiveUp(e.Niche,8);f.Flows.Add(new(Period+1,Period+8,e.Sum,"Договор только с одним клиентом"));after="Восемь месяцев верных денег вместо собственного рынка.";break;
             case (Affairs.Client,1):after="Вы остались открыты для всех.";break;
             case (Affairs.Press,0):Pay(e.Sum);Believe(.05);Famous(6);honest=2;after="Авторы получили деньги, а вы добрую славу.";break;
@@ -199,7 +206,7 @@ public sealed partial class World {
             case (Affairs.Agent,1):Believe(-.2,i=>i==e.Niche);if(listing!=null)Shed(listing,.1);honest=-1;after="По договору вы правы, но клиенты это запомнили.";break;
             case (Affairs.Agent,2):Later(-Part(.25),6,"Люди проверяют агента");Believe(.05,i=>i==e.Niche);honest=1;after="Теперь за агентом присматривают люди.";break;
             case (Affairs.Audit,0):Pay(e.Sum);Believe(.1);honest=2;after="Хорошая оценка экспертов помогает продавать.";break;
-            case (Affairs.Audit,1):Pay(Part(.3));Believe(.06);honest=-1;after="Эксперты увидели только сильные стороны.";Echoes.Add(dice.NextDouble()<.25?new(Period+1,e.Kind,-1,-.15,0,"Эксперты поняли, что им показали не всё."):new(Period+1,e.Kind,-1,0,0,"Эксперты поставили хорошую оценку и ничего не заподозрили."));break;
+            case (Affairs.Audit,1):Pay(Part(.3));Believe(.06);honest=-1;after="Эксперты увидели только сильные стороны.";Echoes.Add(dice.NextDouble()<.25?new(Period+1,e.Kind,-1,-.15,0,Affairs.Echoes[4]):new(Period+1,e.Kind,-1,0,0,Affairs.Echoes[5]));break;
             case (Affairs.Audit,2):Believe(-.03);after="Напротив вашего имени стоит прочерк.";break;
         }
         double weight=100*Math.Abs(f.Cash-cash+f.Flows.Sum(x=>x.Sum*(x.Until-x.From+1))-flows)/purse+30*f.Trust.Zip(trust,(a,b)=>Math.Abs(a-b)).Sum()+Math.Abs(f.Lab.Fame-fame)
@@ -236,7 +243,7 @@ public sealed partial class World {
     }
     // A large training of a rival fails. It costs most of the money at hand and sometimes the whole studio.
     void Shake(){
-        if(!Tales||!Living||Period<24||Months-Period<4||Period-LastCrisis<9)return;
+        if(!Eventful||!Living||Period<24||Months-Period<4||Period-LastCrisis<9)return;
         var dice=Dice(77);if(dice.NextDouble()>.11)return;
         var list=Firms.Skip(1).Where(f=>!f.Closed&&Now-f.Joined>=240*Day&&f.Nets.Count>0).ToArray();if(list.Length==0)return;
         var hurt=list[dice.Next(list.Length)];int loss=(int)(Math.Max(0,hurt.Cash)*(.75+.25*dice.NextDouble()))+(int)(hurt.Commitments()*(1+4*dice.NextDouble()));
@@ -248,7 +255,7 @@ public sealed partial class World {
     }
     // Every seven to nine months at first, every four to six from 2022, when there is less to decide.
     void Happen(){
-        if(!Tales||Case!=null||Over||Me.Closed||Period>Months-3)return;
+        if(!Eventful||Case!=null||Over||Me.Closed||Period>Months-3)return;
         Shake();
         if(Case==null&&Period>=NextCase){
             var dice=Dice(5);
@@ -267,7 +274,7 @@ public sealed partial class World {
     public int Fate(){
         if(Me.Closed)return Broke;if(Sold)return Bought;if(Victory)return Leading;
         var sells=Me.Listings.Where(l=>Buyers(l)>0).ToArray();
-        if(Tales&&sells.Length>0&&Honesty()>=3&&sells.Average(l=>Me.Trust[l.Niche])>=.7)return Trusted;
+        if(Eventful&&sells.Length>0&&Honesty()>=3&&sells.Average(l=>Me.Trust[l.Niche])>=.7)return Trusted;
         return Eras&&Led()>=1?Master:Standing;
     }
     // The decisions that changed most, in the order they were made.

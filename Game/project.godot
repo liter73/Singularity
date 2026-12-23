@@ -1,9 +1,14 @@
 config_version=5
 [application]
 config/name="Singularity"
-config/version="2.0.0"
+config/version="2.1.0"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.5", "C#", "GL Compatibility")
+boot_splash/bg_color=Color(0.937,0.91,0.859,1)
+boot_splash/image="res://icon.png"
+boot_splash/fullsize=false
+config/icon="res://icon.png"
+config/windows_native_icon="res://icon.ico"
 [display]
 window/size/viewport_width=1472
 window/size/viewport_height=768
@@ -15,4 +20,4 @@ window/stretch/aspect="keep"
 project/assembly_name="Singularity"
 [rendering]
 renderer/rendering_method="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.04,0.07,0.11,1)
+environment/defaults/default_clear_color=Color(0.937,0.91,0.859,1)

@@ -18,7 +18,8 @@ public sealed partial class World {
     public Dictionary<int,int> NextDiscount {get;set;}=new();
     public IEnumerable<Line> ArchiveEntries(Firm f){
         if(!Firms.Contains(f))return Array.Empty<Line>();
-        return f==Me||Over||f.Closed?f.Diary.Concat(f.Ledger):f.Diary.Where(l=>l.At<Month(Period));
+        // Empty bookings, such as a month without advertising, say nothing.
+        return f==Me||Over||f.Closed?f.Diary.Concat(f.Ledger.Where(l=>l.Sum!=0)):f.Diary.Where(l=>l.At<Month(Period));
     }
     public string PromoBlock(Firm f,Intro promo){
         if(!Trading(f))return "На пробный месяц уже нет времени";
