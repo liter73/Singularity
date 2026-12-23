@@ -31,7 +31,7 @@ public partial class Main {
         }
         Upgrade("Питание 14 кВт","Потянет два мощных сервера","power",true,Hardware.PowerCost,H.Power);Upgrade("Быстрая сеть","Два сервера учат одну модель","link",false,Hardware.LinkCost,H.Fabric);
         var pair=H.Get(3,w.Now);Say(pair.Block==""?$"Вместе серверы работают со скоростью {pair.Speed:F0} терафлопс.":H.Bays.All(b=>b!=null)?"Серверы разные, поэтому учат модели по отдельности.":"Два одинаковых сервера можно объединить в один.");
-        Foot(here!=null?work?"Сервер работает":"Сервер свободен":"Место свободно",true,("Купить сервер",OpenShop,can),here!=null?Sure("sale","Продать за "+Cash(H.Resale(bay,w.Now)),()=>w.Sell(a,bay),!work):default);
+        Foot(here!=null?work?"Сервер работает":"Сервер свободен":"Место свободно",true,(H.Bays.All(b=>b!=null)?"Заменить сервер":"Купить сервер",OpenShop,can),here!=null?Sure("sale","Продать за "+Cash(H.Resale(bay,w.Now)),()=>w.Sell(a,bay),!work):default);
     }
     // A server seen from the front: eight or four cards with fans.
     void Machine(Server item,bool here,bool busy,int y,int h){
@@ -51,16 +51,21 @@ public partial class Main {
     void Shop(){
         var a=w.Me;List("Магазин");
         for(int i=0;i<Hardware.Catalog.Length;i++){int id=i;var v=Hardware.Catalog[i];bool ready=w.Now>=v.Release;Item(v.Name,ready?$"{Hardware.Price(i,w.Now)/1000} тыс.":"позже",ready?$"Привезут за {Count(Hardware.Lead(i,w.Now),"день","дня","дней")}":"С "+LongDate(v.Release)+" года",selectedServer==i,()=>{selectedServer=id;confirm="";},null,true);}
-        var s=Hardware.Catalog[selectedServer];int price=Hardware.Price(selectedServer,w.Now);string problem=w.PurchaseBlock(a,bay,selectedServer);bool soon=s.Release>w.Now;
+        var s=Hardware.Catalog[selectedServer];int price=Hardware.Price(selectedServer,w.Now);bool swap=H.Bays[bay]!=null;string problem=swap?w.SwapBlock(a,bay,selectedServer):w.PurchaseBlock(a,bay,selectedServer);bool soon=s.Release>w.Now;
+        // An occupied place offers to change the old server for this one.
+        int back=swap?H.Resale(bay,w.Now):0;string old=swap?Hardware.Catalog[H.Bays[bay].Model].Name:"";
         Mid(s.Name,$"{s.Cards} × {s.Gpu}, {s.GB} ГБ памяти. Чем больше память, тем крупнее модель.");
         double most=Hardware.Catalog.Max(v=>v.Speed);Put(bold,"Скорость обучения",midX,Top+128,16,ink);
         Bars(Hardware.Catalog.Select((v,i)=>(v,i)).OrderByDescending(v=>v.v.Speed).Select(v=>(v.v.Name,v.v.Speed,$"{v.v.Speed/most*100:F0} %",v.i==selectedServer)).ToArray(),Top+174,54);
         Strip(("Цена",Cash(price),price>a.Cash?gold:null),("Доставка",Count(Hardware.Lead(selectedServer,w.Now),"день","дня","дней"),null),("Память карты",s.GB+" ГБ",null),("Питание",One(s.KW)+" кВт",null));
-        Live("После покупки");double days=price/(CloudRate(s,w.Now)-OwnRate(s))/24;int left=a.Cash-price;
+        Live(swap?"После замены":"После покупки");double days=price/(CloudRate(s,w.Now)-OwnRate(s))/24;int left=a.Cash+back-price;
         Stats(("Останется",Cash(left),left<2*a.Commitments()?gold:cyan),("Окупится",days>60?"за "+Math.Ceiling(days/30)+" мес.":"за "+Math.Ceiling(days)+" дн.",null),("Час работы",Dollars(OwnRate(s)),null),("Час аренды",Dollars(CloudRate(s,w.Now)),null));
-        Choice("Куда поставить",H.Bays.Select((b,i)=>b!=null?"Занято":H.Orders.Any(o=>o.Slot==i)?"В пути":"Место "+(i+1)).ToArray(),bay,i=>{bay=i;confirm="";});
-        Say(soon?"Этот сервер ещё не продаётся.":problem!=""?problem.TrimEnd('.')+".":left<2*a.Commitments()?"После покупки денег хватит меньше чем на два месяца.":"Окупаемость посчитана для сервера, который работает без перерыва.",problem!=""||left<2*a.Commitments()?gold:null);
+        Choice("Куда поставить",H.Bays.Select((b,i)=>b!=null?Hardware.Catalog[b.Model].Name.Replace("DGX Station ","Station "):H.Orders.Any(o=>o.Slot==i)?"В пути":"Место "+(i+1)).ToArray(),bay,i=>{bay=i;confirm="";});
+        if(swap&&problem=="")Say($"За старый {old} сразу дадут {Cash(back)}. Доплата {Cash(Math.Max(0,price-back))}. Новый привезут за {Count(Hardware.Lead(selectedServer,w.Now),"день","дня","дней")}, до этого место будет пустым.");
+        else Say(soon?"Этот сервер ещё не продаётся.":problem!=""?problem.TrimEnd('.')+".":left<2*a.Commitments()?"После покупки денег хватит меньше чем на два месяца.":"Окупаемость посчитана для сервера, который работает без перерыва.",problem!=""||left<2*a.Commitments()?gold:null);
+        if(H.Bays.All(b=>b!=null))LiveLink("Построить дата-центр",()=>OpenBusiness(1));
         LiveLink("Сравнить с арендой",()=>{rack=false;compareCompute=true;});
+        if(swap){Foot(problem==""?"Место занято, но сервер можно заменить":soon?"Пока нет в продаже":"Заменить пока нельзя",problem=="",Sure("buy",$"Заменить {old}",()=>w.Swap(a,bay,selectedServer),problem==""));return;}
         Foot(problem==""?"Заказ нельзя отменить":soon?"Пока нет в продаже":"Купить пока нельзя",problem=="",Sure("buy","Купить за "+Cash(price),()=>w.Buy(a,bay,selectedServer),problem==""));
     }
     // Two years of renting against buying the same power.

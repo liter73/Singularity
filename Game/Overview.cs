@@ -25,13 +25,14 @@ public partial class Main {
         Strip(("Клиентов",(bill?.Clients??0).ToString(),null),("За месяц",bill==null?"—":$"+{bill.Joined}, −{bill.Lost}",bill?.Lost>bill?.Joined?gold:null),("Верных ответов",$"{options[modelIndex].AtMonth(w.Period):F0} %",null),("Документов",bill==null?"—":Num(bill.Volume)+" тыс.",null));
         var guess=Forecast(p).Bill;int gain2=quote.Gain;
         Live("Живой расчёт");
-        Stats(("Клиентов будет",guess.Clients.ToString(),null),("Прибыль",DeltaCash(guess.Profit),Tone(guess.Profit)),("Сейчас",bill==null||item==null?"—":DeltaCash(bill.Profit),null),("Разница",DeltaCash(gain2),Tone(gain2)));
+        SalesTwin(item?.Bill,guess);
         Choice("Как платят",["За объём","Подписка","Лицензия"],channel,i=>Choose(segment,i));
         if(options.Length>1)Picker("Модель",ModelName(options[modelIndex].Spec),options.Length,s=>modelIndex=(modelIndex+s+options.Length)%options.Length);
         SlideCard(new[]{"Цена за 1000","Цена в месяц","Цена в месяц"}[channel],Cash(rate),Step[channel],Math.Max(DefaultPrice[channel]*2,rate),Step[channel],rate,v=>rate=v,can);
         var prices=w.Firms.Where(f=>f!=a&&!f.Closed).Select(f=>(f,p:f.Products.FirstOrDefault(v=>v.Live?.Key==ProductKey))).Where(v=>v.p!=null).OrderByDescending(v=>v.p.Accounts.Count).Take(options.Length>1?2:3).ToArray();
         if(prices.Length>0)Rows("Цены соперников",prices.Select(v=>($"{v.f.Name}, {Count(v.p.Accounts.Count,"клиент","клиента","клиентов")}",Cash(v.p.Live.Price),(Color?)null)).ToArray());
-        else Say("Чем ниже цена, тем больше клиентов, но меньше прибыль с каждого.");
+        else if(p==(item?.Draft??item?.Live))Say("Чем ниже цена, тем больше клиентов, но меньше прибыль с каждого.");
+        if(SalesVerdict(item,p,guess,gain2) is {Length:>0} verdict&&liveY<Top+High-48)Say(verdict,Tone(gain2));
         int fee=a.SetupFee(channel);bool paid=item!=null||a.Cash>=fee;
         Foot(!can?"До конца партии не осталось месяца для продаж":item?.Retire==true?"Продажи остановятся в конце месяца":item==null?"Продажи начнутся с 1-го числа":p!=(item.Draft??item.Live)?"Новая цена начнёт действовать с 1-го числа":"Продукт работает на этих условиях",guess.Profit>=0,
             (item==null?paid?"Запустить продукт за "+Cash(fee):"Нужно "+Cash(fee)+" на запуск":"Сохранить с 1-го числа",()=>{
@@ -50,6 +51,12 @@ public partial class Main {
         var flows=Enumerable.Range(-1,w.Firms.Count+1).Where(i=>i!=0).Select(i=>(name:i<0?"К ручной работе":"К студии "+w.Firms[i].Name,n:w.Transfers.Where(t=>t.Month>=from&&t.From==0&&t.To==i).Sum(t=>t.Count))).Where(v=>v.n>0).OrderByDescending(v=>v.n).Take(3).ToArray();
         if(flows.Length>0)Facts("Куда ушли за 3 месяца",flows.Select(v=>(v.name,v.n.ToString())).ToArray());
     }
+    // What the product earns now and what it will earn from the first day of the next month.
+    void SalesTwin(Statement now,Statement next)=>Twin("Сейчас","С 1-го числа",("Клиенты",now==null?"—":Num(now.Clients),Num(next.Clients),null,null),
+        ("Прибыль",now==null?"—":DeltaCash(now.Profit),DeltaCash(next.Profit),now==null?null:Tone(now.Profit),Tone(next.Profit)));
+    // One sentence about a change. Without a change there is nothing to compare.
+    static string SalesVerdict(Product item,Plan p,Statement next,int gain)=>item==null?gain<next.Profit-200?$"Часть клиентов перейдёт с ваших других продуктов. Общая прибыль изменится на {DeltaCash(gain)}.":"":
+        p==(item.Draft??item.Live)?"":Math.Abs(gain)<50?"Прибыль почти не изменится.":gain>0?$"Это на {Cash(gain)} в месяц выгоднее, чем ничего не менять.":$"Это на {Cash(-gain)} в месяц хуже, чем ничего не менять.";
     // A product already on sale opens with its own way of selling.
     void OpenProduct(int field)=>Choose(field,w.Me.Products.Where(p=>p.Key/3==field&&!p.Retire).Select(p=>p.Key%3).FirstOrDefault());
     (Statement Bill,int Gain) Forecast(Plan p){

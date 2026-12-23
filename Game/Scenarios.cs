@@ -229,6 +229,9 @@ public partial class Main {
         // Any tab by number: "cat1" and "leaf2".
         int cat=args.Where(a=>a.StartsWith("cat")&&int.TryParse(a[3..],out _)).Select(a=>int.Parse(a[3..])).DefaultIfEmpty(-1).First();
         if(cat>=0){OpenCategory(cat);int leaf=args.Where(a=>a.StartsWith("leaf")&&int.TryParse(a[4..],out _)).Select(a=>int.Parse(a[4..])).DefaultIfEmpty(0).First();Leaves(cat)[leaf].Open();}
+        // Two servers in the room, for the shop that offers to replace one.
+        if(args.Contains("two-servers")){for(int i=0;i<2;i++)w.Me.Hardware.Bays[i]=new(0,Hardware.Catalog[0].Price,0);w.Me.Hardware.Power=true;OpenShop();}
+        if(args.Contains("cheaper")&&page==4)rate=rate*2/3;
         if(args.Contains("own-order")){
             foreach(var o in w.Market.Where(Open))foreach(var m in w.Me.Models.Where(m=>m.Field==o.Field&&w.NetOf(w.Me,m.Spec)!=null))if(Judge(o,m.Spec).Fits){OpenCategory(2);slot=Array.IndexOf(w.Market.ToArray(),o);spec=m.Spec;node=Judge(o,m.Spec).Node;orderMore=args.Contains("more");}
         }
