@@ -23,8 +23,7 @@ public partial class Main {
         Button("К началу месяца  ›",1055,151,193,41,NextMonth,false,!w.Over);
         if(section==1){Atlas();return;}
         if(section==4){Comparison();return;}
-        Panel(32,207,596,490);Panel(644,207,604,490,true);
-        if(section==0)Capital();else if(section==3)ServiceDesk();else Consumer();
+        Panel(32,207,596,490);Panel(644,207,604,490,true);Capital();
     }
     void Commit(string code,string text,int x,int y,int width,Func<bool> action,bool enabled=true){
         Button(confirm==code?"Подтвердить  ·  "+text:text,x,y,width,43,()=>{
@@ -103,44 +102,6 @@ public partial class Main {
                 DrawCircle(c+new Vector2(7,-4-k),2,live&&Math.Sin(t*4+k)>.3?ink:light);
             }
         }
-    }
-    void Consumer(){
-        var a=w.Me;var u=a.Usage;int count=a.Models.Count;
-        T("Приложение по подписке",56,250,24,ink);
-        T("Помогает людям с той же задачей, для которой обучена модель.",56,285,16,dim);
-        if(count==0){
-            T("Сначала обучите модель для одного из рынков.",56,365,17,gold);
-            Button("Получить первый заказ",56,401,546,47,()=>Go(0),true);
-            Button("Обучить модель",56,461,546,47,()=>Go(5));
-        }else{
-            appModel=Math.Min(count-1,appModel);var m=a.Models[appModel];
-            Button("‹",56,313,45,41,()=>{appModel=(appModel+count-1)%count;confirm="";});
-            Fit($"{Areas[m.Field]}    /    {m.Spec.Label}    /    ≈ {m.AtMonth(w.Period):F1}%",121,340,415,17,ink);
-            Button("›",556,313,45,41,()=>{appModel=(appModel+1)%count;confirm="";});
-            T("Цена на человека в месяц",56,403,17,ink);
-            Button("−",398,376,49,39,()=>{fee--;confirm="";},false,fee>4);
-            T(Cash(fee),466,402,17,cyan);Button("+",552,376,49,39,()=>{fee++;confirm="";},false,fee<40);
-            T("Продвижение в месяц",56,452,16,dim);
-            int i=0;foreach(int cost in new[]{0,1000,4000})Button(Cash(cost),56+184*i++,469,176,39,()=>{ads=cost;confirm="";},cost==ads);
-            bool start=a.App==null&&a.LiveApp==null;
-            var plan=new Tariff(appModel,fee,ads);
-            Fit("Для покрытия поддержки и рекламы нужно от "+Math.Ceiling((350+ads)/(.97*fee-2))+" подписчиков.",56,545,546,16,gold);
-            Commit("app",start?"Запустить за "+Cash(a.AppFee()):"Применить с 1-го числа",56,572,343,()=>w.Subscribe(a,plan),w.Period<w.Months-1&&plan!=a.App&&(!start||a.Cash>=a.AppFee()));
-            Commit("stop","Отключить",411,572,190,()=>w.Subscribe(a,null),a.App!=null);
-            Fit(start?"Сейчас приложение не продаётся.":a.App==null?"Со следующего месяца продажи отключены.":$"План на 1-е   •   {Areas[a.Models[a.App.Model].Field]}   •   {Cash(a.App.Price)}   •   реклама {Cash(a.App.Ads)}",56,653,545,16,dim);
-        }
-        T("Аудитория в этом месяце",669,249,22,ink);
-        Fit("Платят  "+(u?.Customers??0),669,302,232,26,cyan);
-        T("+ "+(u?.New??0)+" пришли",918,297,16,cyan);T("− "+(u?.Lost??0)+" ушли",1087,297,16,gold);
-        int total=w.Firms.Where(v=>!v.Closed).Sum(v=>v.Users.Count)*10;
-        Meter(669,326,550,u?.Customers??0,total,cyan);
-        T("Подписчиков у всех компаний   "+total,669,357,16,dim);
-        void Row(string name,int amount,int y){T(name,669,y,17,dim);T(Cash(amount),1044,y,18,amount<0?gold:ink);}
-        Row("Подписки",u?.Sales??0,407);Row("Поддержка и комиссия",-(u?.Support??0),445);
-        Row("Внешние вычисления",-(u?.Cloud??0),483);Row("Продвижение",-(u?.Ads??0),521);
-        R(669,541,550,1,edge);Row("До общих расходов компании",u?.Contribution??0,575);
-        Fit("Реклама расширяет охват. Решение зависит от цены и качества.",669,623,550,15,dim);
-        Fit("Начисления попадут на счёт при закрытии месяца.",669,654,550,15,dim);
     }
     void Tip(int x,int y,int width,int h,string text){
         if(new Rect2(x,y,width,h).HasPoint(pointer))hint=text;

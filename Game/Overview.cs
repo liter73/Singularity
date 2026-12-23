@@ -72,39 +72,44 @@ public partial class Main {
         if(w.Labs)Second(a.Name=="Ваша студия"?"Назвать компанию":"Название: "+a.Name,57,548,AskCompany);
     }
     void OpenScience(int tab){Go(8);scienceTab=tab;}
-    void ProductForm(){
-        var a=w.Me;
-        Panel(32,151,1216,546);
-        int d=0;
-        if(Opened==2||a.Models.Select(m=>m.Field).Distinct().Count()>1){
-            d=48;
-            for(int i=0;i<3;i++){int k=i;Tab((a.Products.Any(p=>p.Key/3==k&&!p.Retire)?"•  ":"")+Areas[i],57+i*250,167,240,segment==i,()=>OpenProduct(k));}
+    void ProductsTab(){
+        var a=w.Me;var item=ProductHere;var options=LibraryHere;bool can=!w.Over&&w.Period<w.Months-1;
+        List("Продукты");
+        for(int i=0;i<3;i++){
+            int k=i;var mine=a.Products.Where(p=>p.Key/3==i&&!p.Retire).ToArray();int clients=mine.Sum(p=>p.Accounts.Count),gain=mine.Sum(p=>p.Bill?.Profit??0);bool any=a.Models.Any(m=>m.Field==k);
+            Item(Areas[i],mine.Length==0?"":mine.All(p=>p.Bill==null)?"скоро":DeltaCash(gain),mine.Length>0?Count(clients,"компания","компании","компаний"):any?"Модель есть, продукта нет":"Нужна модель",segment==i,()=>OpenProduct(k),mine.All(p=>p.Bill==null)?null:Tone(gain));
         }
-        var item=ProductHere;var options=LibraryHere;
-        T(item==null?"Новый продукт: "+Areas[segment].ToLowerInvariant():Tasks[segment],57,200+d,27,ink);
+        int from=Math.Min(w.Period,w.Months-1)-2;
+        var flows=Enumerable.Range(-1,w.Firms.Count+1).Where(i=>i!=0).Select(i=>(name:i<0?"К ручной работе":"К студии "+w.Firms[i].Name,n:w.Transfers.Where(t=>t.Month>=from&&t.From==0&&t.To==i).Sum(t=>t.Count))).Where(v=>v.n>0).OrderByDescending(v=>v.n).Take(3).ToArray();
+        if(flows.Length>0)Facts("Куда ушли за 3 месяца",flows.Select(v=>(v.name,v.n.ToString())).ToArray());
         if(options.Length==0){
-            Para($"Нужна модель, которая {Does[segment]}. Обучите её или выиграйте такой заказ.",57,240+d,900,18,dim);
-            Primary("Обучить модель",57,290+d,()=>{Go(5);if(w.Labs)return;D.Field=segment;step=1;guided=true;},!w.Over);return;
+            Mid(Areas[segment],$"Нужна модель, которая {Does[segment]}. Обучите её или выиграйте такой заказ.");NetArt(Top+130,310,1,[Areas[segment]]);
+            Live("Живой расчёт");Stats(("Клиентов","0",null),("Запуск",Cash(a.SetupFee(0)),null));Say("Один продукт покупают многие компании. Они платят каждый месяц.");
+            Foot("Для продукта нужна модель",false,("Обучить модель",()=>{Go(5);if(w.Labs)return;D.Field=segment;step=1;guided=true;},!w.Over));return;
         }
-        modelIndex%=options.Length;
-        var p=new Plan(segment,channel,options[modelIndex].Spec,rate,review,replicas);
-        Fit(item?.Bill is {} bill?$"{Count(bill.Clients,"клиент","клиента","клиентов")}. Прибыль за месяц {Cash(bill.Profit)}.":item!=null?$"Первые клиенты придут {DayOf(Month(w.Period+1))}.":
-            new[]{"Компании платят за каждую тысячу проверенных документов.","Компании платят одинаковую сумму каждый месяц.","Компания ставит модель на свой сервер и платит за лицензию."}[channel],57,236+d,1160,18,dim);
-        T(new[]{"Цена за 1 000 документов","Цена подписки в месяц","Цена лицензии в месяц"}[channel],57,290+d,17,ink);
-        T(Cash(rate),320,293+d,28,ink);
-        int most=Math.Max(DefaultPrice[channel]*2,rate);
-        Slider(65,324+d,1150,Step[channel],most,Step[channel],rate,v=>rate=v);
-        T("Чем ниже цена, тем больше клиентов, но меньше прибыль с каждого.",57,366+d,16,dim);
-        var estimate=Forecast(p).Bill;
-        bool can=!w.Over&&w.Period<w.Months-1;
-        Fit(can?$"{(item==null?"В первый":"В следующий")} месяц ждём около {Count(estimate.Clients,"клиента","клиентов","клиентов")} и {(estimate.Profit<0?"убыток":"прибыль")} {Cash(Math.Abs(estimate.Profit))}. Потом соперники могут снизить цены.":"До конца игры не осталось полного месяца для продаж.",57,406+d,1160,18,!can||estimate.Profit<0?gold:cyan);
-        int fee=a.SetupFee(channel);
-        bool paid=item!=null||a.Cash>=fee;
-        Button(item==null?paid?"Запустить продукт за "+Cash(fee):"Нужно "+Cash(fee)+" на запуск":"Изменить цену с 1-го числа",57,428+d,340,52,()=>{
-            if(!w.Publish(a,p))return;
-            if(item==null)Go(7);else{Choose(segment,channel);note="Новая цена начнёт действовать с 1-го числа.";}
-        },true,can&&paid&&p!=(item?.Draft??item?.Live));
-        Second("Подробнее",411,428+d,()=>productMore=true);
+        modelIndex%=options.Length;var p=new Plan(segment,channel,options[modelIndex].Spec,rate,review,replicas);
+        var reports=a.Reports.Where(r=>r.Key==ProductKey).Append(item?.Bill).Where(r=>r!=null).DistinctBy(r=>r.Month).TakeLast(12).ToArray();
+        Mid(item==null?"Новый продукт: "+Areas[segment].ToLowerInvariant():Areas[segment],item==null?new[]{"Компании платят за каждую тысячу проверенных документов.","Компании платят одинаковую сумму каждый месяц.","Компания ставит модель на свой сервер и платит за лицензию."}[channel]:
+            item.Bill==null?$"Первые клиенты придут {DayOf(Month(w.Period+1))}.":w.Era()>0?"Старый рынок. Компании понемногу уходят к чат-моделям.":"Сколько компаний платит за продукт каждый месяц.");
+        if(reports.Length>1)Columns(reports.Select(r=>(double)r.Clients).ToArray(),reports.Select(r=>MonthTick(r.Month)).ToArray(),Top+140,290,v=>Num((int)v));
+        else NetArt(Top+130,310,options[modelIndex].Spec.Size<200?0:options[modelIndex].Spec.Size<600?1:2,[Areas[segment]]);
+        var bill=item?.Bill??reports.LastOrDefault();
+        Strip(("Клиентов",(bill?.Clients??0).ToString(),null),("За месяц",bill==null?"—":$"+{bill.Joined}, −{bill.Lost}",bill?.Lost>bill?.Joined?gold:null),("Верных ответов",$"{options[modelIndex].AtMonth(w.Period):F0} %",null),("Документов",bill==null?"—":Num(bill.Volume)+" тыс.",null));
+        var guess=Forecast(p).Bill;int gain2=quote.Gain;
+        Live("Живой расчёт");
+        Stats(("Клиентов будет",guess.Clients.ToString(),null),("Прибыль",DeltaCash(guess.Profit),Tone(guess.Profit)),("Сейчас",bill==null||item==null?"—":DeltaCash(bill.Profit),null),("Разница",DeltaCash(gain2),Tone(gain2)));
+        Choice("Как платят",["За объём","Подписка","Лицензия"],channel,i=>Choose(segment,i));
+        if(options.Length>1)Picker("Модель",ModelName(options[modelIndex].Spec),options.Length,s=>modelIndex=(modelIndex+s+options.Length)%options.Length);
+        SlideCard(new[]{"Цена за 1000","Цена в месяц","Цена в месяц"}[channel],Cash(rate),Step[channel],Math.Max(DefaultPrice[channel]*2,rate),Step[channel],rate,v=>rate=v,can);
+        var prices=w.Firms.Where(f=>f!=a&&!f.Closed).Select(f=>(f,p:f.Products.FirstOrDefault(v=>v.Live?.Key==ProductKey))).Where(v=>v.p!=null).OrderByDescending(v=>v.p.Accounts.Count).Take(options.Length>1?2:3).ToArray();
+        if(prices.Length>0)Rows("Цены соперников",prices.Select(v=>($"{v.f.Name}, {Count(v.p.Accounts.Count,"клиент","клиента","клиентов")}",Cash(v.p.Live.Price),(Color?)null)).ToArray());
+        else Say("Чем ниже цена, тем больше клиентов, но меньше прибыль с каждого.");
+        int fee=a.SetupFee(channel);bool paid=item!=null||a.Cash>=fee;
+        Foot(!can?"До конца партии не осталось месяца для продаж":item?.Retire==true?"Продажи остановятся в конце месяца":item==null?"Продажи начнутся с 1-го числа":p!=(item.Draft??item.Live)?"Новая цена начнёт действовать с 1-го числа":"Продукт работает на этих условиях",guess.Profit>=0,
+            (item==null?paid?"Запустить продукт за "+Cash(fee):"Нужно "+Cash(fee)+" на запуск":"Сохранить с 1-го числа",()=>{
+                if(!w.Publish(a,p))return;
+                if(item==null)Go(7);else{Choose(segment,channel);note="Новая цена начнёт действовать с 1-го числа.";}
+            },can&&paid&&p!=(item?.Draft??item?.Live)),("Подробнее",()=>productMore=true,true),Opened==2&&item!=null?("Скидки",()=>{productMore=true;OpenSales(ProductKey);},true):default);
     }
     // A product already on sale opens with its own way of selling.
     void OpenProduct(int field)=>Choose(field,w.Me.Products.Where(p=>p.Key/3==field&&!p.Retire).Select(p=>p.Key%3).FirstOrDefault());

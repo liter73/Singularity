@@ -84,12 +84,15 @@ public partial class Main {
         Put(face,s,x+(w-Len(face,s,size))/2,y+h/2+size*.36f,size,text);
         if(enabled)Link(box,s,a);
     }
-    Vector2 Old=>new(-42,0);
+    // Screens in the new layout draw in window coordinates.
+    Action Fresh()=>page switch{7=>Home,0=>Orders,2=>PastOrders,3 when !standings=>documents||w.Era()==0?CompaniesTab:comparing?CompareTab:NicheTab,4 when !productMore&&!selling&&!analysis&&!lab=>ProductsTab,
+        11 when section==2=>AppTab,11 when section==3=>Contracts,_=>null};
+    Vector2 Old=>Fresh()!=null?Vector2.Zero:new(-42,0);
     void Go(int tab){
         // The old five-step maker belongs to old campaigns.
         if(tab==5&&w.Labs){StartMaker(ForDocs);return;}
         racing=false;report=-1;
-        locations=compareCompute=rack=ledger=productMore=orderMore=comparing=bargains=false;homeTab=moneyTab=labTab=0;rivalTab=1;slide=null;if(tab==7)feed=0;if(tab==1)ledgerMode=0;
+        locations=compareCompute=rack=ledger=productMore=orderMore=comparing=bargains=false;homeTab=moneyTab=labTab=0;pastOrder=-1;goalView=-1;rivalTab=1;slide=null;if(tab==7)feed=0;if(tab==1)ledgerMode=0;
         if(tab==3)standings=true;
         if(tab==10)timeline=false;
         if(tab==5&&page!=5)step=Selected!=null?4:0;
@@ -111,7 +114,7 @@ public partial class Main {
     }
     Fleet H=>w.Me.Hardware;
     bool Open(Request o)=>o.Due>w.Now&&!w.Me.Jobs.Any(j=>j.Plan.RequestId==o.Id);
-    void Brief(){
+    void Position_(){
         Panel(32,151,482,546);T("Положение студии",57,202,26,ink);Scorecard();
     }
 }

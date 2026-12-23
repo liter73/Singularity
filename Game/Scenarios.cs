@@ -226,6 +226,9 @@ public partial class Main {
         if(args.Contains("goals")){Go(3);standings=true;}
         if(args.Contains("own-goal")){w.Me.Goal=3;Go(7);}
         if(args.Contains("lab-help"))guide=true;
+        // Any tab by number: "cat1" and "leaf2".
+        int cat=args.Where(a=>a.StartsWith("cat")&&int.TryParse(a[3..],out _)).Select(a=>int.Parse(a[3..])).DefaultIfEmpty(-1).First();
+        if(cat>=0){OpenCategory(cat);int leaf=args.Where(a=>a.StartsWith("leaf")&&int.TryParse(a[4..],out _)).Select(a=>int.Parse(a[4..])).DefaultIfEmpty(0).First();Leaves(cat)[leaf].Open();}
         var hover=args.FirstOrDefault(a=>a.StartsWith("hover"));
         if(hover!=null){var p=hover[5..].Split(',');mouse=new(int.Parse(p[0]),int.Parse(p[1]));}
     }
