@@ -23,7 +23,7 @@ static class NextTests {
         }
     }
     public static int Run(){
-        failed=0;Pool();Learning();Selling();Saving();Campaigns();
+        failed=0;Pool();Learning();Selling();Promises();Saving();Campaigns();
         Console.WriteLine(failed==0?"Pool of power, own models, niches from 2019, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
     }
@@ -70,6 +70,17 @@ static class NextTests {
             Expect(n.Needs.Length==Skills.Count&&Math.Abs(n.Needs.Sum()-1)<1e-9,"needs of "+n.Name);
             for(int m=n.From;m<Dates.Last;m++)Expect(Market.Size(k,m+1)>=Market.Size(k,m)&&Market.Size(k,m)<=n.Peak,"size of "+n.Name);}
         Expect(w.Raise(s,.1)&&!w.Raise(s,.1)&&s.Owned==.9,"one round at a time");
+    }
+    // The numbers shown before a decision come true if nobody else moves.
+    static void Promises(){
+        var w=World.Create(5);var s=w.Me;w.Studios.RemoveRange(1,w.Studios.Count-1);
+        s.Models.Add(new(){Name="М",Design=new(1,Even),Scores=Rules.Scores(new(1,Even))});w.Rent(s,40);s.Cash=50_000_000;
+        var before=w.Outlook(s,0,s.Models[0],8);w.Offer(s,0,0,8);long cash=w.Forecast(s)-s.Cash,had=s.Cash;w.Step();
+        Expect(Near(s.Offers[0].Clients,before.Soon,.03),$"clients in a month {before.Soon} and {s.Offers[0].Clients}");Expect(Near(s.Cash-had,cash,.05),$"cash in a month {cash} and {s.Cash-had}");
+        for(int i=0;i<11;i++){w.Step();w.Studios.RemoveRange(1,w.Studios.Count-1);}
+        Expect(Near(s.Offers[0].Clients,before.Later,.1),$"clients in a year {before.Later} and {s.Offers[0].Clients}");
+        Expect(w.Outlook(s,0,s.Models[0],1e6)==(Math.Floor(Market.Size(0,w.Month+1)*.7*s.Offers[0].Share),0),"a mad price drives everybody away");
+        static bool Near(double a,double b,double part)=>Math.Abs(a-b)<=Math.Max(2,Math.Abs(b)*part);
     }
     static void Saving(){
         var a=World.Create(9);for(int i=0;i<30;i++){Play(a,Even);a.Step();}

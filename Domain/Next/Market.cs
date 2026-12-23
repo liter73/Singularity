@@ -57,6 +57,16 @@ public sealed partial class World {
         double all=e.Sum()+Math.Exp(.22*budget/heat);
         return e.Select(x=>x/all).ToArray();
     }
+    // What an offer would bring: clients after a month and after the habit has settled. Rival prices are public.
+    public (double Soon,double Later) Outlook(Studio s,int niche,Model m,double price){
+        var n=Market.Niches[niche];var mine=s.Offers.Find(o=>o.Niche==niche);
+        double Gain(Studio x,Model y,double p){double worth=Worth(niche,y,x.Trust);return worth<=0?double.NegativeInfinity:worth-p;}
+        var rivals=Studios.Where(x=>x!=s&&!x.Closed).SelectMany(x=>x.Offers.Where(o=>o.Niche==niche).Select(o=>Gain(x,x.Models[o.Model],o.Price)));
+        double share=Split(rivals.Prepend(Gain(s,m,price)).ToArray(),n.Budget)[0],now=mine?.Share??0;
+        return (Math.Floor(Market.Size(niche,Month+1)*(now+Habit*(share-now))),Math.Floor(Market.Size(niche,Month+12)*share));
+    }
+    // This part of the buyers reconsiders every month.
+    const double Habit=.3;
     public double LoadOf(Studio s,Offer o)=>o.Clients/1000*Rules.Load(s.Models[o.Model].Design)*Market.Niches[o.Niche].Usage;
     // Below one, some clients wait for answers and part of them leaves.
     public static double Service(double have,double need)=>need<=0?1:Math.Min(1,have/need);
@@ -69,7 +79,7 @@ public sealed partial class World {
                 double worth=Worth(i,x.Studio.Models[x.Offer.Model],x.Studio.Trust);
                 return worth<=0?double.NegativeInfinity:worth-x.Offer.Price;}).ToArray(),Market.Niches[i].Budget);
             for(int k=0;k<offers.Length;k++){
-                var o=offers[k].Offer;o.Share+=.3*(target[k]-o.Share);o.Clients=Math.Floor(crowd*o.Share);
+                var o=offers[k].Offer;o.Share+=Habit*(target[k]-o.Share);o.Clients=Math.Floor(crowd*o.Share);
             }
         }
         foreach(var s in live){

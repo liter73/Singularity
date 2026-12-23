@@ -52,6 +52,18 @@ public sealed partial class World {
         s.Owned*=1-share;s.LastRound=Month;s.Rounds++;Pay(s,sum,Costs.Investors);
         Tell(s,$"Инвесторы вложили {Dates.Short(sum)} $ за {share:P0} студии.");return true;
     }
+    // Cash a month from now if nothing changes.
+    public long Forecast(Studio s)=>s.Cash+(long)s.Offers.Sum(o=>Outlook(s,o.Niche,s.Models[o.Model],o.Price).Soon*o.Price)
+        -Payroll(s)-PowerBill(s)-(long)(s.Rented*RentPrice())-s.Leases.Sum(l=>l.Monthly);
+    // News of the whole field have no studio.
+    void Report(){
+        void News(string text)=>Notes.Add(new(Month,"",text));
+        foreach(var n in Market.Niches.Where(n=>n.From==Month))News($"Открылась ниша «{n.Name}». {n.Buyers}.");
+        foreach(var m in Power.Machines.Where(m=>m.From==Month))News($"В продаже {m.Name}: {Dates.Short(m.PF)} ПФ за {Dates.Short(m.Price)} $.");
+        foreach(var p in Power.Places.Where(p=>p.From==Month&&Month>0))News($"Теперь можно строить {p.Name.ToLower()}: {Dates.Short(p.MW)} МВт.");
+        if(Month==Dates.At(2022,12))News("Чат-помощники нарасхват, серверов не хватает. Аренда мощности подорожала.");
+        if(Month==Dates.At(2024,9))News("Дефицит серверов закончился. Аренда мощности подешевела.");
+    }
     public void Step(){
         if(Over)return;
         Month++;
@@ -62,7 +74,7 @@ public sealed partial class World {
             s.Pages.Add(new(Month-1,s.Cash,s.Open));s.Open=new long[7];
             if(s.Cash<0){s.Closed=true;s.Offers.Clear();s.Project=null;Tell(s,s==Me?"Деньги закончились. Студия закрыта.":$"{s.Name} закрывается: закончились деньги.");}
         }
-        Arrive();
+        Arrive();Report();
         if(!Over)foreach(var s in Studios.Skip(1).Where(s=>!s.Closed))Bot.Act(this,s);
     }
 }

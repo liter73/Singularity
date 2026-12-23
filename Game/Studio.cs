@@ -1,0 +1,172 @@
+using Godot;
+using Singularity.Next;
+using Talent=Singularity.Next.Skills;
+using System;
+using System.Linq;
+using System.Collections.Generic;
+
+// The frame of a campaign without orders. It lives beside the older campaign until the rules of 3.0 are complete.
+public partial class Main {
+    const string StudioPath="user://studio-v1.json";
+    World g;
+    int hall,shelf,nicheAt,modelAt,machineAt,placeAt,rivalAt,batchCount=1,rentAt,leaseAt=20,shareAt=10,sizeAt=40;
+    double day,askPrice;
+    double[] focus=[1,1,1,1,1];
+    bool Studying=>g!=null;
+    Studio Us=>g.Me;
+    static string Usd(double v)=>Dates.Short(v)+"\u00a0$";
+    static string Petas(double v)=>Dates.Short(v)+" ПФ";
+    static string Months(double v)=>double.IsInfinity(v)||v>99?"больше 99 месяцев":v<1?"меньше месяца":Count((int)Math.Ceiling(v-1e-9),"месяц","месяца","месяцев");
+    // "через два месяца", "меньше чем через месяц".
+    static string Wait(double v)=>v<1?"меньше чем через месяц":"через "+Months(v);
+    static readonly string[] InMonth={"январе","феврале","марте","апреле","мае","июне","июле","августе","сентябре","октябре","ноябре","декабре"};
+    static string From(int month)=>MonthNames[month%12]+" "+Dates.Year(month);
+    static string In(int month)=>InMonth[month%12]+" "+Dates.Year(month);
+    static string Params(double billions)=>Dates.Short(billions*1e9);
+
+    static readonly (string Name,string About,int Icon,string[] Tabs)[] Halls={
+        ("Главная","Студия с одного взгляда",0,["Обзор"]),
+        ("Рынок","Кому продавать модели",1,["Ниши"]),
+        ("Модели","Обучение и готовые модели",3,["Мои модели","Новая модель"]),
+        ("Мощность","Один общий пул для всего",5,["Пул","Серверы","Облако","Места"]),
+        ("Финансы","Деньги студии",6,["Доходы и расходы","Инвесторы"]),
+        ("Соперники","Кто впереди и почему",8,["Студии"])};
+
+    void BeginStudio(World world){g=world;hall=shelf=nicheAt=modelAt=machineAt=placeAt=rivalAt=rentAt=scroll=0;day=0;pace=0;askPrice=0;batchCount=1;confirm="";slide=null;menu=reset=guide=false;note="";SuggestSize();}
+    // The size that takes about three months to train.
+    void SuggestSize()=>sizeAt=Math.Clamp(SizeAt(Math.Min(g.SizeByMemory(Us),g.SizeByTime(Us,3))),0,240);
+    bool LoadStudio(){
+        foreach(string path in new[]{StudioPath,StudioPath+".bak"})if(FileAccess.FileExists(path))try{BeginStudio(World.Decode(FileAccess.GetFileAsString(path)));return true;}catch(Exception){note="Ошибка сохранения. Проверена резервная копия.";}
+        return false;
+    }
+    void SaveStudio(){
+        if(preview)return;
+        using(var file=FileAccess.Open(StudioPath+".tmp",FileAccess.ModeFlags.Write)){
+            if(file==null){note="Не удалось записать сохранение";return;}
+            file.StoreString(g.Encode());file.Flush();if(file.GetError()!=Error.Ok){note="Ошибка записи";return;}
+        }
+        using var dir=DirAccess.Open("user://");
+        if(FileAccess.FileExists(StudioPath))dir.Copy(StudioPath,StudioPath+".bak");
+        if(dir.Rename(StudioPath+".tmp",StudioPath)!=Error.Ok)note="Ошибка замены сохранения";
+    }
+    void OpenHall(int id,int tab=0){if(id==2&&tab==1&&(hall!=2||shelf!=1)&&Us.Project==null)SuggestSize();hall=id;shelf=tab;scroll=0;confirm="";}
+
+    // Time runs by days on the screen, the rules count whole months.
+    void RunStudio(float delta){
+        if(pace==0||g.Over)return;
+        day+=delta*(pace>360?32:4);if(day>=30)StepStudio();
+    }
+    void StepStudio(){
+        int from=g.Notes.Count;day=0;confirm="";g.Step();
+        var fresh=g.Notes.Skip(from).Where(n=>n.Studio==""||n.Studio==Us.Name).ToArray();
+        if(g.Over||fresh.Length>0||g.Forecast(Us)<0)pace=0;
+        Signal(Us.Closed?"bad":fresh.Any(n=>n.Studio==Us.Name)?"good":"month");
+        if(fresh.Length>0)note=fresh[^1].Text;
+        SaveStudio();
+    }
+    bool StudioKey(InputEventKey key){
+        if(!key.Pressed||key.Echo)return false;
+        if(key.Keycode==Key.Escape){if(settings){settings=false;KeepSettings();}else if(menu)menu=false;else if(confirm!="")confirm="";else OpenHall(0);return true;}
+        if(settings||menu)return true;
+        if(key.Keycode==Key.Space&&!g.Over)pace=pace==0?360:0;
+        else if(key.PhysicalKeycode==Key.M&&!g.Over)StepStudio();
+        else if(key.Keycode>=Key.Key1&&key.Keycode<Key.Key1+Halls.Length)OpenHall((int)(key.Keycode-Key.Key1));
+        else if(key.Keycode is Key.Left or Key.Right&&Halls[hall].Tabs.Length>1)OpenHall(hall,(shelf+(key.Keycode==Key.Right?1:Halls[hall].Tabs.Length-1))%Halls[hall].Tabs.Length);
+        return true;
+    }
+
+    void DrawStudio(){
+        overlay=false;nights.Clear();footed=false;Place(Vector2.Zero);
+        DrawRect(new Rect2(-192,0,1472,768),paper);DrawRect(new Rect2(-192,0,1472,101),bar);
+        DrawRect(new Rect2(-192,57,1472,1),edge);DrawRect(new Rect2(-192,100,1472,1),edge);
+        var h=Halls[hall];Icon(h.Icon,-163,29,1.15f,copper,2);Put(bold,h.Name,-134,25,18,ink);Put(sans,h.About,-134,45,14,dim);
+        int x=1262;
+        void Top(string text,int width,Action act,bool on=false,bool enabled=true){x-=width;Button(text,x,8,width,42,act,on,enabled);x-=10;}
+        void Chip(string text,Font face,Color color){int width=(int)Len(face,text,16)+32;x-=width;Box(x,8,width,42,panel,edge,12);Put(face,text,x+16,35,16,color);x-=10;}
+        Top("Меню",78,()=>{menu=true;pace=0;});Top("Месяц  ›",108,StepStudio,false,!g.Over);
+        bool running=pace>0;Top(running?"Пауза":"Пуск",86,()=>pace=running?0:360,running,!g.Over);
+        if(running)Top(pace>360?"Быстро":"Обычно",92,()=>pace=pace>360?360:2880);
+        Chip(Dates.Name(g.Month)+(running?", "+(1+(int)day):""),bold,ink);
+        long soon=g.Forecast(Us);int right=x;Chip(Usd(Us.Cash),mono,Us.Cash<0||soon<0?gold:cyan);
+        Tip(x,8,right-x,42,"Через месяц останется примерно "+Usd(soon)+".");
+        int total=h.Tabs.Sum(l=>(int)Len(bold,l,16)+48);x=536-total/2;
+        for(int i=0;i<h.Tabs.Length;i++){
+            int k=i,width=(int)Len(bold,h.Tabs[i],16)+48;var box=new Rect2(x,58,width,42);var face=i==shelf?bold:sans;
+            Put(face,h.Tabs[i],x+(width-Len(face,h.Tabs[i],16))/2,85,16,i==shelf||box.HasPoint(mouse)?ink:dim);
+            if(i==shelf)DrawRect(new Rect2(x,97,width,4),copper);
+            Link(box,h.Tabs[i],()=>OpenHall(hall,k));x+=width;
+        }
+        Box(-174,112,92,585,panel,edge,16);
+        for(int i=0;i<Halls.Length;i++){
+            int k=i,y=126+i*92;var box=new Rect2(-168,y,80,76);bool on=i==hall,hover=box.HasPoint(mouse);
+            if(on||hover)Box(-168,y,80,76,on?copper:over,on?copper:over,13);
+            Icon(Halls[i].Icon,-128,y+29,1.1f,on?white:dim,1.7f);Put(sans,Halls[i].Name,-128-Len(sans,Halls[i].Name,13)/2,y+63,13,on?white:ink);
+            if(!on&&Alarm(i)){DrawCircle(new(-109,y+15),6,panel,true,-1,true);DrawCircle(new(-109,y+15),4.6f,gold,true,-1,true);}
+            Link(box,Halls[i].Name,()=>OpenHall(k));if(hover)hint=$"{Halls[i].About}. Клавиша {i+1}.";
+        }
+        DrawRect(new Rect2(-192,706,1472,62),bar);DrawRect(new Rect2(-192,706,1472,1),edge);
+        ((Action)((hall,shelf) switch{(0,_)=>StudioHome,(1,_)=>StudioMarket,(2,0)=>StudioModels,(2,_)=>StudioTraining,(3,0)=>StudioPool,(3,1)=>StudioShop,(3,2)=>StudioCloud,(3,_)=>StudioPlaces,(4,0)=>StudioBooks,(4,_)=>StudioInvestors,_=>StudioRivals}))();
+        if(!footed)Foot(Status(),Us.Cash>=0&&soon>=0);
+        if(settings)SettingsBox();else if(menu)StudioMenu();else if(hint!="")Bubble(hint);
+        Input.SetDefaultCursorShape(hit.Any(z=>z.box.HasPoint(mouse))?Input.CursorShape.PointingHand:Input.CursorShape.Arrow);
+    }
+    // An explanation next to the pointer.
+    void Bubble(string text){
+        overlay=true;int width=Math.Min(330,(int)Len(sans,text,14)+32),lines=1;string line="";
+        foreach(var word in text.Split(' ')){string longer=line==""?word:line+" "+word;if(line!=""&&Wide(longer,14)>width-30){lines++;line=word;}else line=longer;}
+        float x=Math.Clamp(mouse.X+16,-180,1268-width),y=mouse.Y+22+lines*21+18>764?mouse.Y-lines*21-30:mouse.Y+22;
+        Box(x,y,width,lines*21+17,night,night,10);Para(text,(int)x+15,(int)y+22,width-30,14,white);overlay=false;
+    }
+    void StudioMenu(){
+        overlay=true;hit.Clear();named.Clear();hint="";
+        DrawRect(new Rect2(-192,0,1472,768),veil);Panel(364,186,344,354);
+        T("Меню",392,232,26,ink);int y=252;
+        void Row(string text,Action act,bool on=false){Button(text,392,y,288,46,()=>{menu=false;act();},on);y+=56;}
+        Row("Продолжить",()=>{},true);Row("Настройки",()=>settings=true);
+        Row("Новая партия 3.0",()=>{if(confirm!="studio"){confirm="studio";menu=true;note="Нажмите ещё раз: текущая партия 3.0 будет заменена.";return;}BeginStudio(World.Create(g.Seed+1,Us.Name));SaveStudio();});
+        Row("Вернуться в версию 2",()=>{SaveStudio();g=null;Go(7);Save();});
+        Row("Сохранить и выйти",()=>{SaveStudio();KeepSettings();GetTree().Quit();});
+    }
+    string Status()=>g.Over?Us.Closed?"Студия закрыта. Начните новую партию в меню.":"2030 год закончился. Партия завершена."
+        :Us.Project is {} p?$"Учится «{p.Name}»: {p.Done/p.Need:P0}, осталось {Months((p.Need-p.Done)/Math.Max(1e-9,Us.PF()*Us.Train))}.":"Сейчас ни одна модель не учится.";
+    // One step that costs money asks to be pressed twice.
+    (string,Action,bool) Firm(string code,string text,Func<bool> act,string block)=>(confirm==code?"Подтвердить: "+text:text,()=>{
+        if(confirm!=code){confirm=code;note="Нажмите ещё раз, чтобы подтвердить.";return;}
+        confirm="";note=act()?"Готово.":"Сейчас это невозможно.";},block==""&&!g.Over);
+    double Queue()=>Us.Busy/Math.Max(1e-9,Us.PF()*Us.Serve);
+    int FreeNiche()=>Enumerable.Range(0,Market.Niches.Length).Where(i=>Market.Niches[i].From<=g.Month&&Us.Offers.All(o=>o.Niche!=i)&&
+        Us.Models.Any(m=>Market.Fit(Market.Niches[i],m.Scores)>.12)).DefaultIfEmpty(-1).First();
+    bool Alarm(int id)=>!g.Over&&id switch{1=>FreeNiche()>=0,2=>Us.Project==null,3=>Queue()>1,4=>g.Forecast(Us)<0,_=>false};
+
+    async void StudioTest(){
+        if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
+        bool ok=true;void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
+        await Press("Меню");await Press("Проба версии 3.0");Expect(Studying&&g.Studios.Count>1,"new rules open from the menu");
+        await Press("Модели");await Press("Новая модель");await Slide(.5f);await Press("Подсказки при наборе");Expect(focus[Talent.Text]>focus[Talent.Code],"a niche sets the focus");
+        await Press("Подобрать размер");await Press("Начать обучение");Expect(Us.Project!=null,"training");
+        for(int i=0;i<6&&Us.Project!=null;i++)await Press("Месяц  ›");Expect(Us.Models.Count==1,"a model is ready");
+        await Press("Рынок");await Press("Подсказки при наборе");await Slide(.4f);await Press("Начать продавать");Expect(Us.Offers.Count==1,"an offer");
+        await Press("Месяц  ›");await Press("Месяц  ›");Expect(Us.Pages[^1].Income>0,"clients pay");
+        await Press("Мощность");await Slide(.5f);Expect(Math.Abs(Us.Train-.5)<.03&&Math.Abs(Us.Train+Us.Serve-1)<1e-9,"the pool is divided "+Us.Train);
+        await Press("Серверы");await Press("DGX-1");await Press("Купить");await Press("Подтвердить");Expect(Us.Coming.Count==1,"a server is ordered");
+        await Press("Облако");await Slide(.6f);Expect(Us.Rented>0,"rent "+Us.Rented);await Slide(0);Expect(Us.Rented==0,"no rent");
+        await Press("Финансы");await Press("Инвесторы");await Press("Продать");await Press("Подтвердить");Expect(Us.Rounds==1,"investors");
+        await Press("Мощность");await Press("Места");await Press("Серверный зал");await Press("Построить");await Press("Подтвердить");Expect(Us.Building.Count==1,"building");
+        await Press("Соперники");await Press("Google");await Press("Главная");
+        preview=false;SaveStudio();preview=true;string kept=g.Encode();Expect(LoadStudio()&&g.Encode()==kept,"save and load");
+        await Press("Меню");await Press("Вернуться в версию 2");Expect(!Studying,"back to version 2");
+        GD.Print("Model, niche, pool, servers, cloud, investors, building and save: "+ok);GetTree().Quit(ok?0:1);
+    }
+    // Screens for a look at a later year, played by the same careful player as in the tests.
+    void StudioPreview(string[] args){
+        BeginStudio(World.Create(73));
+        int until=args.Where(a=>a.StartsWith("month")).Select(a=>int.Parse(a[5..])).DefaultIfEmpty(0).First();
+        while(g.Month<until&&!g.Over){
+            if(Us.Cash<10*g.Payroll(Us)||g.Month-Us.LastRound>=14)g.Raise(Us,.12);
+            Bot.Learn(g,Us,[1,1,1,1,1],3);Bot.Trade(g,Us,1);Bot.Grow(g,Us,.65);g.Step();
+        }
+        foreach(var a in args){if(a.StartsWith("hall"))OpenHall(a[4]-'0',a.Length>5?a[5]-'0':0);}
+        if(args.Contains("free"))Us.Project=null;if(args.Contains("menu"))menu=true;if(hall==2&&shelf==1)SuggestSize();
+        nicheAt=Us.Offers.Select(o=>o.Niche).DefaultIfEmpty(0).Last();modelAt=Math.Max(0,Us.Models.Count-1);machineAt=Power.Newest(g.Month);
+    }
+}
