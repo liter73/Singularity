@@ -45,7 +45,7 @@ public partial class Main {
             int k=i;var all=OfBranch(i);int done=all.Count(x=>Us.Has(x.Code));
             Item(Knobs.Groups[i],$"{done} из {all.Length}",Science.Notes[i],i==branch,()=>{branch=k;var here=OfBranch(k);study=(here.FirstOrDefault(x=>Us.Queue.Contains(x.Code))??here.FirstOrDefault(x=>g.StudyBlock(Us,x)=="")??here[0]).Code;},done==all.Length?cyan:dim);
         }
-        Facts("Лаборатория",("Доля пула",Pct(Us.Trials())),("Изучено",$"{Us.Learned.Count} из {Science.Studies.Length}"));
+        Facts("Лаборатория",("Исследователей",Folk(Us.Crew.Researchers)),("Изучено",$"{Us.Learned.Count} из {Science.Studies.Length}"));
 
         Mid(Knobs.Groups[branch],"");string side="Слева направо идут годы. Линии показывают, что из чего выросло.";Put(sans,side,midX+midW-Len(sans,side,14),Top+44,14,dim);
         var (heads,at,rows)=Map(branch);float wide=midW/(float)heads.Length;int high=Math.Min(98,(High-112)/rows),nodeW=(int)wide-14,nodeH=Math.Min(74,high-14),up=Top+100;
@@ -85,23 +85,23 @@ public partial class Main {
         Factor("Нужно видеопамяти",x.Memory);Factor("Срок обучения",x.Work);Factor("Мощность на ответы",x.Load);Factor("Нужно текстов",x.Texts);Factor("Риск срыва",x.Risk);
         Factor("Текстов в мире",x.Library);Factor("Цена опытов",x.Trial);Factor("Цена дообучения",x.Tune);if(x.Lab!=1)rows.Add(("Скорость лаборатории","×"+x.Lab.ToString("0.#",Ru)));
         if(x.Trust>0)rows.Add(("Доверие","+"+Pct(x.Trust)));
-        if(x.Gain.Length==Talent.Count)rows.Add(("Все оценки","+"+x.Gain[0].Points));else foreach(var (skill,points) in x.Gain)rows.Add((Talent.Names[skill],"+"+points));
+        if(x.Gain.Length==Traits.Count)rows.Add(("Все способности","+"+x.Gain[0].Points));else foreach(var (trait,points) in x.Gain)rows.Add((Traits.Names[trait],points.ToString("+0;−0")));
         if(x.Code=="distil")rows.Add(("Учитель для модели","в конструкторе"));
         return rows.ToArray();
     }
     void StudyDetail(Study x){
-        Panel(LiveX,Top,LiveW,High,true);liveY=Top+36;foreach(var line in Lines(serif,x.Name,20,LiveW-36)){Put(serif,line,LiveX+18,liveY,20,ink);liveY+=26;}
+        Panel(LiveX,Top,LiveW,High,true);liveY=Top+36;foreach(var line in Lines(bold,x.Name,20,LiveW-36)){Put(bold,line,LiveX+18,liveY,20,ink);liveY+=26;}
         liveY-=16;Say(x.About,ink);Say(x.Real);liveY+=12;
         Rows("Что даст",Gives(x).Take(6).Select(r=>(r.Name,r.Value,(Color?)mint)).ToArray());
         bool known=Us.Has(x.Code),open=g.Papers.TryGetValue(x.Code,out var paper);string block=g.StudyBlock(Us,x);double wait=g.StudyMonths(Us,x);int place=Us.Queue.IndexOf(x.Code);
         string who=open?paper.Studio==""?"учёные":paper.Studio==Us.Name?"вы":paper.Studio:Us.Secrets.Contains(x.Code)?"ваш секрет":x.Dream?"только догадки":"ещё никто";
         var rows=new List<(string,string,Color?)>{("Кто опубликовал",who,who is "вы" or "ваш секрет"?glow:null),(open?"Когда":"Мир откроет",open?Dates.Name(paper.Month):"в "+Dates.Year(x.From)+" году",null)};
-        if(!known){rows.Add(("Нужно мощности",Dates.Short(g.StudyNeed(x))+" ПФ·мес.",null));rows.Add(("Срок",double.IsInfinity(wait)?"нет мощности":Months(wait),double.IsInfinity(wait)||wait>24?peach:null));}
+        if(!known){rows.Add(("Работы",Dates.Short(g.StudyNeed(x))+" чел.·мес.",null));rows.Add(("Срок",double.IsInfinity(wait)?"некому делать":Months(wait),double.IsInfinity(wait)||wait>24?peach:null));}
         Rows("",rows.ToArray());
         if(known){if(Us.Secrets.Contains(x.Code)){Say($"Пока это знаете только вы. Каждый месяц секрет утекает с вероятностью {Pct(g.Leak(Us,x.Code))}.");LiveButton(("Опубликовать",()=>{if(g.Publish(Us,x.Code))note="Открытие опубликовано, доверие выросло.";},!g.Over));}
             var grown=Science.Studies.Where(y=>y.After.Contains(x.Code)).Take(3).ToArray();if(grown.Length>0){liveY+=10;Put(bold,"Что из этого вырастет",LiveX+18,liveY+12,15,ink);liveY+=30;foreach(var y in grown){var next=y;LiveLink(Cut(bold,y.Name,LiveW-60,15)+"  ›",()=>{study=next.Code;branch=next.Branch;});}}}
         else if(block!="")foreach(var need in x.After.Where(a=>!Us.Has(a)).Take(2)){string code=need;LiveLink("Сначала: "+Science.Get(need).Name+"  ›",()=>{study=code;branch=Science.Get(code).Branch;});}
-        else if(!open)Say(Early(x)is {} niche?$"Кто первым выпустит такую модель, раньше срока откроет нишу «{niche}».":"Чужую работу повторить вчетверо дешевле, зато первого ждёт слава.");
+        else if(!open)Say(Early(x)is {} niche?$"Кто первым выпустит такую модель, раньше срока откроет нишу «{niche}».":"Чужую работу повторить втрое проще, зато первого ждёт слава.");
         Foot(known?"Эта работа уже изучена.":block!=""?block+".":place==0?$"Лаборатория закончит {Wait(wait)}.":place>0?$"В очереди {place+1}-я.":$"Если начать сейчас, понадобится {Months(wait)}.",block==""||known,
             (known?null:"Изучать сейчас",()=>{if(g.Pursue(Us,x.Code)){note="Лаборатория взялась за работу.";}},block==""&&place!=0&&!g.Over),
             (known?null:place>=0?"Убрать из очереди":"В очередь",()=>{if(place>=0)g.Drop(Us,x.Code);else if(g.Pursue(Us,x.Code,false)){note="Работа добавлена в очередь.";}},(place>=0||block=="")&&!g.Over));
@@ -109,8 +109,6 @@ public partial class Main {
     // A niche that this study could wake up before its time.
     string Early(Study x)=>Enumerable.Range(0,Market.Niches.Length).Where(i=>g.Dawn(i)>g.Month+2&&(Engineer.Abilities.Any(a=>Market.Niches[i].Needs[a.Skill]>0&&x.Opens.Any(o=>o.Knob==a.Knob&&o.From<=a.Level&&a.Level<=o.To))||Market.Niches[i].Home>0&&x.Opens.Any(o=>o.Knob==Knobs.Home&&o.From<=Market.Niches[i].Home&&Market.Niches[i].Home<=o.To))).Select(i=>Market.Niches[i].Name).FirstOrDefault();
 
-    // The laboratory takes from the training first, and without one from the clients.
-    void SetLab(int part){double lab=part/100d,serve=Math.Min(Us.Serve,1-lab);if(Us.Project==null)serve=1-lab;g.Divide(Us,Us.Project==null?0:Math.Max(0,1-lab-serve),serve);}
     void StudioLab(){
         var now=Us.Queue.Count>0?Science.Get(Us.Queue[0]):null;var advice=NextStudy();
         List("Очередь");
@@ -127,10 +125,10 @@ public partial class Main {
             Put(area.HasPoint(pointer)?bold:sans,Knobs.Groups[b],x+2,y,15,ink);for(int i=0;i<all.Length;i++){var c=i<all.Count(q=>Us.Has(q.Code))?BranchInk[b%BranchInk.Length]:edge;Box(x+2+i*14,y+10,11,8,c,c,3);}
             Link(area,Knobs.Groups[b],()=>{branch=k;study=(all.FirstOrDefault(q=>g.StudyBlock(Us,q)=="")??all[0]).Code;OpenHall(ScienceHall);});
         }
-        double have=Us.PF()*Us.Trials();
-        Strip(("Мощность лаборатории",Petas(have),null),("Работы даются",Us.Craft.Lab>1?"вдвое быстрее":"как обычно",null),("Изучено",$"{Us.Learned.Count} из {Science.Studies.Length}",null));
+        double folk=People.Folk(g.Month);
+        Strip(("Исследователей",Folk(Us.Crew.Researchers),Us.Crew.Researchers<folk*.6?gold:null),("У обычной студии",Folk(folk),null),("Работы даются",Us.Craft.Lab>1?"в "+Us.Craft.Lab.ToString("0.#",Ru)+" раза быстрее":"как обычно",null),("Изучено",$"{Us.Learned.Count} из {Science.Studies.Length}",null));
         Live("Как она работает");
-        SlideCard("Доля пула",Pct(Us.Trials()),0,60,1,(int)Math.Round(Us.Trials()*100),SetLab);
+        Rows("",("Исследователей",Folk(Us.Crew.Researchers),null),("Нанимаем",Us.Crew.Auto?"студия сама":Folk(Us.Crew.WantResearchers),null));LiveLink("Нанять исследователей  ›",()=>OpenHall(4,1));
         Choice("Кто выбирает работы",["Лаборатория","Вы сами"],Us.Helper?0:1,i=>Us.Helper=i==0,!g.Over);
         Say(Us.Helper?"Когда ваша очередь кончается, лаборатория повторяет чужие публикации. Опередить мир можно, если выбирать работы самому.":"Новые работы начнутся, когда вы поставите их в очередь.");liveY+=10;
         Choice("Новые открытия",["Публиковать","Скрывать"],Us.Hide?1:0,i=>Us.Hide=i==1,!g.Over);

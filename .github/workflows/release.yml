@@ -67,6 +67,8 @@ jobs:
           "$GODOT" --headless --path Game --export-release "Windows one file" "$PWD/out/$NAME-x64.exe"
           test -s "$RUNNER_TEMP/Singularity/Singularity.pck"
           test -d "$RUNNER_TEMP/Singularity/data_Singularity_windows_x86_64"
+          mkdir "$RUNNER_TEMP/Singularity/licenses"
+          cp Docs/*.txt "$RUNNER_TEMP/Singularity/licenses/"
           (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/out/$NAME.zip" Singularity)
           ls -l out
           # An export without the game's code is far smaller than this.

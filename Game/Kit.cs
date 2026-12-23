@@ -48,15 +48,12 @@ public partial class Main {
     // The middle. Without a list it also takes its place. Returns the first free line.
     int Mid(string title,string say,bool wide=false,Color? tone=null){
         int x=wide?ListX:ListX+ListW+16,w=LiveX-16-x;
-        Panel(x,Top,w,High);DrawTextureRect(Dawn,new Rect2(x+8,Top+8,w-16,High-16),false);
+        Panel(x,Top,w,High);
         midX=x+22;midW=w-44;
-        int size=29;while(size>20&&Len(serif,title,size)>midW)size--;
-        Put(serif,Cut(serif,title,midW,size),midX,Top+45,size,ink);
+        int size=25;while(size>18&&Len(bold,title,size)>midW)size--;
+        Put(bold,Cut(bold,title,midW,size),midX,Top+45,size,ink);
         return say==""?Top+64:Para(say,midX,Top+74,Math.Min(midW,720),16,tone??dim);
     }
-    static GradientTexture2D dawn;
-    static GradientTexture2D Dawn=>dawn??=new(){Width=256,Height=256,Fill=GradientTexture2D.FillEnum.Radial,FillFrom=new(.5f,.5f),FillTo=new(.5f,0),
-        Gradient=new(){Offsets=[0,1],Colors=[dawnTint,new Color(dawnTint,0)]}};
     // Short facts under the drawing.
     void Strip(params (string Name,string Value,Color? Tint)[] cells){
         int y=Top+High-72,x=midX,w=midW/cells.Length;
@@ -72,7 +69,7 @@ public partial class Main {
     }
 
     // The right panel: figures that change while the player decides.
-    void Live(string title){Panel(LiveX,Top,LiveW,High,true);int size=20;while(size>16&&Len(serif,title,size)>LiveW-36)size--;Put(serif,Cut(serif,title,LiveW-36,size),LiveX+18,Top+35,size,ink);liveY=Top+52;}
+    void Live(string title){Panel(LiveX,Top,LiveW,High,true);int size=20;while(size>16&&Len(bold,title,size)>LiveW-36)size--;Put(bold,Cut(bold,title,LiveW-36,size),LiveX+18,Top+35,size,ink);liveY=Top+52;}
     void Stats(params (string Name,string Value,Color? Tint)[] cells){
         int x=LiveX+18,w=(LiveW-36)/2,rows=(cells.Length+1)/2;
         Box(x,liveY,w*2,rows*62,coal,edge,12);R(x+w,liveY+1,1,rows*62-2,edge);
@@ -175,7 +172,7 @@ public partial class Main {
         DrawArc(new(x,y),r,0,Mathf.Tau,96,track,20,true);
         share=Math.Clamp(share,0,1);
         if(share>0)DrawArc(new(x,y),r,-Mathf.Pi/2,-Mathf.Pi/2+(float)(share*Mathf.Tau),96,copper,20,true);
-        Put(serif,text,x-Len(serif,text,40)/2,y+10,40,ink);Put(sans,below,x-Len(sans,below,15)/2,y+36,15,dim);
+        Put(bold,text,x-Len(bold,text,40)/2,y+10,40,ink);Put(sans,below,x-Len(sans,below,15)/2,y+36,15,dim);
     }
     // Table columns: a name, the left edge and whether numbers are set to the right edge at that point.
     void Heads(int y,params (string Name,int X,bool Right)[] heads){

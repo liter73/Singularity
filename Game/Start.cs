@@ -9,7 +9,7 @@ using System.Collections.Generic;
 public partial class Main {
     const int Slots=3;
     const string PastPath="user://finished.json";
-    static string SlotPath(int i)=>i==0?"user://studio-v3.json":$"user://studio-v3-{i+1}.json";
+    static string SlotPath(int i)=>i==0?"user://studio-v4.json":$"user://studio-v4-{i+1}.json";
     string StudioPath=>SlotPath(slot);
     int slot,slotAt; // the place of the campaign in play and the one chosen on the first screen
     bool opening,fresh,trophies;
@@ -22,9 +22,9 @@ public partial class Main {
     public sealed record Past(string Name,int Place,int Of,double Stake,int Month,bool Closed,int Models,double Largest,string Day);
     List<Past> pasts=new();
     static readonly (string Name,string About,long Cash)[] Starts={
-        ("Скромный","Хватит на одну небольшую модель. Ошибки обходятся дорого.",300_000),
-        ("Обычный","Хватит на первую модель и спокойный поиск покупателей.",600_000),
-        ("С запасом","Можно пробовать разные идеи и не бояться первых неудач.",3_000_000)};
+        ("Скромный","Хватит на одну небольшую модель. Ошибки обходятся дорого.",1_600_000),
+        ("Обычный","Хватит на первую модель и спокойный поиск покупателей.",2_500_000),
+        ("С запасом","Можно пробовать разные идеи и не бояться первых неудач.",6_000_000)};
     static Saved CardOf(World w)=>new(w.Me.Name,w.Month,w.Place(w.Me),w.Studios.Count,w.Me.Cash,w.Me.Models.Count,w.Over,w.Me.Closed);
     void ReadCards(){
         for(int i=0;i<Slots;i++){
@@ -67,9 +67,9 @@ public partial class Main {
     }
     void DrawWelcome(){
         DrawRect(Canvas,paper);
-        const int x=184,w=720,left=x+60,wide=w-120;Panel(x,14,w,740);DrawTextureRect(Dawn,new Rect2(x+8,22,w-16,420),false);
+        const int x=184,w=720,left=x+60,wide=w-120;Panel(x,14,w,740);
         void Center(Font face,string s,int y,int size,Color c){size=Snug(face,s,w-40,size);Put(face,s,x+(w-Len(face,s,size))/2,y,size,c);}
-        Center(serif,"Singularity",90,50,ink);Center(sans,"Своя студия искусственного интеллекта, 2019–2030 годы",124,17,dim);
+        Center(bold,"Singularity",90,50,ink);Center(sans,"Своя студия искусственного интеллекта, 2019–2030 годы",124,17,dim);
         for(int i=0;i<Slots;i++){
             int k=i,cx=left+i*204;var c=cards[i];var box=new Rect2(cx,150,192,96);bool on=slotAt==i&&!trophies,hover=box.HasPoint(pointer);
             Box(cx,150,192,96,on?pick:hover?over:panel,on||hover?copper:edge,14,on?2:1);
@@ -99,11 +99,11 @@ public partial class Main {
         }
         var old=cards[slotAt];
         if(old!=null)Para($"Партия «{old.Name}» исчезнет с этого места, когда вы начнёте новую.",left,620,wide,15,gold);
-        else if(g==null&&!preview&&(FileAccess.FileExists("user://studio-v2.json")||FileAccess.FileExists("user://campaign-v11.json")))Para("Правила изменились. Прежняя партия осталась на диске, её можно доиграть в старой версии.",left,620,wide,15,dim);
+        else if(g==null&&!preview&&(FileAccess.FileExists("user://studio-v3.json")||FileAccess.FileExists("user://studio-v2.json")))Para("Правила изменились. Прежняя партия осталась на диске, её можно доиграть в старой версии.",left,620,wide,15,dim);
     }
     void DrawSaved(int left,int wide,Saved c){
         if(c.Month<0){Para("Это сохранение сделала другая версия игры. Его можно доиграть в ней или начать здесь новую партию.",left,300,wide,16,dim);Button("Новая партия здесь",left,370,220,44,()=>fresh=true);return;}
-        Put(serif,Cut(serif,c.Name,wide,30),left,314,30,ink);
+        Put(bold,Cut(bold,c.Name,wide,30),left,314,30,ink);
         Put(sans,c.Closed?"Деньги закончились в "+In(c.Month)+".":c.Over?"2030 год закончился, можно посмотреть итоги.":$"Сейчас {Dates.Name(c.Month)}. До конца партии {Count(Dates.Last-c.Month,"месяц","месяца","месяцев")}.",left,346,16,dim);
         (string,string)[] cells=[("Место",c.Closed?"—":$"{c.Place}-е из {c.Of}"),("Деньги",Usd(c.Cash)),("Моделей",Num(c.Models))];int cell=wide/3;Box(left,372,wide,70,coal,edge,12);
         for(int i=0;i<3;i++){if(i>0)R(left+i*cell,373,1,68,edge);Put(sans,cells[i].Item1,left+i*cell+16,398,14,dim);Put(mono,cells[i].Item2,left+i*cell+16,425,18,ink);}
@@ -112,7 +112,7 @@ public partial class Main {
     void DrawPasts(int left,int y,int wide){
         Put(bold,"Итоги законченных партий, лучшие сверху",left,y,16,ink);y+=18;
         foreach(var p in pasts.OrderBy(p=>p.Closed).ThenByDescending(p=>p.Stake).Take(8)){
-            Put(serif,p.Closed?"—":p.Place+".",left+4,y+27,20,p.Place==1&&!p.Closed?copper:ink);Put(bold,Cut(bold,p.Name,210,16),left+44,y+19,16,ink);
+            Put(bold,p.Closed?"—":p.Place+".",left+4,y+27,20,p.Place==1&&!p.Closed?copper:ink);Put(bold,Cut(bold,p.Name,210,16),left+44,y+19,16,ink);
             Put(sans,p.Closed?"закрылась в "+In(p.Month):$"из {p.Of}, моделей {p.Models}",left+44,y+38,14,dim);
             string sum=Usd(p.Stake);Put(mono,p.Closed?"":sum,left+wide-Len(mono,sum,17),y+20,17,ink);Put(sans,p.Day,left+wide-Len(sans,p.Day,14),y+38,14,dim);
             string big=p.Largest>0?"до "+Params(p.Largest)+" параметров":"";Put(sans,big,left+290,y+28,14,dim);R(left,y+45,wide,1,rule);y+=46;

@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="Singularity"
-config/version="3.2.0"
+config/version="4.0.0"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.5", "C#", "GL Compatibility")
 boot_splash/bg_color=Color(0.937,0.91,0.859,1)

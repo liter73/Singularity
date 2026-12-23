@@ -14,7 +14,7 @@ public static class Engineer {
         if(fit>0)foreach(var t in Tools.Best(niche,d,scores,w.Month+6,cost)){fit+=fit*Tools.Worth(t,niche)*Tools.Skill(t,scores);cost*=1+t.Load;}
         return (fit>0?fit*ease:fit)-cost;
     }
-    public static double Judge(World w,Studio s,Design d,double[] bend,Func<double[],Demand,Design,double> aim,Model teacher=null){var n=w.Needs(s,d,bend,teacher);return aim(w.Scores(s,d,bend,1,null,teacher),n,d)-.02*n.Risk*(.1+Rules.Setback(d));}
+    public static double Judge(World w,Studio s,Design d,double[] bend,Func<double[],Demand,Design,double> aim,Model teacher=null){var n=w.Needs(s,d,bend,teacher);return aim(w.Scores(s,d,bend,1,teacher),n,d)-.02*n.Risk*(.1+Rules.Setback(d));}
     // The ability a test asks for.
     public static readonly (int Skill,int Knob,int Level)[] Abilities={(Skills.Sight,Knobs.Images,1),(Skills.Docs,Knobs.Images,2),(Skills.Draw,Knobs.Images,3),(Skills.Voice,Knobs.Voice,1),(Skills.Video,Knobs.Video,1),(Skills.Act,Knobs.Act,1)};
     // Locked settings stay as they are. Size grows to the limit of the given number of months.

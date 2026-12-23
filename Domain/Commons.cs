@@ -92,7 +92,7 @@ public sealed partial class World {
     public bool Take(Studio s,Shared x){
         if(TakeBlock(s,x)!="")return false;
         var m=x.Model;var n=Needs(s,m.Design,Bends);
-        s.Models.Add(new(){Name=$"{m.Name} · {s.Name}",Design=m.Design,Made=Month,Done=m.Done,Scores=(double[])m.Scores.Clone(),Load=n.Load,Speed=Rules.SpeedOf(m.Design,n,Month),Kind=Origin.Recast,Parent=m.Name,Gift=m.Gift,Lift=m.Lift,Scars=m.Scars,Fixes=m.Fixes,Owner=x.Author});s.Models[^1].Price=Prices(s,s.Models[^1],Usual(s,m.Home));
+        s.Models.Add(new(){Name=$"{m.Name} · {s.Name}",Family=m.Family,Gen=m.Gen,Minds=(double[])m.Minds.Clone(),Design=m.Design,Made=Month,Done=m.Done,Scores=(double[])m.Scores.Clone(),Load=n.Load,Speed=Rules.SpeedOf(m.Design,n,Month),Kind=Origin.Recast,Parent=m.Name,Gift=m.Gift,Lift=m.Lift,Scars=m.Scars,Fixes=m.Fixes,Owner=x.Author});s.Models[^1].Price=Prices(s,s.Models[^1],Usual(s,m.Home));
         Tell(s,$"Вы взяли за основу модель «{m.Name}», автор {x.Author}.",true);return true;
     }
     // Anybody can sell an open model, so its author gets less for it. A stranger's model is worth less until the studio has taught it something.
@@ -150,14 +150,17 @@ public sealed partial class World {
         var d=Singularity.Commons.Plan(g);var n=Rules.Needs(d,Bends);
         // The authors know everything that is published.
         var craft=new Craft(Papers.ContainsKey);
-        Commons.Add(new(){Name=g.Name,Owner=g.Author,Design=d,Made=g.From,Open=g.Licence,Opened=g.From,Out=g.From,Gift=craft.Points,Scores=Sum(d,Bends,1,craft.Points,null,Origin.New,0,null,null),Load=n.Load*craft.Load,Speed=Rules.SpeedOf(d,n,g.From)});
+        var minds=Sum(d,Bends,1,craft.Points,null,Origin.New,0,null,null);
+        Commons.Add(new(){Name=g.Name,Family=g.Name,Owner=g.Author,Minds=minds,Design=d,Made=g.From,Open=g.Licence,Opened=g.From,Out=g.From,Gift=craft.Points,Scores=Rules.Tests(d,minds),Load=n.Load*craft.Load,Speed=Rules.SpeedOf(d,n,g.From)});
         frees=null;
         Notes.Add(new(Month,"",$"{g.Author} открывает модель «{g.Name}». {g.Real}",g.Licence==Licence.Study,Topic.Release));
     }
     // Changes made after the release stay in the reasons of the marks.
     static void Mend(Model m,int skill,double points){
         if(m.Scores[skill]<=0)return;
-        m.Fixes=m.Fixes==null?new double[Skills.Count]:(double[])m.Fixes.Clone();m.Fixes[skill]+=points;m.Scores[skill]=Math.Max(1,m.Scores[skill]+points);
+        // The weakest link of the test gets better.
+        var brakes=Rules.Brakes(skill,m.Minds);int trait=Rules.Asks[skill][Array.IndexOf(brakes,brakes.Max())].Trait;
+        m.Fixes=m.Fixes==null?new double[Traits.Count]:(double[])m.Fixes.Clone();m.Fixes[trait]+=points;m.Minds=(double[])m.Minds.Clone();m.Minds[trait]+=points;m.Scores=Rules.Tests(m.Design,m.Minds);
     }
     // The author earns from large companies when the licence says so.
     public double Royalty(Studio s){

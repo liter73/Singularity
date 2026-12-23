@@ -42,14 +42,14 @@ public partial class Main {
     static bool Whole(Metric m)=>m.Unit is not ("б" or "парам.")&&(m.Unit!="%"||m.Code=="part")&&m.Code is not ("profit" or "cash" or "first" or "tools");
     void Rating(Board b){
         var g=b.All.FirstOrDefault(v=>v.Code==statCode)??b.All[0];var ranks=Ranks(b,g);int firms=b.Names.Length;if(litFirm>=firms)litFirm=-1;
-        List("Показатели");
+        List("Показатели");int groups=b.All.Select(v=>v.Group).Distinct().Count();slim=Math.Min(48,(High-66)/Math.Max(1,groups));
         foreach(string group in b.Groups){
             var here=b.All.Where(v=>v.Group==group).ToArray();int judged=here.Count(v=>!v.Plain);if(here.Length==0)continue;
             int first=here.Count(v=>!v.Plain&&Ranks(b,v)[0] is var top&&top.Id==0&&top.Value>0);
-            if(b.All.Select(v=>v.Group).Distinct().Count()>7){Slim(group,first>0?$"{first} из {judged}":"",g.Group==group,()=>{statCode=here[0].Code;},cyan,first>0?$"Вы первые в {first} из {judged}":"");continue;}
+            if(groups>7){Slim(group,first>0?$"{first} из {judged}":"",g.Group==group,()=>{statCode=here[0].Code;},cyan,first>0?$"Вы первые в {first} из {judged}":"");continue;}
             Item(group,"",first>0?$"Вы первые в {first} из {judged}":Count(here.Length,"показатель","показателя","показателей"),g.Group==group,()=>{statCode=here[0].Code;});
         }
-        Mid(g.Name,g.About);
+        slim=48;Mid(g.Name,g.About);
         int y=Chips(b.All.Where(v=>v.Group==g.Group).Select(v=>(v.Name,v==g,(Action)(()=>statCode=v.Code))),midX,Top+92,midX+midW)+4;
         (string Name,int Months)[] spans=b.Last>40?[("Год",12),("3 года",36),("Всё время",0)]:[("Год",12),("Всё время",0)];if(spans.All(v=>v.Months!=span))span=0;
         int right=midX+midW;foreach(var (name,months) in spans.Reverse()){int width=(int)Len(sans,name,15)+36;right-=width;Button(name,right,Top+18,width,34,()=>span=months,span==months);right-=6;}
@@ -158,7 +158,7 @@ public partial class Main {
             if(value/all>=.035){string s=b.Names[id]+" "+Pct(value/all);float len=Len(id==0?bold:sans,s,15),px=cx+dx*(r+40);Put(id==0?bold:sans,s,dx<0?px-len:px,cy+dy*(r+40)+5,15,ink);}
             var to=pointer-new Vector2(cx,cy);float angle=Mathf.PosMod(to.Angle()-at,Mathf.Tau);if(Math.Abs(to.Length()-r)<26&&angle<turn)hint=$"{b.Names[id]}: {b.Say(g.Unit,value)}, это {Pct(value/all)}.";at+=turn;
         }
-        string total=b.Say(g.Unit,all);Put(serif,total,cx-Len(serif,total,30)/2,cy+6,30,ink);Put(sans,"у всех вместе",cx-Len(sans,"у всех вместе",14)/2,cy+28,14,dim);
+        string total=b.Say(g.Unit,all);Put(bold,total,cx-Len(bold,total,30)/2,cy+6,30,ink);Put(sans,"у всех вместе",cx-Len(sans,"у всех вместе",14)/2,cy+28,14,dim);
     }
     void FirmBars(Board b,Metric g,(int Id,double Value)[] rows,int y,int gap){
         double most=Math.Max(1e-9,rows.Max(r=>Math.Abs(r.Value)));float left=midX+130,room=midW-250;
