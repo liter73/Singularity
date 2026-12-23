@@ -26,7 +26,7 @@ jobs:
       - name: Run every test mode
         run: |
           status=0
-          for mode in "" "--benchmarks" "--tree" "--sales" "--strategy" "--release" "--history --season" "--challenge" "--diversified" "--niches" "--rivals" "--labs"; do
+          for mode in "" "--benchmarks" "--tree" "--sales" "--strategy" "--release" "--history --season" "--challenge" "--diversified" "--niches" "--rivals" "--labs" "--affairs"; do
             echo "::group::Tests ${mode:-(default)}"
             # $mode is unquoted on purpose: one mode takes two arguments.
             dotnet out/tests/Tests.dll $mode || { status=1; echo "::error::Tests ${mode:-(default)} failed"; }

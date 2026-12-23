@@ -30,8 +30,8 @@ public partial class Main {
         for(int i=from;i<Math.Min(all.Length,from+per);i++){
             int k=i;var (id,made)=all[i];
             if(id<0){Item(ModelName(made),"","Для заказов и продуктов",ownModel==i,()=>ownModel=k);continue;}
-            var net=a.Nets[id];var sells=a.Listings.Where(l=>l.Net==id).ToArray();var suits=w.Serves(net);int gain=sells.Sum(l=>l.Bill?.Profit??0);
-            Item(NetTitle(net),sells.Length==0?"":sells.All(l=>l.Bill==null)?"скоро":DeltaCash(gain),sells.Length>0?"Продаётся: "+NicheNames(sells.Select(l=>l.Niche).ToArray()):suits.Length>0?"Подойдёт: "+NicheNames(suits):net.Era<w.Era()&&net.Power==null?"Прошлая эпоха":"Пока без дела",ownModel==i,()=>ownModel=k,sells.All(l=>l.Bill==null)?null:Tone(gain));
+            var net=a.Nets[id];var sells=a.Listings.Where(l=>l.Net==id).ToArray();var suits=w.Serves(net);int gain=sells.Sum(l=>Paid(l)?.Profit??0);
+            Item(NetTitle(net),sells.Length==0?"":sells.All(l=>Paid(l)==null)?"скоро":DeltaCash(gain),sells.Length>0?"Продаётся: "+NicheNames(sells.Select(l=>l.Niche).ToArray()):suits.Length>0?"Подойдёт: "+NicheNames(suits):net.Era<w.Era()&&net.Power==null?"Прошлая эпоха":"Пока без дела",ownModel==i,()=>ownModel=k,sells.All(l=>Paid(l)==null)?null:Tone(gain));
         }
         if(w.Labs){
             var top=Enumerable.Range(0,6).Where(s=>w.Crowns[s]!=null).Select(s=>(s,c:w.Crowns[s])).OrderByDescending(v=>v.c.Firm==a.Name).Take(3).ToArray();
@@ -55,10 +55,10 @@ public partial class Main {
         if(n.Power!=null){int best=ids.MinBy(s=>PlaceOf(s,n.Power[s])),place=PlaceOf(best,n.Power[best]);Strip(("Средняя сила",Force(ids.Average(s=>n.Power[s])),null),("Место в мире",$"{place}-е, {Niches.Skills[best].ToLower()}",place==1?cyan:null),("Скорость",slow<=.1?"быстрая":slow<=.5?"средняя":"медленная",slow>.5?gold:null),("Возраст",age==0?"новая":Often(age),null));}
         else Strip(("Качество",string.Join(", ",ids.Select(s=>w.Show(w.Quality(n,1<<s)))),null),("Скорость",slow<=.1?"быстрая":slow<=.5?"средняя":"медленная",slow>.5?gold:null),("Обучена","в эпоху «"+Niches.EraNames[n.Era]+"»",null));
         Live("Работа модели");
-        int clients=sold.Sum(l=>l.Bill?.Clients??0),profit=sold.Sum(l=>l.Bill?.Profit??0);
+        int clients=sold.Sum(l=>Paid(l)?.Clients??0),profit=sold.Sum(l=>Paid(l)?.Profit??0);
         Stats(("Клиенты",Num(clients),null),("Прибыль",sold.Length==0?"—":DeltaCash(profit),sold.Length==0?null:Tone(profit)),("Один клиент",Dollars(w.Serving(a,Niches.All[sold.Length>0?sold[0].Niche:fits.Length>0?fits[0]:0],n)),null),("Ниш",sold.Length.ToString(),null));
-        if(sold.Length==1&&sold[0].Bill is {} bill)Rows("Деньги за месяц",("Поступило",DeltaCash(bill.Sales),null),("Серверы",DeltaCash(-bill.Serving),null),("Отдел продаж",DeltaCash(-bill.Desk),null));
-        else if(sold.Length>1)Rows("Прибыль по нишам",sold.Select(l=>(Niches.All[l.Niche].Name,l.Bill==null?"скоро":DeltaCash(l.Bill.Profit),l.Bill==null?null:Tone(l.Bill.Profit))).ToArray());
+        if(sold.Length==1&&Paid(sold[0]) is {} bill)Rows("Деньги за месяц",("Поступило",DeltaCash(bill.Sales),null),("Серверы",DeltaCash(-bill.Serving),null),("Отдел продаж",DeltaCash(-bill.Desk),null));
+        else if(sold.Length>1)Rows("Прибыль по нишам",sold.Select(l=>(Niches.All[l.Niche].Name,Paid(l)==null?"скоро":DeltaCash(Paid(l).Profit),Paid(l)==null?null:Tone(Paid(l).Profit))).ToArray());
         if(n.Power!=null)Rows("Сила по умениям",ids.Select(s=>(Niches.Skills[s],Force(n.Power[s]),(Color?)(w.Crowns[s] is {} c&&c.Firm==a.Name&&c.Model==n.Name?mint:null))).ToArray());
         if(n.Power!=null&&liveY<Top+High-40)LiveLink("Итоги обучения",()=>OpenReport(at));
         void Sell(){

@@ -204,7 +204,10 @@ public partial class Main {
     // Fixtures for screenshots of the laboratory: "lab-screen", a month as "at30" and a screen.
     void LabPreview(string[] args){
         int until=args.Where(a=>a.StartsWith("at")&&int.TryParse(a[2..],out _)).Select(a=>int.Parse(a[2..])).DefaultIfEmpty(0).First();
-        while(w.Period<until){Bot.Act(w,w.Me);w.Advance(Month(w.Period+1));}
+        while(w.Period<until&&!w.Over){
+            if(args.Contains("decide")&&w.Case!=null)for(int i=0;i<3;i++)if(w.Case.Kind!=Affairs.Buyout&&w.Resolve((w.Period+i)%w.Ways(w.Case).Length))break;
+            Bot.Act(w,w.Me);w.Advance(Month(w.Period+1));
+        }
         int cash=args.Where(a=>a.StartsWith("cash")&&int.TryParse(a[4..],out _)).Select(a=>int.Parse(a[4..])).DefaultIfEmpty(0).First();
         if(cash>0)w.Me.Cash=cash;
         if(args.Contains("rename"))w.Rename("Хуавей");
@@ -212,7 +215,18 @@ public partial class Main {
         int id=args.Where(a=>a.StartsWith("topic")&&int.TryParse(a[5..],out _)).Select(a=>int.Parse(a[5..])).DefaultIfEmpty(-1).First();
         int tab=args.Where(a=>a.StartsWith("tab")&&int.TryParse(a[3..],out _)).Select(a=>int.Parse(a[3..])).DefaultIfEmpty(-1).First();
         if(args.Contains("idle"))foreach(int t in w.Me.Lab.Plan.ToArray())w.Drop(w.Me,t);
+        // An open event as "case7", the option as "way1", then "told"; an early end as "broke" or "sold".
+        int kind=args.Where(a=>a.StartsWith("case")&&int.TryParse(a[4..],out _)).Select(a=>int.Parse(a[4..])).DefaultIfEmpty(-1).First();
+        if(kind>=0){
+            w.Case=kind==Affairs.Rescue?new(kind,w.Period,20000,Who:w.Firms.Skip(1).First(f=>!f.Closed&&f.Nets.Count>0).Name):w.Draft(kind);
+            if(w.Case==null)GD.PrintErr("Nothing for this event: "+Affairs.Titles[kind]);
+        }else if(until>0&&!args.Contains("keep")&&w.Case!=null)w.Resolve(Affairs.Quiet[w.Case.Kind]);
+        way=args.Where(a=>a.StartsWith("way")&&int.TryParse(a[3..],out _)).Select(a=>int.Parse(a[3..])).DefaultIfEmpty(-1).First();
+        if(args.Contains("sold")){w.Case=w.Draft(Affairs.Buyout);w.Resolve(0);}
+        if(args.Contains("broke")){w.Me.Cash=-90000000;w.Advance(Month(w.Period+1));}
         Go(7);
+        if(args.Contains("told")&&w.Resolve(way))told=true;
+        if(args.Contains("moment"))moment=1;
         if(args.Contains("research")){Go(10);topic=id;}
         if(args.Contains("history"))timeline=true;
         if(args.Contains("maker")){StartMaker(goal);if(tab>=0){Answer();draft=answers.Length>0?answers[1]:w.Advise(w.Me,new(1,PurposeSkills()));quick=false;makerTab=tab;}}
@@ -234,6 +248,33 @@ public partial class Main {
         }
         var hover=args.FirstOrDefault(a=>a.StartsWith("hover"));
         if(hover!=null){var p=hover[5..].Split(',');mouse=new(int.Parse(p[0]),int.Parse(p[1]));}
+    }
+    // An event from its card to its consequence, put off and decided, then the end of the campaign.
+    async void AffairTest(){
+        if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
+        bool ok=true;
+        void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
+        void Play(Func<bool> stop){while(!w.Over&&!stop()){Bot.Act(w,w.Me);Move(Month(w.Period+1));}}
+        Go(1);Play(()=>w.Case!=null);opened=2;
+        Expect(w.Case!=null&&page==7,"an event opens the home screen");string title=Affairs.Titles[w.Case.Kind];int month=w.Period;
+        Expect(await Sees(title),"the title of the event");
+        await Press("Позже");Expect(putOff,"put off");await Press("Дальше  ›");Expect(w.Period==month&&!putOff,"time waits for the first look");
+        await Press("Рынок");Expect(alerts[0],"a red mark on the home button");await Press("Главная");
+        Restore(Session.Decode(State().Encode()));opened=2;Go(7);Expect(w.Case!=null&&w.Case.Kind==Array.IndexOf(Affairs.Titles,title),"the event is in the save");
+        var ways=w.Ways(w.Case);int free=Array.FindLastIndex(ways,v=>v.Block=="");
+        await Press(ways[free].Name);Expect(way==free,"an option is chosen");await Press("Решить");
+        Expect(w.Case==null&&w.Story.Count==1&&w.Story[0].Way==free&&told,"decided");await Press("Продолжить");Expect(!told,"back to the studio");
+        Play(()=>w.Case!=null);int kind=w.Case.Kind;Move(Month(w.Period+1));
+        Expect(w.Story.Count==2&&w.Story[1].Late&&w.Story[1].Way==Affairs.Quiet[kind],"the safe option after a month");
+        Play(()=>w.Period>=w.Months);await Press("Главная");
+        if(!w.Over){await Press("Завершить партию");}
+        Expect(w.Over&&page==7&&w.Trail.Count==w.Months,"the story of the campaign");
+        var best=w.Moments();Expect(best.Length==3,"three decisions");await Press(best[1].Title);Expect(moment>=0,"a decision on the chart");
+        await Press("Рейтинг студий");Expect(page==3&&standings,"rating");await Press("Рынок");await Press("Финансы");await Press("Главная");
+        Restore(Session.Decode(State().Encode()));Expect(w.Over&&w.Moments().Length==3,"the story is in the save");
+        await Press("Новая игра");Expect(reset,"new game");
+        GD.Print("Events, a late decision, the end and its story: "+ok);
+        GetTree().Quit(ok?0:1);
     }
     async void SectionsTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}

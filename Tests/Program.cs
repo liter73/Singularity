@@ -3,6 +3,8 @@ using static Singularity.Race.Calendar;
 if(args.Contains("--progress")){ProgressTests.Run();return;}
 if(args.Contains("--niches")){NicheTests.Run();return;}
 if(args.Contains("--rivals")){RivalTests.Run();return;}
+if(args.Contains("--affairs")){AffairTests.Run();return;}
+if(args.Contains("--choices")){AffairTests.Choices(args);return;}
 if(args.Contains("--labs")){LabTests.Run();return;}
 if(args.Contains("--balance")){BalanceTests.Run(args);return;}
 if(args.Contains("--benchmarks")){BenchmarkTests.Run();return;}

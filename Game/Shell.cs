@@ -66,7 +66,7 @@ public partial class Main {
     void Watch(){
         if(alertsOf==w&&t-alertsAt<.5f&&!preview)return;
         alertsOf=w;alertsAt=t;var a=w.Me;bool live=!w.Over&&w.Period<w.Months;
-        alerts=[false,live&&(a.Listings.Any(l=>l.Bill?.Profit<0)||w.Era()>0&&Idle()>=0),live&&(a.Jobs.Count==0&&Pending()!=null||a.Clients.Any(c=>c.Bill?.Credit>0&&c.End()>w.Period)),
+        alerts=[live&&w.Case!=null,live&&(a.Listings.Any(l=>l.Bill?.Profit<0)||w.Era()>0&&Idle()>=0),live&&(a.Jobs.Count==0&&Pending()!=null||a.Clients.Any(c=>c.Bill?.Credit>0&&c.End()>w.Period)),
             live&&(Awaits(w)||a.Fresh>=0&&a.Fresh<a.Nets.Count||Enumerable.Range(0,w.Lots.Count).Any(i=>w.LotBlock(a,i)==""&&w.Serves(w.Lots[i].Net).Length>0)),
             live&&w.Labs&&a.Lab.Plan.Count==0&&w.SuggestTopic(a)>=0,a.Sites.Any(s=>!s.Closing&&(s.Paused||s.Ready()&&s.Servers.Count==0)),live&&a.Forecast(w.Period)<0,false,false];
     }
@@ -165,6 +165,8 @@ public partial class Main {
     void Forward(){
         var a=w.Me;
         if(Opened==0&&page==7&&a.Models.Count==0&&a.Jobs.Count==0&&a.Research.Count==0&&w.Market.Any(Open)){Go(0);return;}
+        // An open event is shown once before time goes on.
+        if(w.Case!=null&&(page!=7||homeTab!=0||putOff)){Go(7);return;}
         Move(-2);
     }
     void NextMonth()=>Move(Month(w.Period+1));

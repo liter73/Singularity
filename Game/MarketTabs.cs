@@ -15,9 +15,12 @@ public partial class Main {
     string NetTitle(Net net)=>net.Name??NetName(net.Plan);
     int BestNiche(){
         var a=w.Me;
-        return a.Listings.OrderBy(l=>l.Bill?.Profit??0).Select(l=>l.Niche).Concat(Enumerable.Range(0,Niches.All.Length).Where(i=>Niches.All[i].Era<=w.Era()&&a.Nets.Any(x=>w.Serves(x).Contains(i))))
+        return a.Listings.OrderBy(l=>Paid(l)?.Profit??0).Select(l=>l.Niche).Concat(Enumerable.Range(0,Niches.All.Length).Where(i=>Niches.All[i].Era<=w.Era()&&a.Nets.Any(x=>w.Serves(x).Contains(i))))
             .Append(Array.FindIndex(Niches.All,n=>n.Era==w.Era())).First();
     }
+    // After the last month the results of December stay on the screens.
+    bool Finished=>w.Over||w.Period>=w.Months;
+    NicheBill Paid(NicheOffer l)=>l?.Bill??(Finished?l?.Last:null);
     void NicheTab(){
         var a=w.Me;if(niche<0)OpenNiche(BestNiche());int id=niche;var n=w.Terms(id);
         List("Ниши");
@@ -26,13 +29,13 @@ public partial class Main {
             if(v.Era>w.Era()+1)continue;
             if(v.Era>w.Era()){Item(v.Name,MonthOf(PeriodOf(Niches.EraStart[v.Era])),"",false,null,null,false);continue;}
             bool fits=a.Nets.Any(x=>w.Serves(x).Contains(k));
-            Item(v.Name,mine!=null?mine.Bill==null?"скоро":DeltaCash(mine.Bill.Profit):$"до {v.Budget:F0}\u00a0$",mine!=null?$"Вы продаёте за {mine.Price} $":fits?"Ваша модель подходит":"",niche==i,()=>{int s=scroll;OpenNiche(k);},mine?.Bill==null?null:Tone(mine.Bill.Profit));
+            Item(v.Name,mine!=null?Paid(mine)==null?"скоро":DeltaCash(Paid(mine).Profit):$"до {v.Budget:F0}\u00a0$",mine!=null?$"Вы продаёте за {mine.Price} $":fits?"Ваша модель подходит":"",niche==i,()=>{int s=scroll;OpenNiche(k);},Paid(mine)==null?null:Tone(Paid(mine).Profit));
         }
         var live=a.Listings.Find(l=>l.Niche==id);
-        bool able=a.Nets.Any(x=>(x.Plan.Skills&n.Skills)!=0),can=!w.Over&&w.Period<w.Months-1;
+        bool able=a.Nets.Any(x=>(x.Plan.Skills&n.Skills)!=0),can=!w.Over&&w.Period<w.Months-1&&!w.Closed(id);
         if(able){offerNet=Math.Clamp(offerNet,0,a.Nets.Count-1);offerPrice=Math.Max(1,offerPrice);}
         var net=able?a.Nets[offerNet]:null;var guess=able?w.Estimate(a,id,offerNet,offerPrice):null;
-        string why=able?w.Why(a,id,offerNet,offerPrice):"";
+        string why=w.Closed(id)?$"Вы обещали не продавать здесь. Вернуться можно {DayOf(Month(w.Shut[id]))}.":able?w.Why(a,id,offerNet,offerPrice):"";
         Mid(n.Name,why!=""?why:able?$"Покупателей всё устраивает. Здесь нужно: {SkillList(n.Skills)}.":$"Нужна модель, которая умеет: {SkillList(n.Skills)}."+(a.Run!=null?" Сейчас учится другая модель.":""),false,why!=""?gold:null);
         Scatter(id,n,net);
         Put(bold,"Что важно клиентам",midX,Top+High-88,15,ink);
@@ -50,7 +53,7 @@ public partial class Main {
             Stats(("Покупателей",size==0?"с 1-го числа":Num(size),null),("Заплатят",$"до {n.Budget:F0} $",null),("Студий здесь",offers.Length.ToString(),null),("Нужно качество",w.Show(n.Enough),null));
         }else{
             double grade=Grade(net,n);
-            Stats((live?.Bill!=null?"Клиенты сейчас":"Придут около",Num(live?.Bill?.Clients??guess.Clients),null),("Прибыль",DeltaCash(live?.Bill?.Profit??guess.Profit),Tone(live?.Bill?.Profit??guess.Profit)),
+            Stats((Paid(live)!=null?Finished?"Клиентов":"Клиенты сейчас":"Придут около",Num(Paid(live)?.Clients??guess.Clients),null),("Прибыль",DeltaCash(Paid(live)?.Profit??guess.Profit),Tone(Paid(live)?.Profit??guess.Profit)),
                 ("Качество",double.IsNaN(grade)?"не умеет":$"{w.Show(grade)} из {w.Show(n.Enough)}",double.IsNaN(grade)||grade<n.Enough?gold:cyan),("Заплатят",$"до {n.Budget:F0} $",null));
             void Turn(int step){offerNet=(offerNet+step+a.Nets.Count)%a.Nets.Count;if(live==null)offerPrice=Suggested();}
             Picker("Модель",NetTitle(net),a.Nets.Count,Turn);
@@ -59,7 +62,7 @@ public partial class Main {
         if(offers.Length>0)Rows("Клиенты у студий",offers.Take(able?4:6).Select(v=>($"{(v.f==a?"Вы":v.f.Name)}, {v.l.Price} $",Num((v.l.Bill??v.l.Last)?.Clients??0),(Color?)(v.f==a?glow:null))).ToArray());
         else Say("Здесь пока никто не продаёт. Можно стать первым.");
         if(!able){Foot("Для этой ниши нужна новая модель",false,("Создать такую модель",()=>MakeFor(id),can&&a.Run==null));return;}
-        string result=!can?"До конца партии не осталось месяца для продаж":guess.Clients==0?"При такой цене покупателей не будет":$"При этих условиях придут {Num(guess.Clients)}, {(guess.Profit<0?"убыток":"прибыль")} {Cash(Math.Abs(guess.Profit))} в месяц";
+        string result=w.Closed(id)?"Ниша закрыта для вас из-за принятого решения":!can?"До конца партии не осталось месяца для продаж":guess.Clients==0?"При такой цене покупателей не будет":$"При этих условиях придут {Num(guess.Clients)}, {(guess.Profit<0?"убыток":"прибыль")} {Cash(Math.Abs(guess.Profit))} в месяц";
         Tip(LiveX+18,Top+52,LiveW-36,124,$"Серверы на одного клиента {Dollars(w.Serving(a,n,net))}, отдел продаж ниши {Cash(guess.Desk)} в месяц.");
         void Enter(){if(w.Offer(a,id,offerNet,offerPrice))note="Продажи начнутся с 1-го числа.";}
         if(live==null){
@@ -110,11 +113,11 @@ public partial class Main {
             RowBox(y,52,n.Name,()=>ShowNiches(id));
             Cell(n.Name,0,y+32,false,null,true);Cell(size==0?"с 1-го числа":Num(size),330,y+32,true);Cell($"{n.Budget:F0} $",450,y+32,true);
             Cell(top==null?"никого":top==a?"вы":top.Name,490,y+32,false,top==a?cyan:null,false,140);Cell(Wanted(n),640,y+32,false,null,false,190);
-            Cell(mine!=null?mine.Bill==null?"скоро":DeltaCash(mine.Bill.Profit):fits?"подойдёт":"нет",midW,y+32,true,mine?.Bill!=null?Tone(mine.Bill.Profit):fits?cyan:dim);y+=52;
+            Cell(mine!=null?Paid(mine)==null?"скоро":DeltaCash(Paid(mine).Profit):fits?"подойдёт":"нет",midW,y+32,true,Paid(mine)!=null?Tone(Paid(mine).Profit):fits?cyan:dim);y+=52;
         }
         if(w.Era()<3)Cell("Новые ниши появятся вместе со следующей эпохой.",0,y+34,false,dim);
         Live("Весь рынок");
-        Stats(("Ваши ниши",$"{a.Listings.Count} из {open.Length}",null),("Вы первые","в "+w.Led(),null),("Поступило",Short(a.Listings.Sum(l=>l.Bill?.Sales??0)),null),("Покупателей",Num(open.Sum(i=>w.NicheSize(i,w.Period))),null));
+        Stats(("Ваши ниши",$"{a.Listings.Count} из {open.Length}",null),("Вы первые","в "+w.Led(),null),("Поступило",Short(a.Listings.Sum(l=>Paid(l)?.Sales??0)),null),("Покупателей",Num(open.Sum(i=>w.NicheSize(i,w.Period))),null));
         var calm=open.Select(i=>(i,n:w.Firms.Count(f=>f!=a&&!f.Closed&&f.Listings.Any(l=>l.Niche==i)))).OrderBy(v=>v.n).ThenByDescending(v=>w.Terms(v.i).Budget).Take(3).ToArray();
         Rows("Меньше всего соперников",calm.Select(v=>(Niches.All[v.i].Name,v.n==0?"никого":Count(v.n,"студия","студии","студий"),(Color?)null)).ToArray());
         int free=Idle()>=0?w.Serves(a.Nets[Idle()]).First(k=>a.Listings.All(l=>l.Niche!=k)):calm[0].i;

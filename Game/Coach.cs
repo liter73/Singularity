@@ -31,7 +31,9 @@ public partial class Main {
         var a=w.Me;var pending=Pending();
         void Card(string title,string body,string next,Action act)=>advice=(title,body,next,act);
         if(w.Over||w.Period>=w.Months){
-            Card(a.Closed?"Деньги закончились, компания закрыта":w.Over?"Партия завершена":"Остались последние платежи","Посмотрите, чем закончилась гонка и как вы выглядите рядом с соперниками.","Посмотреть результаты",()=>Go(3));return;
+            if(w.Over)Card(Fate_(),Ending(),"Посмотреть финал",()=>Go(7));
+            else Card("Остались последние платежи","Последние счета придут в январе. После них вы увидите историю своей студии.","Завершить партию",NextMonth);
+            return;
         }
         int cash=a.Forecast(w.Period);
         if(cash<0){

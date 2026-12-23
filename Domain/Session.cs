@@ -27,11 +27,11 @@ public record Session(int Version,World Race,int Slot,Spec Model,int Node,int Bi
             var old=d.RootElement.GetProperty("Game").Deserialize<Campaign>();
             summary=$"Архив 0.2 · {old.Index} раундов · {old.You.Wins} побед · {old.You.Cash} $ · сетей {old.You.Models.Count}";
         }catch(Exception){summary="Старое сохранение оставлено без изменений";}
-        var world=World.Start(seed);world.Eras=world.Living=world.Labs=true;
+        var world=World.Start(seed);world.Eras=world.Living=world.Labs=world.Tales=true;
         return new(11,world,0,Presets[1],0,10000,summary);
     }
     public static Session Sandbox(int seed){
-        var world=World.FreePlay(seed);world.Eras=world.Living=world.Labs=true;
+        var world=World.FreePlay(seed);world.Eras=world.Living=world.Labs=world.Tales=true;
         return new(11,world,0,Presets[1],0,10000,"");
     }
 }

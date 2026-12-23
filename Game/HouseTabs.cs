@@ -114,8 +114,9 @@ public partial class Main {
         Stats(("Сейчас",Cash(a.Cash),null),("К 1-му числу",Cash(next),next<0?gold:cyan),("Кредит",a.Loan==0?"нет":Cash(a.Loan),null),("Ваша доля",$"{a.Ownership*100:F0} %",null));
         var past=a.Books.AsEnumerable().Reverse().Skip(1).Take(5).ToArray();
         if(past.Length>0)Rows("Прошлые месяцы",past.Select(b=>(Capital(MonthTick(b.Month))+" "+(2019+b.Month/12),DeltaCash(b.Operating),Tone(b.Operating))).ToArray());
-        Say(next<0?"Денег не хватит на обязательные выплаты. Если после 1-го числа счёт уйдёт в минус, студия закроется.":$"Если новых доходов не появится, денег хватит {Runway()}.",next<0?gold:null);
-        Foot(next<0?"Денег не хватит до конца месяца":book?.Operating<0?"Прошлый месяц закрыт с убытком":"Денег хватает",next>=0,Opened==2?("Найти деньги",ShowLoan,true):("Все операции",()=>ledger=true,true));
+        if(Finished)Say("Партия закончилась, новых счетов не будет.");
+        else Say(next<0?"Денег не хватит на обязательные выплаты. Если после 1-го числа счёт уйдёт в минус, студия закроется.":$"Если новых доходов не появится, денег хватит {Runway()}.",next<0?gold:null);
+        Foot(Finished?"Последний месяц закрыт":next<0?"Денег не хватит до конца месяца":book?.Operating<0?"Прошлый месяц закрыт с убытком":"Денег хватает",Finished||next>=0,Opened==2&&!Finished?("Найти деньги",ShowLoan,true):("Все операции",()=>ledger=true,true));
     }
     static readonly string[] MonthNames2={"январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"};
     void LoanTab(){
@@ -174,7 +175,7 @@ public partial class Main {
         Stats(("Ждём оплату",Cash(pending),pending>0?cyan:null),("К 1-му числу",Cash(a.Forecast(w.Period)),a.Forecast(w.Period)<0?gold:null));
         var fixedCosts=new List<(string,string,Color?)>{("Офис",Cash(-12000),null)};
         if(a.Payroll()>0)fixedCosts.Add(("Зарплаты",Cash(-a.Payroll()),null));if(a.DebtDue()>0)fixedCosts.Add(("Кредит",Cash(-a.DebtDue()),null));if(a.App?.Ads>0)fixedCosts.Add(("Реклама",Cash(-a.App.Ads),null));
-        int desks=a.Listings.Sum(l=>l.Bill?.Desk??0);if(desks>0)fixedCosts.Add(("Отделы продаж",Cash(-desks),null));int halls=a.Sites.Sum(s=>s.Bill?.Cost??0);if(halls>0)fixedCosts.Add(("Дата-центры",Cash(-halls),null));
+        int desks=Finished?0:a.Listings.Sum(l=>l.Bill?.Desk??0);if(desks>0)fixedCosts.Add(("Отделы продаж",Cash(-desks),null));int halls=a.Sites.Sum(s=>s.Bill?.Cost??0);if(halls>0)fixedCosts.Add(("Дата-центры",Cash(-halls),null));
         Rows("Каждый месяц",fixedCosts.ToArray());
         Say("Счета списываются 1-го числа. Тогда же приходят деньги от ниш, продуктов и подписок.");
         Foot(Count(rows.Length,"операция","операции","операций"),true);

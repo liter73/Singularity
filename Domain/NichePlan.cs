@@ -45,7 +45,7 @@ public sealed partial class World {
     public void PlanSales(Firm f){
         if(!Eras||!Trading(f)||f.Nets.Count==0)return;
         // Weakest niches are reviewed first, so an overstretched studio leaves those.
-        foreach(int i in OpenFor(Era()).OrderBy(i=>f.Listings.Find(l=>l.Niche==i)?.Last?.Profit??int.MaxValue).ToArray()){
+        foreach(int i in OpenFor(Era()).Where(i=>f!=Me||!Closed(i)).OrderBy(i=>f.Listings.Find(l=>l.Niche==i)?.Last?.Profit??int.MaxValue).ToArray()){
             var survey=Survey(f,i,false);
             var choice=f.Nets.Select((net,id)=>(Id:id,Plan:BestPrice(f,net,i,survey))).MaxBy(x=>x.Plan.Profit);
             var old=f.Listings.Find(l=>l.Niche==i);
@@ -53,6 +53,7 @@ public sealed partial class World {
             if(choice.Plan.Profit<=DeskCost(f,order)-DeskCost(f,0)){if(old!=null)Leave(f,i);continue;}
             int wanted=Priced(f,i,choice.Id,choice.Plan.Price);
             int price=old==null||old.Net!=choice.Id?wanted:(int)Math.Round((old.Price+wanted)/2d);
+            if(Duelling is {} duel&&duel.Who==f.Name&&duel.Niche==i&&Period<duel.Until)price=Math.Min(price,duel.Price);
             if(old==null)Record(f,$"Новая ниша · {Niches.All[i].Name} · {price} $ в месяц",true);
             Offer(f,i,choice.Id,price);
         }

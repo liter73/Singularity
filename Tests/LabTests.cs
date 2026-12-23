@@ -9,7 +9,8 @@ public static class LabTests {
         try{ok=test();}catch(Exception e){ok=false;why=" ("+e.GetType().Name+": "+e.Message+")";}
         if(!ok){failed++;Console.WriteLine("FAIL "+name+why);}
     }
-    static World Fresh(int cash=2000000){var w=Session.New(73).Race;w.Me.Cash=cash;return w;}
+    // Events have their own checks and would shift the dates of a training here.
+    static World Fresh(int cash=2000000){var w=Session.New(73).Race;w.Tales=false;w.Me.Cash=cash;return w;}
     static string Encode(World w)=>new Session(11,w,0,Presets[1],0,9000,"").Encode();
     static World Copy(World w)=>Session.Decode(Encode(w)).Race;
     static void Skip(World w,int months,int cash=2000000){for(int i=0;i<months;i++){w.Me.Cash=Math.Max(w.Me.Cash,cash);w.Advance(Month(w.Period+1));}}
