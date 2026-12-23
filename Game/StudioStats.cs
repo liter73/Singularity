@@ -62,7 +62,7 @@ public partial class Main {
             }
             Link(box,"Работа: "+x.Name,()=>study=code);y+=h;
         }
-        var t=Science.Get(study);bool open=g.Papers.TryGetValue(study,out var paper);Live(Cut(serif,t.Name,LiveW-36,20));
+        var t=Science.Get(study);bool open=g.Papers.TryGetValue(study,out var paper);Live(Cut(bold,t.Name,LiveW-36,20));
         Stats(("Знают студий",ids.Count(i=>Knows(i,study)).ToString(),null),("У вас",Us.Has(study)?"изучено":Us.Queue.Contains(study)?"в очереди":"нет",Us.Has(study)?cyan:null));
         Say(t.About);
         Say(!open?Us.Secrets.Contains(study)?"Вы это уже знаете, но мир ещё нет.":t.Dream?"Такой работы ещё нет, это догадка игры.":$"Ещё не опубликовано. Учёные откроют это в {Dates.Year(t.From)} году.":

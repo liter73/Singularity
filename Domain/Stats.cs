@@ -17,19 +17,19 @@ public static class Measures {
     // Niches are listed the way the market shows them.
     public static readonly string[] Shelves={"Тексты и код","Картинки и речь","На устройствах"};
     public static int Shelf(int niche)=>Market.Niches[niche].Home>0?2:Market.Niches[niche].Needs.Skip(Skills.Written).Take(Skills.Act-Skills.Written).Any(v=>v>0)?1:0;
-    public static readonly string[] Groups=["Деньги","Рынок",..Shelves,"Модели",Tests,"Открытые модели","Наука","Мощность"];
+    public static readonly string[] Groups=["Деньги","Рынок",..Shelves,"Модели",Tests,"Открытые модели","Наука","Люди","Мощность","Датацентры"];
     static double Best(Studio s,Func<Model,double> f)=>s.Made.Where(m=>m.Out>=0).Select(f).DefaultIfEmpty(0).Max();
     static bool Leads(World w,Studio s,Offer o)=>o.Clients>0&&w.Studios.All(x=>x==s||x.Offers.All(y=>y.Niche!=o.Niche||y.Clients<=o.Clients));
     public static readonly Measure[] All=[
         new("share","Деньги","Доля основателей","$","Сколько из стоимости студии принадлежит основателям.",(w,s)=>w.Valuation(s)*s.Owned),
         new("value","Деньги","Стоимость студии","$","Во сколько инвесторы оценивают всю студию.",(w,s)=>w.Valuation(s)),
         new("income","Деньги","Выручка за месяц","$","Все поступления от клиентов.",(w,s)=>s.Sales(1)){Book=p=>p.Income},
-        new("running","Деньги","Расходы за месяц","$","Люди, электричество и облако. Покупка серверов считается отдельно.",(w,s)=>s.Pages.Count>0?s.Pages[^1].Running:0){Book=p=>p.Running,Plain=true},
+        new("running","Деньги","Расходы за месяц","$","Люди, электричество, залы и облако. Серверы и стройки считаются отдельно.",(w,s)=>s.Pages.Count>0?s.Pages[^1].Running:0){Book=p=>p.Running,Plain=true},
         new("profit","Деньги","Прибыль за месяц","$","Выручка минус расходы, без покупки серверов и зданий.",(w,s)=>s.Pages.Count>0?s.Pages[^1].Income-s.Pages[^1].Running:0){Book=p=>p.Income-p.Running},
         new("cash","Деньги","Деньги на счёте","$","Сколько студия может потратить.",(w,s)=>s.Cash){Book=p=>p.Cash},
-        new("spent","Деньги","Вложения","$","Новые серверы и здания за месяц за вычетом проданных.",(w,s)=>s.Pages.Count>0?Spent(s.Pages[^1]):0){Book=Spent,Plain=true},
+        new("spent","Деньги","Вложения","$","Новые серверы и стройки за месяц за вычетом проданного.",(w,s)=>s.Pages.Count>0?Spent(s.Pages[^1]):0){Book=Spent,Plain=true},
         new("ads","Деньги","Реклама","$","Сколько ушло на показы и рекламу новых моделей.",(w,s)=>s.Pages.Count>0?-s.Pages[^1].Sums[(int)Costs.Ads]:0){Book=p=>-p.Sums[(int)Costs.Ads],Plain=true},
-        new("staff","Деньги","Зарплаты","$","Людей нужно больше, когда растут продажи и серверы.",(w,s)=>w.Payroll(s)){Plain=true},
+        new("staff","Деньги","Зарплаты","$","Исследователи, инженеры и все, кто продаёт и помогает.",(w,s)=>w.Payroll(s)){Plain=true},
         new("clients","Рынок","Всего клиентов","","Сколько покупателей платит студии.",(w,s)=>s.Offers.Sum(o=>o.Clients)),
         new("part","Рынок","Доля рынка","%","Часть всех денег, которые покупатели платят студиям.",(w,s)=>w.Studios.Sum(x=>x.Offers.Sum(o=>o.Income)) is var all&&all>0?100*s.Offers.Sum(o=>o.Income)/all:0),
         new("niches","Рынок","Ниш с клиентами","","В скольких нишах студия нашла покупателей.",(w,s)=>s.Offers.Count(o=>o.Clients>0)),
@@ -47,7 +47,8 @@ public static class Measures {
         new("learned","Наука","Изучено работ","","Сколько исследований освоила лаборатория.",(w,s)=>s.Learned.Count),
         new("firsts","Наука","Первые в мире","","Сколько открытий студия сделала раньше всех.",(w,s)=>s.Firsts.Count),
         new("fame","Наука","Опубликовано","","Каждая публикация добавляет доверия и поднимает оценку студии.",(w,s)=>s.Fame),
-        new("lab","Наука","Мощность лаборатории","ПФ","Часть пула, которая ведёт исследования и опыты.",(w,s)=>s.PF()*s.Trials()),
+        new("minds","Люди","Исследователей","","Сколько людей ведёт исследования и опыты.",(w,s)=>s.Crew.Researchers),
+        new("hands","Люди","Инженеров","","Сколько людей строит модели.",(w,s)=>s.Crew.Engineers),
         new("pf","Мощность","Весь пул","ПФ","Вычислительная мощность: свои серверы и облако.",(w,s)=>s.PF()),
         new("own","Мощность","Свои серверы","ПФ","Мощность серверов, которые принадлежат студии.",(w,s)=>s.OwnPF()),
         new("cloud","Мощность","Облако","ПФ","Аренда по месяцам и договоры на два года.",(w,s)=>s.Rented+s.LeasedPF()){Plain=true},
@@ -55,12 +56,16 @@ public static class Measures {
         new("busy","Мощность","Просят клиенты","ПФ","Сколько мощности нужно, чтобы ответить всем клиентам.",(w,s)=>s.Busy){Plain=true},
         new("load","Мощность","Загрузка","%","Какую часть мощности для клиентов занимают ответы. Больше 100 % означает очередь.",(w,s)=>s.PF()*s.Serve>0?100*s.Busy/(s.PF()*s.Serve):0){Plain=true},
         new("learn","Мощность","Отдано обучению","%","Часть пула, на которой учатся новые модели.",(w,s)=>100*s.Train){Plain=true},
-        new("mw","Мощность","Электричество","МВт","Сколько потребляют свои серверы вместе с заказанными.",(w,s)=>s.Draw())];
+        new("mw","Датацентры","Электричество","МВт","Сколько потребляют серверы вместе с заказанными.",(w,s)=>s.Draw()){Plain=true},
+        new("room","Датацентры","Построено","МВт","Сколько мощности могут принять площадки студии.",(w,s)=>s.Sites.Sum(x=>x.MW)),
+        new("states","Датацентры","Штатов","","В скольких штатах у студии есть площадки.",(w,s)=>s.Sites.Select(x=>x.State).Distinct().Count()),
+        new("pue","Датацентры","PUE","","Сколько электричества берёт площадка на каждый ватт, который дошёл до сервера. Меньше значит лучше.",(w,s)=>s.Sites.Sum(x=>x.Racks.Sum(b=>b.Count*Power.Machines[b.Machine].KW)) is var kw&&kw>0?s.Sites.Sum(x=>x.Pue()*x.Racks.Sum(b=>b.Count*Power.Machines[b.Machine].KW))/kw:0){Plain=true},
+        new("bill","Датацентры","Счёт за электричество","$","Сколько студия платит за электричество в месяц.",(w,s)=>s.Pages.Count>0?-s.Pages[^1].Sums[(int)Costs.Current]:0){Book=p=>-p.Sums[(int)Costs.Current],Plain=true}];
     static Feature Set(int knob,string group,string name=null)=>new("set"+knob,group,name??Knobs.All[knob].Name,"",Knobs.All[knob].About,(w,s,m)=>m.Design.Set[knob]){Text=v=>Plainly(Knobs.All[knob].Levels[(int)v].Name)};
     // Words start with a small letter in a table, names such as MLA keep theirs.
     static string Plainly(string s)=>s.Length>1&&char.IsLower(s[1])&&s[0]>'z'?char.ToLower(s[0])+s[1..]:s;
     static IEnumerable<Offer> Sold(Studio s,Model m)=>s.Offers.Where(o=>o.Model<s.Models.Count&&s.Models[o.Model]==m);
-    static readonly string[] Origins={"новая","ученик","дообучена","новая форма"};
+    static readonly string[] Origins={"новая","ученик","дообучена","новая форма","обновление"};
     public static readonly Feature[] Models=[
         new("made","Выпуск","Выпуск","дата","Когда модель вышла в продажу.",(w,s,m)=>m.Out<0?m.Made:m.Out),
         new("size","Устройство","Размер","парам.","Число параметров.",(w,s,m)=>m.Design.Size),

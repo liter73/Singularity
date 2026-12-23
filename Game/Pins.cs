@@ -45,7 +45,7 @@ public partial class Main {
             if(s.Models.Count>0){rows.Add(("Последняя модель",Params(s.Models[^1].Design.Size),null));rows.Add(("Клиентов",Dates.Short(s.Offers.Sum(o=>o.Clients)),null));}
         }
         int say=Lines(about,wide,14)*21,h=44+say+rows.Count*27+10;Box(x,y,PinW,h,panel,edge,14);
-        int size=Snug(serif,title,wide-34,19);Put(serif,Cut(serif,title,wide-34,size),left,y+29,size,ink);
+        int size=Snug(bold,title,wide-34,19);Put(bold,Cut(bold,title,wide-34,size),left,y+29,size,ink);
         Link(new Rect2(left,y+4,wide-34,36),"Карточка: "+title,()=>{if(p.What==Pinned.Niche)ShowNiche(p.A);else if(p.What==Pinned.Studio)ShowStudio(p.A);else if(p.A==0)ShowModel(p.B);else{OpenHall(StatsHall,3);chosenKey=g.Studios[p.A].Models[p.B];}});
         int cx=x+PinW-38,cy=y+8;var close=new Rect2(cx,cy,30,28);var c=close.HasPoint(pointer)?copper:dim;DrawLine(new(cx+10,cy+9),new(cx+20,cy+19),c,2,true);DrawLine(new(cx+20,cy+9),new(cx+10,cy+19),c,2,true);Link(close,"Убрать карточку: "+title,()=>pins.Remove(p));
         Para(about,left,y+51,wide,14,dim);int at=y+44+say;

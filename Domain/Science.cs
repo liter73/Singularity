@@ -11,7 +11,7 @@ public record Study(string Code,int Branch,int From,double Cost,string Name,stri
     public Opening[] Opens {get;init;}=[];
     // How well the peaks of these settings are known afterwards.
     public (int Knob,double Known)[] Sharp {get;init;}=[];
-    public (int Skill,double Points)[] Gain {get;init;}=[];
+    public (int Trait,double Points)[] Gain {get;init;}=[];
     // Factors: less memory, faster training, cheaper answers, fewer texts, calmer training, more texts in the world, cheaper trials, faster lab, cheaper lessons.
     public double Memory {get;init;}=1;
     public double Work {get;init;}=1;
@@ -31,10 +31,8 @@ public record Study(string Code,int Branch,int From,double Cost,string Name,stri
 // Names and dates of the works are real, prices and effects are the rules of a game.
 public static class Science {
     public static readonly string[] Notes={"Как устроена модель","Что она видит, слышит и делает","На чём она учится","Как её обучают","Чему учат после чтения","Как она работает у людей"};
-    // A month's pool of an ordinary studio, the prices of studies grow with it.
-    public static double Pool(int month)=>2*Math.Exp(.85*month/12);
     static Opening[] Open(int knob,int from,int to=-1)=>[new(knob,from,to<0?from:to)];
-    static (int,double)[] All(double points)=>Enumerable.Range(0,Skills.Count).Select(i=>(i,points)).ToArray();
+    static (int,double)[] All(double points)=>Enumerable.Range(0,Traits.Count).Select(i=>(i,points)).ToArray();
     public static readonly Study[] Studies=[
         // Build.
         new("prenorm",0,At(2020,2),.35,"Глубокие сети без срывов","Числа внутри сети выравнивают перед каждым слоем. Модель можно делать глубже.","Исследователи из Китая, 2020 год. Так устроены почти все крупные модели."){Opens=Open(Depth,9,16),Risk=.85,For=[Skills.Reason,Skills.Code],Use=1.2},
@@ -50,7 +48,7 @@ public static class Science {
         new("mla",0,At(2024,5),.6,"Сжатая память","Память разговора хранится сжатой. Дёшево и точно.","DeepSeek, вторая версия модели, 2024 год."){Opens=Open(Attention,4),After=["gqa"],Use=1.2},
         new("fine",0,At(2024,12),.7,"Мелкие эксперты","Десятки маленьких групп вместо нескольких больших.","DeepSeek, третья версия модели, 2024 год."){Opens=Open(Experts,6,7),After=["mixtral"]},
         new("shape",0,At(2027,6),1,"Сеть, которая растёт сама","Модель добавляет себе слои там, где ей не хватает сил.","Догадка игры: такой работы ещё нет."){After=["fine"],Gain=All(18),Dream=true},
-        new("silent",0,At(2028,8),1.1,"Мысли без слов","Модель думает числами, а не словами. Размышления занимают меньше места и времени.","Догадка игры: первые опыты идут, но надёжно так думать ещё не научили."){After=["shape"],Load=.88,Gain=[(Skills.Reason,25),(Skills.Code,15)],Dream=true},
+        new("silent",0,At(2028,8),1.1,"Мысли без слов","Модель думает числами, а не словами. Размышления занимают меньше места и времени.","Догадка игры: первые опыты идут, но надёжно так думать ещё не научили."){After=["shape"],Load=.88,Gain=[(Traits.Logic,25),(Traits.Coding,15)],Dream=true},
         // Senses.
         new("clip",1,At(2021,1),.5,"Слова и картинки вместе","Модель учится на картинках с подписями и начинает понимать фотографии.","OpenAI, модель CLIP, 2021 год."){Opens=Open(Images,1),For=[Skills.Sight],Use=1.3},
         new("diffusion",1,At(2022,8),.7,"Рисование из шума","Модель убирает шум, пока не проступит картина.","Мюнхенский университет, Runway и Stability AI, Stable Diffusion, 2022 год."){Opens=Open(Images,3),After=["clip"],For=[Skills.Draw],Use=1.3},
@@ -62,8 +60,8 @@ public static class Science {
         new("speech",1,At(2024,5),.6,"Живой голос","Модель отвечает голосом сразу, без перевода речи в текст.","OpenAI, GPT-4o, 2024 год."){Opens=Open(Knobs.Voice,2),After=["whisper"],For=[Skills.Voice],Use=1.3},
         new("screen",1,At(2024,10),.7,"Работа за компьютером","Модель видит экран и сама нажимает кнопки.","Anthropic, Claude 3.5, 2024 год."){Opens=Open(Knobs.Act,2),After=["tools","paper"],For=[Skills.Act],Use=1.5},
         new("cinema",1,At(2024,12),1,"Создание видео","Модель снимает ролик по описанию.","OpenAI, модель Sora, 2024 год."){Opens=Open(Knobs.Video,2),After=["film","diffusion"],For=[Skills.Video]},
-        new("world",1,At(2027,3),1.2,"Модель мира","Модель представляет, что случится дальше, и поэтому реже ошибается в действиях.","Догадка игры: первые опыты уже есть, готовой модели нет."){After=["cinema","omni"],Gain=[(Skills.Sight,30),(Skills.Docs,20),(Skills.Draw,30),(Skills.Voice,20),(Skills.Video,40),(Skills.Act,30)],Dream=true},
-        new("touch",1,At(2028,5),1.1,"Осязание","Модель чувствует, что держит робот, и не ломает хрупкое.","Догадка игры: сегодня роботы почти ничего не чувствуют."){After=["world"],Gain=[(Skills.Act,30),(Skills.Sight,15),(Skills.Video,15)],Dream=true},
+        new("world",1,At(2027,3),1.2,"Модель мира","Модель представляет, что случится дальше, и поэтому реже ошибается в действиях.","Догадка игры: первые опыты уже есть, готовой модели нет."){After=["cinema","omni"],Gain=[(Traits.Eyes,40),(Traits.Hold,20),(Traits.Fancy,30),(Traits.Ears,20),(Traits.Self,30)],Dream=true},
+        new("touch",1,At(2028,5),1.1,"Осязание","Модель чувствует, что держит робот, и не ломает хрупкое.","Догадка игры: сегодня роботы почти ничего не чувствуют."){After=["world"],Gain=[(Traits.Self,30),(Traits.Eyes,20)],Dream=true},
         // Texts.
         new("filter",2,At(2019,10),.3,"Отбор страниц","Из интернета выбрасывают рекламу, меню и обрывки. Тексты можно чистить строже.","Google, набор C4 и модель T5, 2019 год."){Opens=Open(Clean,7,10),For=[Skills.Facts,Skills.Reason],Use=1.2},
         new("tongues",2,At(2019,11),.3,"Словарь ста языков","Один словарь подходит ста языкам и крупным моделям.","Facebook, модель XLM-R, 2019 год."){Opens=Open(Words,4,6),For=[Skills.Text,Skills.Talk]},
@@ -73,8 +71,8 @@ public static class Science {
         new("chinchilla",2,At(2022,3),.5,"Сколько нужно читать","Небольшая модель, которая прочитала больше, обходит огромную.","DeepMind, модель Chinchilla, 2022 год."){After=["scaling"],Opens=Open(Volume,7,9),Sharp=[(Volume,.97)],Use=1.4},
         new("self",2,At(2022,12),.4,"Модель пишет задания","Готовая модель придумывает примеры для следующей.","Вашингтонский университет, Self-Instruct, 2022 год."){After=["raters"],Opens=Open(Synthetic,1,3),Use=1.1},
         new("textbooks",2,At(2023,6),.5,"Учебники от модели","Модель пишет для другой модели целые учебники.","Microsoft, модель Phi-1, 2023 год."){After=["self"],Opens=Open(Synthetic,4,8),Sharp=[(Synthetic,.6)],For=[Skills.Code,Skills.Reason],Use=1.1},
-        new("fineweb",2,At(2024,6),.5,"Лучшие страницы мира","Отбор страниц проверяют на сотнях маленьких моделей.","Hugging Face, набор FineWeb, 2024 год."){After=["copies"],Library=1.3,Gain=[(0,8),(1,6),(2,4),(3,4),(4,6)]},
-        new("life",2,At(2027,9),1,"Учёба на собственном опыте","Модель учится на своих удачах и ошибках. Тексты людей больше не предел.","Догадка игры: такой модели ещё нет."){After=["textbooks","tasks"],Library=2.5,Gain=[(Skills.Reason,15),(Skills.Code,15),(Skills.Act,25)],Dream=true},
+        new("fineweb",2,At(2024,6),.5,"Лучшие страницы мира","Отбор страниц проверяют на сотнях маленьких моделей.","Hugging Face, набор FineWeb, 2024 год."){After=["copies"],Library=1.3,Gain=[(Traits.Know,8),(Traits.Tongue,6),(Traits.Tact,4),(Traits.Coding,4),(Traits.Logic,6),(Traits.Exact,8)]},
+        new("life",2,At(2027,9),1,"Учёба на собственном опыте","Модель учится на своих удачах и ошибках. Тексты людей больше не предел.","Догадка игры: такой модели ещё нет."){After=["textbooks","tasks"],Library=2.5,Gain=[(Traits.Logic,15),(Traits.Coding,15),(Traits.Self,25)],Dream=true},
         new("worlds",2,At(2029,2),1,"Выдуманные миры","Модель учится в мирах, которые сама построила. Чужих текстов ей нужно меньше.","Догадка игры: такие миры пока слишком просты."){After=["life"],Library=1.8,Texts=.85,Dream=true},
         // Training.
         new("megatron",3,At(2019,9),.3,"Модель на многих серверах","Каждый слой делят между видеокартами, и они меньше ждут друг друга.","NVIDIA, Megatron, 2019 год."){Work=.92,Use=1.1},
@@ -90,17 +88,17 @@ public static class Science {
         new("heal",3,At(2029,1),1,"Обучение без срывов","Модель сама замечает сбой и чинит себя на ходу.","Догадка игры: сегодня за обучением день и ночь следят инженеры."){After=["robolab"],Risk=.4,Work=.88,Dream=true},
         // Lessons.
         new("lora",4,At(2021,6),.35,"Лёгкое дообучение","Вместо всей модели учат маленькую надстройку.","Microsoft, метод LoRA, 2021 год."){Tune=.35,Use=.8},
-        new("chain",4,At(2022,1),.35,"Мысли по шагам","Модель просят расписать решение, и она реже ошибается.","Google, 2022 год."){Gain=[(Skills.Reason,14),(Skills.Code,6)],For=[Skills.Reason],Use=1.1},
+        new("chain",4,At(2022,1),.35,"Мысли по шагам","Модель просят расписать решение, и она реже ошибается.","Google, 2022 год."){Gain=[(Traits.Logic,14),(Traits.Coding,6)],For=[Skills.Reason],Use=1.1},
         new("raters",4,At(2022,1),.6,"Оценки людей","Люди сравнивают ответы, и модель учится отвечать так, как им нравится.","OpenAI, модель InstructGPT, 2022 год."){Opens=Open(Raters,1,10),For=[Skills.Talk,Skills.Voice],Use=1.8},
         new("redteam",4,At(2022,8),.35,"Проверка на прочность","Специальная команда пытается обмануть модель раньше, чем это сделают чужие.","Anthropic, 2022 год."){After=["raters"],Sharp=[(Care,.9)],Trust=.08,Use=.8},
         new("rules",4,At(2022,12),.45,"Конституция","Модель проверяет свои ответы по списку правил. Людей нужно меньше.","Anthropic, 2022 год."){After=["redteam"],Opens=Open(Method,1),For=[Skills.Talk],Use=.9},
         new("dpo",4,At(2023,5),.35,"Доводка без судьи","Оценки людей учат модель напрямую, без отдельной модели-судьи.","Стэнфорд, метод DPO, 2023 год."){After=["raters"],Opens=Open(Method,2),Sharp=[(Raters,.7)],Use=.9},
-        new("steps",4,At(2023,5),.4,"Проверка каждого шага","Учитель смотрит не на ответ, а на ход решения.","OpenAI, 2023 год."){After=["chain"],Sharp=[(Tasks,.7)],Gain=[(Skills.Reason,8)],For=[Skills.Reason]},
+        new("steps",4,At(2023,5),.4,"Проверка каждого шага","Учитель смотрит не на ответ, а на ход решения.","OpenAI, 2023 год."){After=["chain"],Sharp=[(Tasks,.7)],Gain=[(Traits.Logic,8),(Traits.Exact,8)],For=[Skills.Reason]},
         new("inside",4,At(2024,5),.6,"Взгляд внутрь модели","Исследователи находят, за что отвечают части сети.","Anthropic, 2024 год."){After=["redteam"],Sharp=[(Care,.97),(Depth,.8)],Trust=.1,Use=.7},
         new("thinking",4,At(2024,8),.7,"Время на размышления","Чем дольше модель думает, тем лучше ответ.","Google DeepMind и Беркли, 2024 год."){After=["steps"],Opens=Open(Thinking,1,10),For=[Skills.Reason,Skills.Code,Skills.Act],Use=1.8},
         new("tasks",4,At(2024,9),.8,"Задачи с проверкой","Модель решает миллионы задач, где ответ можно проверить, и учится рассуждать.","OpenAI, модель o1, 2024 год."){After=["steps","raters"],Opens=Open(Tasks,1,10),For=[Skills.Reason,Skills.Code,Skills.Act],Use=2},
-        new("memory",4,At(2027,1),.9,"Память о человеке","Модель годами помнит собеседника и меняется вместе с ним.","Догадка игры: сегодняшние модели помнят лишь заметки."){After=["thinking","inside"],Gain=[(Skills.Talk,30),(Skills.Text,15),(Skills.Voice,20)],Trust=.06,Dream=true},
-        new("why",4,At(2028,4),1,"Честное объяснение","Модель показывает, почему ответила именно так, и это можно проверить.","Догадка игры: сегодняшние объяснения моделей не всегда правдивы."){After=["memory"],Gain=[(Skills.Facts,20),(Skills.Docs,15)],Trust=.12,Dream=true},
+        new("memory",4,At(2027,1),.9,"Память о человеке","Модель годами помнит собеседника и меняется вместе с ним.","Догадка игры: сегодняшние модели помнят лишь заметки."){After=["thinking","inside"],Gain=[(Traits.Tact,30),(Traits.Tongue,15),(Traits.Ears,20)],Trust=.06,Dream=true},
+        new("why",4,At(2028,4),1,"Честное объяснение","Модель показывает, почему ответила именно так, и это можно проверить.","Догадка игры: сегодняшние объяснения моделей не всегда правдивы."){After=["memory"],Gain=[(Traits.Exact,28),(Traits.Hold,15)],Trust=.12,Dream=true},
         // Release.
         new("distil",5,At(2019,10),.35,"Большая учит маленькую","Маленькая модель повторяет ответы большой и получается сильнее, чем если бы училась сама.","Hugging Face, модель DistilBERT, 2019 год."){Use=1.1},
         new("int8",5,At(2022,8),.35,"Сжатие до 8 бит","Числа модели укорачивают вдвое, и ответы дешевеют.","Тим Деттмерс и коллеги, 2022 год."){Opens=Open(Squeeze,1),Use=1.3},
@@ -130,12 +128,12 @@ public static class Science {
 // What a studio has made of its studies.
 public sealed class Craft {
     public double Memory=1,Work=1,Load=1,Texts=1,Risk=1,Library=1,Trial=1,Lab=1,Tune=1;
-    public double[] Points=new double[Skills.Count];
+    public double[] Points=new double[Traits.Count];
     public int[][] Choices;
     public Craft(Func<string,bool> has){
         foreach(var s in Science.Studies.Where(s=>has(s.Code))){
             Memory*=s.Memory;Work*=s.Work;Load*=s.Load;Texts*=s.Texts;Risk*=s.Risk;Library*=s.Library;Trial*=s.Trial;Lab*=s.Lab;Tune*=s.Tune;
-            foreach(var (skill,points) in s.Gain)Points[skill]+=points;
+            foreach(var (trait,points) in s.Gain)Points[trait]+=points;
         }
         Choices=Knobs.All.Select((k,i)=>Enumerable.Range(0,k.Levels.Length).Where(v=>Science.Gate(i,v)<0||has(Science.Studies[Science.Gate(i,v)].Code)).ToArray()).ToArray();
     }
@@ -164,26 +162,28 @@ public sealed partial class World {
     // After two years a published work is in every textbook.
     public const int Common=24;
     // To repeat a published work is four times cheaper than to be the first.
-    public const double Repeat=.25;
+    public const double Repeat=.3;
+    // Months that an ordinary laboratory spends on a study of the price one.
+    public const double Effort=10;
     public bool Published(string code)=>Papers.ContainsKey(code);
-    public double StudyNeed(Study x)=>x.Cost*Science.Pool(x.From)*(Published(x.Code)?Repeat:1);
-    // However large the pool is, thoughts need time.
-    public int Shortest(Study x)=>Published(x.Code)?2:5;
+    public double StudyNeed(Study x)=>x.Cost*Effort*People.Folk(x.From)*(Published(x.Code)?Repeat:1);
+    // However many people there are, thoughts need time.
+    public int Shortest(Study x)=>Published(x.Code)?3:8;
     public string StudyBlock(Studio s,Study x)=>!Trading(s)?"Партия завершена":s.Has(x.Code)?"Уже изучено":
         x.After.Where(a=>!s.Has(a)).Select(a=>Science.Get(a).Name).FirstOrDefault() is {} lack?$"Сначала изучите «{lack}»":"";
     // The month when the world opens it by itself.
     public double StudyMonths(Studio s,Study x){
-        double rate=s.PF()*s.Trials()*s.Craft.Lab/StudyNeed(x);
+        double rate=s.Crew.Researchers*s.Craft.Lab/StudyNeed(x);
         return rate<=0?double.PositiveInfinity:(1-s.Reached.GetValueOrDefault(x.Code))/Math.Min(rate,1.0/Shortest(x));
     }
-    // The first study of the queue gets power before the others.
+    // The first study of the queue gets people before the others.
     public bool Pursue(Studio s,string code,bool first=true){
         if(StudyBlock(s,Science.Get(code))!="")return false;
         s.Queue.Remove(code);if(first)s.Queue.Insert(0,code);else s.Queue.Add(code);return true;
     }
     public bool Drop(Studio s,string code)=>s.Queue.Remove(code);
     void RunLab(Studio s){
-        double have=s.PF()*s.Trials()*s.Craft.Lab;
+        double have=s.Crew.Researchers*s.Craft.Lab;
         have=RunTrials(s,have);
         if(s.Helper&&s==Me)Suggest(s,null,0);
         foreach(string code in s.Queue.ToArray()){
@@ -210,7 +210,7 @@ public sealed partial class World {
         s.Learn(x.Code,Month);
         foreach(var (knob,level) in x.Sharp)s.Known[knob]=Math.Max(s.Known[knob],level);
         if(x.Trust>0)s.Trust=Math.Min(1,s.Trust+x.Trust);
-        if(known){Tell(s,$"Лаборатория освоила: «{x.Name}».",s.Helper,Topic.Science);return;}
+        if(known){Tell(s,$"Исследователи освоили: «{x.Name}».",s.Helper,Topic.Science);return;}
         if(first)s.Firsts.Add(x.Code);
         s.Secrets.Add(x.Code);
         if(s==Me){Tell(s,(first?$"Первое в мире открытие: «{x.Name}».":$"Вы открыли «{x.Name}» сами.")+(s.Hide?" Оно остаётся вашим секретом.":" Оно опубликовано."),true,Topic.Science);if(!s.Hide)Publish(s,x.Code);}
@@ -246,5 +246,5 @@ public sealed partial class World {
         if(from!=Me)Notes.Add(new(Month,"",from==null?$"Опубликована работа «{x.Name}».":$"Секрет студии {from.Name} раскрыт: «{x.Name}».",true,Topic.Science));
     }
     // A studio that starts late has read everything that is published.
-    void Study(Studio s){foreach(string code in Papers.Keys)s.Learn(code,Edition<2?-1:Month);}
+    void Study(Studio s){foreach(string code in Papers.Keys)s.Learn(code,Month);}
 }

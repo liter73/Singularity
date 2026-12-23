@@ -31,6 +31,7 @@ public sealed partial class Model {
     public double[] Hoped {get;set;} // clients and income that the studio expected some months after the release
     public double[] Came {get;set;} // and what the books said then
     public string Verdict {get;set;}
+    public double Repute {get;set;} // how much buyers trust the name of its family
     [System.Text.Json.Serialization.JsonIgnore] public bool Live=>Out>=0&&!Off;
 }
 public static class Market {
@@ -121,10 +122,12 @@ public sealed partial class World {
             Notes.Add(new(Month,"",$"Модель «{m.Name}» удивила мир. Ниша «{n.Name}» откроется раньше: {Dates.Name(Month+2)}.",false,Topic.Niche));Dawns[i]=Month+2;
         }
     }
+    // A good name of a family is worth up to a tenth.
+    public const double Name=.1;
     // What a model is worth to a buyer in a month.
     public double Worth(int niche,Model m,double trust,int later=0,List<string> kit=null){
         var n=Market.Niches[niche];if(m.Home!=n.Home)return 0;
-        return n.Budget*Fit(niche,m.Scores,Month+later)*Market.Ease(n,m.Speed*Tools.Drag(kit?.Count??0),m.Design.Set[Knobs.Care])*(.8+.4*trust)*Borrowed(m)*(kit==null?1:KitWorth(niche,m,kit));
+        return n.Budget*Fit(niche,m.Scores,Month+later)*Market.Ease(n,m.Speed*Tools.Drag(kit?.Count??0),m.Design.Set[Knobs.Care])*(.8+.4*trust)*(1+Name*m.Repute)*Borrowed(m)*(kit==null?1:KitWorth(niche,m,kit));
     }
     // The best thing a studio can offer to a niche: a model, the way to pay and what the buyer gets.
     public sealed record Pick(Model Model,Way Way,double Pay,double Worth,double Gain,List<string> Kit);
@@ -175,7 +178,7 @@ public sealed partial class World {
             m.Verdict=m.Off?"Вы сняли модель с продажи.":part>=1.15?"Вышло лучше прогноза: соперники оказались слабее, чем ожидалось.":part>=.85?"Прогноз сбылся.":
                 s.Late>=m.Out?"Не хватило мощности: клиенты ждали ответов, и часть из них ушла.":heir!=null?$"Часть её покупателей забрала ваша «{heir.Name}».":
                 fresh.Length>0?$"За это время вышли новые модели соперников ({fresh.Length}), и часть покупателей ушла к ним.":"Соперники снизили цены или рынок рос медленнее.";
-            Tell(s,$"Итог релиза «{m.Name}»: {Dates.Short(m.Came[1])} $ в месяц вместо {Dates.Short(m.Hoped[1])} $ по прогнозу.",true,Topic.Release);
+            Tell(s,part<.5&&!m.Off&&s.Late<m.Out&&heir!=null?$"Итог релиза «{m.Name}»: почти всех её покупателей забрала ваша «{heir.Name}».":$"Итог релиза «{m.Name}»: {Dates.Short(m.Came[1])} $ в месяц вместо {Dates.Short(m.Hoped[1])} $ по прогнозу.",true,Topic.Release);
         }
     }
     public Model[] OnSale(Studio s)=>s.Models.Where(m=>m.Live).ToArray();
@@ -290,6 +293,11 @@ public sealed partial class World {
             Pay(s,income,Costs.Clients);Pay(s,-(long)Clerks(s),Costs.People);foreach(var m in s.Models)m.Buzz=m.Buzz<.02?0:m.Buzz*.82;
             if(service<.97)s.Late=Month;
             s.Trust=Math.Clamp(s.Trust+(s.Offers.Count==0?0:service<.9?-.04:.01),0,1);
+            foreach(var f in s.Families){
+                // A name grows with paying clients and suffers when they wait.
+                bool sold=s.Offers.Any(o=>o.Clients>0&&s.Models[o.Model].Family==f.Name);f.Repute=Math.Clamp(f.Repute+(!sold?-.01:service<.9?-.06:.02*(1-f.Repute)),0,1);
+                foreach(var m in s.Models)if(m.Family==f.Name)m.Repute=f.Repute;
+            }
         }
     }
 }

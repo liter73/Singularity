@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 // The frame of the campaign: the home screen, the rail on the left, a window for every hall, time and saves.
 public partial class Main {
-    int hall,shelf,nicheAt,modelAt,machineAt,placeAt,rivalAt,batchCount=1,leaseAt=20,shareAt=10;
+    int hall,shelf,nicheAt,modelAt,rivalAt,batchCount=1,leaseAt=20,shareAt=10;
     double day;
     Studio Us=>g.Me;
     static string Usd(double v)=>Dates.Short(v)+"\u00a0$";
@@ -27,16 +27,16 @@ public partial class Main {
     static readonly (string Name,string About,int Icon,string[] Tabs)[] Halls={
         ("Главная","Студия с одного взгляда",0,["Обзор"]),
         ("Рынок","Кто и что продаёт в каждой нише",1,["Тексты и код","Картинки и речь","На устройствах"]),
-        ("Модели","Готовые модели: цены, инструменты, потомки",3,["Мои модели","Что учится","Инструменты","Открытые модели"]),
-        ("Мощность","Один общий пул для всего",5,["Пул","Серверы","Облако","Места"]),
-        ("Финансы","Деньги студии",6,["Доходы и расходы","Инвесторы"]),
+        ("Модели","Семейства, готовые модели и работа обеих команд",3,["Мои модели","Семейства","Что учится","Инструменты","Открытые модели"]),
+        ("Мощность","Датацентры, облако и общий пул",5,["Карта","Автоматизация","Пул","Облако"]),
+        ("Финансы","Деньги и люди студии",6,["Доходы и расходы","Сотрудники","Инвесторы"]),
         ("Статистика","Все студии, модели и числа",8,["Рейтинг","Сила моделей","Студии","Все модели","Кто где продаёт","Кто что изучил","Хроника"]),
         ("Наука","Исследования и открытия",4,["Исследования","Лаборатория","Открытия мира"]),
-        ("Релиз","Новая модель: от архитектуры до цены",2,["Архитектура","Данные","Обучение","Доводка","Продажа","Запуск"])};
+        ("Релиз","Новая модель: от архитектуры до запуска",2,["Архитектура","Данные","Обучение","Доводка","Продажа","Запуск"])};
     // The rail shows the halls in this order.
     static readonly int[] Rail={0,ReleaseHall,2,1,6,3,4,StatsHall};
 
-    void BeginStudio(World world){g=world;hall=shelf=nicheAt=modelAt=machineAt=placeAt=rivalAt=scroll=0;day=0;pace=0;batchCount=1;launching=null;windows.Clear();pins.Clear();branch=0;study=null;studyOf=-1;kin=0;confirm="";slide=null;menu=guide=opening=false;askDone=null;note="";statCode="share";litFirm=-1;newsOf=-1;shareGroup=0;chosenKey=pinnedKey=null;ResetPlan();}
+    void BeginStudio(World world){g=world;hall=shelf=nicheAt=modelAt=rivalAt=scroll=0;day=0;pace=0;skip=false;batchCount=1;launching=null;windows.Clear();pins.Clear();branch=0;study=null;studyOf=-1;kin=0;confirm="";slide=null;menu=guide=opening=false;askDone=null;note="";statCode="share";litFirm=-1;newsOf=-1;shareGroup=0;modelView=examAt=mindAt=0;familyAt=null;releaseFamily="";shownSide=false;layer=siteAt=job=0;plot=1;pipe=0;megaAt=30;land=Us.Sites[0].State;chosenKey=pinnedKey=null;ResetPlan();}
     bool LoadStudio(){
         foreach(string path in new[]{StudioPath,StudioPath+".bak"})if(FileAccess.FileExists(path))try{BeginStudio(World.Decode(FileAccess.GetFileAsString(path)));return true;}catch(Exception){note="Ошибка сохранения. Проверена резервная копия.";}
         return false;
@@ -64,16 +64,22 @@ public partial class Main {
     int gear=1;
     bool halts=true; // news stop the time
     // Which news do it. Servers arrive every month in a large studio, so they do not by default.
-    static readonly (string Name,Topic About,string Say)[] Stops=[("Модель",Topic.Model,"Модель доучилась и ждёт выпуска."),("Ниша",Topic.Niche,"На рынке открылась новая ниша."),("Наука",Topic.Science,"Лаборатория всё закончила и ждёт новой работы."),
-        ("Деньги",Topic.Money,"Через месяц денег может не хватить."),("Серверы",Topic.Servers,"Приехали серверы, закончилась стройка или вышло новое поколение.")];
+    static readonly (string Name,Topic About,string Say)[] Stops=[("Модель",Topic.Model,"Модель доучилась и ждёт выпуска."),("Ниша",Topic.Niche,"На рынке открылась новая ниша."),("Наука",Topic.Science,"Исследователи всё закончили и ждут новой работы."),
+        ("Деньги",Topic.Money,"Через месяц денег может не хватить."),("Серверы",Topic.Servers,"Закончилась стройка или вышло новое поколение серверов.")];
     readonly bool[] stops=[true,true,true,true,false];
     bool Halts(Note n)=>Array.FindIndex(Stops,s=>s.About==n.About) is >=0 and var i&&stops[i]&&(n.About!=Topic.Science||!Us.Helper&&Us.Queue.Count==0&&Us.Trial.Count==0);
     void Run(bool on)=>pace=on&&!g.Over?gear:0;
     void Shift(int speed){gear=Math.Clamp(speed,1,5);Run(true);}
     void RunStudio(float delta){
-        if(pace==0||g.Over||launching!=null)return;
-        day+=delta*pace*3;if(day>=30)StepStudio();
+        if(g.Over||launching!=null){skip=false;return;}
+        if(skip){day+=delta*30;if(day>=30){skip=false;StepStudio();}return;}
+        if(pace==0)return;
+        day+=delta*pace*30/MonthSeconds;if(day>=30)StepStudio();
     }
+    // Forty seconds for a month: 144 months and the pauses between them make a campaign of an hour and a half to two hours.
+    const double MonthSeconds=40;
+    bool skip; // the rest of the month runs at once
+    void NextMonth(){if(g.Over)return;if(preview)StepStudio();else skip=true;}
     void StepStudio(){
         int from=g.Notes.Count,had=Us.Models.Count;day=0;confirm="";g.Step();
         var fresh=g.Notes.Skip(from).Where(n=>!n.Quiet&&(n.Studio==""||n.Studio==Us.Name)).ToArray();
@@ -97,7 +103,7 @@ public partial class Main {
         if(key.Keycode==Key.Space)Run(pace==0);
         else if(key.Keycode is Key.Equal or Key.KpAdd&&!g.Over)Shift(gear+1);
         else if(key.Keycode is Key.Minus or Key.KpSubtract&&!g.Over)Shift(gear-1);
-        else if(key.PhysicalKeycode==Key.M&&!g.Over)StepStudio();
+        else if(key.PhysicalKeycode==Key.M)NextMonth();
         else if(key.Keycode>=Key.Key1&&key.Keycode<Key.Key1+Halls.Length)OpenHall(Rail[(int)(key.Keycode-Key.Key1)]);
         else if(key.Keycode is Key.Left or Key.Right&&Halls[hall].Tabs.Length>1){int count=hall==ReleaseHall?Reached()+1:Halls[hall].Tabs.Length;OpenHall(hall,(shelf+(key.Keycode==Key.Right?1:count-1))%count);}
         return true;
@@ -119,19 +125,19 @@ public partial class Main {
     // Money, the date and the speed of time stay at hand whatever window is open.
     void DrawTop(){
         const int y=-34,h=54;DrawRect(new Rect2(-256,y,1600,h),bar);DrawRect(new Rect2(-256,y+h,1600,1),edge);
-        Put(serif,"Singularity",-240,1,22,copper);
+        Put(bold,"Singularity",-240,1,22,copper);
         int x=1332;
         void Top(string text,int width,Action act,bool on=false,bool enabled=true,int gap=10){x-=width;Button(text,x,y+8,width,38,act,on,enabled);x-=gap;}
         void Chip(string text,Font face,Color color,string tip){int width=(int)Len(face,text,16)+30;x-=width;Box(x,y+8,width,38,panel,edge,12);Put(face,text,x+15,y+33,16,color);if(tip!="")Tip(x,y+8,width,38,tip);x-=10;}
-        Top("Меню",78,()=>{menu=true;pace=0;});Top("Месяц  ›",100,StepStudio,false,!g.Over,18);
+        Top("Меню",78,()=>{menu=true;pace=0;});Top("Месяц  ›",100,NextMonth,false,!g.Over,18);
         for(int i=5;i>0;i--){int k=i;Top(i+"х",42,()=>Shift(k),gear==i,!g.Over,i==1?10:4);}
         bool running=pace>0;Top(running?"Пауза":"Пуск",88,()=>Run(!running),running,!g.Over);
         Chip(Dates.Name(g.Month)+", "+(1+(int)day),bold,ink,"Партия идёт до конца 2030 года.");
         long soon=g.Forecast(Us);Chip(Usd(Us.Cash),mono,Us.Cash<0||soon<0?gold:cyan,"Через месяц останется примерно "+Usd(soon)+".");
         var ready=Us.Models.Where(m=>m.Out<0).ToArray();
         if(ready.Length>0&&!g.Over){string text="Выпустить «"+Cut(bold,ready[^1].Name,190,15)+"»";Top(text,(int)Len(bold,text,15)+34,()=>Present(ready[^1]),true);}
-        else if(Us.Project is {} p){double part=p.Done/p.Need;string text=$"Учится «{Cut(sans,p.Name,150,15)}»: {Pct(part)}";int width=(int)Len(sans,text,15)+30;x-=width;var box=new Rect2(x,y+8,width,38);Box(x,y+8,width,38,panel,box.HasPoint(pointer)?copper:edge,12);
-            Put(sans,text,x+15,y+29,15,ink);Box(x+15,y+36,width-30,4,track,track,2);Box(x+15,y+36,(float)Math.Max(4,(width-30)*part),4,copper,copper,2);Link(box,"Ход обучения",()=>OpenHall(2,1));}
+        else if(Us.Project is {} p){double part=p.Part();string text=$"{(p.Now is {} s?Project.Names[(int)s.Kind]:"Готовится")} «{Cut(sans,p.Name,130,15)}»: {Pct(part)}";int width=(int)Len(sans,text,15)+30;x-=width;var box=new Rect2(x,y+8,width,38);Box(x,y+8,width,38,panel,box.HasPoint(pointer)?copper:edge,12);
+            Put(sans,text,x+15,y+29,15,ink);Box(x+15,y+36,width-30,4,track,track,2);Box(x+15,y+36,(float)Math.Max(4,(width-30)*part),4,copper,copper,2);Link(box,"Ход обучения",()=>OpenHall(2,2));}
     }
     void DrawRail(){
         const int x=-246,w=126,step=92;Box(x,30,w,step*Rail.Length+12,panel,edge,16);
@@ -146,7 +152,7 @@ public partial class Main {
     StyleBoxFlat shade;
     void DrawWindow(){
         var h=Halls[hall];footed=false;Stage(windows.GetValueOrDefault(hall));
-        shade??=new(){CornerDetail=10,ShadowSize=26,ShadowOffset=new(0,8)};shade.SetCornerRadiusAll(18);shade.BgColor=paper;shade.ShadowColor=new(0,0,0,.34f);DrawStyleBox(shade,Frame);
+        shade??=new(){CornerDetail=10,ShadowSize=26,ShadowOffset=new(0,8)};shade.SetCornerRadiusAll(8);shade.BgColor=paper;shade.ShadowColor=new(0,0,0,.34f);DrawStyleBox(shade,Frame);
         int x=(int)Frame.Position.X,y=(int)Frame.Position.Y,w=(int)Frame.Size.X;
         Box(x,y,w,Frame.Size.Y,paper,mark,18,1);Box(x+1,y+1,w-2,44,bar,bar,17);DrawRect(new Rect2(x+1,y+24,w-2,50),bar);DrawRect(new Rect2(x+1,y+74,w-2,1),edge);
         Icon(h.Icon,x+30,y+23,.95f,copper,1.9f);Put(bold,h.Name,x+52,y+29,18,ink);float after=x+64+Len(bold,h.Name,18);Put(sans,h.About,after,y+29,14,dim);
@@ -163,7 +169,7 @@ public partial class Main {
                 Link(box,h.Tabs[i],()=>OpenHall(hall,k));left+=width;
             }
         }
-        ((Action)((hall,shelf) switch{(1,_)=>StudioMarket,(2,0)=>StudioModels,(2,1)=>StudioTeaching,(2,2)=>StudioTools,(2,_)=>StudioOpen,(3,0)=>StudioPool,(3,1)=>StudioShop,(3,2)=>StudioCloud,(3,_)=>StudioPlaces,(4,0)=>StudioBooks,(4,_)=>StudioInvestors,
+        ((Action)((hall,shelf) switch{(1,_)=>StudioMarket,(2,0)=>StudioModels,(2,1)=>StudioFamilies,(2,2)=>StudioTeaching,(2,3)=>StudioTools,(2,_)=>StudioOpen,(3,0)=>StudioMap,(3,1)=>StudioAuto,(3,2)=>StudioPool,(3,_)=>StudioCloud,(4,0)=>StudioBooks,(4,1)=>StudioCrew,(4,_)=>StudioInvestors,
             (5,0)=>StudioRating,(5,1)=>StudioTalents,(5,2)=>StudioCard,(5,3)=>StudioCatalog,(5,4)=>StudioShares,(5,5)=>StudioStudies,(5,_)=>StudioNews,(6,0)=>StudioScience,(6,1)=>StudioLab,(6,_)=>StudioPapers,_=>StudioMaker}))();
         if(!footed)Foot(Status(),Us.Cash>=0&&g.Forecast(Us)>=0);
         Place(Vector2.Zero);
@@ -174,10 +180,10 @@ public partial class Main {
     }
     // The line above the home screen: whose studio it is and the way to the next release.
     void DrawHeader(){
-        int x=ListX,w=LiveX+LiveW-ListX;Panel(x,28,w,72);Put(serif,Cut(serif,Us.Name,360,26),x+22,72,26,ink);float at=x+44+Math.Min(360,Len(serif,Us.Name,26));
+        int x=ListX,w=LiveX+LiveW-ListX;Panel(x,28,w,72);Put(bold,Cut(bold,Us.Name,360,26),x+22,72,26,ink);float at=x+44+Math.Min(360,Len(bold,Us.Name,26));
         string text=$"{g.Place(Us)}-е место за последний год, {Count(Us.Models.Count(m=>m.Live),"модель","модели","моделей")} в продаже";
         if(!Us.Closed){Put(sans,text,at,70,16,dim);Tip((int)at,44,(int)Len(sans,text,16),36,"Место считают по доле основателей, в среднем за последний год. Так же определят победителя в конце 2030 года.");}
-        if(!g.Over)Button("Новый релиз",LiveX+LiveW-206,42,190,44,()=>OpenHall(ReleaseHall),Us.Project==null);
+        if(!g.Over)Button("Новая модель",LiveX+LiveW-206,42,190,44,()=>OpenHall(ReleaseHall),Us.Project==null);
     }
     // An explanation next to the pointer.
     void Bubble(string text){
@@ -197,13 +203,11 @@ public partial class Main {
         Row("Сохранить и выйти",()=>{SaveStudio();KeepSettings();GetTree().Quit();});
     }
     string Status()=>g.Over?Us.Closed?"Студия закрыта. Итоги на Главной.":"2030 год закончился. Итоги на Главной."
-        :Us.Project is {} p?$"Учится «{p.Name}»: {p.Done/p.Need:P0}, осталось {Months((p.Need-p.Done)/Math.Max(1e-9,Learning()))}.":"Сейчас ни одна модель не учится.";
+        :Us.Project is {} p?$"«{p.Name}»: {(p.Now is {} s?Project.Names[(int)s.Kind].ToLower():"последний шаг")}, осталось {Months(g.Ahead(Us,p).Sum())}.":Us.Side is {} q?$"Вторая команда делает «{q.Name}». Главная свободна.":"Обе команды свободны.";
     // One step that costs money asks to be pressed twice.
     (string,Action,bool) Firm(string code,string text,Func<bool> act,string block)=>(confirm==code?"Подтвердить: "+text:text,()=>{
         if(confirm!=code){confirm=code;note="Нажмите ещё раз, чтобы подтвердить.";return;}
         confirm="";note=act()?"Готово.":"Сейчас это невозможно.";},block==""&&!g.Over);
-    // Power that the training gets now: its part of the pool and the cloud rented for it.
-    double Learning()=>Us.PF()*Us.Train+Us.Boost;
     double Queue()=>Us.Busy/Math.Max(1e-9,Us.PF()*Us.Serve);
-    bool Alarm(int id)=>!g.Over&&id switch{ReleaseHall=>Us.Project==null,2=>Us.Models.Any(m=>m.Out<0),3=>Queue()>1,4=>g.Forecast(Us)<0,6=>!Us.Helper&&Us.Queue.Count==0&&Us.Trials()>0&&NextStudy()!=null,_=>false};
+    bool Alarm(int id)=>!g.Over&&id switch{ReleaseHall=>Us.Project==null,2=>Us.Models.Any(m=>m.Out<0),3=>Queue()>1,4=>g.Forecast(Us)<0,6=>!Us.Helper&&Us.Queue.Count==0&&NextStudy()!=null,_=>false};
 }

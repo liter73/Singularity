@@ -10,10 +10,10 @@ public partial class Main {
         var bytes=new byte[from.Length];from.ReadExactly(bytes);
         return new FontFile{Data=bytes,Fallbacks=new(){ThemeDB.FallbackFont}};
     }
-    static readonly Font serif=Face("Serif"),sans=Face("Sans"),bold=Face("SansBold"),mono=Face("Mono");
+    static readonly Font sans=Face("Sans"),bold=Face("SansBold"),mono=Face("Mono");
     Font f=>sans;
-    // Large words are headings, large numbers stay in the text face.
-    static Font Pick(string text,int size)=>size<20?sans:text.Count(char.IsLetter)>2&&!(text.Length>0&&char.IsDigit(text[0]))?serif:bold;
+    // Large words are headings.
+    static Font Pick(string text,int size)=>size<20?sans:bold;
 
     // Where the drawing starts and where the pointer is.
     Vector2 shift,mouse,pointer;
@@ -35,6 +35,8 @@ public partial class Main {
     readonly Dictionary<(Color,Color,int,int),StyleBoxFlat> styles=new();
     void Box(float x,float y,float width,float height,Color fill,Color border,int radius=10,int line=1){
         if(Night(x+width/2,y+height/2)){fill=Evening(fill);border=Evening(border);}
+        // Corners are small everywhere: these are instruments, not toys.
+        radius=radius>=14?7:radius>=8?4:Math.Min(radius,3);
         var key=(fill,border,radius,line);
         if(!styles.TryGetValue(key,out var style)){
             style=new(){BgColor=fill,BorderColor=border,AntiAliasing=true,CornerDetail=10};
@@ -46,7 +48,7 @@ public partial class Main {
         if(!dark||overlay){Box(x,y,width,height,panel,edge,16);return;}
         nights.Add(Seen(new Rect2(x,y,width,height)));
         if(dusk){Box(x,y,width,height,night,edge,16);return;}
-        Box(x,y,width,height,night,night,16);Shade(x,y,width,height,new("352a24"),new("201916"),15);
+        Box(x,y,width,height,night,night,16);Shade(x,y,width,height,new("232b32"),new("171d22"),7);
     }
     // A rounded rectangle whose colour runs from top to bottom.
     void Shade(float x,float y,float w,float h,Color top,Color bottom,float r){
@@ -82,7 +84,7 @@ public partial class Main {
         Hint(box,s);
         int size=h>=45?16:15;var face=on||h>=45?bold:sans;
         while(size>11&&Len(face,s,size)>w-12)size--;
-        Color text=!enabled?faint:on?dark&&!hover?Hex(0x201612):white:ink;
+        Color text=!enabled?faint:on?dark&&!hover?Hex(0x181008):white:ink;
         Put(face,s,x+(w-Len(face,s,size))/2,y+h/2+size*.36f,size,text);
         if(enabled)Link(box,s,a);
     }

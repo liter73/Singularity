@@ -18,9 +18,9 @@ public partial class Main {
     static readonly string[] Paid={"подписка","API","договор","копия"};
 
     // The model as it will be, with the prices from the plan.
-    Model Planned()=>Memo("planned",$"{PlanKey()}|{string.Join(",",planPrice)}|{planAuto}|{string.Join(",",planBarred)}|{Us.Trust:F2}",()=>{
+    Model Planned()=>Memo("planned",$"{PlanKey()}|{FamilyName()}|{string.Join(",",planPrice)}|{planAuto}|{string.Join(",",planBarred)}|{Us.Trust:F2}",()=>{
         var bend=g.Guess(Us);var n=g.Needs(Us,plan,bend,mentor);int home=plan.Set[Knobs.Home];
-        var m=new Model{Name="Новая модель",Design=plan,Made=g.Month,Scores=g.Scores(Us,plan,bend,1,null,mentor),Load=n.Load,Speed=Rules.SpeedOf(plan,n,g.Month),Barred=planBarred,Auto=planAuto,Wish=planDeal};
+        var minds=g.Minds(Us,plan,bend,1,null,mentor);var m=new Model{Name="Новая модель",Design=plan,Made=g.Month,Minds=minds,Scores=Rules.Tests(plan,minds),Repute=Us.Kin(FamilyName())?.Repute??0,Load=n.Load,Speed=Rules.SpeedOf(plan,n,g.Month),Barred=planBarred,Auto=planAuto,Wish=planDeal};
         bool[] open=planPrice.Select((v,k)=>v>0&&Fits(k,home)).ToArray();if(!open.Any(v=>v))open=World.Usual(Us,home);
         m.Price=planAuto||planPrice.Where((v,k)=>open[k]&&v<=0).Any()?g.Prices(Us,m,open):planPrice.Select((v,k)=>open[k]?v:0).ToArray();return m;
     });

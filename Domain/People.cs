@@ -1,0 +1,48 @@
+namespace Singularity;
+
+// Researchers read, invent and measure. Engineers build models. Everybody else grows with the sales.
+public sealed class Crew {
+    public double Researchers {get;set;}=4;
+    public double Engineers {get;set;}=5;
+    public double WantResearchers {get;set;}=4;
+    public double WantEngineers {get;set;}=5;
+    public bool Auto {get;set;}=true; // the studio hires by itself
+    public double Part {get;set;}=.12; // the part of the sales that goes to researchers
+}
+public static class People {
+    public const double Senior=1.4; // a researcher costs more than an engineer
+    // Dollars a month for an engineer. The whole field hunts for the same people.
+    public static double Wage(int month)=>11_000*Math.Exp(.11*month/12);
+    // Researchers of an ordinary studio, the prices of studies grow with it.
+    public static double Folk(int month)=>5*Math.Exp(.36*month/12);
+    // A team grows by a tenth in a month: new people have to learn.
+    public const double Grow=.1,Shrink=.2;
+}
+public sealed partial class Studio {
+    public Crew Crew {get;set;}=new();
+}
+public sealed partial class World {
+    public static double Wages(Studio s,int month)=>(s.Crew.Engineers+s.Crew.Researchers*People.Senior)*People.Wage(month);
+    // Sales, support and accounting grow with the business, people at the sites with the servers.
+    public long Payroll(Studio s)=>(long)(Wages(s,Month)+8_000+.12*s.Sales()+s.Draw()*1000*18);
+    // What the studio would hire by itself: enough engineers for the next model and researchers for a part of the sales.
+    public (double Researchers,double Engineers) Advice(Studio s){
+        double team=Rules.Team(Math.Max(Tried(s)*s.Policy.Aim,s.Project?.Design.Size??0))*1.25,mind=Math.Max(4,s.Crew.Part*s.Sales()/(People.Wage(Month)*People.Senior));
+        // Poor studios keep their people but do not look for more.
+        double wage=People.Wage(Month);if(s.Cash<5*Running(s)&&s.Sales()<Running(s)){team=Math.Min(team,s.Crew.Engineers);mind=Math.Min(mind,s.Crew.Researchers);}
+        if(s.Cash<2*Running(s)&&s.Sales()<Running(s)*.8){team=Math.Min(team,Math.Max(4,s.Crew.Engineers*.8));mind=Math.Min(mind,Math.Max(2,s.Crew.Researchers*.7));}
+        return (Math.Ceiling(Math.Min(mind,5*People.Folk(Month))),Math.Ceiling(team));
+    }
+    public bool Hire(Studio s,double researchers,double engineers,bool auto){
+        if(!Trading(s)||!(researchers>=0&&engineers>=1)||researchers>1e5||engineers>1e5)return false;
+        s.Crew.WantResearchers=Math.Round(researchers);s.Crew.WantEngineers=Math.Round(engineers);s.Crew.Auto=auto;return true;
+    }
+    void RunCrew(Studio s){
+        var c=s.Crew;if(c.Auto)(c.WantResearchers,c.WantEngineers)=Advice(s);
+        double Next(double have,double want)=>want>have?Math.Min(want,have+Math.Max(1,Math.Ceiling(have*People.Grow))):Math.Max(want,have-Math.Max(1,Math.Ceiling(have*People.Shrink)));
+        double r=Next(c.Researchers,c.WantResearchers),e=Next(c.Engineers,c.WantEngineers);
+        // Those who leave get one more month.
+        double leave=Math.Max(0,c.Researchers-r)*People.Senior+Math.Max(0,c.Engineers-e);if(leave>0)Pay(s,-(long)(leave*People.Wage(Month)),Costs.People);
+        c.Researchers=r;c.Engineers=e;
+    }
+}

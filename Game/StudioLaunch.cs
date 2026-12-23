@@ -25,7 +25,7 @@ public partial class Main {
     void LaunchBox(){
         var m=launching;if(m.Out>=0||!Us.Models.Contains(m)||g.Over){launching=null;return;}
         overlay=true;hit.Clear();named.Clear();hint="";Veil();const int x=124,w=840,left=x+32,wide=w-64;Panel(x,96,w,640);
-        Put(sans,"Модель готова к выпуску",left,138,15,copper);int size=30;while(size>20&&Len(serif,m.Name,size)>wide-180)size--;Put(serif,m.Name,left,174,size,ink);
+        Put(sans,"Модель готова к выпуску",left,138,15,copper);int size=30;while(size>20&&Len(bold,m.Name,size)>wide-180)size--;Put(bold,m.Name,left,174,size,ink);
         string about=$"{Params(m.Design.Size)} параметров, {Market.Where[m.Home]}";Put(sans,about,left+wide-Len(sans,about,15),172,15,dim);
         // Two ways to come out.
         int half=(wide-16)/2;
