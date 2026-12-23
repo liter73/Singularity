@@ -1,16 +1,18 @@
 namespace Singularity.Next;
 
 // Taste is the order of tests a studio cares about. Appetite is the share of money it dares to spend.
-public record Persona(string Name,int From,long Cash,double[] Taste,double Appetite,double Price,double Devices=.15);
+// Lab is the share of the pool for studies, Dare how often they run ahead of the world, Open how often they are published.
+public record Persona(string Name,int From,long Cash,double[] Taste,double Appetite,double Price,double Devices=.15,double Lab=.15,double Dare=.3,double Open=.6);
 public static class Bot {
+    public static Persona Of(Studio s)=>Array.Find(All,x=>x.Name==s.Name);
     public static readonly Persona[] All={
-        new("OpenAI",0,3_000_000,[1,1.2,1.5,1,1.2,1,.8,1.6,1.4,1.3,1.3],.8,1),
-        new("Google",0,6_000_000,[1.6,1,.9,1,1.2,1.6,1.4,1.2,1.2,1.8,.8],.6,1),
-        new("AI21",Dates.At(2019,6),1_500_000,[.8,2.2,.7,.4,.6,.3,1.3,.2,.2,.1,.3],.55,.9),
-        new("Cohere",Dates.At(2020,3),4_000_000,[1.4,.8,1.8,.5,.7,.6,1.8,.2,.7,.1,.8],.55,1.1),
-        new("Anthropic",Dates.At(2021,5),60_000_000,[.9,.8,1,2,1.8,.7,1.3,.2,.3,.1,2],.75,1.1),
-        new("Mistral AI",Dates.At(2023,6),200_000_000,[.9,1,1,1.4,.9,.7,1.4,.3,.9,.1,.8],.7,.65,.6),
-        new("DeepSeek",Dates.At(2023,9),350_000_000,[.8,.6,.7,1.7,1.9,.4,.9,.3,.2,.1,1.2],.7,.55,.4)};
+        new("OpenAI",0,3_000_000,[1,1.2,1.5,1,1.2,1,.8,1.6,1.4,1.3,1.3],.8,1,.15,.2,.6,.35),
+        new("Google",0,6_000_000,[1.6,1,.9,1,1.2,1.6,1.4,1.2,1.2,1.8,.8],.6,1,.15,.18,.35,.85),
+        new("AI21",Dates.At(2019,6),1_500_000,[.8,2.2,.7,.4,.6,.3,1.3,.2,.2,.1,.3],.55,.9,.15,.08,.1,.6),
+        new("Cohere",Dates.At(2020,3),4_000_000,[1.4,.8,1.8,.5,.7,.6,1.8,.2,.7,.1,.8],.55,1.1,.15,.1,.15,.6),
+        new("Anthropic",Dates.At(2021,5),60_000_000,[.9,.8,1,2,1.8,.7,1.3,.2,.3,.1,2],.75,1.1,.15,.22,.6,.5),
+        new("Mistral AI",Dates.At(2023,6),200_000_000,[.9,1,1,1.4,.9,.7,1.4,.3,.9,.1,.8],.7,.65,.6,.12,.25,.9),
+        new("DeepSeek",Dates.At(2023,9),350_000_000,[.8,.6,.7,1.7,1.9,.4,.9,.3,.2,.1,1.2],.7,.55,.4,.22,.6,1)};
     static double Lean(World w,Studio s,int salt)=>.85+.3*new Random(unchecked(w.Seed*397+s.Name.Sum(c=>c)*31+salt)).NextDouble();
     // The price that brings most money while nobody answers it.
     public static double BestPrice(World w,Studio s,int niche,Model m){
@@ -27,7 +29,7 @@ public static class Bot {
     // Puts every model where it earns most and leaves niches that bring nothing.
     public static void Trade(World w,Studio s,double greed){
         for(int i=0;i<Market.Niches.Length;i++){
-            if(Market.Niches[i].From>w.Month)continue;
+            if(w.Dawn(i)>w.Month)continue;
             int best=-1;double profit=0,price=0;
             for(int m=Math.Max(0,s.Models.Count-8);m<s.Models.Count;m++){
                 double p=BestPrice(w,s,i,s.Models[m])*greed,worth=w.Worth(i,s.Models[m],s.Trust);
@@ -38,7 +40,7 @@ public static class Bot {
         }
     }
     // Buys power for clients first, then for the next model.
-    public static void Grow(World w,Studio s,double appetite){
+    public static void Grow(World w,Studio s,double appetite,double lab=.12){
         int newest=Power.Newest(w.Month);
         if(s.Machines.Any(b=>b.Machine<newest)&&w.Month-Power.Machines[newest].From>=4)w.Renew(s);
         long free=(long)(Math.Max(0,s.Cash-6*w.Payroll(s))*appetite);
@@ -49,39 +51,42 @@ public static class Bot {
         double lack=Math.Max(0,s.Busy*1.2-s.PF()*.45+s.Rented);
         w.Rent(s,Math.Min(Math.Min(lack,w.RentLimit()),Math.Max(0,s.Cash*.12)/w.RentPrice()));
         double serve=Math.Clamp(s.Busy*1.15/Math.Max(1e-9,s.PF()),.05,.7);
-        w.Divide(s,1-serve,serve);
+        w.Divide(s,(1-serve)*(1-lab),serve);
     }
     // Trains for one group of buyers at a time: the clouds pay most, devices need a small model of their own.
     public static void Learn(World w,Studio s,double[] taste,double months,double devices=.15){
         if(s.Project!=null)return;
         int soon=w.Month+4;var dice=new Random(unchecked(w.Seed*53+s.Name.Sum(c=>c)*7+s.Models.Count*101));
-        var homes=Enumerable.Range(1,4).Where(h=>Market.Niches.Any(n=>n.Home==h&&n.From<=w.Month)).ToArray();
+        var homes=Enumerable.Range(1,4).Where(h=>s.Can(Knobs.Home,h)&&Market.Niches.Where((n,i)=>n.Home==h&&w.Dawn(i)<=w.Month).Any()).ToArray();
         int home=homes.Length>0&&s.Models.Count>3&&dice.NextDouble()<devices?homes[dice.Next(homes.Length)]:0;
-        var aims=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==home&&Market.Size(k,soon)>0).
-            Select(k=>(Niche:k,Weight:Market.Niches[k].Needs.Select((v,i)=>v*taste[i]).Sum()*Math.Sqrt(Market.Size(k,soon)*Market.Niches[k].Budget)*(.6+.8*dice.NextDouble()))).OrderByDescending(a=>a.Weight).Take(3).ToArray();
+        var aims=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==home&&w.Near(s,k)).
+            Select(k=>(Niche:k,Weight:Market.Niches[k].Needs.Select((v,i)=>v*taste[i]).Sum()*Math.Sqrt(Math.Max(Market.Niches[k].Crowd,w.Size(k,soon))*Market.Niches[k].Budget)*(.6+.8*dice.NextDouble()))).OrderByDescending(a=>a.Weight).Take(3).ToArray();
         if(aims.Length==0)return;
         double all=aims.Sum(a=>a.Weight);
         var from=s.Models.LastOrDefault(m=>m.Home==home)?.Design??Design.Basic().With(Knobs.Home,home);
         foreach(var (skill,knob,level) in Engineer.Abilities){
             bool wanted=aims.Any(a=>Market.Niches[a.Niche].Needs[skill]>0);
-            if(wanted&&from.Set[knob]<level&&Knobs.Known(knob,level,w.Month))from=from.With(knob,level);
+            if(wanted&&from.Set[knob]<level&&s.Can(knob,level))from=from.With(knob,level);
         }
-        var design=Engineer.Tune(w,s,from,home>0?Math.Min(months,2):months,(t,n,d)=>aims.Sum(a=>a.Weight/all*Math.Max(-.4,Engineer.Value(w,d,t,n,a.Niche))),null,1);
+        // Small models for devices learn from the strongest model of the studio.
+        var teacher=home>0&&s.Has("distil")?s.Models.Where(m=>m.Home==0&&m.Design.Size>20).MaxBy(m=>m.Design.Size):null;
+        var design=Engineer.Tune(w,s,from,home>0?Math.Min(months,2):months,(t,n,d)=>aims.Sum(a=>a.Weight/all*Math.Max(-.4,Engineer.Value(w,d,t,n,a.Niche))),null,1,teacher);
         // A model no better than the last one of its kind is not worth the wait.
         var last=s.Models.LastOrDefault(m=>m.Home==home);
-        if(last!=null&&w.Month-last.Made<10&&Rules.Scores(design,w.Guess(s)).Zip(last.Scores).Max(p=>p.First-p.Second)<18)return;
-        w.Start(s,design,$"{s.Name} {s.Models.Count+1}");
+        if(last!=null&&w.Month-last.Made<10&&w.Scores(s,design,w.Guess(s),1,null,teacher).Zip(last.Scores).Max(p=>p.First-p.Second)<18)return;
+        w.Start(s,design,$"{s.Name} {s.Models.Count+1}",teacher);
     }
     public static void Act(World w,Studio s){
-        var p=Array.Find(All,x=>x.Name==s.Name);if(p==null)return;
+        var p=Of(s);if(p==null)return;
         if(s.Owned>.35&&(s.Cash<14*w.Payroll(s)||w.Month-s.LastRound>=12))w.Raise(s,.12);
-        Learn(w,s,p.Taste,3.5*Lean(w,s,w.Month/12),p.Devices);Trade(w,s,p.Price);Grow(w,s,p.Appetite*Lean(w,s,7));
+        Learn(w,s,p.Taste,3.5*Lean(w,s,w.Month/12),p.Devices);Trade(w,s,p.Price);Grow(w,s,p.Appetite*Lean(w,s,7),p.Lab);
+        w.Suggest(s,p.Taste,p.Dare);
     }
 }
 public sealed partial class World {
     void Arrive(){
         foreach(var p in Bot.All.Where(p=>p.From==Month)){
-            var s=new Studio{Name=p.Name,Cash=p.Cash};Studios.Add(s);
+            var s=new Studio{Name=p.Name,Cash=p.Cash};Studios.Add(s);Study(s);
             // Late studios are born rich and come with servers of their own.
             if(p.From>24){
                 int place=Array.FindLastIndex(Power.Places,x=>x.From<=Month&&x.Price<=p.Cash*.25);if(place>0){s.Places.Add(place);Pay(s,-Power.Places[place].Price,Costs.Places);}
