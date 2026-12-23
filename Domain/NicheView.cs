@@ -25,6 +25,14 @@ public sealed partial class World {
         int clients=(int)Crowd(r,Worths(f,item,niche,r),price);
         return new(Period,clients,clients*price,(int)Math.Ceiling(clients*Serving(f,r.Terms,item)),DeskCost(f,at<0?f.Listings.Count:at));
     }
+    // Sales some months ahead, if nobody changes a price or a model. Buyers move over gradually, so the first months are weaker than Estimate says.
+    public NicheBill Outlook(Firm f,int niche,int net,int price,int months){
+        var r=Survey(f,niche,false);var item=f.Nets[net];int at=f.Listings.FindIndex(l=>l.Niche==niche);
+        var share=at<0?null:f.Listings[at].Share;double stay=Math.Pow(1-Moving(r.Terms),months);
+        var goal=r.Tones.Select((_,t)=>Pull(r,Worths(f,item,niche,r),price,t)).ToArray();
+        int size=NicheSize(niche,Period+months),clients=(int)r.Tones.Select((part,t)=>size*part*(goal[t]+stay*((share?[t]??0)-goal[t]))).Sum();
+        return new(Period+months,clients,clients*price,(int)Math.Ceiling(clients*Serving(f,r.Terms,item)),DeskCost(f,at<0?f.Listings.Count:at));
+    }
     public double WorthTo(Firm f,int niche,int net){
         var r=Survey(f,niche,false);return Worths(f,f.Nets[net],niche,r).Zip(r.Tones,(x,share)=>x*share).Sum();
     }

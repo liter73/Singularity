@@ -106,7 +106,7 @@ public partial class Main {
         Fit("Цифры от 1 до 9 открывают категории, стрелки влево и вправо переключают вкладки.",241,431,795,17,ink);
         Fit("Наведите мышь на слово или число, чтобы увидеть подсказку.",241,463,795,17,dim);
         Button(w.Me.Tutorial?"Советы включены":"Советы выключены",241,511,250,45,()=>w.Me.Tutorial=!w.Me.Tutorial,w.Me.Tutorial);
-        Button(w.Me.Sound?"Звуки включены":"Звуки выключены",505,511,230,45,()=>w.Me.Sound=!w.Me.Sound,w.Me.Sound);
+        Button("Настройки",505,511,230,45,()=>{guide=false;settings=true;});
         Button("Понятно",839,511,198,45,()=>guide=false,true);
     }
 }

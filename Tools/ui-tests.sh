@@ -11,7 +11,7 @@ mkdir -p "$logs"
 logs=$(cd "$logs" && pwd)
 scenarios=("$@")
 if [ ${#scenarios[@]} -eq 0 ]; then
-  scenarios=(first-order tabs-test lab-test sections-test niche-test market-test hub-test business-test service-test sales-test
+  scenarios=(first-order tabs-test sound-test lab-test sections-test niche-test market-test hub-test business-test service-test sales-test
     career flow gestures io deploy)
 fi
 

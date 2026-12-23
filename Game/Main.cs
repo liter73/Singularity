@@ -19,10 +19,10 @@ public partial class Main:Node2D {
     public Main()=>hit=new(this);
     Vector2 pointer;
     Session State()=>new(11,w,slot,spec,node,price,legacy);
-    void Restore(Session s){opened=0;slide=null;guided=true;timeline=standings=false;tech=3;demandField=buyerGroup=0;feed=step=0;servicePeriod=-1;dealView=clientSlot=awardBack=compareFirm=0;guide=managing=making=documents=racing=comparing=bargains=menu=false;homeTab=moneyTab=rivalTab=labTab=0;alertsOf=null;report=topic=skillView=-1;quick=true;purpose=ForDocs;answers=[];seen=null;askDone=null;modelName="";niche=-1;draft=new(1,Niches.Talk);region=section=sku=layer=company=unitIndex=facilityTab=0;w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=0;page=7;picker=null;confirm="";bay=1;selectedServer=0;ResetScience();reset=library=expert=false;suggestedFor=w.Period*3+slot;Choose(0,0);RestoreBench();}
+    void Restore(Session s){opened=0;slide=null;guided=true;timeline=standings=false;tech=3;demandField=buyerGroup=0;feed=step=0;servicePeriod=-1;dealView=clientSlot=awardBack=compareFirm=0;guide=managing=making=documents=racing=comparing=bargains=menu=settings=false;homeTab=moneyTab=rivalTab=labTab=0;alertsOf=null;report=topic=skillView=-1;quick=true;purpose=ForDocs;answers=[];seen=null;askDone=null;modelName="";niche=-1;draft=new(1,Niches.Talk);region=section=sku=layer=company=unitIndex=facilityTab=0;w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=0;page=7;picker=null;confirm="";bay=1;selectedServer=0;ResetScience();reset=library=expert=false;suggestedFor=w.Period*3+slot;Choose(0,0);RestoreBench();}
     public override void _Ready(){
         Position=new(192,0);Engine.MaxFps=30;
-        var args=OS.GetCmdlineUserArgs();preview=args.Contains("preview");
+        var args=OS.GetCmdlineUserArgs();preview=args.Contains("preview");OpenAudio();
         string old="user://campaign-v1.json";
         Restore(Session.New(73,!preview&&FileAccess.FileExists(old)?FileAccess.GetFileAsString(old):null));
         if(!preview){
@@ -42,6 +42,7 @@ public partial class Main:Node2D {
             if(args.Contains("tree")){Go(10);tech=3;}
             if(args.Contains("first-order")){FirstOrderTest();return;}
             if(args.Contains("tabs-test")){TabsTest();return;}
+            if(args.Contains("sound-test")){SoundTest();return;}
             if(args.Contains("sections-test")){SectionsTest();return;}
             if(args.Contains("niche-test")){NicheTest();return;}
             if(args.Contains("lab-test")){LabTest();return;}
@@ -273,12 +274,16 @@ public partial class Main:Node2D {
         int before=w.Period,log=w.Log.Count;
         if(target<0)w.NextOwnEvent();else w.Advance(target);
         confirm="";
-        if(w.Period!=before){feed=0;if(pace>0)SoundCue(true);personIndex=plus=0;if(w.Period>=w.Months){standings=true;page=3;}slot=0;scroll=0;node=0;library=expert=false;}
-        if(log!=w.Log.Count||before!=w.Period||w.Over){pace=0;Save();}
+        if(w.Period!=before){feed=0;personIndex=plus=0;if(w.Period>=w.Months){standings=true;page=3;}slot=0;scroll=0;node=0;library=expert=false;}
+        if(log!=w.Log.Count||before!=w.Period||w.Over){
+            // Running time stops only for a new month and for news worth reading.
+            if(before!=w.Period||w.Over||w.Log.Skip(log).Any(l=>Story(l).Weight==2))pace=0;
+            SignalNews(log,before!=w.Period);Save();
+        }
         if(w.Over){confirm="";standings=true;page=3;}
     }
     public override void _Process(double delta){
-        t+=(float)delta;
+        t+=(float)delta;PlayMusic((float)delta);
         if(pace>0&&!w.Over){
             fraction+=delta*pace;
             int n=(int)fraction;fraction-=n;
@@ -291,11 +296,13 @@ public partial class Main:Node2D {
             mouse=m.Position;pointer=mouse-Old;
             if(slide!=null&&(m.ButtonMask&MouseButtonMask.Left)!=0){slide(pointer.X);return;}
         }
-        if(e is InputEventMouseButton up&&!up.Pressed&&up.ButtonIndex==MouseButton.Left&&slide!=null){slide=null;Save();return;}
+        if(e is InputEventMouseButton up&&!up.Pressed&&up.ButtonIndex==MouseButton.Left&&slide!=null){slide=null;if(settings){KeepSettings();Signal("click");}else Save();return;}
+        if(e is InputEventKey full&&full.Pressed&&!full.Echo&&full.Keycode==Key.F11){Widen(!wide);KeepSettings();return;}
         if(Asking&&e is InputEventKey typed){AskKey(typed);return;}
+        if(settings&&e is InputEventKey{Keycode:not Key.Escape})return;
         if(e is InputEventKey key&&key.Pressed&&!key.Echo&&key.Keycode==Key.F1&&!reset&&picker==null){guide=!guide;pace=0;hit.Clear();return;}
         if(e is InputEventKey esc&&esc.Keycode==Key.Escape&&esc.Pressed){
-            if(menu)menu=false;else if(guide)guide=false;else if(picker!=null)picker=null;else if(reset)reset=false;else if(confirm!="")confirm="";else if(page==11&&section==1&&managing)managing=false;else Go(7);
+            if(settings){settings=false;KeepSettings();}else if(menu)menu=false;else if(guide)guide=false;else if(picker!=null)picker=null;else if(reset)reset=false;else if(confirm!="")confirm="";else if(page==11&&section==1&&managing)managing=false;else Go(7);
             return;
         }
         if(!guide&&page==5&&!reset&&picker==null&&step==1&&!menu&&GraphInput(e.XformedBy(new Transform2D(0,-Old))))return;
@@ -307,7 +314,7 @@ public partial class Main:Node2D {
         if(e is InputEventMouseButton b&&b.Pressed&&b.ButtonIndex==MouseButton.Left){
             mouse=b.Position;pointer=mouse-Old;
             foreach(var h in hit.ToArray())if(h.box.HasPoint(b.Position)){
-                int before=w.Period;note="";pace=0;h.action();SoundCue(w.Period!=before);Save();hit.Clear();named.Clear();break;
+                note="";pace=0;sounded=false;h.action();if(!sounded&&slide==null)Signal("click");Save();hit.Clear();named.Clear();break;
             }
         }
     }
@@ -322,7 +329,7 @@ public partial class Main:Node2D {
         hint="";hit.Clear();named.Clear();Frame();Place(Old);
         if(Fresh() is {} screen)screen();else if(page==10)Era();else if(page==8)Community();else if(page==12)ModelMaker();
         else Engineering();
-        if(!footed)Foot(w.View().Latest,true);
+        if(!footed)Foot(Freshest(),true);
         Place(Vector2.Zero);
         if(picker!=null)Routes();
         if(reset){
@@ -335,7 +342,7 @@ public partial class Main:Node2D {
             Button("Песочница · 1,5 млн $",480,402,224,53,()=>Begin(Session.Sandbox(w.Seed+1)));
             Button("Кампания · 300 тыс. $",714,402,204,53,()=>Begin(Session.New(w.Seed+1)),true);
         }
-        if(Asking)AskBox();else if(menu)GameMenu();else if(guide)DeskGuide();else if(!reset&&picker==null)Tooltips();
+        if(Asking)AskBox();else if(settings)SettingsBox();else if(menu)GameMenu();else if(guide)DeskGuide();else if(!reset&&picker==null)Tooltips();
         Input.SetDefaultCursorShape(hit.Any(h=>h.box.HasPoint(mouse))?Input.CursorShape.PointingHand:Input.CursorShape.Arrow);
     }
 }

@@ -49,6 +49,22 @@ public partial class Main {
         GD.Print("First order, slider, unlocking, product and reload: "+ok);
         GetTree().Quit(ok?0:1);
     }
+    // Every sound must load, music must play and stop with its slider, and the settings must survive a restart.
+    async void SoundTest(){
+        if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
+        bool ok=true;void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
+        foreach(string name in Tunes)Expect(Sound(name)?.GetLength()>60,"tune "+name);
+        foreach(string name in Tales.Signals.Skip(1).Append("click"))Expect(Sound(name)?.GetLength() is >0 and <6,"signal "+name);
+        preview=false;PlayMusic(2);await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);Expect(music.Playing,"music plays");
+        await Press("Меню");await Press("Настройки");await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        var bars=hit.Where(h=>h.box.Size.Y==36).Select(h=>h.box).ToArray();ClickAt(new(bars[0].Position.X+14,bars[0].GetCenter().Y));Expect(musicLevel==0,"music off");
+        PlayMusic(.1f);Expect(!music.Playing,"music stops");
+        await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        ClickAt(new(bars[1].End.X-14,bars[1].GetCenter().Y));Expect(signalLevel==100,"signals at full volume");await Press("Готово");
+        musicLevel=33;signalLevel=33;OpenAudio();Expect(musicLevel==0&&signalLevel==100,"settings are kept");
+        int from=w.Log.Count;w.Advance(Month(1));SignalNews(from,true);Expect(signals.Playing,"a month is heard");
+        preview=true;GD.Print("Tunes, signals and settings: "+ok);GetTree().Quit(ok?0:1);
+    }
     // Walks through every category and tab at four moments of the game: each must open, stay inside the window and keep its buttons apart.
     async void TabsTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
@@ -81,6 +97,7 @@ public partial class Main {
         await Walk("start");
         Hit(Key.Key1);Hit(Key.Right);Expect(homeTab==2,"arrow turns the tab");Hit(Key.Left);Expect(homeTab==0,"arrow back");
         await Press("Меню");await Look("menu");await Press("Продолжить");Expect(!menu,"menu closed");
+        await Press("Меню");await Press("Настройки");await Look("settings");Expect(settings&&!menu,"settings open");await Press("Готово");Expect(!settings,"settings closed");
         void Run(int month){while(w.Period<month&&!w.Over){Bot.Act(w,w.Me);w.Advance(Month(w.Period+1));}pace=0;}
         Run(10);await Walk("2019");Run(30);await Walk("2021");Run(57);await Walk("2023");
         w.Labs=false;await Walk("old save");w.Labs=true;
@@ -226,9 +243,14 @@ public partial class Main {
         if(args.Contains("goals")){Go(3);standings=true;}
         if(args.Contains("own-goal")){w.Me.Goal=3;Go(7);}
         if(args.Contains("lab-help"))guide=true;
+        if(args.Contains("menu-box"))menu=true;
+        if(args.Contains("settings-box"))settings=true;
         // Any tab by number: "cat1" and "leaf2".
         int cat=args.Where(a=>a.StartsWith("cat")&&int.TryParse(a[3..],out _)).Select(a=>int.Parse(a[3..])).DefaultIfEmpty(-1).First();
         if(cat>=0){OpenCategory(cat);int leaf=args.Where(a=>a.StartsWith("leaf")&&int.TryParse(a[4..],out _)).Select(a=>int.Parse(a[4..])).DefaultIfEmpty(0).First();Leaves(cat)[leaf].Open();}
+        // Two servers in the room, for the shop that offers to replace one.
+        if(args.Contains("two-servers")){for(int i=0;i<2;i++)w.Me.Hardware.Bays[i]=new(0,Hardware.Catalog[0].Price,0);w.Me.Hardware.Power=true;OpenShop();}
+        if(args.Contains("cheaper")&&page==4)rate=rate*2/3;
         if(args.Contains("own-order")){
             foreach(var o in w.Market.Where(Open))foreach(var m in w.Me.Models.Where(m=>m.Field==o.Field&&w.NetOf(w.Me,m.Spec)!=null))if(Judge(o,m.Spec).Fits){OpenCategory(2);slot=Array.IndexOf(w.Market.ToArray(),o);spec=m.Spec;node=Judge(o,m.Spec).Node;orderMore=args.Contains("more");}
         }

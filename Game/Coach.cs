@@ -5,24 +5,6 @@ using System;
 using System.Linq;
 
 public partial class Main {
-    AudioStreamPlayer feedback;
-    AudioStreamWav clickTone,monthTone;
-    static AudioStreamWav Tone(int hz,int ms){
-        int n=22050*ms/1000;var bytes=new byte[n*2];
-        for(int i=0;i<n;i++){
-            short sample=(short)(Math.Sin(Math.PI*2*hz*i/22050)*Math.Sin(Math.PI*i/n)*2500);
-            bytes[2*i]=(byte)sample;bytes[2*i+1]=(byte)(sample>>8);
-        }
-        return new(){Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=22050,Data=bytes};
-    }
-    void SoundCue(bool month){
-        if(!w.Me.Sound||preview)return;
-        if(feedback==null){
-            feedback=new();AddChild(feedback);
-            clickTone=Tone(620,54);monthTone=Tone(880,150);
-        }
-        feedback.Stream=month?monthTone:clickTone;feedback.Play();
-    }
     void ShowLoan(){Go(1);moneyTab=1;}
     void OpenBusiness(int tab){if(tab==0){ShowLoan();return;}Go(11);section=tab;managing=false;layer=0;}
     static readonly string[] Does={"находит одинаковые вопросы клиентов","проверяет утверждения по документу","определяет тон отзыва"};

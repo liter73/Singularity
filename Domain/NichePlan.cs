@@ -20,8 +20,10 @@ public sealed partial class World {
         return new(NicheSize(niche,Math.Max(Period,EraMonth(n.Era)+(ahead?4:1))),tones.Select(t=>ToneShare(niche,t)).ToArray(),n,others);
     }
     double[] Worths(Firm f,Net net,int niche,Rivalry r)=>r.Tones.Select((_,t)=>Appeal(f,net,niche,t)).ToArray();
-    static double Crowd(Rivalry r,double[] worth,double price)=>r.Size*r.Tones.Select((share,t)=>share*Split(r.Others.Select(
-        o=>o.Worth[t]<=0?double.NegativeInfinity:o.Worth[t]-o.Price).Append(worth[t]<=0?double.NegativeInfinity:worth[t]-price).ToArray(),r.Terms)[^1]).Sum();
+    static double Crowd(Rivalry r,double[] worth,double price)=>r.Size*r.Tones.Select((share,t)=>share*Pull(r,worth,price,t)).Sum();
+    // The share of buyers with one taste that such an offer ends up with.
+    static double Pull(Rivalry r,double[] worth,double price,int t)=>Split(r.Others.Select(
+        o=>o.Worth[t]<=0?double.NegativeInfinity:o.Worth[t]-o.Price).Append(worth[t]<=0?double.NegativeInfinity:worth[t]-price).ToArray(),r.Terms)[^1];
     // Best posted price against today's offers, with the buyers it would settle at.
     (int Price,double Profit) BestPrice(Firm f,Net net,int niche,Rivalry r){
         double cost=Serving(f,r.Terms,net);

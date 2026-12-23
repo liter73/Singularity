@@ -116,7 +116,10 @@ public partial class Main {
         }
     }
     // The shop starts from a free place, the list of servers from a taken one.
-    void OpenShop(){Go(6);rack=true;int free=Enumerable.Range(0,2).FirstOrDefault(i=>H.Bays[i]==null&&H.Orders.All(o=>o.Slot!=i),-1);if(free>=0)bay=free;}
+    void OpenShop(){Go(6);rack=true;int free=Enumerable.Range(0,2).FirstOrDefault(i=>H.Bays[i]==null&&H.Orders.All(o=>o.Slot!=i),-1);if(free>=0){bay=free;return;}
+        // Both places are taken: offer the fastest server on sale instead of the slowest one here.
+        if(H.Bays.All(b=>b!=null)){bay=Hardware.Catalog[H.Bays[1].Model].Speed<Hardware.Catalog[H.Bays[0].Model].Speed?1:0;selectedServer=Enumerable.Range(0,Hardware.Catalog.Length).Where(i=>Hardware.Catalog[i].Release<=w.Now).MaxBy(i=>Hardware.Catalog[i].Speed);}
+    }
     Fleet H=>w.Me.Hardware;
     bool Open(Request o)=>o.Due>w.Now&&!w.Me.Jobs.Any(j=>j.Plan.RequestId==o.Id);
 }

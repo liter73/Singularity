@@ -202,6 +202,8 @@ public sealed partial class World {
         double total=e.Sum()+Math.Exp(.12*n.Budget/heat);
         return e.Select(x=>x/total).ToArray();
     }
+    // Only part of the buyers reconsider each month. Trust makes the habit stronger.
+    static double Moving(Niche n)=>.4-.05*n.Trust;
     void OpenNiches(){
         if(!Eras)return;
         for(int e=1;e<Niches.EraStart.Length;e++)if(Period==EraMonth(e)-2)
@@ -218,8 +220,7 @@ public sealed partial class World {
                 var target=Split(offers.Select(o=>{
                     double worth=Appeal(o.Firm,o.Firm.Nets[o.Item.Net],i,tone);
                     return worth<=0?double.NegativeInfinity:worth-o.Item.Price;}).ToArray(),n);
-                // Only part of the buyers reconsider each month. Trust makes the habit stronger.
-                double moving=.4-.05*n.Trust;
+                double moving=Moving(n);
                 for(int k=0;k<offers.Length;k++)offers[k].Item.Share[tone]+=moving*(target[k]-offers[k].Item.Share[tone]);
             }
             foreach(var (f,l) in offers){
