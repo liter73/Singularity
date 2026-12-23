@@ -207,12 +207,13 @@ public sealed partial class World {
     public bool Withdraw(Studio s,Model m,bool off){if(!Trading(s)||m.Out<0)return false;m.Off=off;return true;}
 
     // A release: quiet, or with money for advertising and one test in the spotlight.
-    public double AdScale()=>40_000*Math.Exp(.62*Month/12);
+    // Attention costs more for a large studio: about half of its monthly income.
+    public double AdScale(Studio s)=>25_000*Math.Exp(.3*Month/12)+.5*s.Sales();
     // The best mark of the models that people can already buy or take.
     public double Record(int skill,Studio but=null)=>Studios.Where(s=>s!=but).SelectMany(s=>s.Models).Where(m=>m.Out>=0&&m.Own).Concat(Commons).Select(m=>m.Scores[skill]).DefaultIfEmpty(0).Max();
     public (double Buzz,double Trust,double Gap) Promise(Studio s,Model m,long spend,int star){
         double gap=m.Scores[star]-Record(star,s);if(spend<=0)return (0,0,gap);
-        double heard=spend/(spend+AdScale());
+        double heard=spend/(spend+AdScale(s));
         return gap>=0?(Math.Min(1,heard*1.25),.05*heard,gap):gap>-40?(heard*.8,0,gap):(heard*.4,-.08*heard,gap);
     }
     public string LaunchBlock(Studio s,Model m,long spend,int star)=>!Trading(s)?"Партия завершена":m.Out>=0?"Модель уже вышла":spend<0||spend>s.Cash?"Не хватает денег":star<0||star>=Skills.Count||m.Scores[star]<=0?"Модель этого не умеет":PriceBlock(s,m,m.Price);

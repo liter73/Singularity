@@ -24,7 +24,7 @@ public partial class Main {
         if(step is 3 or 4)return "";
         var n=g.Needs(Us,plan,g.Guess(Us),mentor);
         if(step==0)return n.Device>Rules.DeviceRoom(plan.Set[Knobs.Home],g.Month)?"Не помещается в устройство: уменьшите размер или сожмите модель":
-            n.Memory>g.TB(Us)+Math.Max(0,g.RentLimit()-Us.Rented)*g.CloudTB()?"Такую модель не вместит даже всё облако":"";
+            n.Memory>g.TB(Us)+(g.Vacant(Us)+Us.Boost)*g.CloudTB()?"Такую модель не вместит даже всё облако":"";
         if(step==1)return n.Texts>g.Library(Us)?"В мире не хватит текстов: уменьшите размер или объём":"";
         string block=Block();return block=="Дождитесь конца обучения"?"":block;
     }
@@ -41,7 +41,7 @@ public partial class Main {
         if(memos.TryGetValue(slot,out var m)&&m.Key==key)return (A)m.Value;
         var value=make();memos[slot]=(key,value);return value;
     }
-    string PlanKey()=>$"{string.Join(",",plan.Set)}|{g.Seed}|{g.Month}|{aim}|{months}|{Us.Known.Sum():F4}|{g.Force(Us):F3}|{g.Room(Us):F3}|{Us.Cash/100000}|{Us.Rented}|{string.Concat(held.Select(h=>h?1:0))}|{Us.Learned.Count}|{(mentor==null?-1:Us.Models.IndexOf(mentor)+mentor.Name)}";
+    string PlanKey()=>$"{string.Join(",",plan.Set)}|{g.Seed}|{g.Month}|{aim}|{months}|{Us.Known.Sum():F4}|{g.Force(Us):F3}|{g.Vacant(Us):F3}|{Us.Cash/100000}|{Us.Rented}|{string.Concat(held.Select(h=>h?1:0))}|{Us.Learned.Count}|{(mentor==null?-1:Us.Models.IndexOf(mentor)+mentor.Name)}";
     void SetPlan(int k,int level){plan=plan.With(k,Math.Clamp(level,0,Knobs.All[k].Levels.Length-1));note="";}
     void AimAt(int niche){aim=niche;aimed=true;gauge=-1;if(plan.Set[Knobs.Home]!=Market.Niches[niche].Home&&Us.Can(Knobs.Home,Market.Niches[niche].Home))plan=plan.With(Knobs.Home,Market.Niches[niche].Home);GoStep(0);note=$"Цель релиза: «{Market.Niches[niche].Name}».";}
     bool aimed; // the player has chosen the main buyers
@@ -142,7 +142,7 @@ public partial class Main {
         Say("Недоученная модель слабее, зато мощность освободится раньше.");liveY+=10;
         Choice("Если обучение сорвётся",["К копии","Мягче","Дальше"],Us.Rescue,i=>Us.Rescue=i,!g.Over);
         Say(Us.Rescue switch{0=>$"Обучение вернётся к запасной копии и потеряет {Pct(Rules.Setback(p.Design))} сделанного.",1=>$"Обучение вернётся к копии и потеряет {Pct(Rules.Setback(p.Design))} сделанного, а темп станет ниже: срывов меньше, ждать дольше.",_=>$"Сделанное не пропадёт, но каждая оценка модели упадёт на {World.Scar} очков."});
-        if(need.Memory>g.Room(Us))Say("Модель не помещается в видеопамять, обучение стоит. Верните серверы или аренду.",peach);
+        if(need.Memory>g.Vacant(Us))Say("Модель не помещается в видеопамять, обучение стоит. Верните серверы или аренду.",peach);
         Foot(Status(),true,Firm("finish","Закончить сейчас",()=>g.Finish(Us),p.Done<p.Need*.2?"рано":""),("Готовить следующий релиз",()=>OpenHall(ReleaseHall),true));
     }
     // The steps on top of the window. A closed step says what comes first.
@@ -188,7 +188,7 @@ public partial class Main {
     }
     // Power of this release: a part of the pool, the cloud for the time of the training and how long to wait.
     void MakerPower(){
-        double pf=g.Force(Us),rent=g.RentPrice(),limit=Math.Max(0,g.RentLimit()-Us.Rented),wait=g.MonthsFor(Us,plan,mentor);bool busy=Us.Project!=null;
+        double pf=g.Force(Us),rent=g.RentPrice(),limit=g.Vacant(Us)+Us.Boost,wait=g.MonthsFor(Us,plan,mentor);bool busy=Us.Project!=null;
         int y=Mid("Мощность релиза: "+Petas(pf),"Обучение берёт долю общего пула. Если её мало, облако добавит мощность только на время этого обучения.")+4,col=(midW-14)/2;
         void Bar(int x,int at,string title,string value,int max,int now,Action<int> set,bool on,string say,int min=0){
             Box(x,at,col,92,coal,edge,12);Put(bold,title,x+14,at+26,16,on?ink:faint);Put(mono,value,x+col-14-Len(mono,value,17),at+27,17,on?ink:faint);
@@ -348,7 +348,7 @@ public partial class Main {
         var l=Memo("limits",state,()=>g.Limits(Us,plan,months,mentor));int free=Math.Min(Math.Min(l.Memory,l.Time),Math.Min(l.Texts,l.Device)),most=Math.Min(free,World.Below(mentor)),now=plan.Set[Knobs.Size],y=Top+518;
         string why=mentor!=null&&World.Below(mentor)<free?"ученик меньше учителя":most==l.Device&&l.Device<Knobs.SizeSteps?"не помещается в устройство":most==l.Memory?"мало видеопамяти":most==l.Time?"мало мощности для обучения":"в мире мало текстов";
         R(midX,y,midW,1,edge);string head=most<0?"Такую модель сейчас не обучить":"Самая большая модель сейчас: "+Params(Knobs.SizeOf(most));bool grow=most>=0&&most!=now;var tap=new Rect2(midX-4,y+7,Len(bold,head,15)+8,22);Put(bold,head,midX,y+22,15,grow?tap.HasPoint(pointer)?deep:copper:ink);if(grow){Link(tap,"Самый большой размер",()=>SetPlan(Knobs.Size,most));Tip(midX-4,y+7,(int)tap.Size.X,22,"Нажмите, чтобы поставить этот размер.");}Put(sans,"Мешает: "+why,midX+midW-Len(sans,"Мешает: "+why,14),y+22,14,dim);
-        var rows=new List<(string,int,string,Action)>{("Помещается",l.Memory,"Видеопамяти у релиза: "+Dates.Short(g.Room(Us))+" ТБ. Облако на этапе «Обучение» добавит ещё.",()=>GoStep(2)),
+        var rows=new List<(string,int,string,Action)>{("Помещается",l.Memory,"Видеопамяти у релиза: "+Dates.Short(g.Vacant(Us))+" ТБ. Облако на этапе «Обучение» добавит ещё.",()=>GoStep(2)),
             ($"Выучится за {months} мес.",l.Time,"Нажмите, чтобы прибавить месяц. После двенадцати счёт начнётся сначала.",()=>months=months%12+1),("Хватит текстов",l.Texts,"Очистка, повторное чтение и искусственные тексты двигают этот предел.",()=>ShowKnob(Knobs.Volume))};
         if(plan.Set[Knobs.Home]>0)rows.Add(("Влезет в устройство",l.Device,"Помогает сжатие. Устройства с каждым годом становятся больше.",()=>ShowKnob(Knobs.Squeeze)));
         float w=(midW-14f*(rows.Count-1))/rows.Count,x=midX;

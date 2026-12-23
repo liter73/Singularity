@@ -13,9 +13,9 @@ public partial class Main {
     void Present(Model m){
         if(m==null||m.Out>=0||g.Over)return;
         launching=m;star=Enumerable.Range(0,Talent.Count).Where(i=>m.Scores[i]>0).MaxBy(i=>m.Scores[i]-g.Record(i,Us));
-        loud=m.Scores[star]>g.Record(star,Us)-40&&Us.Cash>20_000;adAt=0;while(adAt<100&&Spend(adAt+1)<Math.Min(g.AdScale(),Us.Cash*.15))adAt++;
+        loud=m.Scores[star]>g.Record(star,Us)-40&&Us.Cash>20_000;adAt=0;while(adAt<100&&Spend(adAt+1)<Math.Min(g.AdScale(Us),Us.Cash*.15))adAt++;
     }
-    long AdLimit()=>(long)Math.Max(0,Math.Min(Us.Cash*.9,g.AdScale()*8));
+    long AdLimit()=>(long)Math.Max(0,Math.Min(Us.Cash*.9,g.AdScale(Us)*8));
     long Spend(int at){double v=AdLimit()*Math.Pow(at/100d,2.4);if(v<1000)return (long)v/100*100;double step=Math.Pow(10,Math.Floor(Math.Log10(v))-1);return (long)(Math.Floor(v/step)*step);}
     // What the first month brings with this noise around the model.
     (double Clients,double Money) FirstMonth(Model m,double buzz){

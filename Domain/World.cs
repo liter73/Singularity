@@ -62,6 +62,19 @@ public sealed partial class World {
     // Investors love studios that are known for their discoveries.
     public long Valuation(Studio s)=>(long)((1+.03*Math.Min(15,s.Fame))*(1_500_000+s.Sales()*12*(s.Rounds<3?14:9)+
         (s.Made.Any()?Math.Pow(Math.Max(0,s.Made.Max(m=>m.Scores.Max())-200),2.6)*3:0)+s.Fans()*30));
+    // The part of a studio that belongs to its founders. The campaign is won by the largest average of the last year.
+    public double Stake(Studio s)=>s.Closed?0:Valuation(s)*s.Owned;
+    public const int Final=12;
+    public double Standing(Studio s)=>s.Closed?0:s.Track.TryGetValue("share",out var past)&&past.Count>0?past.TakeLast(Final).Average():Stake(s);
+    public Studio[] Ranking()=>Studios.OrderBy(s=>s.Closed).ThenByDescending(Standing).ToArray();
+    public int Place(Studio s)=>1+Array.IndexOf(Ranking(),s);
+    // A studio far ahead of the second one alarms the rest: from nothing to one.
+    [JsonIgnore] public Studio Leader {get;private set;}
+    [JsonIgnore] public double Alarm {get;private set;}
+    void Watch(){
+        var top=Studios.Where(s=>!s.Closed).Select(s=>(Studio:s,Stake:Stake(s))).OrderByDescending(x=>x.Stake).Take(2).ToArray();
+        Leader=top.Length>0?top[0].Studio:null;Alarm=top.Length<2||top[1].Stake<=0?0:Math.Clamp((top[0].Stake/top[1].Stake-1.25)/.75,0,1);
+    }
     public string RoundBlock(Studio s)=>!Trading(s)?"Партия завершена":s.Models.Count==0?"Инвесторы ждут первую модель":
         Month-s.LastRound<9?$"Следующий раунд через {9-Month+s.LastRound} мес.":s.Owned<.2?"У основателей осталось слишком мало доли":"";
     // Investors take a fifth of the studio at most.
@@ -86,6 +99,7 @@ public sealed partial class World {
     public void Step(){
         if(Over)return;
         Month++;
+        OpenOrders();
         // The world publishes first, so that a fresh discovery stays with its studio for a month.
         RunScience();
         foreach(var s in Studios.Where(s=>!s.Closed)){RunPower(s);RunTraining(s);RunLab(s);}
@@ -96,6 +110,7 @@ public sealed partial class World {
             if(s.Cash<0){s.Closed=true;s.Offers.Clear();s.Project=null;Tell(s,s==Me?"Деньги закончились. Студия закрыта.":$"{s.Name} закрывается: закончились деньги.");}
         }
         Arrive();Report();
+        Watch();
         if(!Over)foreach(var s in Studios.Skip(1).Where(s=>!s.Closed))Bot.Act(this,s);
         Remember();
     }

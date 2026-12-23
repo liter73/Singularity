@@ -166,7 +166,7 @@ public partial class Main {
     double Scale(int at,double limit)=>at==0?0:Math.Round(limit*Math.Pow(at/100d,3),limit<1000?1:0);
     static int Unscale(double value,double limit)=>(int)Math.Round(Math.Pow(Math.Clamp(value/limit,0,1),1/3d)*100);
     void StudioCloud(){
-        double price=g.RentPrice(),limit=g.RentLimit(),lease=Math.Max(0,g.LeaseLimit()-Us.LeasedPF());
+        double price=g.RentPrice(),lease=g.Vacant(Us),limit=lease+Us.Rented;
         List("Договоры");
         if(Us.Leases.Count==0)Para("Договоров пока нет. Они дешевле аренды, но платить нужно два года.",ListX+18,listY+20,ListW-36,15,dim);
         foreach(var l in Us.Leases.TakeLast(8))Item(Petas(l.PF),"","до "+From(l.Until)+", "+Usd(l.Monthly)+" в месяц",false,()=>{});
@@ -176,7 +176,7 @@ public partial class Main {
             ("Свой новый сервер",own+Power.Machines[Power.Newest(g.Month)].KW/Power.Machines[Power.Newest(g.Month)].PF*Power.Current*24,Usd(own+Power.Machines[Power.Newest(g.Month)].KW/Power.Machines[Power.Newest(g.Month)].PF*Power.Current*24),false)],Top+176,58,210);
         Put(sans,"Сколько стоит один петафлопс за два года.",midX,Top+134,15,dim);
         if(g.Shortage()>1)Para("Серверов не хватает на всех, поэтому аренда сейчас дороже обычного.",midX,Top+372,midW,16,gold);
-        Strip(("Петафлопс в месяц",Usd(price),null),("Можно арендовать","до "+Petas(limit),null),("Занято у облаков",g.Crowding().ToString("P0",Ru),null));
+        Strip(("Петафлопс в месяц",Usd(price),null),("Ещё дадут вам",Petas(lease),null),("Занято у облаков",g.Crowding().ToString("P0",Ru),null));
         Live("Аренда на месяц");
         SlideCard("Мощность",Petas(Us.Rented),0,100,1,Unscale(Us.Rented,limit),v=>g.Rent(Us,Scale(v,limit)));
         Rows("",("Платить в месяц",Usd(Us.Rented*price),null));
