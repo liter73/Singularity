@@ -13,7 +13,7 @@ public partial class Main {
         Fact("Изучено работ",$"{Us.Learned.Count} из {Science.Studies.Length}","learned");Fact("Первые в мире",Num(Us.Firsts.Count),"firsts");
         Fact("Клиентов",Dates.Short(Us.Offers.Sum(o=>o.Clients)),"clients");Fact("Первых мест в нишах",Num((int)Measures.Find("first").Read(g,Us)),"first");
         Fact("Разработчиков",Dates.Short(Us.Fans()),"fans");Fact("Мощность",Petas(Us.PF()),"pf");
-        Mid(Us.Closed?"Студия закрылась":$"{place}-е место из {g.Studios.Count}",Us.Closed?"Деньги закончились в "+In(g.Month)+".":"Партия завершена. Место считается по доле основателей, в среднем за последний год.");
+        Mid(Us.Closed?"Студия закрылась":$"{place}-е место из {g.Studios.Count}",Us.Closed?"Деньги закончились в "+In(g.Month)+".":"Партия завершена. Место считают по доле основателей за последний год.");
         var board=StudioBoard();var share=board.All.First(m=>m.Code=="share");
         var lines=Enumerable.Range(0,g.Studios.Count).Select(i=>(Id:i,Points:board.Past(i,share))).Where(l=>l.Points.Length>1).ToArray();
         Put(bold,"Доля основателей по месяцам",midX,Top+118,16,ink);if(lines.Length>0){litFirm=-1;Lines(board,share,lines,Top+140,Top+High-124);}

@@ -40,7 +40,7 @@ public static class Power {
     public static double Output(int month)=>4*(3+Math.Exp(1.07*month/12));
     public static int Lead(int count)=>count<20?1:count<400?2:3;
     // What clouds own in total: the servers of the last months and a little more. One studio gets a sixth here as well.
-    public static double Supply(int month)=>60+2.5*Output(month);
+    public static double Supply(int month)=>60+2*Output(month);
 }
 public sealed partial class Studio {
     public List<Batch> Machines {get;set;}=new(){new(0,1,0,149_000)};
