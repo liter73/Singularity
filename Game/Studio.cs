@@ -7,7 +7,6 @@ using System.Collections.Generic;
 
 // The frame of the campaign: the home screen, the rail on the left, a window for every hall, time and saves.
 public partial class Main {
-    const string StudioPath="user://studio-v3.json";
     int hall,shelf,nicheAt,modelAt,machineAt,placeAt,rivalAt,batchCount=1,leaseAt=20,shareAt=10;
     double day;
     Studio Us=>g.Me;
@@ -37,7 +36,7 @@ public partial class Main {
     // The rail shows the halls in this order.
     static readonly int[] Rail={0,ReleaseHall,2,1,6,3,4,StatsHall};
 
-    void BeginStudio(World world){g=world;hall=shelf=nicheAt=modelAt=machineAt=placeAt=rivalAt=scroll=0;day=0;pace=0;batchCount=1;launching=null;windows.Clear();branch=0;study=null;studyOf=-1;kin=0;confirm="";slide=null;menu=guide=opening=false;askDone=null;note="";statCode="share";litFirm=-1;newsOf=-1;shareGroup=0;chosenKey=pinnedKey=null;ResetPlan();}
+    void BeginStudio(World world){g=world;hall=shelf=nicheAt=modelAt=machineAt=placeAt=rivalAt=scroll=0;day=0;pace=0;batchCount=1;launching=null;windows.Clear();pins.Clear();branch=0;study=null;studyOf=-1;kin=0;confirm="";slide=null;menu=guide=opening=false;askDone=null;note="";statCode="share";litFirm=-1;newsOf=-1;shareGroup=0;chosenKey=pinnedKey=null;ResetPlan();}
     bool LoadStudio(){
         foreach(string path in new[]{StudioPath,StudioPath+".bak"})if(FileAccess.FileExists(path))try{BeginStudio(World.Decode(FileAccess.GetFileAsString(path)));return true;}catch(Exception){note="Ошибка сохранения. Проверена резервная копия.";}
         return false;
@@ -64,6 +63,11 @@ public partial class Main {
     // Time runs by days on the screen, the rules count whole months. Gear is the chosen speed, pace is nothing while the time stands.
     int gear=1;
     bool halts=true; // news stop the time
+    // Which news do it. Servers arrive every month in a large studio, so they do not by default.
+    static readonly (string Name,Topic About,string Say)[] Stops=[("Модель",Topic.Model,"Модель доучилась и ждёт выпуска."),("Ниша",Topic.Niche,"На рынке открылась новая ниша."),("Наука",Topic.Science,"Лаборатория всё закончила и ждёт новой работы."),
+        ("Деньги",Topic.Money,"Через месяц денег может не хватить."),("Серверы",Topic.Servers,"Приехали серверы, закончилась стройка или вышло новое поколение.")];
+    readonly bool[] stops=[true,true,true,true,false];
+    bool Halts(Note n)=>Array.FindIndex(Stops,s=>s.About==n.About) is >=0 and var i&&stops[i]&&(n.About!=Topic.Science||!Us.Helper&&Us.Queue.Count==0&&Us.Trial.Count==0);
     void Run(bool on)=>pace=on&&!g.Over?gear:0;
     void Shift(int speed){gear=Math.Clamp(speed,1,5);Run(true);}
     void RunStudio(float delta){
@@ -73,10 +77,10 @@ public partial class Main {
     void StepStudio(){
         int from=g.Notes.Count,had=Us.Models.Count;day=0;confirm="";g.Step();
         var fresh=g.Notes.Skip(from).Where(n=>!n.Quiet&&(n.Studio==""||n.Studio==Us.Name)).ToArray();
-        if(g.Over||halts&&(fresh.Length>0||g.Forecast(Us)<0))pace=0;
+        if(g.Over||halts&&(fresh.Any(Halts)||stops[3]&&g.Forecast(Us)<0))pace=0;
         Signal(Heard(fresh));
         if(fresh.Length>0)note=fresh[^1].Text;else if(g.Notes.Skip(from).LastOrDefault(n=>n.Studio==Us.Name) is {} quiet)note=quiet.Text;
-        if(g.Over)OpenHall(0);else if(halts&&Us.Models.Count>had&&Us.Models[^1].Out<0)Present(Us.Models[^1]);
+        if(g.Over){OpenHall(0);KeepPast();}else if(halts&&stops[0]&&Us.Models.Count>had&&Us.Models[^1].Out<0)Present(Us.Models[^1]);
         SaveStudio();
     }
     // One signal for a month: the most important of its news.
@@ -106,10 +110,11 @@ public partial class Main {
     void Veil()=>DrawRect(Canvas,veil);
     void DrawStudio(){
         DrawRect(Canvas,paper);
-        Place(new(11,4));footed=false;DrawHeader();if(g.Over)StudioFinale();else StudioHome();if(!footed)Foot(Status(),Us.Cash>=0&&g.Forecast(Us)>=0);Place(Vector2.Zero);
+        Stage(new(11,4));footed=false;DrawHeader();if(g.Over)StudioFinale();else StudioHome();if(!footed)Foot(Status(),Us.Cash>=0&&g.Forecast(Us)>=0);Place(Vector2.Zero);
         if(hall!=0){hit.Clear();named.Clear();nights.Clear();hint="";DrawRect(Canvas,new Color(veil,.34f));}
         DrawTop();DrawRail();
         if(hall!=0)DrawWindow();
+        DrawPins();
     }
     // Money, the date and the speed of time stay at hand whatever window is open.
     void DrawTop(){
@@ -140,12 +145,12 @@ public partial class Main {
     }
     StyleBoxFlat shade;
     void DrawWindow(){
-        var h=Halls[hall];footed=false;Place(windows.GetValueOrDefault(hall));
+        var h=Halls[hall];footed=false;Stage(windows.GetValueOrDefault(hall));
         shade??=new(){CornerDetail=10,ShadowSize=26,ShadowOffset=new(0,8)};shade.SetCornerRadiusAll(18);shade.BgColor=paper;shade.ShadowColor=new(0,0,0,.34f);DrawStyleBox(shade,Frame);
         int x=(int)Frame.Position.X,y=(int)Frame.Position.Y,w=(int)Frame.Size.X;
         Box(x,y,w,Frame.Size.Y,paper,mark,18,1);Box(x+1,y+1,w-2,44,bar,bar,17);DrawRect(new Rect2(x+1,y+24,w-2,50),bar);DrawRect(new Rect2(x+1,y+74,w-2,1),edge);
         Icon(h.Icon,x+30,y+23,.95f,copper,1.9f);Put(bold,h.Name,x+52,y+29,18,ink);float after=x+64+Len(bold,h.Name,18);Put(sans,h.About,after,y+29,14,dim);
-        var grip=new Rect2(x+8,y+2,w-66,34);named.Add((new Rect2(grip.Position+shift,grip.Size),"Передвинуть окно"));
+        var grip=new Rect2(x+8,y+2,w-66,34);named.Add((Seen(grip),"Передвинуть окно"));
         hit.Add((grip,()=>{int id=hall;var from=mouse;var at=windows.GetValueOrDefault(id);haul=to=>windows[id]=new(Math.Clamp(at.X+to.X-from.X,-900,1180),Math.Clamp(at.Y+to.Y-from.Y,-6,690));}));
         CloseCross(x+w-46,y+4);
         if(hall==ReleaseHall)DrawSteps(y+38);
@@ -170,8 +175,8 @@ public partial class Main {
     // The line above the home screen: whose studio it is and the way to the next release.
     void DrawHeader(){
         int x=ListX,w=LiveX+LiveW-ListX;Panel(x,28,w,72);Put(serif,Cut(serif,Us.Name,360,26),x+22,72,26,ink);float at=x+44+Math.Min(360,Len(serif,Us.Name,26));
-        var order=g.Studios.Where(s=>!s.Closed).OrderByDescending(s=>s.Sales()).ToList();int place=1+order.IndexOf(Us);
-        if(!Us.Closed)Put(sans,$"{place}-е место по выручке, {Count(Us.Models.Count(m=>m.Live),"модель","модели","моделей")} в продаже",at,70,16,dim);
+        string text=$"{g.Place(Us)}-е место за последний год, {Count(Us.Models.Count(m=>m.Live),"модель","модели","моделей")} в продаже";
+        if(!Us.Closed){Put(sans,text,at,70,16,dim);Tip((int)at,44,(int)Len(sans,text,16),36,"Место считают по доле основателей, в среднем за последний год. Так же определят победителя в конце 2030 года.");}
         if(!g.Over)Button("Новый релиз",LiveX+LiveW-206,42,190,44,()=>OpenHall(ReleaseHall),Us.Project==null);
     }
     // An explanation next to the pointer.
@@ -188,7 +193,7 @@ public partial class Main {
         void Row(string text,Action act,bool on=false){Button(text,392,y,288,46,()=>{menu=false;act();},on);y+=56;}
         Row("Продолжить",()=>{},true);Row("Помощь  F1",()=>guide=true);Row("Настройки",()=>settings=true);
         Row(Us.Name==World.NoName?"Назвать студию":"Название: "+Us.Name,()=>Ask("Как назвать студию?",Us.Name==World.NoName?"":Us.Name,World.NameLimit,"Название видно в статистике и новостях. Сменить его можно в любой момент.",World.NameBlock,s=>{if(g.Rename(s))note=$"Теперь ваша студия называется «{Us.Name}».";}));
-        Row("Новая партия",Welcome);
+        Row("Партии",()=>Welcome());
         Row("Сохранить и выйти",()=>{SaveStudio();KeepSettings();GetTree().Quit();});
     }
     string Status()=>g.Over?Us.Closed?"Студия закрыта. Итоги на Главной.":"2030 год закончился. Итоги на Главной."

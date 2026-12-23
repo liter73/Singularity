@@ -17,7 +17,7 @@ public partial class Main {
         await Press("Подобрать этап");Expect(plan.Set[Knobs.Depth]==deep+1&&shelf==1,"the engineer does one step");await Press("Дальше: обучение");Expect(force,"power first");
         double force0=g.Force(Us);await Press("Размер на 2 мес.");Expect(months==2,"a term with its size");Us.Plan=.5;await Sees("");Expect(g.Force(Us)<force0,"a smaller part of the pool");Us.Plan=.6;
         await Press("Темп");await Press("Пробный запуск");Expect(Us.Trial.Count==1,"a trial");await Press("Способ обучения");await Press("Adam");Expect(plan.Set[Knobs.Optimizer]==0,"a technology");
-        await Press("Дальше: доводка");await Press("Размышления");await Press("Архитектура");Expect(shelf==0,"back to an early step");await Press("Доводка");await Press("Дальше: продажа");Expect(shelf==4,"the sale");
+        await Press("Дальше: доводка");await Press("Откроется с наукой");await Press("Размышления");await Press("Откроется с наукой");await Press("Архитектура");Expect(shelf==0,"back to an early step");await Press("Доводка");await Press("Дальше: продажа");Expect(shelf==4,"the sale");
         await Press("Способ: API");Expect(Planned().Price[1]==0&&Planned().Price[0]>0,"no API");await Press("Способ: Подписка");Expect(Planned().Price[0]>0,"one way is always left");await Press("Способ: API");await Press("Способ: Договор");Expect(Planned().Price.Take(3).All(v=>v>0),"all ways at once");
         await Press("Вы сами");Expect(!planAuto,"own prices");await Press("Инженер");Expect(planAuto,"prices of the engineer");await Press("Инструменты");await Press("Лицензия");await Press("Лицензия: закрытая");
         await Press("Собрать всё за меня");Expect(shelf==5&&plan.Set[Knobs.Depth]==deep+1&&plan.Set[Knobs.Optimizer]==1,"the engineer respects the lock");
@@ -37,6 +37,13 @@ public partial class Main {
         await Press("Лаборатория");await Slide(.5f);Expect(Math.Abs(Us.Trials()-.3)<.03,"share of the lab "+Us.Trials());await Press("Вы сами");Expect(!Us.Helper,"own choice of studies");await Press("Скрывать");Expect(Us.Hide,"discoveries are kept");await Press("Публиковать");Us.Reached[idea.Code]=.9999;await Press("Месяц  ›");
         Expect(g.Papers[idea.Code].Studio==Us.Name&&Us.Fame>0,"a publication without a question");await Press("Открытия мира");await Press("Ваша студия");await Press(idea.Name);Expect(study==idea.Code&&shelf==0,"from a publication to the tree");
         await Press("Рынок");await Press("Подсказки при наборе");await Press("Релиз для этой ниши");Expect(hall==ReleaseHall&&aim==1,"a release for a niche");
+        // Cards beside the window.
+        await Press("Рынок");await Press("Подсказки при наборе");await Press("Закрепить рядом");Expect(pins.Count==1,"a card of a niche");await Press("Модели");await Press("Мои модели");await Press("Закрепить рядом");await Press("Релиз");Expect(await Sees("Карточка: Подсказки при наборе")&&zoom==1,"cards stay beside the release");
+        await Press("Мощность");await Slide(.3f);Expect(Math.Abs(Us.Plan-.3)<.02,"sliders work in the smaller window "+Us.Plan);await Press("Релиз");await Press("Карточка: Подсказки при наборе");Expect(hall==1&&nicheAt==1,"from a card to its niche");
+        await Press("Убрать карточку: Подсказки при наборе");await Press("Убрать карточку");Expect(pins.Count==0,"no cards");await Press("Релиз");await Press("Архитектура");int seen=named.Count;await Press("Откроется с наукой");await Sees("");Expect(unfold&&named.Count>seen,"settings of the future");await Press("Откроется с наукой");
+        // Which news stop the time.
+        await Press("Меню");await Press("Настройки");await Press("Ниша");await Press("Серверы");Expect(!stops[1]&&stops[4],"news that stop the time");settings=false;
+        Expect(Halts(new(1,"","",false,Topic.Servers))&&!Halts(new(1,"","",false,Topic.Niche))&&!Halts(new(1,"","")),"only the chosen news");stops[1]=true;stops[4]=false;
         await Press("2х");Expect(gear==2&&pace==2,"the second speed");await Press("5х");Expect(pace==5,"the fifth speed");await Press("Пауза");Expect(pace==0&&gear==5,"a pause keeps the speed");await Press("1х");await Press("Пауза");
         await Press("Закрыть окно");Expect(hall==0,"a window closes");await Press("Финансы");await Sees("");var grip=named.First(q=>q.name=="Передвинуть окно").box.GetCenter();
         _Input(new InputEventMouseButton{Position=grip+Position,ButtonIndex=MouseButton.Left,Pressed=true});_Input(new InputEventMouseMotion{Position=grip+Position+new Vector2(80,60),ButtonMask=MouseButtonMask.Left});_Input(new InputEventMouseButton{Position=grip+Position,ButtonIndex=MouseButton.Left,Pressed=false});
@@ -72,9 +79,14 @@ public partial class Main {
         Hit(Key.M);Expect(g.Month==1,"M goes to the next month");Hit(Key.Space);Expect(pace>0,"time runs");Hit(Key.F1);Expect(guide&&pace==0,"help stops the time");await Sees("");Hit(Key.Escape);Expect(!guide,"help closed");
         await Press("Меню");await Press("Название:");for(int i=0;i<20;i++)Hit(Key.Backspace);Type("Маяк");Hit(Key.Space);Expect(pace==0,"keys go to the text");await Press("Сохранить");
         Expect(Us.Name=="Маяк"&&g.Notes.Any(n=>n.Studio=="Маяк")&&g.Notes.All(n=>n.Studio!="Дальний  свет"),"a new name reaches the news");
-        await Press("Меню");await Press("Новая партия");Expect(opening&&nameDraft=="Маяк","the first screen again");await Press("Вернуться в партию");Expect(!opening&&g.Month==1,"the old campaign waits");
+        await Press("Меню");await Press("Партии");Expect(opening&&nameDraft=="Маяк"&&cards[0]?.Name=="Маяк"&&cards[1]==null,"the first screen again");await Press("Назад");Expect(!opening&&g.Month==1,"the old campaign waits");
+        // Three places keep three campaigns.
+        preview=false;Welcome();preview=true;await Press("Партия 2");Expect(Filling,"an empty place asks for a name");for(int i=0;i<20;i++)Hit(Key.Backspace);Type("Вторая");preview=false;Hit(Key.Enter);Expect(slot==1&&Us.Name=="Вторая"&&FileAccess.FileExists(SlotPath(1)),"a second campaign");
+        Welcome();Expect(cards[0]?.Name=="Маяк"&&cards[1]?.Name=="Вторая","both are there");await Press("Партия 1");await Press("Продолжить");Expect(!opening&&slot==0&&Us.Name=="Маяк"&&g.Month==1,"back to the first");
+        Welcome(true);Expect(slotAt==2,"a new one takes the free place");await Press("Партия 2");await Press("Новая партия здесь");Expect(Filling,"or replaces an old one");Hit(Key.Escape);Expect(!opening&&Us.Name=="Маяк","nothing is lost");slot=2;OpenAudio();Expect(slot==0,"the place is remembered");preview=true;
         preview=false;SaveStudio();SaveStudio();using(var file=FileAccess.Open(StudioPath,FileAccess.ModeFlags.Write))file.StoreString("{broken");Expect(LoadStudio()&&Us.Name=="Маяк","a broken save leads to its copy");preview=true;
-        while(!g.Over){Us.Cash=Math.Max(Us.Cash,5_000_000);g.Step();}OpenHall(0);await Sees("");Expect(await Sees("Новая партия"),"results after the last month");await Press("Мировых рекордов");Expect(hall==5&&statCode=="records","from the results to a chart");
+        while(g.Month<Dates.Last-1){Us.Cash=Math.Max(Us.Cash,5_000_000);g.Step();}preview=false;halts=true;StepStudio();preview=true;Expect(g.Over&&hall==0&&pasts.Count==1&&FileAccess.FileExists(PastPath),"the campaign joins the list");await Sees("");Expect(await Sees("Новая партия"),"results after the last month");await Press("Мировых рекордов");Expect(hall==5&&statCode=="records","from the results to a chart");
+        Welcome();await Press("Итоги партий");Expect(trophies,"finished campaigns");await Press("К партиям");Hit(Key.Escape);
         GD.Print("First screen, names, help, saves and results: "+ok);GetTree().Quit(ok?0:1);
     }
     // Walks through every hall and tab at several moments: each must open, have help, stay inside the window and keep its buttons apart.
@@ -101,7 +113,10 @@ public partial class Main {
         menu=true;await Look("menu");menu=false;guide=true;await Look("help");guide=false;settings=true;await Look("settings");settings=false;
         
         foreach(int month in new[]{30,60,100,Dates.Last}){StudioPreview(["month"+month]);await Walk(Dates.Name(month));if(!g.Over){Us.Models[^1].Out=-1;foreach(bool noise in new[]{true,false}){Present(Us.Models[^1]);loud=noise;await Look(Dates.Name(month)+", the release");}launching=null;for(int page=0;page<3;page++){saleAt=page;ShowModel(Us.Models.Count-1,4);await Look(Dates.Name(month)+", sale "+page);}}}
-        Welcome();await Look("the first screen");
+        // Large letters and cards beside the window.
+        StudioPreview(["month60","large"]);await Walk("large text");settings=true;await Look("large settings");settings=false;large=false;
+        Pin(Pinned.Niche,5);Pin(Pinned.Model,0,Us.Models.Count-1);Pin(Pinned.Studio,1);await Walk("with cards");Us.Models[^1].Out=-1;Present(Us.Models[^1]);await Look("the release over cards");launching=null;
+        Welcome();await Look("the first screen");fresh=true;await Look("a new campaign");cards[1]=cards[0];cards[2]=new("Другая версия",-1,0,0,0,0,true,false);slotAt=2;fresh=false;await Look("a save of another version");
         GD.Print($"Halls, tabs, keys and menu, {seen} screens: "+ok);GetTree().Quit(ok?0:1);
     }
     async void SoundTest(){
@@ -133,14 +148,14 @@ public partial class Main {
     }
     // Screens for a look at a later year, played by the same careful player as in the tests.
     void StudioPreview(string[] args){
-        BeginStudio(World.Create(73));
+        BeginStudio(World.Create(73));large=args.Contains("large");
         int until=args.Where(a=>a.StartsWith("month")).Select(a=>int.Parse(a[5..])).DefaultIfEmpty(0).First();
         while(g.Month<until&&!g.Over){
             if(Us.Cash<10*g.Payroll(Us)||g.Month-Us.LastRound>=14)g.Raise(Us,.12);
             Bot.Learn(g,Us,Enumerable.Repeat(1.0,Talent.Count).ToArray(),3);Bot.Trade(g,Us,1);Bot.Grow(g,Us,.65);g.Step();
         }
         foreach(var a in args){if(a.StartsWith("hall"))OpenHall(a[4]-'0',a.Length>5?a[5]-'0':0);}
-        if(args.Contains("free"))Us.Project=null;if(args.Contains("menu"))menu=true;if(args.Contains("help"))guide=true;if(args.Contains("settings"))settings=true;if(args.Contains("welcome"))Welcome();if(args.Contains("pair")){pinnedKey=Us.Models[^1];chosenKey=g.Studios[1].Models[^1];}foreach(var a in args)if(a.StartsWith("view"))traitView=new[]{"Обзор","Устройство","Умения","Тексты","Чувства","Работа","Рынок"}[a[4]-'0'];
+        if(args.Contains("free"))Us.Project=null;if(args.Contains("pins")){Pin(Pinned.Niche,5);Pin(Pinned.Model,1,g.Studios[1].Models.Count-1);}if(args.Contains("pin3"))Pin(Pinned.Studio,2);if(args.Contains("unfold"))unfold=true;if(args.Contains("menu"))menu=true;if(args.Contains("help"))guide=true;if(args.Contains("settings"))settings=true;if(args.Contains("welcome"))Welcome();if(args.Contains("fresh"))fresh=true;if(args.Contains("pasts")){for(int i=0;i<6;i++)pasts.Add(new("Студия "+(i+1),1+i*3%8,8,3.2e11/(i+1),Dates.Last,i==4,20+i,1200/(i+1),"23.12.2026"));trophies=true;}if(args.Contains("empty")){cards[0]=null;}if(args.Contains("pair")){pinnedKey=Us.Models[^1];chosenKey=g.Studios[1].Models[^1];}foreach(var a in args)if(a.StartsWith("view"))traitView=new[]{"Обзор","Устройство","Умения","Тексты","Чувства","Работа","Рынок"}[a[4]-'0'];
         nicheAt=hall==1?Us.Offers.Select(o=>o.Niche).Where(i=>GroupOf(i)==shelf).DefaultIfEmpty(Enumerable.Range(0,Market.Niches.Length).First(i=>GroupOf(i)==shelf)).Last():0;PreviewPlan(args);modelAt=Math.Max(0,Us.Models.Count-1);machineAt=Power.Newest(g.Month);
         foreach(var a in args){if(a.StartsWith("branch")){branch=a[6]-'0';study=OfBranch(branch)[int.Parse(a[7..])].Code;}if(a.StartsWith("kin"))PlanKin(a[3]-'0',Us.Models[modelAt]);}
         if(args.Contains("secret")){Us.Learn("shape");Us.Secrets.Add("shape");}

@@ -53,18 +53,18 @@ public partial class Main {
     static int Wide(string text,int size)=>(int)Len(Pick(text,size),text,size);
 
     Action<float> slide;
-    float slideAt; // where the window with the slider stands
+    float slideAt,slideZoom=1; // where the window with the slider stands
     void Slider(int x,int y,int width,int min,int max,int each,int value,Action<int> set){
         float at=width*Math.Clamp((value-min)/(float)Math.Max(1,max-min),0,1);
         Box(x,y-3,width,6,edge,edge,3);Box(x,y-3,Math.Max(6,at),6,copper,copper,3);
         Dot(x+at,y,slide!=null?11:9,copper);
-        float at0=shift.X;void To(float px)=>set(Math.Clamp(min+(int)Math.Round((px-x)/width*(max-min)/each)*each,min,max));
-        hit.Add((new Rect2(x-14,y-18,width+28,36),()=>{slide=To;slideAt=at0;To(mouse.X-at0);}));
+        float at0=shift.X,zoom0=zoom;void To(float px)=>set(Math.Clamp(min+(int)Math.Round((px-x)/width*(max-min)/each)*each,min,max));
+        hit.Add((new Rect2(x-14,y-18,width+28,36),()=>{slide=To;slideAt=at0;slideZoom=zoom0;To((mouse.X-at0)/zoom0);}));
     }
 
     // Names of clickable areas, so that UI scenarios press what a player reads instead of fixed coordinates.
     readonly List<(Rect2 box,string name)> named=new();
-    void Link(Rect2 box,string name,Action act){named.Add((new Rect2(box.Position+shift,box.Size),name));hit.Add((box,act));}
+    void Link(Rect2 box,string name,Action act){named.Add((Seen(box),name));hit.Add((box,act));}
     async System.Threading.Tasks.Task Press(string name){
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
         int at=named.FindIndex(b=>b.name==name);
@@ -77,8 +77,8 @@ public partial class Main {
     // Presses the slider in the panel on the right at a share of its length.
     async System.Threading.Tasks.Task Slide(float part,int which=0){
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-        var bars=hit.Where(h=>h.box.Size.Y==36&&h.box.Size.X>200&&h.box.Position.X>LiveX+shift.X).ToArray();var box=bars[which].box;
-        ClickAt(new Vector2(box.Position.X+14+(box.Size.X-28)*part,box.GetCenter().Y));
+        float k=pins.Count>0?Tight:1;var bars=hit.Where(h=>Math.Abs(h.box.Size.Y-36*k)<.1&&h.box.Size.X>200*k&&h.box.Position.X>LiveX*k-(pins.Count>0?32:0)).ToArray();var box=bars[which].box;
+        ClickAt(new Vector2(box.Position.X+(14+(box.Size.X/k-28)*part)*k,box.GetCenter().Y));
     }
     void ClickAt(Vector2 at){
         _Input(new InputEventMouseButton{Position=at+Position,ButtonIndex=MouseButton.Left,Pressed=true});

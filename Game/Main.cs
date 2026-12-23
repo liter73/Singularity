@@ -40,7 +40,7 @@ public partial class Main:Node2D {
         e=e.XformedBy(new Transform2D(0,-Position));
         if(e is InputEventMouseMotion m){
             mouse=m.Position;pointer=mouse;
-            if((m.ButtonMask&MouseButtonMask.Left)!=0){if(haul!=null)haul(mouse);else slide?.Invoke(pointer.X-slideAt);}
+            if((m.ButtonMask&MouseButtonMask.Left)!=0){if(haul!=null)haul(mouse);else slide?.Invoke((mouse.X-slideAt)/slideZoom);}
             return;
         }
         if(e is InputEventMouseButton{Pressed:false,ButtonIndex:MouseButton.Left}&&haul!=null){haul=null;return;}

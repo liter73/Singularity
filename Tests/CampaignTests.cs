@@ -288,6 +288,10 @@ static class CampaignTests {
         var good=x.Promise(me,p,ad,star);p.Scores[star]-=200;var bad=x.Promise(me,p,ad,star);p.Scores[star]+=200;Expect(good.Buzz>bad.Buzz&&good.Trust>0&&bad.Trust<0&&x.Promise(me,p,0,star).Buzz==0,"what a show brings");
         var loud=World.Decode(x.Encode());long cash=loud.Me.Cash;Expect(loud.Launch(loud.Me,loud.Me.Models[^1],ad,star)&&loud.Me.Cash==cash-ad&&x.Launch(me,p),"two releases");x.Step();loud.Step();
         Expect(loud.Me.Offers.Sum(o=>o.Clients)>me.Offers.Sum(o=>o.Clients)*1.1,"people come faster after a show");Expect(loud.Me.Pages[^1].Sums[(int)Costs.Ads]==-ad,"advertising is in the books");
+        // Three months later the forecast meets the books.
+        me.Machines.Add(new(Power.Newest(x.Month),400_000,x.Month,0));x.Divide(me,.1,.85);Expect(p.Hoped is [>0,>0]&&p.Came==null,"a forecast at the release");for(int i=1;i<World.Check;i++)x.Step();
+        Expect(p.Came is [>0,>0]&&p.Verdict.Length>10&&p.Came[1]/p.Hoped[1] is >.6 and <1.6,$"the forecast comes true: {p.Came?[1]/p.Hoped?[1]:P0}");
+        Expect(x.Notes.Any(z=>z.About==Topic.Release&&z.Quiet&&z.Text.StartsWith("Итог релиза"))&&x.Notes.Where(z=>z.Text.StartsWith("Модель")&&z.Text.Contains("готова")).All(z=>z.About==Topic.Model),"news know what they are about");
         for(int k=0;k<Market.Niches.Length;k++){var n=Market.Niches[k];
             Expect(n.Needs.Length==Skills.Count&&Math.Abs(n.Needs.Sum()-1)<1e-9,"needs of "+n.Name);
             for(int t=n.From;t<Dates.Last;t++)Expect(w.Size(k,t+1)>=w.Size(k,t)&&w.Size(k,t)<=n.Peak,"size of "+n.Name);}

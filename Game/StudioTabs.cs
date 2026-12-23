@@ -38,31 +38,42 @@ public partial class Main {
         if(Queue()>1)Advice("Клиенты ждут ответов","Им не хватает мощности",()=>OpenHall(3));
         if(renew.Count>0&&Us.Machines.Any(b=>b.Machine<newest)&&Us.Cash>renew.Cost)Advice("Обновить серверы",$"Есть {Power.Machines[newest].Name}",()=>{machineAt=newest;OpenHall(3,1);});
         if(g.RoundBlock(Us)=="")Advice("Позвать инвесторов","Студию оценивают в "+Usd(g.Valuation(Us)),()=>OpenHall(4,1));
-        if(listY==Top+50)Para("Всё идёт по плану. Запустите время или присмотритесь к соперникам.",ListX+18,listY+20,ListW-36,15,dim);
+        if(g.Leader==Us&&g.Alarm>.1)Advice("Вы далеко впереди","Соперники снижают цены и растут быстрее",()=>OpenHall(StatsHall));
+        if(listY==Top+50){Para("Всё идёт по плану. Запустите время или присмотритесь к соперникам.",ListX+18,listY+20,ListW-36,15,dim);listY+=84;}
+        // Where a rival has taken more buyers, the largest losses first.
+        var lost=Us.Offers.Select(o=>(Mine:o,Top:g.Studios.Where(s=>s!=Us&&!s.Closed).SelectMany(s=>s.Offers.Where(x=>x.Niche==o.Niche).Select(x=>(Studio:s,Offer:x))).OrderByDescending(x=>x.Offer.Clients).FirstOrDefault())).
+            Where(x=>x.Top.Offer?.Clients>x.Mine.Clients).OrderByDescending(x=>(x.Top.Offer.Clients-x.Mine.Clients)*x.Top.Offer.Price).Take((Top+High-listY-46)/slim).ToArray();
+        if(lost.Length>0){
+            Put(bold,"Где вас обходят",ListX+18,listY+24,16,ink);listY+=38;
+            foreach(var x in lost){int k=x.Mine.Niche;double size=Math.Max(1,g.Size(k,g.Month));Slim(Market.Niches[k].Name,Pct(x.Mine.Clients/size)+" : "+Pct(x.Top.Offer.Clients/size),false,()=>ShowNiche(k),null,$"{Market.Niches[k].Name}: ваша доля и доля {x.Top.Studio.Name}. Нажмите, чтобы открыть нишу.");}
+        }
 
         Mid("Выручка по месяцам","");
         var pages=Us.Pages.TakeLast(12).ToArray();
         if(pages.Length>0)Columns(pages.Select(p=>(double)p.Income).ToArray(),pages.Select(p=>MonthTick(p.Month)).ToArray(),Top+112,180,Usd);
         else Para("Первая выручка появится, когда вы обучите модель и начнёте её продавать.",midX,Top+130,midW,16,dim);
         Put(bold,"Новости",midX,Top+362,17,ink);int y=Top+392;
-        foreach(var n in g.Notes.Where(n=>n.Studio==""||n.Studio==Us.Name||n.Text.Contains("рынок выходит")||n.Text.Contains("закрывается")).Where(n=>!n.Quiet||n.Studio!="").TakeLast(5).Reverse()){
+        foreach(var n in g.Notes.Where(Matters).TakeLast(5).Reverse()){
             Put(sans,Dates.Name(n.Month),midX,y,14,dim);string text=Cut(sans,n.Text,midW-130,15);Put(sans,text,midX+126,y,15,ink);
             if(text!=n.Text)Tip(midX,y-20,midW,30,n.Text);R(midX,y+12,midW,1,edge);y+=36;
         }
         Live("Сейчас");
         Stats(("Выручка",Usd(Us.Sales(1)),null),("Клиентов",Dates.Short(Us.Offers.Sum(o=>o.Clients)),null),("Мощность",Petas(Us.PF()),null),("Видеопамять",Dates.Short(g.TB(Us))+" ТБ",null),
             ("Доля в студии",Us.Owned.ToString("P0",Ru),null),("Доверие",Us.Trust.ToString("P0",Ru),null));
-        var order=g.Studios.Where(s=>!s.Closed).OrderByDescending(s=>s.Sales()).ToList();
-        Rows("Место среди студий",order.Take(6).Select((s,i)=>($"{i+1}. {s.Name}",Usd(s.Sales()),s==Us?(Color?)glow:null)).ToArray());
+        var order=g.Ranking().Where(s=>!s.Closed).ToArray();int mine=Array.IndexOf(order,Us);
+        Rows("Гонка: доля основателей за год",order.Select((s,i)=>(Text:$"{i+1}. {s.Name}",Sum:Usd(g.Standing(s)),Own:s==Us,At:i)).Where(r=>r.At<6||r.Own).Select(r=>(r.Text,r.Sum,r.Own?(Color?)glow:null)).ToArray());
     }
+    // News for the home screen: the world, own affairs and what the rivals bring to the market. Deliveries are routine.
+    bool Matters(Note n)=>n.Studio==""?!n.Quiet:n.Studio==Us.Name?!Routine(n):n.About==Topic.Release||n.Text.StartsWith("На рынок выходит");
+    static bool Routine(Note n)=>n.Text.StartsWith("Серверы доставлены");
 
     // Who sells in a niche and why the models of the studio do or do not.
     void StudioMarket(){
         List("Ниши");var open=Enumerable.Range(0,Market.Niches.Length).Where(i=>GroupOf(i)==shelf).ToArray();
         slim=Math.Min(48,(Top+High-6-listY)/open.Length);foreach(int i in open){var o=Us.Offers.Find(x=>x.Niche==i);Slim(Market.Niches[i].Name,g.Dawn(i)>g.Month?"с "+Dates.Year(g.Dawn(i)):o==null?"":Dates.Short(o.Clients),i==nicheAt,()=>nicheAt=i,g.Dawn(i)>g.Month?dim:cyan,g.Dawn(i)>g.Month?"Ниша откроется в "+In(g.Dawn(i)):o==null?"Ваши модели сюда пока не подходят":"Ваших клиентов: "+Dates.Short(o.Clients));}
         slim=48;var n=Market.Niches[nicheAt];var mine=Us.Offers.Find(o=>o.Niche==nicheAt);
-        string needs=string.Join(", ",n.Needs.Select((v,i)=>(v,i)).Where(p=>p.v>0).OrderByDescending(p=>p.v).Select(p=>Talent.Names[p.i].ToLower()+(p.v<1?$" {p.v:P0}":"")));
-        int y=Mid(n.Name,n.Buyers+". Важно: "+needs+".")+18;
+        string needs=string.Join(", ",n.Needs.Select((v,i)=>(v,i)).Where(p=>p.v>0).OrderByDescending(p=>p.v).Select(p=>Talent.Names[p.i].ToLower()+(p.v<1?"\u00a0"+Pct(p.v).Replace(' ','\u00a0'):"")));
+        int y=Mid(n.Name,n.Buyers+". Важно: "+needs+".")+18;PinButton(Pinned.Niche,nicheAt);
         var offers=g.Studios.Where(s=>!s.Closed).SelectMany(s=>s.Offers.Where(o=>o.Niche==nicheAt).Select(o=>(s,o))).OrderByDescending(p=>p.o.Clients).ToArray();int step=offers.Length>8?34:38;
         Heads(y,("Студия и модель",20,false),("Подходит",midW-400,true),("Как платят",midW-290,true),("В месяц",midW-190,true),("Клиентов",midW-84,true),("Доля",midW,true));
         foreach(var (s,o) in offers){
@@ -99,13 +110,17 @@ public partial class Main {
         int first=Turn(Us.Models.Count,9,ListX+16,Top+High-50);modelAt=Math.Clamp(modelAt,0,Us.Models.Count-1);
         foreach(int i in Enumerable.Range(0,Us.Models.Count).Reverse().Skip(first).Take(9)){var q=Us.Models[i];Slim(q.Name,q.Out<0?"готова":q.Off?"снята":Params(q.Design.Size),i==modelAt,()=>modelAt=i,q.Out<0?copper:dim,q.Out<0?"Ждёт выпуска":q.Off?"Больше не продаётся":"");}
         var m=Us.Models[modelAt];Mid(m.Name,$"{(m.Out<0?"Готова, но ещё не выпущена":"Вышла в "+In(m.Out))}. {Params(m.Design.Size)} параметров."+(m.Kind==Origin.New?"":!m.Own?$" Взята у {m.Owner}.":m.Kind==Origin.Student?$" Её учила «{m.Parent}».":$" Сделана из «{m.Parent}»."));
-        int y=Top+118;Put(bold,"Оценки в тестах",midX,y,17,ink);Put(sans,"черта отмечает лучшую модель в мире",midX+160,y,14,dim);y+=38;
+        PinButton(Pinned.Model,0,modelAt);int y=Top+118;Put(bold,"Оценки в тестах",midX,y,17,ink);Put(sans,"черта отмечает лучшую модель в мире",midX+160,y,14,dim);y+=38;
         int many=m.Scores.Count(v=>v>0),each=many>8?20:many>5?25:30;ScoreBars(m.Scores,y,each);Inside(m.Design,y+many*each+12);
         var sold=Us.Offers.Where(o=>o.Model==modelAt).ToArray();Live("Где работает");int self=modelAt;
         if(sold.Length==0)Say(m.Out<0?"Модель готова. Выпустите её, и она сама выйдет на все рынки, где подходит.":m.Off?"Вы сняли её с продажи.":"Её никто не выбирает: она слаба для открытых ниш или у вас есть модель лучше.");
-        else Rows("Клиенты",sold.OrderByDescending(o=>o.Clients).Take(6).Select(o=>(Market.Niches[o.Niche].Name,Dates.Short(o.Clients),(Color?)null)).ToArray());
+        else Rows("Клиенты",sold.OrderByDescending(o=>o.Clients).Take(m.Hoped==null?6:3).Select(o=>(Market.Niches[o.Niche].Name,Dates.Short(o.Clients),(Color?)null)).ToArray());
+        if(m.Hoped!=null&&m.Out>=0){
+            Rows("Через три месяца",("Прогноз",Usd(m.Hoped[1]),null),m.Came==null?("Итог будет","в "+In(m.Out+World.Check),null):("Вышло",Usd(m.Came[1]),m.Came[1]>=m.Hoped[1]*.85?mint:peach));
+            if(m.Verdict!=null)Say(m.Verdict);liveY+=6;
+        }
         if(sold.Length>0)Rows("",("Приносит в месяц",Usd(sold.Sum(o=>o.Income)),null),("Занимает мощности",Petas(sold.Sum(o=>g.LoadOf(Us,o))),null));
-        if(m.Live)Rows("Цены",Enumerable.Range(0,4).Where(k=>m.Price[k]>0).Select(k=>(Capital(Paid[k]),Tariff(k,m.Price[k]).Replace(" в месяц","").Replace(" за копию",""),(Color?)null)).ToArray());
+        if(m.Live&&m.Hoped==null)Rows("Цены",Enumerable.Range(0,4).Where(k=>m.Price[k]>0).Select(k=>(Capital(Paid[k]),Tariff(k,m.Price[k]).Replace(" в месяц","").Replace(" за копию",""),(Color?)null)).ToArray());
         LiveLink("Новый релиз на её основе  ›",()=>{plan=m.Design;mentor=null;GoStep(0);});
         var parts=Memo("own",modelAt+"/"+Us.Models.Count,()=>{var list=new List<Part>();g.Truth(m,list);return list;});
         int strong=Array.IndexOf(m.Scores,m.Scores.Max()),lines=Math.Min(6,(Top+High-14-liveY-36)/29-1);if(lines>0)Reasons(parts,strong,lines);
@@ -144,23 +159,23 @@ public partial class Main {
     }
     void StudioShop(){
         List("Серверы");int newest=Power.Newest(g.Month);machineAt=Math.Clamp(machineAt,0,Math.Min(newest+1,Power.Machines.Length-1));
-        for(int i=0;i<=Math.Min(newest+1,Power.Machines.Length-1);i++){int k=i;var z=Power.Machines[i];Item(z.Name,z.From>g.Month?"скоро":Petas(z.PF),z.From>g.Month?"с "+From(z.From):Usd(Power.Price(i,g.Month)),i==machineAt,()=>{machineAt=k;batchCount=1;confirm="";});}
+        for(int i=0;i<=Math.Min(newest+1,Power.Machines.Length-1);i++){int k=i;var z=Power.Machines[i];Item(z.Name,z.From>g.Month?"скоро":Petas(z.PF),z.From>g.Month?"с "+From(z.From):Usd(g.Price(i)),i==machineAt,()=>{machineAt=k;batchCount=1;confirm="";});}
         var m=Power.Machines[machineAt];bool ready=m.From<=g.Month;
-        Mid(m.Name,ready?"Сколько стоит один петафлопс у разных поколений. Старые серверы дешевле, но занимают больше места и электричества.":"Поступит в продажу в "+In(m.From)+".");
-        int count=newest+1;Columns(Enumerable.Range(0,count).Select(i=>Power.Price(i,g.Month)/Power.Machines[i].PF).ToArray(),Enumerable.Range(0,count).Select(i=>Power.Machines[i].Name.Replace("Vera Rubin ","")).ToArray(),Top+130,220,Usd,Math.Min(machineAt,newest));
+        Mid(m.Name,ready?"Сколько стоит один петафлопс у разных поколений. Заводы одни на всех: студия получает не больше шестой части выпуска, а при большом спросе цена растёт.":"Поступит в продажу в "+In(m.From)+".");
+        int count=newest+1;Columns(Enumerable.Range(0,count).Select(i=>g.Price(i)/Power.Machines[i].PF).ToArray(),Enumerable.Range(0,count).Select(i=>Power.Machines[i].Name.Replace("Vera Rubin ","")).ToArray(),Top+130,220,Usd,Math.Min(machineAt,newest));
         var own=Us.Machines.Select((b,i)=>(b,i)).Where(z=>z.b.Machine==machineAt).ToArray();
         Put(bold,own.Length==0?"Таких серверов у вас нет":$"У вас таких: {own.Sum(z=>z.b.Count)}",midX,Top+418,16,ink);
         if(own.Length>0){long back=own.Sum(z=>Power.Resale(z.b,g.Month));var (text,act,on)=Firm("sell","Продать все за "+Usd(back),()=>{bool done=true;foreach(var z in own.Reverse())done&=g.Sell(Us,z.i);return done;},Us.Machines.Count>own.Length||Us.Rented+Us.LeasedPF()>0?"":"последние");Button(text,midX,Top+434,340,40,act,false,on);}
-        Strip(("Мощность",Petas(m.PF),null),("Видеопамять",Dates.Short(m.TB)+" ТБ",null),("Электричество",Dates.Short(m.KW)+" кВт",null));
+        Strip(("Мощность",Petas(m.PF),null),("Видеопамять",Dates.Short(m.TB)+" ТБ",null),("Электричество",Dates.Short(m.KW)+" кВт",null),("Наценка",Pct(Power.Rise*g.Rush()),g.Rush()>.5?gold:null));
         Live("Покупка");int fits=ready?g.Fits(Us,machineAt):0;batchCount=Math.Clamp(batchCount,1,Math.Max(1,fits));
         Func<int,int> At=k=>fits<=60?k:(int)Math.Round(Math.Pow(fits,k/60d));int steps=Math.Min(60,Math.Max(2,fits)),now=fits<=60?batchCount:(int)Math.Round(Math.Log(batchCount)/Math.Log(fits)*60);
         SlideCard("Сколько",Num(batchCount),fits<=60?1:0,steps,1,now,v=>{batchCount=Math.Clamp(At(v),1,Math.Max(1,fits));confirm="";},fits>1);
-        Rows("",("Цена",Usd((double)Power.Price(machineAt,g.Month)*batchCount),null),("Добавит",Petas(m.PF*batchCount),null),("Память",Dates.Short(m.TB*batchCount)+" ТБ",null),("Доставка",Months(Power.Lead(batchCount)),null));
+        Rows("",("Цена",Usd((double)g.Price(machineAt)*batchCount),null),("Добавит",Petas(m.PF*batchCount),null),("Память",Dates.Short(m.TB*batchCount)+" ТБ",null),("Доставка",Months(Power.Lead(batchCount)),null),("Вам ещё продадут",Num(ready?g.Allowed(Us,machineAt):0)+" шт.",null));
         string block=g.BuyBlock(Us,machineAt,batchCount);
         if(block.Contains("электричества")){Say(block+".",peach);LiveLink("Открыть места  ›",()=>OpenHall(3,3));}
         var renew=g.RenewPlan(Us);
         if(renew.Count>0){Say($"Всё старое можно сразу сменить на {Power.Machines[newest].Name}: {Num(renew.Count)} шт., {(renew.Cost>=0?"доплата ":"останется ")}{Usd(Math.Abs(renew.Cost))}.");LiveButton(Firm("renew","Обновить всё",()=>g.Renew(Us),renew.Cost>Us.Cash?"деньги":""));}
-        Foot(block==""?Status():block+".",block=="",Firm("buy","Купить за "+Usd((double)Power.Price(machineAt,g.Month)*batchCount),()=>g.Buy(Us,machineAt,batchCount),block));
+        Foot(block==""?Status():block+".",block=="",Firm("buy","Купить за "+Usd((double)g.Price(machineAt)*batchCount),()=>g.Buy(Us,machineAt,batchCount),block));
     }
     // Rent runs from nothing to the limit of the cloud on a stretched scale.
     double Scale(int at,double limit)=>at==0?0:Math.Round(limit*Math.Pow(at/100d,3),limit<1000?1:0);
@@ -170,8 +185,8 @@ public partial class Main {
         List("Договоры");
         if(Us.Leases.Count==0)Para("Договоров пока нет. Они дешевле аренды, но платить нужно два года.",ListX+18,listY+20,ListW-36,15,dim);
         foreach(var l in Us.Leases.TakeLast(8))Item(Petas(l.PF),"","до "+From(l.Until)+", "+Usd(l.Monthly)+" в месяц",false,()=>{});
-        Mid("Облако","Аренду можно менять каждый месяц. Договор дешевле почти на 40 %, но действует два года.");
-        double own=Power.Price(Power.Newest(g.Month),g.Month)/Power.Machines[Power.Newest(g.Month)].PF;
+        Mid("Облако","Аренду можно менять каждый месяц. Договор дешевле на 30 %, но действует два года. Облако одно на всех, поэтому студия получает не больше шестой его части.");
+        double own=g.Price(Power.Newest(g.Month))/Power.Machines[Power.Newest(g.Month)].PF;
         Bars([("Аренда на месяц",price*24,Usd(price*24),true),("Договор на два года",g.LeasePrice(1000)/1000d*24,Usd(g.LeasePrice(1000)/1000d*24),false),
             ("Свой новый сервер",own+Power.Machines[Power.Newest(g.Month)].KW/Power.Machines[Power.Newest(g.Month)].PF*Power.Current*24,Usd(own+Power.Machines[Power.Newest(g.Month)].KW/Power.Machines[Power.Newest(g.Month)].PF*Power.Current*24),false)],Top+176,58,210);
         Put(sans,"Сколько стоит один петафлопс за два года.",midX,Top+134,15,dim);

@@ -56,7 +56,7 @@ public partial class Main {
         var lines=Enumerable.Range(0,firms).Select(i=>(Id:i,Points:b.Past(i,g).Where(p=>span==0||p.Month>=b.Last-span).ToArray())).Where(l=>l.Points.Length>1).ToArray();
         int bottom=Top+High-76;double now=b.Now(0,g);
         bool whole=Whole(g)&&ranks.All(r=>r.Value>=0);string[] kinds=whole?["Линии","Слои","Столбцы","Круг","Места"]:["Линии","Столбцы","Места"];string shape=kinds.Contains(kind)?kind:"Линии";
-        Put(sans,"Вид графика",midX,y+20,14,dim);y=Chips(kinds.Select(v=>(v,v==shape,(Action)(()=>kind=v))),midX+92,y-2,midX+midW)+2;
+        Put(sans,"Вид графика",midX,y+20,14,dim);y=Chips(kinds.Select(v=>(v,v==shape,(Action)(()=>kind=v))),midX+(int)Len(sans,"Вид графика",14)+14,y-2,midX+midW)+2;
         bool some=lines.Any(l=>l.Points.Any(p=>p.Value!=0));var alive=ranks.Where(r=>!b.Closed[r.Id]).ToArray();
         if(some&&shape=="Линии")Lines(b,g,lines,y+14,bottom-28);else if(some&&shape=="Слои")Layers(b,g,lines,y+14,bottom-28);else if(some&&shape=="Места")Places(b,g,lines,y+14,bottom-28);
         else if(alive.Any(r=>r.Value>0)&&shape=="Круг")Circle(b,g,alive.Where(r=>r.Value>0).ToArray(),y,bottom);
@@ -208,8 +208,8 @@ public partial class Main {
         string[] views=["Обзор",..c.Columns.Skip(1).Select(t=>t.Group).Distinct()];if(!views.Contains(traitView))traitView="Обзор";
         int[] columns=[0,..traitView=="Обзор"?c.Overview.Select(o=>Array.FindIndex(c.Columns,t=>t.Code==o)).Where(t=>t>0):Enumerable.Range(1,c.Columns.Length-1).Where(t=>c.Columns[t].Group==traitView).Take(8)];
         void Filter(int id){modelFilter=id;scroll=0;}
-        Chips([("Все",modelFilter==0,()=>Filter(0)),modelFilter==3?(c.Firms[c.Firm],true,()=>{}):("Мои",modelFilter==1,()=>Filter(1)),("В продаже",modelFilter==2,()=>Filter(2))],midX,Top+92,midX+420);
-        int right=views.Sum(v=>(int)Len(sans,v,15)+36);Chips(views.Select(v=>(v,traitView==v,(Action)(()=>traitView=v))),midX+midW-right+6,Top+92,midX+midW+10);
+        Chips([("Все",modelFilter==0,()=>Filter(0)),modelFilter==3?(c.Firms[c.Firm],true,()=>{}):("Мои",modelFilter==1,()=>Filter(1)),("В продаже",modelFilter==2,()=>Filter(2))],midX,Top+92,midX+midW);
+        int right=views.Sum(v=>(int)Len(sans,v,15)+36),filters=new[]{"Все",modelFilter==3?c.Firms[c.Firm]:"Мои","В продаже"}.Sum(v=>(int)Len(sans,v,15)+36),row=Top+(filters+right>midW?14:92);Chips(views.Select(v=>(v,traitView==v,(Action)(()=>traitView=v))),midX+midW-right+6,row,midX+midW+10);
         const int nameW=180,firmW=104;int step=(midW-nameW-firmW)/columns.Length,y=Top+158;
         void Head(string name,string code,float x,float width,bool end){
             bool on=sortBy==code;string text=Cut(on?bold:sans,name,width-(on?16:4),14);float len=Len(on?bold:sans,text,14)+(on?14:0),at=end?x+width-len:x;var box=new Rect2(x,y-20,width,30);

@@ -145,7 +145,7 @@ public sealed partial class World {
     public bool Sign(Studio s,double pf){
         if(!Trading(s)||!(pf>0)||pf>Vacant(s)+1e-6)return false;
         s.Leases.Add(new(pf,pf*Density(Month),LeasePrice(pf),Month+Power.LeaseMonths));
-        Tell(s,$"Договор с облаком: {Dates.Short(pf)} ПФ на два года.");return true;
+        Tell(s,$"Договор с облаком: {Dates.Short(pf)} ПФ на два года.",false,Topic.Servers);return true;
     }
     public bool Divide(Studio s,double train,double serve){
         if(!(train>=0)||!(serve>=0)||train+serve>1+1e-9)return false;
@@ -155,10 +155,10 @@ public sealed partial class World {
     void RunPower(Studio s){
         foreach(var c in s.Coming.Where(c=>c.Due<=Month).ToArray()){
             s.Coming.Remove(c);s.Machines.Add(new(c.Machine,c.Count,Month,c.Paid));
-            Tell(s,$"Серверы доставлены: {c.Count} × {Power.Machines[c.Machine].Name}.");
+            Tell(s,$"Серверы доставлены: {c.Count} × {Power.Machines[c.Machine].Name}.",false,Topic.Servers);
         }
         foreach(var w in s.Building.Where(w=>w.Due<=Month).ToArray()){
-            s.Building.Remove(w);s.Places.Add(w.Place);Tell(s,$"Готово новое место: {Power.Places[w.Place].Name.ToLower()}.");
+            s.Building.Remove(w);s.Places.Add(w.Place);Tell(s,$"Готово новое место: {Power.Places[w.Place].Name.ToLower()}.",false,Topic.Servers);
         }
         Pay(s,-PowerBill(s),Costs.Current);
         Pay(s,-(long)((s.Rented+(s.Project==null?0:s.Boost))*RentPrice()),Costs.Rent);

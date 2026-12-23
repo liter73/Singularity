@@ -19,7 +19,7 @@ public partial class Main {
         for(int i=0;i<g.Studios.Count;i++){int k=i;var v=g.Studios[i];Slim(i==0?"Ваша студия":v.Name,v.Closed?"закрылась":Usd(v.Sales(1)),rivalAt==i,()=>rivalAt=k,v.Closed?gold:dim,v.Closed?"":"Выручка за месяц");}
         var s=g.Studios[rivalAt];int came=s.Pages.Count>0?s.Pages[0].Month:g.Month;
         Mid(s.Name,s.Closed?"Студия закрылась в "+In(s.Pages[^1].Month+1)+": закончились деньги.":s==Us?"Все числа вашей студии. Место показано среди всех студий.":"На рынке с "+Since(came)+". Место показано среди всех студий.");
-        var b=StudioBoard();Card(b,rivalAt,b.All.Where(m=>!Measures.Shelves.Contains(m.Group)&&m.Group!=Measures.Tests).ToArray());
+        PinButton(Pinned.Studio,rivalAt);var b=StudioBoard();Card(b,rivalAt,b.All.Where(m=>!Measures.Shelves.Contains(m.Group)&&m.Group!=Measures.Tests).ToArray());
         Live(s==Us?"Где вы сильны":"Что о ней известно");
         var where=s.Offers.Where(o=>o.Clients>0).OrderByDescending(o=>o.Income).Take(4).ToArray();
         if(where.Length>0)Rows("На чём зарабатывает",where.Select(o=>(Market.Niches[o.Niche].Name,Usd(o.Income),(Color?)null)).ToArray());
@@ -88,16 +88,25 @@ public partial class Main {
         Foot("Нажмите на строку, чтобы открыть нишу",true);
     }
 
+    // News, fresh ones first. Every laboratory learns the same works sooner or later: in the common list one line tells who did.
+    const string Learned="Лаборатория освоила: ";
+    Note[] Chronicle(){
+        var all=g.Notes.AsEnumerable().Reverse();
+        if(newsOf>=0)return all.Where(n=>n.Studio==g.Studios[newsOf].Name).ToArray();if(newsOf==-2)return all.Where(n=>n.Studio=="").ToArray();
+        return all.Where(n=>!Routine(n)&&(n.Studio==""||n.Studio==Us.Name||n.About is not (Topic.Model or Topic.Servers))).GroupBy(n=>n.Text.StartsWith(Learned)?n.Text:$"{n.Month}|{n.Studio}|{n.Text}").Select(q=>{
+            var n=q.First();var who=q.Select(x=>x.Studio==Us.Name?"Вы":x.Studio).Distinct().Reverse().ToArray();
+            return who.Length<2?n:n with{Studio="",Text=n.Text[Learned.Length..].TrimEnd('.')+" освоили: "+string.Join(", ",who)+"."};}).ToArray();
+    }
     void StudioNews(){
         if(newsOf>=g.Studios.Count)newsOf=-1;List("О ком");
         Slim("Все новости","",newsOf==-1,()=>{newsOf=-1;scroll=0;});Slim("Рынок и техника","",newsOf==-2,()=>{newsOf=-2;scroll=0;});
         for(int i=0;i<g.Studios.Count;i++){int k=i;Slim(i==0?"Ваша студия":g.Studios[i].Name,"",newsOf==i,()=>{newsOf=k;scroll=0;});}
-        var notes=g.Notes.AsEnumerable().Reverse().Where(n=>newsOf switch{-1=>n.Studio==""||n.Studio==Us.Name||!n.Text.StartsWith("Серверы доставлены"),-2=>n.Studio=="",_=>n.Studio==g.Studios[newsOf].Name}).ToArray();
+        var notes=Memo("news",$"{g.Seed}|{g.Notes.Count}|{newsOf}|{Us.Name}",Chronicle);
         Mid("Хроника","Что происходило на рынке и в студиях, новое сверху.");const int per=9;int from=Turn(notes.Length,per,midX,Top+High-46),y=Top+128;
         foreach(var n in notes.Skip(from).Take(per)){
             Put(sans,Dates.Name(n.Month),midX,y,14,dim);bool named=n.Studio!=""&&newsOf<0;float x=midX+128;
             if(named){string who=n.Studio==Us.Name?"Вы":n.Studio;Put(bold,who,x,y,15,n.Studio==Us.Name?copper:ink);x+=Len(bold,who,15)+12;}
-            string text=Cut(sans,n.Text,midX+midW-x,15);Put(sans,text,x,y,15,ink);if(text!=n.Text)Tip(midX,y-24,midW,36,n.Text);R(midX,y+15,midW,1,rule);y+=42;
+            string all=named&&n.Text.StartsWith(n.Studio+" ")?n.Text[(n.Studio.Length+1)..]:n.Text,text=Cut(sans,all,midX+midW-x,15);Put(sans,text,x,y,15,ink);if(text!=all)Tip(midX,y-24,midW,36,n.Text);R(midX,y+15,midW,1,rule);y+=42;
         }
         if(notes.Length==0)Para("Пока ничего не произошло.",midX,y,midW,16,dim);
         Live("За всю партию");

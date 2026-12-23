@@ -103,7 +103,7 @@ public sealed partial class World {
                 int count=(int)Math.Min((s.Site()-s.Draw())*1000/Power.Machines[Power.Newest(Month)].KW+1e-6,p.Cash*.35/Power.Price(Power.Newest(Month),Month));
                 if(count>0){s.Machines.Add(new(Power.Newest(Month),count,Month,Power.Price(Power.Newest(Month),Month)));Pay(s,-(long)count*Power.Price(Power.Newest(Month),Month),Costs.Machines);}
             }
-            Tell(s,p.From==0?$"{p.Name} уже работает рядом.":$"На рынок выходит {p.Name}.");
+            Tell(s,p.From==0?$"{p.Name} уже работает рядом.":$"На рынок выходит {p.Name}.",false,Topic.Release);
         }
     }
 }

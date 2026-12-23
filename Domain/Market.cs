@@ -28,6 +28,9 @@ public sealed partial class Model {
     public List<string> Barred {get;set;}=new(); // tools it is released without
     public double Buzz {get;set;} // how much people talk about it, from nothing to one
     public int Star {get;set;} // the test it was presented with
+    public double[] Hoped {get;set;} // clients and income that the studio expected some months after the release
+    public double[] Came {get;set;} // and what the books said then
+    public string Verdict {get;set;}
     [System.Text.Json.Serialization.JsonIgnore] public bool Live=>Out>=0&&!Off;
 }
 public static class Market {
@@ -91,6 +94,7 @@ public static class Market {
 public sealed partial class Studio {
     public List<Offer> Offers {get;set;}=new();
     public double Trust {get;set;}=.3;
+    public int Late {get;set;}=-1; // the last month when clients waited for answers
     public double Busy {get;set;} // PF that clients asked for last month
 }
 public sealed partial class World {
@@ -114,7 +118,7 @@ public sealed partial class World {
     void Awaken(Studio s,Model m){
         for(int i=0;i<Market.Niches.Length;i++){
             var n=Market.Niches[i];if(Dawns[i]<=Month+2||!Early(i)||m.Home!=n.Home||Market.Points(n,m.Scores)<Wake(i)||n.Needs.Where((v,k)=>v>0&&m.Scores[k]<=0).Any())continue;
-            Notes.Add(new(Month,"",$"Модель «{m.Name}» удивила мир. Ниша «{n.Name}» откроется раньше: {Dates.Name(Month+2)}."));Dawns[i]=Month+2;
+            Notes.Add(new(Month,"",$"Модель «{m.Name}» удивила мир. Ниша «{n.Name}» откроется раньше: {Dates.Name(Month+2)}.",false,Topic.Niche));Dawns[i]=Month+2;
         }
     }
     // What a model is worth to a buyer in a month.
@@ -146,18 +150,33 @@ public sealed partial class World {
         return sum;
     }
     // What the models of a studio would sell: clients after a month and after a year, niche by niche.
-    public sealed record Look(int Niche,Pick Pick,double Soon,double Later);
+    public sealed record Look(int Niche,Pick Pick,double Soon,double Third,double Later);
     public List<Look> Outlook(Studio s,IReadOnlyCollection<Model> mine){
         var list=new List<Look>();
         for(int i=0;i<Market.Niches.Length;i++){
             if(Dawns[i]>Month||Choose(s,i,mine,1) is not {} now)continue;
             double held=s.Offers.Find(o=>o.Niche==i)?.Share??0,talk=Talk(i,now.Model),habit=Habit+.35*now.Model.Buzz;
-            double part=Math.Exp((now.Gain+talk)/Heat(i));part/=part+Rest(s,i);double soon=held+habit*(part-held);
+            double part=Math.Exp((now.Gain+talk)/Heat(i));part/=part+Rest(s,i);double soon=held+habit*(part-held),third=part+(held-part)*Math.Pow(1-habit,Check);
             var then=Choose(s,i,mine,10);double last=0; // people change their habits about two months late
             if(then!=null){last=Math.Exp(then.Gain/Heat(i));last/=last+Rest(s,i,10);}
-            list.Add(new(i,now,Math.Floor(Size(i,Month+1)*soon),Math.Floor(Size(i,Month+12)*last)));
+            list.Add(new(i,now,Math.Floor(Size(i,Month+1)*soon),Math.Floor(Size(i,Month+Check)*third),Math.Floor(Size(i,Month+12)*last)));
         }
         return list;
+    }
+    // Some months after a release the forecast meets the books, and the player reads what made the difference.
+    public const int Check=3;
+    void Compare(){
+        var s=Me;
+        for(int at=0;at<s.Models.Count;at++){
+            var m=s.Models[at];if(m.Hoped==null||m.Came!=null||Month<m.Out+Check)continue;
+            var sold=s.Offers.Where(o=>o.Model==at).ToArray();m.Came=[sold.Sum(o=>o.Clients),sold.Sum(o=>o.Income)];
+            double part=m.Hoped[1]<=0?1:m.Came[1]/m.Hoped[1];var heir=s.Offers.Where(o=>o.Model!=at&&s.Models[o.Model].Out>m.Out).Select(o=>s.Models[o.Model]).FirstOrDefault();
+            var fresh=Studios.Where(x=>x!=s).SelectMany(x=>x.Models).Where(x=>x.Out>m.Out&&x.Home==m.Home).ToArray();
+            m.Verdict=m.Off?"Вы сняли модель с продажи.":part>=1.15?"Вышло лучше прогноза: соперники оказались слабее, чем ожидалось.":part>=.85?"Прогноз сбылся.":
+                s.Late>=m.Out?"Не хватило мощности: клиенты ждали ответов, и часть из них ушла.":heir!=null?$"Часть её покупателей забрала ваша «{heir.Name}».":
+                fresh.Length>0?$"За это время вышли новые модели соперников ({fresh.Length}), и часть покупателей ушла к ним.":"Соперники снизили цены или рынок рос медленнее.";
+            Tell(s,$"Итог релиза «{m.Name}»: {Dates.Short(m.Came[1])} $ в месяц вместо {Dates.Short(m.Hoped[1])} $ по прогнозу.",true,Topic.Release);
+        }
     }
     public Model[] OnSale(Studio s)=>s.Models.Where(m=>m.Live).ToArray();
     // Power that a thousand clients of a niche take, tools and heavy users included.
@@ -221,9 +240,11 @@ public sealed partial class World {
         if(m.Scores[star]<=0)star=Array.IndexOf(m.Scores,m.Scores.Max());
         if(LaunchBlock(s,m,spend,star)!="")return false;
         var (buzz,trust,gap)=Promise(s,m,spend,star);m.Out=Month;m.Buzz=buzz;m.Star=star;s.Trust=Math.Clamp(s.Trust+trust,0,1);if(spend>0)Pay(s,-spend,Costs.Ads);
-        Tell(s,$"{s.Name} выпускает модель «{m.Name}»."+(spend<=0?"":gap>=0?$" На показе она побила рекорд в тесте «{Skills.Names[star]}».":gap>-40?" О ней много говорят.":$" Показ разочаровал: в тесте «{Skills.Names[star]}» есть модели сильнее."),s==Me);
+        Tell(s,$"{s.Name} выпускает модель «{m.Name}»."+(spend<=0?"":gap>=0?$" На показе она побила рекорд в тесте «{Skills.Names[star]}».":gap>-40?" О ней много говорят.":$" Показ разочаровал: в тесте «{Skills.Names[star]}» есть модели сильнее."),s==Me,Topic.Release);
         if(m.Wish!=Licence.Closed)Release(s,m,m.Wish);
-        Awaken(s,m);Display(s);return true;
+        Awaken(s,m);
+        if(s==Me){var look=Outlook(s,OnSale(s)).Where(l=>l.Pick.Model==m).ToArray();m.Hoped=[look.Sum(l=>l.Third),look.Sum(l=>l.Third*l.Pick.Pay)];}
+        Display(s);return true;
     }
     // Every model on sale goes to every niche where it is good enough. In each of them buyers take the best of the studio.
     void Display(Studio s){
@@ -267,6 +288,7 @@ public sealed partial class World {
             foreach(var o in s.Offers)income-=(long)FeeOf(s,o);
             income+=(long)Royalty(s);
             Pay(s,income,Costs.Clients);Pay(s,-(long)Clerks(s),Costs.People);foreach(var m in s.Models)m.Buzz=m.Buzz<.02?0:m.Buzz*.82;
+            if(service<.97)s.Late=Month;
             s.Trust=Math.Clamp(s.Trust+(s.Offers.Count==0?0:service<.9?-.04:.01),0,1);
         }
     }
