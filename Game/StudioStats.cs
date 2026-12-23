@@ -3,6 +3,7 @@ using Singularity.Next;
 using Talent=Singularity.Next.Skills;
 using System;
 using System.Linq;
+using System.Collections.Generic;
 
 // Statistics of the campaign without orders. The rating and the card of a studio are shared with the older one, see StatsDesk.cs.
 public partial class Main {
@@ -26,7 +27,7 @@ public partial class Main {
         else Say("Студия ещё не выпустила ни одной модели.");
         if(s.Models.Count>0){var m=s.Models[^1];Say($"Последняя модель: {m.Name}, {Params(m.Design.Size)} параметров, {Dates.Name(m.Made)}.");}
         int id=rivalAt;if(s.Models.Count>0)LiveLink(s==Us?"Все ваши модели":"Все её модели",()=>{OpenHall(5,2);modelFilter=id==0?1:3;chosenKey=null;});
-        LiveLink(s==Us?"Что происходило в студии":"Что с ней происходило",()=>{OpenHall(5,4);newsOf=id;});
+        LiveLink(s==Us?"Что происходило в студии":"Что с ней происходило",()=>{OpenHall(5,5);newsOf=id;});
         Foot("Нажмите на число, чтобы увидеть его по месяцам",true);
     }
     static readonly string[] SinceMonth={"января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"};
@@ -36,8 +37,39 @@ public partial class Main {
         var models=Measures.Models;rivalAt=Math.Clamp(rivalAt,0,g.Studios.Count-1);
         Catalog(new(){Firms=g.Studios.Select((s,i)=>i==0?"Вы":s.Name).ToArray(),Overview=["size","top","records","speed","clients","income"],
             Columns=models.Select(t=>new Column(t.Code,t.Group,t.Name,t.Unit,t.About,t.Good,t.Text!=null)).ToArray(),
-            All=g.Studios.SelectMany((s,i)=>s.Models.Select(m=>new Entry(i,m,m.Name,$"{(i==0?"Ваша модель":s.Name)}, {Params(m.Design.Size)} параметров.",s.Offers.Any(o=>s.Models[o.Model]==m),m.Made,models.Select(t=>t.Read(g,s,m)).ToArray()))).ToArray(),
+            All=g.Studios.SelectMany((s,i)=>s.Models.Select(m=>new Entry(i,m,m.Name,$"{(i==0?"Ваша модель":s.Name)}, {Params(m.Design.Size)} параметров.{Roots(m)}",s.Offers.Any(o=>s.Models[o.Model]==m),m.Made,models.Select(t=>t.Read(g,s,m)).ToArray()))).ToArray(),
             Say=(t,v)=>Measures.Say(models[t],v),Open=m=>{int at=Us.Models.IndexOf((Model)m.Key);OpenHall(2);modelAt=at;},Card=ShowStudio,Firm=rivalAt});
+    }
+
+    static string Roots(Model m)=>m.Kind==Origin.New||m.Parent==null?"":m.Kind==Origin.Student?$" Её учила «{m.Parent}».":$" Сделана из «{m.Parent}».";
+
+    // Who has learned what and when. Secrets of the rivals stay secret.
+    void StudioStudies(){
+        var ids=Enumerable.Range(0,g.Studios.Count).Where(i=>i==0||!g.Studios[i].Closed).ToArray();study??=Science.Studies[0].Code;branch=Science.Get(study).Branch;
+        bool Knows(int i,string code)=>g.Studios[i].Has(code)&&(i==0||!g.Studios[i].Secrets.Contains(code));
+        Mid("Кто что изучил","Цветом отмечено, кто открыл работу всему миру.",true);int across=Knobs.Groups.Sum(n=>(int)Len(sans,n,15)+36);
+        Chips(Knobs.Groups.Select((n,k)=>(n,k==branch,(Action)(()=>study=OfBranch(k)[0].Code))),midX+midW-across+6,Top+18,midX+midW+10);
+        const int left=250;var all=OfBranch(branch);int step=(midW-left)/ids.Length,y=Top+126,h=Math.Min(46,(Top+High-12-y)/all.Length);
+        Heads(Top+114,ids.Select((i,k)=>(Cut(sans,i==0?"Вы":g.Studios[i].Name,step-6,14),left+(k+1)*step,true)).Prepend(("Работа",0,false)).ToArray());
+        foreach(var x in all){
+            string code=x.Code;var box=new Rect2(midX-8,y,midW+16,h);bool on=study==code;if(on||box.HasPoint(pointer))Box(midX-8,y+1,midW+16,h-2,on?pick:over,on?copper:over,8);else R(midX,y+h-1,midW,1,rule);
+            float mid=y+h/2f;int fit=Snug(sans,x.Name,left-8,15);Put(sans,Cut(sans,x.Name,left-8,fit),midX,mid+5,fit,g.Published(code)||Us.Has(code)?ink:dim);
+            for(int k=0;k<ids.Length;k++){
+                var s=g.Studios[ids[k]];bool known=Knows(ids[k],code),opened=g.Papers.GetValueOrDefault(code)?.Studio==s.Name,now=!known&&s.Queue.FirstOrDefault()==code&&(k==0||g.Published(code));
+                string text=known?s.LearnedAt.TryGetValue(code,out int at)?$"{at%12+1:00}.{Dates.Year(at)%100:00}":"да":now?"учит":"—";
+                float len=Len(opened?bold:sans,text,14),px=midX+left+(k+1)*step-len;if(opened)Box(px-6,mid-12,len+12,24,copper,copper,7);
+                Put(opened?bold:sans,text,px,mid+5,14,opened?white:known?ink:now?cyan:faint);
+            }
+            Link(box,"Работа: "+x.Name,()=>study=code);y+=h;
+        }
+        var t=Science.Get(study);bool open=g.Papers.TryGetValue(study,out var paper);Live(Cut(serif,t.Name,LiveW-36,20));
+        Stats(("Знают студий",ids.Count(i=>Knows(i,study)).ToString(),null),("У вас",Us.Has(study)?"изучено":Us.Queue.Contains(study)?"в очереди":"нет",Us.Has(study)?cyan:null));
+        Say(t.About);
+        Say(!open?Us.Secrets.Contains(study)?"Вы это уже знаете, но мир ещё нет.":t.Dream?"Такой работы ещё нет, это догадка игры.":$"Ещё не опубликовано. Учёные откроют это в {Dates.Year(t.From)} году.":
+            paper.Studio==""?$"Опубликовали учёные, {Dates.Name(paper.Month)}.":paper.Studio==Us.Name?$"Опубликовали вы, {Dates.Name(paper.Month)}.":$"Опубликовала студия {paper.Studio}, {Dates.Name(paper.Month)}.");
+        Rows("Изучено всего",ids.Select(i=>(i,n:Science.Studies.Count(x=>Knows(i,x.Code)))).OrderByDescending(v=>v.n).Select(v=>(v.i==0?"Вы":g.Studios[v.i].Name,$"{v.n} из {Science.Studies.Length}",v.i==0?glow:(Color?)null)).ToArray());
+        string goal=study;LiveLink("Открыть в «Науке»",()=>OpenStudy(goal));
+        Foot(Us.Has(study)?"Эта работа вам известна":"Вы её ещё не изучили",true);
     }
 
     void StudioShares(){

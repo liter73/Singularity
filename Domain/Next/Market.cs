@@ -5,13 +5,14 @@ namespace Singularity.Next;
 // Buyers get used to good models, so the floor rises by Rise points a year.
 // Floor is the score from which a model is useful at all, Span is how many points make it perfect.
 public record Niche(string Name,string Buyers,int From,double[] Needs,double Floor,double Span,double Budget,double Crowd,double Peak,double Usage,double Rise,double Haste=.12,int Home=0);
-public sealed class Offer {
+public sealed partial class Offer {
     public int Niche {get;set;}
     public int Model {get;set;}
     public double Price {get;set;}
     public double Share {get;set;}
     public double Clients {get;set;}
     public double Income {get;set;}
+    public int Mate {get;set;}=-1; // a small model on the device of the client
 }
 public static class Market {
     static double[] Need(double facts=0,double text=0,double talk=0,double code=0,double reason=0,double sight=0,double docs=0,double draw=0,double voice=0,double video=0,double act=0)=>[facts,text,talk,code,reason,sight,docs,draw,voice,video,act];
@@ -33,11 +34,21 @@ public static class Market {
         new("Банки и архивы","Банки, юристы и архивы",Dates.At(2023,6),Need(docs:.7,facts:.3),490,190,140,30_000,4_000_000,3,48),
         new("Медицинские снимки","Клиники и лаборатории",Dates.At(2023,10),Need(sight:.5,facts:.3,reason:.2),530,190,260,15_000,1_200_000,3,44),
         new("Голосовой помощник","Водители, пожилые люди и все, у кого заняты руки",Dates.At(2024,6),Need(voice:.6,talk:.4),650,190,13,1_500_000,400_000_000,.9,32,.9),
-        new("Кино и ролики","Студии, блогеры и охрана",Dates.At(2025,1),Need(video:.8,draw:.2),560,200,90,100_000,20_000_000,9,42),
+        new("Кино и ролики","Студии, блогеры и охрана",Dates.At(2025,1),Need(video:.8,draw:.2),540,200,140,100_000,20_000_000,9,42),
         new("Закрытые данные","Компании, которым нельзя отдавать данные наружу",Dates.At(2023,7),Need(docs:.4,facts:.3,text:.3),470,190,110,15_000,2_500_000,0,34,.4,1),
         new("Код без сети","Разработчики со своей видеокартой",Dates.At(2023,9),Need(code:.8,reason:.2),480,190,18,60_000,8_000_000,0,28,.6,2),
         new("Ноутбук с помощником","Производители ноутбуков",Dates.At(2024,2),Need(text:.5,talk:.3,facts:.2),430,180,3.2,2_000_000,250_000_000,0,10,.7,3),
-        new("Телефон с помощником","Производители телефонов",Dates.At(2024,6),Need(talk:.5,voice:.3,text:.2),400,180,1.6,5_000_000,1_200_000_000,0,10,.8,4)};
+        new("Телефон с помощником","Производители телефонов",Dates.At(2024,6),Need(talk:.5,voice:.3,text:.2),400,180,1.6,5_000_000,1_200_000_000,0,10,.8,4),
+        new("Разбор видео","Охрана, спорт и учебные курсы",Dates.At(2024,4),Need(video:.7,sight:.3),450,190,120,60_000,9_000_000,2.5,44),
+        new("Ответы вместо поиска","Все, кто ищет в интернете",Dates.At(2023,5),Need(facts:.4,act:.35,text:.25),500,190,9,2_000_000,900_000_000,.4,46),
+        new("Переводчик в наушнике","Путешественники и международные команды",Dates.At(2025,5),Need(voice:.6,text:.4),640,190,11,800_000,250_000_000,.6,34,.9),
+        // From here on everything is a guess of the game.
+        new("Домашний помощник","Семьи, которым нужен один помощник для всех дел",Dates.At(2027,9),Need(talk:.35,act:.35,facts:.3),860,210,30,1_000_000,400_000_000,2,30),
+        new("Очки с помощником","Производители умных очков",Dates.At(2027,4),Need(sight:.5,voice:.3,talk:.2),520,180,4,1_000_000,300_000_000,0,16,.8,4),
+        new("Мозг для роботов","Склады и заводы: компьютер стоит рядом с роботом",Dates.At(2028,2),Need(act:.5,sight:.35,reason:.15),640,190,420,20_000,6_000_000,0,22,.6,2),
+        new("Новые лекарства","Институты и фармкомпании",Dates.At(2028,9),Need(reason:.6,facts:.25,act:.15),1_000,200,9_000,3_000,400_000,160,30),
+        new("Кино по сценарию","Киностудии и писатели",Dates.At(2029,1),Need(video:.55,voice:.25,text:.2),860,200,90,200_000,60_000_000,9,34),
+        new("Управление городом","Города: транспорт, свет и вода",Dates.At(2029,8),Need(act:.4,reason:.35,sight:.25),1_020,200,60_000,1_500,60_000,900,26)};
     public static readonly string[] Where={"в облаке","на сервере компании","на рабочей станции","на ноутбуке","на телефоне"};
     // Slow answers scare people away, care brings a little trust.
     public static double Ease(Niche n,double speed,int care)=>(1-n.Haste*Math.Max(0,1-speed/45))*(1.1-.0042*(care-6)*(care-6));
@@ -74,9 +85,9 @@ public sealed partial class World {
             Notes.Add(new(Month,"",$"Модель «{m.Name}» удивила мир. Ниша «{n.Name}» откроется раньше: {Dates.Name(Month+2)}."));Dawns[i]=Month+2;
         }
     }
-    public double Worth(int niche,Model m,double trust,int later=0){
+    public double Worth(int niche,Model m,double trust,int later=0,List<string> kit=null){
         var n=Market.Niches[niche];if(m.Home!=n.Home)return 0;
-        return n.Budget*Fit(niche,m.Scores,Month+later)*Market.Ease(n,m.Speed,m.Design.Set[Knobs.Care])*(.8+.4*trust);
+        return n.Budget*Fit(niche,m.Scores,Month+later)*Market.Ease(n,m.Speed*Tools.Drag(kit?.Count??0),m.Design.Set[Knobs.Care])*(.8+.4*trust)*Borrowed(m)*(kit==null?1:KitWorth(niche,m,kit));
     }
     public string OfferBlock(Studio s,int niche,int model,double price)=>!Trading(s)?"Партия завершена":
         niche<0||niche>=Market.Niches.Length||Dawns[niche]>Month?"Ниша ещё не открылась":
@@ -86,22 +97,27 @@ public sealed partial class World {
         if(OfferBlock(s,niche,model,price)!="")return false;
         var o=s.Offers.Find(x=>x.Niche==niche);
         if(o==null)s.Offers.Add(o=new(){Niche=niche});
-        o.Model=model;o.Price=price;return true;
+        o.Model=model;o.Price=price;Check(s,o);return true;
+    }
+    // The same with tools and a helper chosen by the player.
+    public bool Offer(Studio s,int niche,int model,double price,List<string> kit,bool hand,int mate){
+        if(!Offer(s,niche,model,price))return false;
+        var o=s.Offers.Find(x=>x.Niche==niche);o.Hand=hand;if(hand)o.Kit=kit.ToList();Check(s,o);o.Mate=-1;if(mate>=0)Pair(s,niche,mate);return true;
     }
     public bool Leave(Studio s,int niche)=>s.Offers.RemoveAll(o=>o.Niche==niche)>0;
     // How buyers would split between offers, with the choice to buy nothing.
-    static double[] Split(double[] gains,double budget){
+    static double[] Split(double[] gains,double budget,double aside){
         double heat=.16*budget;var e=gains.Select(g=>double.IsNegativeInfinity(g)?0:Math.Exp(g/heat)).ToArray();
-        double all=e.Sum()+Math.Exp(.22*budget/heat);
+        double all=e.Sum()+aside;
         return e.Select(x=>x/all).ToArray();
     }
     // What an offer would bring: clients after a month and after the habit has settled. Rival prices are public.
-    public (double Soon,double Later) Outlook(Studio s,int niche,Model m,double price){
-        var n=Market.Niches[niche];var mine=s.Offers.Find(o=>o.Niche==niche);
+    public (double Soon,double Later) Outlook(Studio s,int niche,Model m,double price,List<string> kit=null){
+        var n=Market.Niches[niche];var mine=s.Offers.Find(o=>o.Niche==niche);kit??=mine!=null&&(mine.Hand||s.Models[mine.Model]==m)?mine.Kit:BestKit(niche,m);
         double Part(int later){
-            double Gain(Studio x,Model y,double p){double worth=Worth(niche,y,x.Trust,later);return worth<=0?double.NegativeInfinity:worth-p;}
-            var rivals=Studios.Where(x=>x!=s&&!x.Closed).SelectMany(x=>x.Offers.Where(o=>o.Niche==niche).Select(o=>Gain(x,x.Models[o.Model],o.Price)));
-            return Split(rivals.Prepend(Gain(s,m,price)).ToArray(),n.Budget)[0];
+            double Gain(Studio x,Model y,double p,List<string> k){double worth=Worth(niche,y,x.Trust,later,k);return worth<=0?double.NegativeInfinity:worth-p;}
+            var rivals=Studios.Where(x=>x!=s&&!x.Closed).SelectMany(x=>x.Offers.Where(o=>o.Niche==niche).Select(o=>Gain(x,x.Models[o.Model],o.Price,o.Kit)));
+            return Split(rivals.Prepend(Gain(s,m,price,kit)).ToArray(),n.Budget,Aside(niche))[0];
         }
         double held=mine?.Share??0,soon=0;
         for(int k=1;k<=12;k++){held+=Habit*(Part(k)-held);if(k==1)soon=held;}
@@ -109,17 +125,18 @@ public sealed partial class World {
     }
     // This part of the buyers reconsiders every month.
     const double Habit=.3;
-    public double LoadOf(Studio s,Offer o)=>o.Clients/1000*s.Models[o.Model].Load*Market.Niches[o.Niche].Usage;
+    public double LoadOf(Studio s,Offer o)=>o.Clients/1000*s.Models[o.Model].Load*Market.Niches[o.Niche].Usage*(1-Spared(s,o))*KitLoad(o.Kit);
     // Below one, some clients wait for answers and part of them leaves.
     public static double Service(double have,double need)=>need<=0?1:Math.Min(1,have/need);
     void RunMarket(){
-        var live=Studios.Where(s=>!s.Closed).ToArray();
+        var live=Studios.Where(s=>!s.Closed).ToArray();foreach(var s in live)foreach(var o in s.Offers)Check(s,o);
         for(int i=0;i<Market.Niches.Length;i++){
             double crowd=Size(i,Month);if(crowd<=0)continue;
             var offers=live.SelectMany(s=>s.Offers.Where(o=>o.Niche==i).Select(o=>(Studio:s,Offer:o))).ToArray();
             var target=Split(offers.Select(x=>{
-                double worth=Worth(i,x.Studio.Models[x.Offer.Model],x.Studio.Trust);
-                return worth<=0?double.NegativeInfinity:worth-x.Offer.Price;}).ToArray(),Market.Niches[i].Budget);
+                double worth=Worth(i,x.Studio.Models[x.Offer.Model],x.Studio.Trust,0,x.Offer.Kit);
+                return worth<=0?double.NegativeInfinity:worth-x.Offer.Price;}).ToArray(),Market.Niches[i].Budget,Aside(i));
+            FreePart[i]=FreeAt(i).Gain>0?(1-target.Sum())*(1-Math.Exp(.22/.16)/Aside(i)):0;
             for(int k=0;k<offers.Length;k++){
                 var o=offers[k].Offer;o.Share+=Habit*(target[k]-o.Share);o.Clients=Math.Floor(crowd*o.Share);
             }
@@ -131,6 +148,8 @@ public sealed partial class World {
                 if(service<1){o.Clients=Math.Floor(o.Clients*service);o.Share*=.5+.5*service;}
                 o.Income=o.Clients*o.Price;income+=(long)o.Income;
             }
+            foreach(var o in s.Offers)income-=(long)FeeOf(s,o);
+            income+=(long)Royalty(s);
             Pay(s,income,Costs.Clients);
             s.Trust=Math.Clamp(s.Trust+(s.Offers.Count==0?0:service<.9?-.04:.01),0,1);
         }

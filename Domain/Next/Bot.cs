@@ -13,15 +13,26 @@ public static class Bot {
         new("Anthropic",Dates.At(2021,5),60_000_000,[.9,.8,1,2,1.8,.7,1.3,.2,.3,.1,2],.75,1.1,.15,.15,.4,.5),
         new("Mistral AI",Dates.At(2023,6),200_000_000,[.9,1,1,1.4,.9,.7,1.4,.3,.9,.1,.8],.7,.65,.6,.12,.25,.9),
         new("DeepSeek",Dates.At(2023,9),350_000_000,[.8,.6,.7,1.7,1.9,.4,.9,.3,.2,.1,1.2],.7,.55,.4,.22,.6,1)};
+    // When a studio opens its models: the licence, the wait after the training and the first month. Devices are easier to share.
+    static (Licence Deal,int Wait,int From) Habit(string name,bool device)=>name switch{
+        "Mistral AI"=>(Licence.Free,device?1:8,Dates.At(2023,9)),"DeepSeek"=>(Licence.Free,device?1:3,Dates.At(2023,11)),
+        "Google" when device=>(Licence.Terms,3,Dates.At(2024,2)),"OpenAI"=>(Licence.Free,device?6:16,Dates.At(2025,8)),
+        "Cohere"=>(Licence.Study,5,Dates.At(2024,3)),_=>(Licence.Closed,0,0)};
+    static void Share(World w,Studio s){
+        var ripe=s.Made.Where(m=>m.Open==Licence.Closed&&m.Done>=1&&Habit(s.Name,m.Home>0) is var h&&h.Deal!=Licence.Closed&&w.Month>=h.From&&w.Month-m.Made>=h.Wait).MaxBy(m=>m.Made);
+        if(ripe==null||s.Made.Any(m=>m.Home==ripe.Home&&m.Open!=Licence.Closed&&(m.Made>=ripe.Made||w.Month-m.Opened<5)))return;
+        w.Release(s,ripe,Habit(s.Name,ripe.Home>0).Deal);
+    }
+    const double Side=.25;
     static double Lean(World w,Studio s,int salt)=>.85+.3*new Random(unchecked(w.Seed*397+s.Name.Sum(c=>c)*31+salt)).NextDouble();
     // The price that brings most money while nobody answers it.
     public static double BestPrice(World w,Studio s,int niche,Model m){
-        double worth=w.Worth(niche,m,s.Trust),budget=Market.Niches[niche].Budget,best=0,price=worth*.5;
-        double cost=m.Load*Market.Niches[niche].Usage/1000*w.RentPrice()*.6;
-        var rivals=w.Studios.Where(x=>x!=s&&!x.Closed).SelectMany(x=>x.Offers.Where(o=>o.Niche==niche).Select(o=>w.Worth(niche,x.Models[o.Model],x.Trust)-o.Price)).ToArray();
+        var kit=w.BestKit(niche,m);double worth=w.Worth(niche,m,s.Trust,0,kit),budget=Market.Niches[niche].Budget,best=0,price=worth*.5;
+        double cost=m.Load*Market.Niches[niche].Usage/1000*w.RentPrice()*.6*World.KitLoad(kit);
+        var rivals=w.Studios.Where(x=>x!=s&&!x.Closed).SelectMany(x=>x.Offers.Where(o=>o.Niche==niche).Select(o=>w.Worth(niche,x.Models[o.Model],x.Trust,0,o.Kit)-o.Price)).ToArray();
         for(int i=1;i<20;i++){
             double p=worth*i/20,heat=.16*budget;
-            double own=Math.Exp((worth-p)/heat),share=own/(own+Math.Exp(.22*budget/heat)+rivals.Sum(r=>Math.Exp(r/heat)));
+            double own=Math.Exp((worth-p)/heat),share=own/(own+w.Aside(niche)+rivals.Sum(r=>Math.Exp(r/heat)));
             if(share*(p-cost)>best){best=share*(p-cost);price=p;}
         }
         return Math.Max(price,.01);
@@ -32,11 +43,11 @@ public static class Bot {
             if(w.Dawn(i)>w.Month)continue;
             int best=-1;double profit=0,price=0;
             for(int m=Math.Max(0,s.Models.Count-8);m<s.Models.Count;m++){
-                double p=BestPrice(w,s,i,s.Models[m])*greed,worth=w.Worth(i,s.Models[m],s.Trust);
+                double p=BestPrice(w,s,i,s.Models[m])*greed,worth=w.Worth(i,s.Models[m],s.Trust,0,w.BestKit(i,s.Models[m]));
                 double gain=(worth-p)*.5+p-s.Models[m].Load*Market.Niches[i].Usage/1000*w.RentPrice()*.6;
                 if(worth>0&&p<worth&&gain>profit){best=m;profit=gain;price=p;}
             }
-            if(best<0)w.Leave(s,i);else w.Offer(s,i,best,price);
+            if(best<0)w.Leave(s,i);else{w.Offer(s,i,best,price);w.Pair(s,i,w.BestMate(s,i,s.Models[best]));}
         }
     }
     // Buys power for clients first, then for the next model.
@@ -61,6 +72,12 @@ public static class Bot {
         int home=homes.Length>0&&s.Models.Count>3&&dice.NextDouble()<devices?homes[dice.Next(homes.Length)]:0;
         var aims=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==home&&w.Near(s,k)).
             Select(k=>(Niche:k,Weight:Market.Niches[k].Needs.Select((v,i)=>v*taste[i]).Sum()*Math.Sqrt(Math.Max(Market.Niches[k].Crowd,w.Size(k,soon))*Market.Niches[k].Budget)*(.6+.8*dice.NextDouble()))).OrderByDescending(a=>a.Weight).Take(3).ToArray();
+        // Now and then a studio trains a model for one kind of buyers it does not serve yet, for example those who need video.
+        if(home==0&&s.Models.Count>3&&dice.NextDouble()<Side){
+            var fresh=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==0&&w.Dawn(k)<=soon&&w.Near(s,k)&&s.Offers.All(o=>o.Niche!=k)).
+                Select(k=>(Niche:k,Weight:Market.Niches[k].Needs.Select((v,i)=>v*taste[i]).Sum()*Math.Pow(Math.Max(Market.Niches[k].Crowd,w.Size(k,soon))*Market.Niches[k].Budget,.25)*(.4+1.2*dice.NextDouble()))).OrderByDescending(a=>a.Weight).Take(1).ToArray();
+            if(fresh.Length>0)aims=fresh;
+        }
         if(aims.Length==0)return;
         double all=aims.Sum(a=>a.Weight);
         var from=s.Models.LastOrDefault(m=>m.Home==home)?.Design??Design.Basic().With(Knobs.Home,home);
@@ -69,7 +86,7 @@ public static class Bot {
             if(wanted&&from.Set[knob]<level&&s.Can(knob,level))from=from.With(knob,level);
         }
         // Small models for devices learn from the strongest model of the studio.
-        var teacher=home>0&&s.Has("distil")?s.Models.Where(m=>m.Home==0&&m.Design.Size>20).MaxBy(m=>m.Design.Size):null;
+        var teacher=home>0&&s.Has("distil")?s.Models.Concat(w.Library().Where(x=>x.Model.Open==Licence.Free).Select(x=>x.Model)).Where(m=>m.Home==0&&m.Design.Size>20&&w.Teaches(s,m)).MaxBy(m=>m.Design.Size):null;
         var design=Engineer.Tune(w,s,from,home>0?Math.Min(months,2):months,(t,n,d)=>aims.Sum(a=>a.Weight/all*Math.Max(-.4,Engineer.Value(w,d,t,n,a.Niche))),null,1,teacher);
         // A model no better than the last one of its kind is not worth the wait.
         var last=s.Models.LastOrDefault(m=>m.Home==home);
@@ -80,7 +97,7 @@ public static class Bot {
         var p=Of(s);if(p==null)return;
         if(s.Owned>.35&&(s.Cash<14*w.Payroll(s)||w.Month-s.LastRound>=12))w.Raise(s,.12);
         Learn(w,s,p.Taste,3.5*Lean(w,s,w.Month/12),p.Devices);Trade(w,s,p.Price);Grow(w,s,p.Appetite*Lean(w,s,7),p.Lab);
-        w.Suggest(s,p.Taste,p.Dare);
+        w.Suggest(s,p.Taste,p.Dare);Share(w,s);
     }
 }
 public sealed partial class World {

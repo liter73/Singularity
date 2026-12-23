@@ -131,9 +131,11 @@ public partial class Main {
         SlideCard("Доля пула",Pct(Us.Trials()),0,60,1,(int)Math.Round(Us.Trials()*100),v=>{double serve=Math.Min(Us.Serve,1-v/100d);g.Divide(Us,Math.Max(0,1-v/100d-serve),serve);});
         Choice("Кто выбирает работы",["Лаборатория","Вы сами"],Us.Helper?0:1,i=>Us.Helper=i==0,!g.Over);
         Say(Us.Helper?"Когда ваша очередь кончается, лаборатория повторяет чужие публикации. Опередить мир можно, если выбирать работы самому.":"Новые работы начнутся, когда вы поставите их в очередь.");liveY+=10;
+        Choice("Новые открытия",["Публиковать","Скрывать"],Us.Hide?1:0,i=>Us.Hide=i==1,!g.Over);
+        Say(Us.Hide?"Открытие останется секретом, пока не утечёт. Соперникам придётся искать самим.":"Каждое открытие поднимает доверие и оценку студии, но соперникам проще его повторить.");liveY+=10;
         if(Us.Secrets.Count>0){
-            Rows("Секреты",Us.Secrets.Take(4).Select(c=>(Science.Get(c).Name,Pct(g.Leak(Us,c))+" в мес.",(Color?)null)).ToArray());
-            Say("Числа показывают, как легко секрет утечёт. Нажмите, чтобы открыть работу и опубликовать её.");foreach(string c in Us.Secrets.Take(2)){string code=c;LiveLink(Cut(bold,Science.Get(c).Name,LiveW-60,15)+"  ›",()=>OpenStudy(code));}
+            Rows("Секреты",Us.Secrets.Take(3).Select(c=>(Science.Get(c).Name,Pct(g.Leak(Us,c))+" в мес.",(Color?)null)).ToArray());
+            
         }
         Foot(idle?"Лаборатория свободна.":now==null?"Идут опыты.":$"«{now.Name}» закончится {Wait(g.StudyMonths(Us,now))}.",!idle,("Выбрать работу",()=>{OpenHall(ScienceHall);if(advice!=null){study=advice.Code;branch=advice.Branch;}},true));
     }
@@ -155,33 +157,5 @@ public partial class Main {
         Rows("Первыми в мире",g.Studios.OrderByDescending(s=>s.Firsts.Count).Take(8).Select(s=>(s==Us?"Вы":s.Name,s.Firsts.Count.ToString(),s==Us?glow:(Color?)null)).ToArray());
         Say("Первый получает доверие покупателей и более высокую оценку инвесторов. Каждая публикация поднимает её на 3 %, всего до 45 %.");
         Foot($"Изучено {Us.Learned.Count} из {Science.Studies.Length}. Зелёное число показывает, на сколько месяцев мир обогнал историю.",true);
-    }
-
-    // Two things that cannot wait: a discovery nobody knows about and a training that has fallen apart.
-    bool Undecided=>Studying&&!g.Over&&(Us.Ask!=null||Us.Project?.Broken==true);
-    void StudioAsk(){
-        overlay=true;hit.Clear();named.Clear();hint="";DrawRect(new Rect2(-192,0,1472,768),veil);
-        const int w=620,x=226;
-        void Ways(string title,string text,params (string Name,string About,Action Act)[] ways){
-            var rows=ways.Select(v=>Lines(sans,v.About,15,w-100)).ToArray();int lines=Lines(sans,text,16,w-60).Count,h=104+lines*24+rows.Sum(r=>50+r.Count*21+10),y=Math.Max(40,384-h/2);
-            Panel(x,y,w,h);Put(serif,Cut(serif,title,w-60,26),x+30,y+50,26,ink);int at=Para(text,x+30,y+84,w-60,16,dim)+2;
-            for(int i=0;i<ways.Length;i++){
-                var (name,_,act)=ways[i];int tall=50+rows[i].Count*21;var box=new Rect2(x+30,at,w-60,tall);bool hover=box.HasPoint(mouse);Box(x+30,at,w-60,tall,hover?pick:coal,hover?copper:edge,12);
-                Put(bold,name,x+48,at+28,17,ink);for(int k=0;k<rows[i].Count;k++)Put(sans,rows[i][k],x+48,at+52+k*21,15,dim);Link(box,name,act);at+=tall+10;
-            }
-        }
-        if(Us.Ask is {} code){
-            var s=Science.Get(code);bool first=Us.Firsts.Contains(code);
-            Ways(first?"Первое в мире открытие":"Чужой секрет раскрыт",$"Ваша лаборатория открыла «{s.Name}». "+(first?"Об этом больше никто не знает.":"Другая студия уже знает это, но молчит."),
-                ("Опубликовать","Доверие +5 %, инвесторы оценят студию выше. Соперники повторят работу вчетверо дешевле.",()=>{g.Publish(Us,code);note="Открытие опубликовано.";SaveStudio();}),
-                ("Держать в секрете",$"Преимущество останется у вас. Секрет может утечь: {Pct(.02)} в месяц, а с моделью на рынке {Pct(.07)}.",()=>{g.Keep(Us);note="Опубликовать можно позже, во вкладке «Исследования».";SaveStudio();}));
-        }else{
-            var p=Us.Project;double part=p.Done/p.Need,loss=Rules.Setback(p.Design);
-            void Go_(int way,string say){g.Recover(Us,way);note=say;SaveStudio();}
-            Ways("Обучение сорвалось",$"«{p.Name}» готова на {Pct(part)}, но числа внутри модели пошли вразнос. Запасные копии: {Knobs.All[Knobs.Backups].Levels[p.Design.Set[Knobs.Backups]].Name.ToLower()}.",
-                ("Вернуться к копии",$"Останется {Pct(part*(1-loss))}. Срыв может повториться.",()=>Go_(0,"Обучение продолжается с запасной копии.")),
-                ("Вернуться и сбавить темп",$"Останется {Pct(part*(1-loss))}, учиться дольше, зато спокойнее.",()=>Go_(1,"Темп снижен на две ступени.")),
-                ("Продолжать как есть",$"Сделанное не пропадёт, но каждая оценка модели упадёт на {World.Scar} очков.",()=>Go_(2,"Обучение идёт дальше, но след останется.")));
-        }
     }
 }

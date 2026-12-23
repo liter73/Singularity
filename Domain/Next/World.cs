@@ -32,7 +32,7 @@ public sealed partial class World {
     [JsonIgnore] public bool Over=>Me.Closed||Month>=Dates.Last;
     public bool Trading(Studio s)=>!s.Closed&&Month<Dates.Last;
     public static World Create(int seed,string name="Ваша студия"){
-        var w=new World{Seed=seed,Edition=2};
+        var w=new World{Seed=seed,Edition=3};
         w.Studios.Add(new(){Name=name,Cash=600_000});
         w.Tell(w.Me,"Студия открыта. Первая задача: обучить свою модель и найти ей покупателей.");
         w.Arrive();w.Suggest(w.Me,null,0);return w;
@@ -42,6 +42,10 @@ public sealed partial class World {
     // Saves from before the studies: everybody knows what the world has published by then.
     World Fresh(){
         if(Edition<2){foreach(var x in Science.Studies.Where(x=>x.From<=Month))Papers[x.Code]=new(x.From,"");foreach(var s in Studios)Study(s);Edition=2;}
+        if(Edition<3){foreach(var g in Next.Commons.Gifts.Where(g=>g.From<=Month))Arrive(g);Edition=3;}
+        // Niches added later.
+        if(Dawns.Length<Market.Niches.Length)Dawns=Market.Niches.Select((n,i)=>i<Dawns.Length?Dawns[i]:n.From).ToArray();
+        if(FreePart.Length<Dawns.Length)FreePart=new double[Dawns.Length];
         return this;
     }
     void Tell(Studio s,string text,bool quiet=false)=>Notes.Add(new(Month,s.Name,text,quiet));
@@ -50,7 +54,7 @@ public sealed partial class World {
     public long Payroll(Studio s)=>12_000+(long)(.16*s.Sales())+(long)(s.OwnPF()*Power.Machines[0].Price/Power.Machines[0].PF*.0004);
     // Investors love studios that are known for their discoveries.
     public long Valuation(Studio s)=>(long)((1+.03*Math.Min(15,s.Fame))*(1_500_000+s.Sales()*12*(s.Rounds<3?14:9)+
-        (s.Models.Count==0?0:Math.Pow(Math.Max(0,s.Models.Max(m=>m.Scores.Max())-200),2.6)*3)));
+        (s.Made.Any()?Math.Pow(Math.Max(0,s.Made.Max(m=>m.Scores.Max())-200),2.6)*3:0)+s.Fans()*30));
     public string RoundBlock(Studio s)=>!Trading(s)?"Партия завершена":s.Models.Count==0?"Инвесторы ждут первую модель":
         Month-s.LastRound<9?$"Следующий раунд через {9-Month+s.LastRound} мес.":s.Owned<.2?"У основателей осталось слишком мало доли":"";
     // Investors take a fifth of the studio at most.
@@ -74,11 +78,11 @@ public sealed partial class World {
     }
     public void Step(){
         if(Over)return;
-        Month++;Me.Ask=null;
+        Month++;
         // The world publishes first, so that a fresh discovery stays with its studio for a month.
         RunScience();
         foreach(var s in Studios.Where(s=>!s.Closed)){RunPower(s);RunTraining(s);RunLab(s);}
-        RunMarket();
+        RunCommons();RunMarket();
         foreach(var s in Studios.Where(s=>!s.Closed).ToArray()){
             Pay(s,-Payroll(s),Costs.People);
             s.Pages.Add(new(Month-1,s.Cash,s.Open));s.Open=new long[7];
