@@ -25,7 +25,7 @@ static class NextTests {
         }
     }
     public static int Run(){
-        failed=0;Pool();Learning();Making();Selling();Promises();Saving();Statistics();Campaigns();
+        failed=0;Pool();Learning();Making();Studying();Children();Selling();Promises();Saving();Statistics();Campaigns();
         Console.WriteLine(failed==0?"Pool of power, own models, niches from 2019, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
     }
@@ -68,7 +68,7 @@ static class NextTests {
         var w=World.Create(5);var s=w.Me;var d=Design.Basic(40);
         Expect(w.TrainBlock(s,d)=="","one billion parameters fits the first server: "+w.TrainBlock(s,d));
         Expect(w.TrainBlock(s,d.With(Knobs.Size,100)).Contains("видеопамять"),"thirty billion do not");
-        Expect(w.TrainBlock(s,d.With(Knobs.Size,999))!=""&&w.TrainBlock(s,new([1,2]))!=""&&w.TrainBlock(s,d.With(Knobs.Tasks,3)).Contains("изобрели"),"bad settings are refused");
+        Expect(w.TrainBlock(s,d.With(Knobs.Size,999))!=""&&w.TrainBlock(s,new([1,2]))!=""&&w.TrainBlock(s,d.With(Knobs.Tasks,3)).Contains("исследование"),"bad settings are refused");
         w.Divide(s,1,0);w.Start(s,d,"Проба");double need=s.Project.Need;int months=0;while(s.Project!=null&&months<30){w.Step();months++;}
         Expect(months>=Math.Ceiling(need)&&s.Models.Count==1&&s.Known.All(k=>k>0),"training takes the promised time "+months+" "+need);
         w.Start(s,d,"Рано");Expect(!w.Finish(s),"nothing to stop yet");for(int i=0;i<2;i++)w.Step();
@@ -77,8 +77,8 @@ static class NextTests {
         Expect(w.Try(s,d,Knobs.Depth)&&!w.Try(s,d,Knobs.Depth)&&!w.Try(s,d,Knobs.Attention),"a trial measures a smooth setting");
         w.Step();Expect(s.Known[Knobs.Depth]>before+.3&&s.Trial.Count==0,"a trial teaches");
         var doubt=w.Doubt(s,Knobs.Depth);double truth=w.Guess(s)[Knobs.Depth]/s.Known[Knobs.Depth];Expect(doubt.Low<=truth+1e-9&&truth<=doubt.High+1e-9&&doubt.High-doubt.Low<1.3,"the peak is inside the doubt");
-        var early=World.Create(5);for(int k=0;k<Knobs.Count;k++){var knob=Knobs.All[k];Expect(knob.Levels[knob.Start].From==0,"start of "+knob.Name);Expect(knob.Group is >=0 and <6&&knob.About.Length>20,"words of "+knob.Name);}
-        Expect(Enumerable.Range(0,Knobs.Count).Count(k=>Knobs.Open(k,0)) is >=10 and <=17,"settings of 2019: "+Enumerable.Range(0,Knobs.Count).Count(k=>Knobs.Open(k,0)));
+        var early=World.Create(5);for(int k=0;k<Knobs.Count;k++){var knob=Knobs.All[k];Expect(early.Me.Can(k,knob.Start),"start of "+knob.Name);Expect(knob.Group is >=0 and <6&&knob.About.Length>20,"words of "+knob.Name);}
+        int first=Enumerable.Range(0,Knobs.Count).Count(k=>early.Me.Choices(k).Length>1);Expect(first is >=10 and <=17,"settings of 2019: "+first);
         for(int i=0;i<Knobs.SizeSteps;i++){var x=Rules.Needs(d.With(0,i),Flat);var y=Rules.Needs(d.With(0,i+1),Flat);Expect(y.Memory>x.Memory&&y.Work>x.Work&&y.Texts>x.Texts,"needs grow with size "+i);}
         // Every reason adds up to the score that the player sees.
         var rich=Late();var parts=new List<Part>();var sum=Rules.Scores(rich,Flat,1,parts);
@@ -114,9 +114,84 @@ static class NextTests {
         }
         Console.WriteLine($"Trials add {gain/count:F0} points");Expect(gain/count>=8,"trials pay");
     }
+    // Every study is reachable, opens something and keeps its promise.
+    static void Studying(){
+        var codes=Science.Studies.Select(x=>x.Code).ToHashSet();Expect(codes.Count==Science.Studies.Length,"codes of studies");
+        foreach(var x in Science.Studies){
+            Expect(x.After.All(a=>codes.Contains(a)&&Science.Get(a).From<=x.From),"order of "+x.Code);
+            Expect(x.Opens.All(o=>o.From<=o.To&&o.To<Knobs.All[o.Knob].Levels.Length&&o.From>0),"levels of "+x.Code);
+            Expect(x.Opens.Length>0||x.Sharp.Length>0||x.Gain.Length>0||x.Trust>0||x.Memory*x.Work*x.Load*x.Texts*x.Risk*x.Library*x.Trial*x.Lab*x.Tune!=1||x.Code=="distil","use of "+x.Code);
+            Expect(x.From>0&&x.From<Dates.Last&&x.Name.Length<=30&&x.About.EndsWith('.')&&x.Real.EndsWith('.'),"words of "+x.Code);
+        }
+        for(int k=0;k<Knobs.Count;k++)for(int v=0;v<Knobs.All[k].Levels.Length;v++)Expect(Science.Studies.Sum(x=>x.Opens.Count(o=>o.Knob==k&&o.From<=v&&v<=o.To))==(Science.Gate(k,v)<0?0:1),"one key for "+Knobs.All[k].Name+" "+v);
+        var w=World.Create(5);var s=w.Me;w.Studios.RemoveRange(1,w.Studios.Count-1);s.Helper=false;s.Cash=500_000_000;w.Rent(s,60);w.Divide(s,0,.1);
+        Expect(!s.Can(Knobs.Clean,8)&&w.Pursue(s,"filter")&&!w.Pursue(s,"copies")&&w.StudyBlock(s,Science.Get("copies")).Contains("Отбор"),"a study waits for the one before it");
+        double wait=w.StudyMonths(s,Science.Get("filter"));int months=0;while(!s.Has("filter")&&months<40){w.Step();w.Studios.RemoveRange(1,w.Studios.Count-1);w.Rent(s,60);months++;}
+        Expect(months==Math.Ceiling(wait-1e-9)&&months>=5,$"a study takes the promised time {wait} {months}");
+        Expect(s.Can(Knobs.Clean,8)&&s.Firsts.Contains("filter")&&s.Ask=="filter"&&s.Secrets.Contains("filter")&&!w.Published("filter"),"the first in the world has a secret");
+        double cost=w.StudyNeed(Science.Get("filter")),trust=s.Trust;Expect(w.Publish(s,"filter")&&s.Fame==1&&s.Trust>trust&&s.Ask==null&&w.StudyNeed(Science.Get("filter"))<cost*.3,"a publication brings fame and helps everybody");
+        Expect(!w.Publish(s,"filter")&&!w.Pursue(s,"filter"),"nothing is published twice");
+        w.Pursue(s,"copies");while(!s.Has("copies")&&w.Month<40){w.Step();w.Studios.RemoveRange(1,w.Studios.Count-1);w.Rent(s,60);}w.Keep(s);Expect(s.Secrets.Contains("copies"),"a secret is kept");
+        while(!w.Published("copies"))w.Step();Expect(!s.Secrets.Contains("copies")&&w.Month<=Science.Get("copies").From,"every secret ends");
+        // Without a lab a studio learns what everybody knows.
+        var lazy=World.Create(6);lazy.Me.Cash=900_000_000;lazy.Me.Helper=false;while(lazy.Month<60)lazy.Step();
+        Expect(lazy.Me.Has("clip")&&lazy.Me.Firsts.Count==0&&!lazy.Me.Has("mixtral"),"old works are common knowledge");
+        // An early ability opens its niche early.
+        var (y,me)=Rich(Dates.At(2021,11));me.Learn("diffusion");int draw=Array.FindIndex(Market.Niches,n=>n.Name=="Реклама и дизайн");Expect(y.Near(me,draw)&&y.Dawn(draw)==Market.Niches[draw].From,"a niche worth preparing for");
+        y.Start(me,Engineer.ForNiche(y,me,Design.Basic(),draw,5),"Кисть");me.Project.Done=me.Project.Need;y.Step();Expect(y.Dawn(draw)<Market.Niches[draw].From&&y.Dawn(draw)==y.Month+2,"the first painter wakes the buyers");
+    }
+    // Descendants of a finished model and the ways out of a setback.
+    static void Children(){
+        var (w,s)=Rich(Dates.At(2024,6));w.Studios.RemoveRange(1,w.Studios.Count-1);var big=Engineer.ForNiche(w,s,Design.Basic(),6,4);
+        void Done(){s.Project.Broken=false;s.Project.Done=s.Project.Need;Expect(w.Finish(s),"finish");}
+        Expect(w.Start(s,big,"Учитель"),"a teacher");Done();var teacher=s.Models[^1];
+        var small=big.With(Knobs.Size,Math.Max(0,World.Below(teacher)-40));Expect(small.Size<teacher.Design.Size/2&&w.TrainBlock(s,big,teacher)!="","a pupil is smaller");
+        double alone=w.Needs(s,small,Flat).Work,taught=w.Needs(s,small,Flat,teacher).Work;var plain=w.Scores(s,small,w.Guess(s));var bright=w.Scores(s,small,w.Guess(s),1,null,teacher);
+        Expect(taught<alone*.6&&bright.Zip(plain).All(p=>p.First>=p.Second)&&bright.Sum()>plain.Sum()+100,"lessons are cheaper and better");
+        Expect(w.Start(s,small,"Ученик",teacher),"a pupil "+w.TrainBlock(s,small,teacher));Done();var pupil=s.Models[^1];Expect(pupil.Kind==Origin.Student&&pupil.Parent=="Учитель"&&pupil.Scores.Zip(teacher.Scores).All(p=>p.First<=p.Second+1),"a pupil does not beat the teacher");
+        foreach(var m in new[]{teacher,pupil}){
+            var after=w.Tuned(m,Skills.Code);Expect(w.Tune(s,m,Skills.Code,m.Name+": код")&&!w.Finish(s),"lessons need time");Done();var t=s.Models[^1];
+            Expect(t.Scores.Zip(after).All(p=>Math.Abs(p.First-p.Second)<=1)&&t.Scores[Skills.Code]>m.Scores[Skills.Code]+40&&t.Scores[Skills.Talk]<m.Scores[Skills.Talk],"lessons keep the promise of "+m.Name);
+            var parts=new List<Part>();w.Truth(t,parts);Expect(Math.Abs(parts.Where(p=>p.Skill==Skills.Code).Sum(p=>p.Points)-t.Scores[Skills.Code])<6,"reasons of a descendant");
+        }
+        var form=w.Recut(teacher,2,1,0);var cast=w.Recasted(teacher,form);Expect(w.Recast(s,teacher,form,"Учитель 4 бита")&&s.Project.Need<teacher.Design.Size,"another form");Done();
+        Expect(s.Models[^1].Load<teacher.Load&&s.Models[^1].Scores.SequenceEqual(cast)&&w.RecastBlock(s,teacher,teacher.Design)!="","a compressed model is cheaper");
+        for(int way=0;way<3;way++){
+            w.Start(s,big,"Срыв");var p=s.Project;p.Done=p.Need/2;p.Broken=true;double need=p.Need;int pace=p.Design.Set[Knobs.Pace];Expect(w.Recover(s,way)&&!p.Broken&&!w.Recover(s,way),"a way out");
+            Expect(way switch{0=>p.Done<need/2&&p.Need==need,1=>p.Design.Set[Knobs.Pace]==Math.Max(0,pace-2)&&p.Need>need,_=>p.Done==need/2&&p.Scars==1},"what the way "+way+" costs");
+            Done();if(way==2)Expect(s.Models[^1].Scores.Zip(teacher.Scores).All(q=>q.First<=q.Second),"a scar stays");
+        }
+        var b=World.Decode(w.Encode());Expect(b.Encode()==w.Encode(),"descendants are saved");
+    }
+    // How the lab of a careful player and of the rivals goes.
+    public static void Lab(){
+        // The same player with a different lab: none, a calm one, a large one that runs ahead.
+        foreach(var (lab,dare) in new[]{(0,0),(.06,0),(.12,0),(.2,0),(.2,.5),(.3,.7),(.45,.8)}){
+            var line=new List<string>();double firsts=0,early=0;
+            for(int seed=1;seed<=6;seed++){
+                var w=World.Create(seed);var s=w.Me;s.Helper=false;
+                while(!w.Over){
+                    if(s.Cash<10*w.Payroll(s)||w.Month-s.LastRound>=14)w.Raise(s,.12);
+                    Bot.Learn(w,s,Even,3);Bot.Trade(w,s,1);Bot.Grow(w,s,.65,lab);if(lab>0)w.Suggest(s,Even,dare);w.Step();if(s.Ask!=null)w.Publish(s,s.Ask);
+                }
+                firsts+=s.Firsts.Count/6.0;early+=Enumerable.Range(0,Market.Niches.Length).Count(i=>w.Dawn(i)<Market.Niches[i].From)/6.0;line.Add(s.Closed?"закрыта":Dates.Short(s.Pages.Sum(p=>p.Income)));
+            }
+            Console.WriteLine($"Лаборатория {lab:P0}, смелость {dare:P0}: открытий {firsts:F1}, ниш раньше {early:F1}, выручка за партию "+string.Join(", ",line));
+        }
+        foreach(int seed in new[]{1,2,3}){
+            var w=World.Create(seed);var when=new Dictionary<string,int>();
+            while(!w.Over){
+                Play(w,Even);w.Step();foreach(var c in w.Me.Learned)when.TryAdd(c,w.Month);if(w.Me.Ask!=null)w.Publish(w.Me,w.Me.Ask);
+                if(w.Month%24==0)Console.WriteLine($"{seed} {Dates.Name(w.Month),-15}"+string.Join("  ",w.Studios.Select(s=>$"{s.Name.Split(' ')[0]} {s.Learned.Count}/{s.Firsts.Count}/{s.Secrets.Count}")));
+            }
+            Console.WriteLine("Отставание игрока, мес.: "+string.Join(" ",Science.Studies.Where(x=>when.ContainsKey(x.Code)).Select(x=>x.Code+(when[x.Code]-x.From).ToString("+0;-0;0"))));
+            Console.WriteLine("Опубликовано раньше истории: "+string.Join(" ",w.Papers.Where(p=>p.Value.Month<Science.Get(p.Key).From).Select(p=>$"{p.Key}-{Science.Get(p.Key).From-p.Value.Month}({p.Value.Studio})")));
+            Console.WriteLine("Ниши раньше: "+string.Join(", ",Market.Niches.Select((n,i)=>(n,i)).Where(p=>w.Dawn(p.i)<p.n.From).Select(p=>$"{p.n.Name} -{p.n.From-w.Dawn(p.i)}")));
+        }
+    }
     // A studio with a large pool in some later month.
     static (World,Studio) Rich(int month,int seed=5){
-        var w=World.Create(seed);var s=w.Me;w.Month=month;s.Cash=3_000_000_000;s.Machines.Add(new(Power.Newest(month),300,month,0));w.Divide(s,.6,.3);return (w,s);
+        var w=World.Create(seed);var s=w.Me;w.Month=month;s.Cash=3_000_000_000;foreach(var x in Science.Studies.Where(x=>x.From<=month)){w.Papers[x.Code]=new(x.From,"");s.Learn(x.Code);}s.Machines.Add(new(Power.Newest(month),300,month,0));w.Divide(s,.6,.3);return (w,s);
     }
     public static void Makers(){
         foreach(int year in new[]{2019,2021,2023,2025,2027,2029}){
@@ -125,7 +200,7 @@ static class NextTests {
             for(int i=0;i<Market.Niches.Length;i++){
                 var n=Market.Niches[i];if(n.From>w.Month)continue;
                 var clock=System.Diagnostics.Stopwatch.StartNew();var d=Engineer.ForNiche(w,s,Design.Basic(),i,4);if(i==0)Console.WriteLine($"{clock.Elapsed.TotalMilliseconds:F1} мс");var bend=w.Guess(s);var t=Rules.Scores(d,bend);var c=Rules.Needs(d,bend);
-                Console.WriteLine($"{n.Name,-24}{Dates.Short(d.Size*1e9),-10} нужно {n.Needs.Select((v,k)=>v*t[k]).Sum():F0} порог {Market.Floor(n,w.Month):F0} подходит {Market.Fit(n,t,w.Month):F2} облегчение {Market.Ease(n,Rules.SpeedOf(d,c,w.Month),d.Set[Knobs.Care]):F2} груз {c.Load:F3} цена {c.Load*n.Usage/1000*w.RentPrice():F2}/{n.Budget} скор {Rules.SpeedOf(d,c,w.Month):F0} риск {c.Risk:F1} | "+
+                Console.WriteLine($"{n.Name,-24}{Dates.Short(d.Size*1e9),-10} нужно {n.Needs.Select((v,k)=>v*t[k]).Sum():F0} порог {w.Floor(i,w.Month):F0} подходит {w.Fit(i,t,w.Month):F2} облегчение {Market.Ease(n,Rules.SpeedOf(d,c,w.Month),d.Set[Knobs.Care]):F2} груз {c.Load:F3} цена {c.Load*n.Usage/1000*w.RentPrice():F2}/{n.Budget} скор {Rules.SpeedOf(d,c,w.Month):F0} риск {c.Risk:F1} | "+
                     string.Join(" ",Enumerable.Range(1,Knobs.Count-1).Select(k=>Knobs.All[k].Levels[d.Set[k]].Name.Split(' ')[0])));
             }
         }
@@ -140,7 +215,7 @@ static class NextTests {
         w.Divide(s,1,0);w.Step();Expect(s.Offers[0].Clients<clients*.5,"without power clients leave");
         for(int k=0;k<Market.Niches.Length;k++){var n=Market.Niches[k];
             Expect(n.Needs.Length==Skills.Count&&Math.Abs(n.Needs.Sum()-1)<1e-9,"needs of "+n.Name);
-            for(int m=n.From;m<Dates.Last;m++)Expect(Market.Size(k,m+1)>=Market.Size(k,m)&&Market.Size(k,m)<=n.Peak,"size of "+n.Name);}
+            for(int m=n.From;m<Dates.Last;m++)Expect(w.Size(k,m+1)>=w.Size(k,m)&&w.Size(k,m)<=n.Peak,"size of "+n.Name);}
         Expect(w.Raise(s,.1)&&!w.Raise(s,.1)&&s.Owned==.9,"one round at a time");
     }
     // The numbers shown before a decision come true if nobody else moves.
@@ -159,6 +234,10 @@ static class NextTests {
         var b=World.Decode(a.Encode());Expect(a.Encode()==b.Encode(),"a save is complete");
         for(int i=0;i<30;i++){Play(a,Even);a.Step();Play(b,Even);b.Step();}
         Expect(a.Encode()==b.Encode(),"a loaded campaign goes the same way");
+        // A save from before the studies: nobody loses the settings that were open by then.
+        var json=System.Text.Json.Nodes.JsonNode.Parse(a.Encode());foreach(var name in new[]{"Edition","Papers","Dawns"})json.AsObject().Remove(name);
+        foreach(var s in json["Studios"].AsArray())foreach(var name in new[]{"Learned","Queue","Reached","Secrets","Firsts","Fame","Helper","Ask"})s.AsObject().Remove(name);
+        var old=World.Decode(json.ToJsonString());Expect(Science.Studies.All(x=>x.From>old.Month||old.Studios.All(s=>s.Has(x.Code))&&old.Published(x.Code))&&old.Me.Models.Count==a.Me.Models.Count&&old.Dawn(6)==Market.Niches[6].From,"an older save opens");for(int i=0;i<6;i++)old.Step();
     }
     static void Campaigns(){
         int alive=0,rivals=0;double grown=0;const int games=6;

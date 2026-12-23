@@ -39,17 +39,11 @@ public static class Market {
         new("Ноутбук с помощником","Производители ноутбуков",Dates.At(2024,2),Need(text:.5,talk:.3,facts:.2),430,180,3.2,2_000_000,250_000_000,0,10,.7,3),
         new("Телефон с помощником","Производители телефонов",Dates.At(2024,6),Need(talk:.5,voice:.3,text:.2),400,180,1.6,5_000_000,1_200_000_000,0,10,.8,4)};
     public static readonly string[] Where={"в облаке","на сервере компании","на рабочей станции","на ноутбуке","на телефоне"};
-    // Clients of a niche: a slow start, fast growth and a calm end.
-    public static double Size(int niche,int month){
-        var n=Niches[niche];if(month<n.From)return 0;
-        double years=(month-n.From)/12d;
-        return n.Crowd*n.Peak/(n.Crowd+(n.Peak-n.Crowd)*Math.Exp(-1.15*years));
-    }
     // Slow answers scare people away, care brings a little trust.
     public static double Ease(Niche n,double speed,int care)=>(1-n.Haste*Math.Max(0,1-speed/45))*(1.1-.0042*(care-6)*(care-6));
-    public static double Floor(Niche n,int month)=>n.Floor+n.Rise*Math.Max(0,month-n.From)/12;
     public static double Points(Niche n,double[] scores){double sum=0;for(int i=0;i<scores.Length;i++)sum+=n.Needs[i]*scores[i];return sum;}
-    public static double Fit(Niche n,double[] scores,int month)=>Math.Clamp((Points(n,scores)-Floor(n,month))/n.Span,0,1.5);
+    // Niches that wait for an ability or a device open earlier when somebody builds the right model.
+    public static bool Waits(int niche)=>Niches[niche].Home>0||Niches[niche].Needs.Skip(Skills.Written).Any(v=>v>0);
 }
 public sealed partial class Studio {
     public List<Offer> Offers {get;set;}=new();
@@ -57,14 +51,37 @@ public sealed partial class Studio {
     public double Busy {get;set;} // PF that clients asked for last month
 }
 public sealed partial class World {
+    // The month when every niche opens in this campaign.
+    public int[] Dawns {get;set;}=Market.Niches.Select(n=>n.From).ToArray();
+    public const int Hurry=12;
+    public int Dawn(int niche)=>Dawns[niche];
+    // Clients of a niche: a slow start, fast growth and a calm end.
+    public double Size(int niche,int month){
+        var n=Market.Niches[niche];if(month<Dawns[niche])return 0;
+        double years=(month-Dawns[niche])/12d;
+        return n.Crowd*n.Peak/(n.Crowd+(n.Peak-n.Crowd)*Math.Exp(-1.15*years));
+    }
+    public double Floor(int niche,int month)=>Market.Niches[niche].Floor+Market.Niches[niche].Rise*Math.Max(0,month-Dawns[niche])/12;
+    public double Fit(int niche,double[] scores,int month)=>Math.Clamp((Market.Points(Market.Niches[niche],scores)-Floor(niche,month))/Market.Niches[niche].Span,0,1.5);
+    // Points that make buyers come before their time.
+    public static double Wake(int niche)=>Market.Niches[niche].Floor+.2*Market.Niches[niche].Span;
+    // A niche worth preparing for: it opens soon, or the studio knows enough to open it.
+    public bool Near(Studio s,int niche)=>Dawns[niche]<=Month+6||Early(niche)&&s.Can(Knobs.Home,Market.Niches[niche].Home)&&Engineer.Abilities.All(a=>Market.Niches[niche].Needs[a.Skill]<=0||s.Can(a.Knob,a.Level));
+    bool Early(int niche)=>Market.Waits(niche)&&Market.Niches[niche].From-Hurry<=Month+2;
+    void Awaken(Studio s,Model m){
+        for(int i=0;i<Market.Niches.Length;i++){
+            var n=Market.Niches[i];if(Dawns[i]<=Month+2||!Early(i)||m.Home!=n.Home||Market.Points(n,m.Scores)<Wake(i)||n.Needs.Where((v,k)=>v>0&&m.Scores[k]<=0).Any())continue;
+            Notes.Add(new(Month,"",$"Модель «{m.Name}» удивила мир. Ниша «{n.Name}» откроется раньше: {Dates.Name(Month+2)}."));Dawns[i]=Month+2;
+        }
+    }
     public double Worth(int niche,Model m,double trust,int later=0){
         var n=Market.Niches[niche];if(m.Home!=n.Home)return 0;
-        return n.Budget*Market.Fit(n,m.Scores,Month+later)*Market.Ease(n,m.Speed,m.Design.Set[Knobs.Care])*(.8+.4*trust);
+        return n.Budget*Fit(niche,m.Scores,Month+later)*Market.Ease(n,m.Speed,m.Design.Set[Knobs.Care])*(.8+.4*trust);
     }
     public string OfferBlock(Studio s,int niche,int model,double price)=>!Trading(s)?"Партия завершена":
-        niche<0||niche>=Market.Niches.Length||Market.Niches[niche].From>Month?"Ниша ещё не открылась":
+        niche<0||niche>=Market.Niches.Length||Dawns[niche]>Month?"Ниша ещё не открылась":
         model<0||model>=s.Models.Count?"Выберите модель":s.Models[model].Home!=Market.Niches[niche].Home?"Этой нише нужна модель, которая работает "+Market.Where[Market.Niches[niche].Home]:!(price>0)?"Назначьте цену":
-        Market.Fit(Market.Niches[niche],s.Models[model].Scores,Month)<=0?"Модель слишком слаба для этой ниши":"";
+        Fit(niche,s.Models[model].Scores,Month)<=0?"Модель слишком слаба для этой ниши":"";
     public bool Offer(Studio s,int niche,int model,double price){
         if(OfferBlock(s,niche,model,price)!="")return false;
         var o=s.Offers.Find(x=>x.Niche==niche);
@@ -88,7 +105,7 @@ public sealed partial class World {
         }
         double held=mine?.Share??0,soon=0;
         for(int k=1;k<=12;k++){held+=Habit*(Part(k)-held);if(k==1)soon=held;}
-        return (Math.Floor(Market.Size(niche,Month+1)*soon),Math.Floor(Market.Size(niche,Month+12)*held));
+        return (Math.Floor(Size(niche,Month+1)*soon),Math.Floor(Size(niche,Month+12)*held));
     }
     // This part of the buyers reconsiders every month.
     const double Habit=.3;
@@ -98,7 +115,7 @@ public sealed partial class World {
     void RunMarket(){
         var live=Studios.Where(s=>!s.Closed).ToArray();
         for(int i=0;i<Market.Niches.Length;i++){
-            double crowd=Market.Size(i,Month);if(crowd<=0)continue;
+            double crowd=Size(i,Month);if(crowd<=0)continue;
             var offers=live.SelectMany(s=>s.Offers.Where(o=>o.Niche==i).Select(o=>(Studio:s,Offer:o))).ToArray();
             var target=Split(offers.Select(x=>{
                 double worth=Worth(i,x.Studio.Models[x.Offer.Model],x.Studio.Trust);

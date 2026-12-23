@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 namespace Singularity.Next;
 
 public enum Costs{Clients,Investors,Machines,Places,Current,Rent,People}
-public record Note(int Month,string Studio,string Text);
+// Quiet news do not stop the time.
+public record Note(int Month,string Studio,string Text,bool Quiet=false);
 // One line of the books: money by kind for a month.
 public record Page(int Month,long Cash,long[] Sums){
     [JsonIgnore] public long Income=>Sums[(int)Costs.Clients];
@@ -24,25 +25,32 @@ public sealed partial class Studio {
 public sealed partial class World {
     public int Seed {get;set;}
     public int Month {get;set;}
+    public int Edition {get;set;} // rules that wrote the save
     public List<Studio> Studios {get;set;}=new();
     public List<Note> Notes {get;set;}=new();
     [JsonIgnore] public Studio Me=>Studios[0];
     [JsonIgnore] public bool Over=>Me.Closed||Month>=Dates.Last;
     public bool Trading(Studio s)=>!s.Closed&&Month<Dates.Last;
     public static World Create(int seed,string name="Ваша студия"){
-        var w=new World{Seed=seed};
+        var w=new World{Seed=seed,Edition=2};
         w.Studios.Add(new(){Name=name,Cash=600_000});
         w.Tell(w.Me,"Студия открыта. Первая задача: обучить свою модель и найти ей покупателей.");
-        w.Arrive();return w;
+        w.Arrive();w.Suggest(w.Me,null,0);return w;
     }
     public string Encode()=>JsonSerializer.Serialize(this);
-    public static World Decode(string json)=>JsonSerializer.Deserialize<World>(json) is {Studios.Count:>0} w?w:throw new FormatException();
-    void Tell(Studio s,string text)=>Notes.Add(new(Month,s.Name,text));
+    public static World Decode(string json)=>JsonSerializer.Deserialize<World>(json) is {Studios.Count:>0} w?w.Fresh():throw new FormatException();
+    // Saves from before the studies: everybody knows what the world has published by then.
+    World Fresh(){
+        if(Edition<2){foreach(var x in Science.Studies.Where(x=>x.From<=Month))Papers[x.Code]=new(x.From,"");foreach(var s in Studios)Study(s);Edition=2;}
+        return this;
+    }
+    void Tell(Studio s,string text,bool quiet=false)=>Notes.Add(new(Month,s.Name,text,quiet));
     void Pay(Studio s,long sum,Costs kind){s.Cash+=sum;s.Open[(int)kind]+=sum;}
     // Salaries grow with the business: more clients and servers need more people.
     public long Payroll(Studio s)=>12_000+(long)(.16*s.Sales())+(long)(s.OwnPF()*Power.Machines[0].Price/Power.Machines[0].PF*.0004);
-    public long Valuation(Studio s)=>1_500_000+(long)(s.Sales()*12*(s.Rounds<3?14:9))+
-        (long)(s.Models.Count==0?0:Math.Pow(Math.Max(0,s.Models.Max(m=>m.Scores.Max())-200),2.6)*3);
+    // Investors love studios that are known for their discoveries.
+    public long Valuation(Studio s)=>(long)((1+.03*Math.Min(15,s.Fame))*(1_500_000+s.Sales()*12*(s.Rounds<3?14:9)+
+        (s.Models.Count==0?0:Math.Pow(Math.Max(0,s.Models.Max(m=>m.Scores.Max())-200),2.6)*3)));
     public string RoundBlock(Studio s)=>!Trading(s)?"Партия завершена":s.Models.Count==0?"Инвесторы ждут первую модель":
         Month-s.LastRound<9?$"Следующий раунд через {9-Month+s.LastRound} мес.":s.Owned<.2?"У основателей осталось слишком мало доли":"";
     // Investors take a fifth of the studio at most.
@@ -58,7 +66,7 @@ public sealed partial class World {
     // News of the whole field have no studio.
     void Report(){
         void News(string text)=>Notes.Add(new(Month,"",text));
-        foreach(var n in Market.Niches.Where(n=>n.From==Month))News($"Открылась ниша «{n.Name}». {n.Buyers}.");
+        for(int i=0;i<Market.Niches.Length;i++)if(Dawns[i]==Month)News($"Открылась ниша «{Market.Niches[i].Name}». {Market.Niches[i].Buyers}.");
         foreach(var m in Power.Machines.Where(m=>m.From==Month))News($"В продаже {m.Name}: {Dates.Short(m.PF)} ПФ за {Dates.Short(m.Price)} $.");
         foreach(var p in Power.Places.Where(p=>p.From==Month&&Month>0))News($"Теперь можно строить {p.Name.ToLower()}: {Dates.Short(p.MW)} МВт.");
         if(Month==Dates.At(2022,12))News("Чат-помощники нарасхват, серверов не хватает. Аренда мощности подорожала.");
@@ -66,8 +74,10 @@ public sealed partial class World {
     }
     public void Step(){
         if(Over)return;
-        Month++;
-        foreach(var s in Studios.Where(s=>!s.Closed)){RunPower(s);RunTraining(s);}
+        Month++;Me.Ask=null;
+        // The world publishes first, so that a fresh discovery stays with its studio for a month.
+        RunScience();
+        foreach(var s in Studios.Where(s=>!s.Closed)){RunPower(s);RunTraining(s);RunLab(s);}
         RunMarket();
         foreach(var s in Studios.Where(s=>!s.Closed).ToArray()){
             Pay(s,-Payroll(s),Costs.People);

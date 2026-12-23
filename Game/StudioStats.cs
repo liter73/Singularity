@@ -41,15 +41,15 @@ public partial class Main {
     }
 
     void StudioShares(){
-        var world=Enumerable.Range(0,Market.Niches.Length).Where(i=>Market.Niches[i].From<=g.Month).ToArray();if(world.All(i=>GroupOf(i)!=shareGroup))shareGroup=0;var open=world.Where(i=>GroupOf(i)==shareGroup).ToArray();var ids=Enumerable.Range(0,g.Studios.Count).Where(i=>!g.Studios[i].Closed).ToArray();
+        var world=Enumerable.Range(0,Market.Niches.Length).Where(i=>g.Dawn(i)<=g.Month).ToArray();if(world.All(i=>GroupOf(i)!=shareGroup))shareGroup=0;var open=world.Where(i=>GroupOf(i)==shareGroup).ToArray();var ids=Enumerable.Range(0,g.Studios.Count).Where(i=>!g.Studios[i].Closed).ToArray();
         double Clients(int s,int niche)=>g.Studios[s].Offers.Find(o=>o.Niche==niche)?.Clients??0;
         Mid("Кто где продаёт","Чем гуще цвет клетки, тем больше доля студии в нише.",true);
         var groups=Enumerable.Range(0,3).Where(k=>world.Any(i=>GroupOf(i)==k)).ToArray();int across=groups.Sum(k=>(int)Len(sans,Measures.Shelves[k],15)+36);
         if(groups.Length>1)Chips(groups.Select(k=>(Measures.Shelves[k],k==shareGroup,(Action)(()=>shareGroup=k))),midX+midW-across+6,Top+18,midX+midW+10);
         Heat(ids.Select(i=>i==0?"Вы":g.Studios[i].Name).ToArray(),ids.IndexOf(0),open.Select(n=>(Market.Niches[n].Name,ids.Select(i=>Clients(i,n)).ToArray(),(Action)(()=>ShowNiche(n)))).ToArray(),v=>Dates.Short(v));
         Live("Где есть место");
-        var free=world.Select(n=>(n,left:Math.Max(0,Market.Size(n,g.Month)-ids.Sum(i=>Clients(i,n))))).Select(v=>(v.n,v.left,money:v.left*Market.Niches[v.n].Budget)).OrderByDescending(v=>v.money).ToArray();
-        Stats(("Ваши клиенты",Dates.Short(Us.Offers.Sum(o=>o.Clients)),null),("Вы первые","в "+Measures.Find("first").Read(g,Us),null),("Студий",ids.Length.ToString(),null),("Покупателей",Dates.Short(world.Sum(n=>Market.Size(n,g.Month))),null));
+        var free=world.Select(n=>(n,left:Math.Max(0,g.Size(n,g.Month)-ids.Sum(i=>Clients(i,n))))).Select(v=>(v.n,v.left,money:v.left*Market.Niches[v.n].Budget)).OrderByDescending(v=>v.money).ToArray();
+        Stats(("Ваши клиенты",Dates.Short(Us.Offers.Sum(o=>o.Clients)),null),("Вы первые","в "+Measures.Find("first").Read(g,Us),null),("Студий",ids.Length.ToString(),null),("Покупателей",Dates.Short(world.Sum(n=>g.Size(n,g.Month))),null));
         Rows("Ещё без модели",free.Take(5).Select(v=>(Market.Niches[v.n].Name,Dates.Short(v.left),(Color?)null)).ToArray());
         if(free.Length>0)LiveLink($"Открыть «{Market.Niches[free[0].n].Name}»",()=>ShowNiche(free[0].n));
         Say("Сверху ниши, где свободные покупатели могли бы заплатить больше всего.");

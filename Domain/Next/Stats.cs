@@ -17,7 +17,7 @@ public static class Measures {
     // Niches are listed the way the market shows them.
     public static readonly string[] Shelves={"Тексты и код","Картинки и речь","На устройствах"};
     public static int Shelf(int niche)=>Market.Niches[niche].Home>0?2:Market.Niches[niche].Needs.Skip(Skills.Written).Take(Skills.Act-Skills.Written).Any(v=>v>0)?1:0;
-    public static readonly string[] Groups=["Деньги","Рынок",..Shelves,"Модели",Tests,"Мощность"];
+    public static readonly string[] Groups=["Деньги","Рынок",..Shelves,"Модели",Tests,"Наука","Мощность"];
     static double Best(Studio s,Func<Model,double> f)=>s.Models.Select(f).DefaultIfEmpty(0).Max();
     static bool Leads(World w,Studio s,Offer o)=>o.Clients>0&&w.Studios.All(x=>x==s||x.Offers.All(y=>y.Niche!=o.Niche||y.Clients<=o.Clients));
     public static readonly Measure[] All=[
@@ -34,11 +34,15 @@ public static class Measures {
         new("niches","Рынок","Ниш с клиентами","","В скольких нишах студия нашла покупателей.",(w,s)=>s.Offers.Count(o=>o.Clients>0)),
         new("first","Рынок","Первых мест","","Где у студии больше клиентов, чем у остальных.",(w,s)=>s.Offers.Count(o=>Leads(w,s,o))),
         new("trust","Рынок","Доверие","%","Доверие растёт, когда клиенты не ждут ответов.",(w,s)=>100*s.Trust),
-        ..Market.Niches.Select((n,i)=>new Measure("niche"+i,Shelves[Shelf(i)],n.Name,"",n.Buyers+".",(w,s)=>s.Offers.Find(o=>o.Niche==i)?.Clients??0){When=w=>n.From<=w.Month}),
+        ..Market.Niches.Select((n,i)=>new Measure("niche"+i,Shelves[Shelf(i)],n.Name,"",n.Buyers+".",(w,s)=>s.Offers.Find(o=>o.Niche==i)?.Clients??0){When=w=>w.Dawn(i)<=w.Month}),
         new("models","Модели","Моделей выпущено","","Сколько своих моделей у студии.",(w,s)=>s.Models.Count),
         new("size","Модели","Размер модели","парам.","Число параметров самой большой модели студии.",(w,s)=>Best(s,m=>m.Design.Size)),
         new("records","Модели","Мировые рекорды","","В скольких тестах модель студии сильнее всех.",(w,s)=>Enumerable.Range(0,Skills.Count).Count(i=>Best(s,m=>m.Scores[i]) is var b&&b>0&&w.Studios.All(x=>x==s||Best(x,m=>m.Scores[i])<=b))),
         ..Skills.Names.Select((name,i)=>new Measure("test"+i,Tests,name,"б","Лучший результат моделей студии в этом тесте.",(w,s)=>Best(s,m=>m.Scores[i])){When=w=>i<Skills.Written||w.Studios.Any(s=>Best(s,m=>m.Scores[i])>0)}),
+        new("learned","Наука","Изучено работ","","Сколько исследований освоила лаборатория.",(w,s)=>s.Learned.Count),
+        new("firsts","Наука","Первые в мире","","Сколько открытий студия сделала раньше всех.",(w,s)=>s.Firsts.Count),
+        new("fame","Наука","Опубликовано","","Каждая публикация добавляет доверия и поднимает оценку студии.",(w,s)=>s.Fame),
+        new("lab","Наука","Мощность лаборатории","ПФ","Часть пула, которая ведёт исследования и опыты.",(w,s)=>s.PF()*s.Trials()),
         new("pf","Мощность","Весь пул","ПФ","Вычислительная мощность: свои серверы и облако.",(w,s)=>s.PF()),
         new("own","Мощность","Свои серверы","ПФ","Мощность серверов, которые принадлежат студии.",(w,s)=>s.OwnPF()),
         new("cloud","Мощность","Облако","ПФ","Аренда по месяцам и договоры на два года.",(w,s)=>s.Rented+s.LeasedPF()){Plain=true},
