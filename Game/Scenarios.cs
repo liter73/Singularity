@@ -157,7 +157,7 @@ public partial class Main {
         await Press("Документы и отзывы");Expect(documents,"the first market is a card too");await Press("Спрос");
         await Press("Тексты");offerPrice++;await Press("Сохранить изменения");Expect(w.Me.Listings[0].Price==offerPrice,"price changed");
         await Press("Уйти из ниши");Expect(w.Me.Listings.Count==0,"left");await Press("‹  Все ниши");Expect(niche<0,"back to the board");
-        Wait(2023,1,900000);await Press("Модели");await Press("Для документов");Expect(classic,"old models stay reachable");await Press("Для ниш");
+        Wait(2023,1,900000);await Press("Модели");Expect(await Sees("Маленькая")||await Sees("Средняя"),"old models stay reachable");
         await Press("Создать модель");await Press("Большая");await Press("Общение");await Press("Код");
         Expect((draft.Skills&Niches.Code)!=0,"skill added");await Press("Тёплый");await Press("Начать за");
         Expect(w.Me.Run?.Rest>0,"first part paid");w.Advance(Month(w.Period+1));w.Me.Cash=900000;

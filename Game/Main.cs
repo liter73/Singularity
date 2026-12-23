@@ -19,7 +19,7 @@ public partial class Main:Node2D {
     public Main()=>hit=new(this);
     Vector2 pointer;
     Session State()=>new(11,w,slot,spec,node,price,legacy);
-    void Restore(Session s){opened=0;slide=null;guided=true;timeline=standings=false;tech=3;demandField=buyerGroup=0;feed=step=0;servicePeriod=-1;dealView=clientSlot=awardBack=compareFirm=0;guide=managing=classic=making=documents=racing=comparing=bargains=menu=false;homeTab=moneyTab=rivalTab=labTab=0;alertsOf=null;report=topic=skillView=-1;quick=true;purpose=ForDocs;answers=[];seen=null;askDone=null;modelName="";niche=-1;draft=new(1,Niches.Talk);region=section=sku=layer=company=unitIndex=facilityTab=0;w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=0;page=7;picker=null;confirm="";bay=1;selectedServer=0;ResetScience();reset=library=expert=false;suggestedFor=w.Period*3+slot;Choose(0,0);RestoreBench();}
+    void Restore(Session s){opened=0;slide=null;guided=true;timeline=standings=false;tech=3;demandField=buyerGroup=0;feed=step=0;servicePeriod=-1;dealView=clientSlot=awardBack=compareFirm=0;guide=managing=making=documents=racing=comparing=bargains=menu=false;homeTab=moneyTab=rivalTab=labTab=0;alertsOf=null;report=topic=skillView=-1;quick=true;purpose=ForDocs;answers=[];seen=null;askDone=null;modelName="";niche=-1;draft=new(1,Niches.Talk);region=section=sku=layer=company=unitIndex=facilityTab=0;w=s.Race;spec=s.Model;slot=s.Slot;node=s.Node;price=s.Bid;legacy=s.Legacy;pace=scroll=0;page=7;picker=null;confirm="";bay=1;selectedServer=0;ResetScience();reset=library=expert=false;suggestedFor=w.Period*3+slot;Choose(0,0);RestoreBench();}
     public override void _Ready(){
         Position=new(192,0);Engine.MaxFps=30;
         var args=OS.GetCmdlineUserArgs();preview=args.Contains("preview");
@@ -317,7 +317,7 @@ public partial class Main:Node2D {
     }
     public override void _Draw(){
         hint="";hit.Clear();named.Clear();Frame();Place(Old);
-        if(Fresh() is {} screen)screen();else if(page==3){Panel(535,151,713,546);Position_();Race();}else if(page==11)Business();else if(page==10)Era();else if(page==9)Archive();else if(page==8)Community();else if(page==12){if(making&&w.Labs)Workshop();else if(racing)RaceDesk();else if(report>=0)ReportDesk();else if(w.Era()==0&&!w.Labs||classic)ModelsHome();else if(making)ModelMaker();else NetsHome();}
+        if(Fresh() is {} screen)screen();else if(page==3){Panel(535,151,713,546);Position_();Race();}else if(page==11)Business();else if(page==10)Era();else if(page==9)Archive();else if(page==8)Community();else if(page==12)ModelMaker();
         else if(page==1&&!ledger)CompanyHome();
         else if(page==6){if(rack||compareCompute)ServerRoom();else ServersHome();}
         else if(page==5)Engineering();

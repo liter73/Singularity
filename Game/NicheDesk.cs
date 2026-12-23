@@ -6,7 +6,7 @@ using System.Linq;
 
 // The niche market: cards of niches, one niche with the player's offer, own models and the model maker.
 public partial class Main {
-    bool documents,classic,making;
+    bool documents,making;
     int niche=-1,offerNet,offerPrice;
     NetPlan draft=new(1,Niches.Talk);
     static readonly string[] Heavy={"почти неважно","немного важно","заметно","важно","решает всё"};
@@ -34,57 +34,6 @@ public partial class Main {
     void MakeFor(int id){if(w.Labs)StartMaker(id);else MakeOld(id);}
     void MakeOld(int id)=>Make(new(id==2?0:id>=5?2:1,Niches.All[id].Skills,w.Liked(id)));
 
-    void NetsHome(){
-        var a=w.Me;
-        Panel(32,151,1216,546);
-        T(a.Nets.Count==0?w.Labs?"Своих моделей пока нет":"Моделей для ниш пока нет":"Ваши модели",57,199,26,ink);
-        int y=218;
-        if(a.Run is {} run){
-            Box(54,y,1172,Awaits(w)?142:62,pick,cyan);
-            if(Awaits(w)){
-                Fit($"{Called(run.Name,run.Plan)}. Готов прогноз",72,y+31,1130,19,ink);
-                Fit(run.Forecast>0?"Модель обещает выйти сильнее обычной.":run.Forecast<0?"Модель обещает выйти слабее обычной. Остановка сохранит оставшиеся деньги.":"Модель идёт по плану, без сюрпризов.",72,y+57,1130,17,run.Forecast<0?gold:cyan);
-                int next=72;bool enough=a.Cash>=run.Rest;
-                next=Primary(enough?"Продолжить за "+Cash(run.Rest):"Нужно "+Cash(run.Rest),next,y+76,()=>{if(w.Decide(a,true))note="Обучение продолжается.";},enough);
-                next=Second("Остановить",next,y+76,()=>{if(w.Decide(a,false))note="Обучение остановлено, вторая часть не потрачена.";});
-                T("Прогноз ошибается примерно в одном случае из семи.",next+8,y+108,15,dim);
-                y+=152;
-            }else{
-                Fit($"Учится: {Called(run.Name,run.Plan)}",72,y+27,1130,18,ink);
-                T(run.Rest>0?$"Прогноз появится {DayOf(Month(run.Check))}. Тогда вы решите, платить ли ещё {Cash(run.Rest)}.":$"Будет готова {DayOf(Month(run.Due))}.",72,y+50,15,dim);y+=72;
-            }
-        }
-        for(int i=0;i<Math.Min(2,w.Lots.Count);i++){
-            int id=i;var lot=w.Lots[i];string block=w.LotBlock(a,i);var fits=w.Serves(lot.Net);
-            Box(54,y,1172,72,panel,gold);
-            Fit($"{lot.Seller} распродаёт: {Called(lot.Net.Name,lot.Net.Plan)}",72,y+30,850,18,ink);
-            Fit((fits.Length>0?"Подойдёт для: "+NicheNames(fits):"Сейчас не подходит ни одной нише")+$". Продажа до {DayOf(Month(lot.Until))}.",72,y+55,850,15,dim);
-            Button("Купить за "+Cash(lot.Price),962,y+14,250,44,()=>{if(w.BuyLot(a,id))note="Модель ваша. Выберите для неё нишу.";},true,block=="");
-            y+=82;
-        }
-        int fit=Math.Max(1,(615-y)/82),pages=Math.Max(1,(a.Nets.Count+fit-1)/fit);scroll=Math.Clamp(scroll,0,pages-1);
-        foreach(int i in Enumerable.Range(0,a.Nets.Count).Reverse().Skip(scroll*fit).Take(fit)){
-            int id=i;var net=a.Nets[i];var sells=a.Listings.Where(l=>l.Net==i).ToArray();var suits=w.Serves(net);
-            Box(54,y,1172,72,coal,edge);
-            if(net.Power==null)Fit(NetName(net.Plan),72,y+30,800,18,ink);
-            else{
-                T(net.Name,72,y+30,18,ink);int won=Enumerable.Range(0,6).Count(s=>w.Crowns[s] is {} c&&c.Firm==a.Name&&c.Model==net.Name);
-                Fit(NetName(net.Plan).ToLower()+"  ·  сила "+string.Join(", ",Skills(net.Plan.Skills).Select(s=>Force(net.Power[s]))),90+Wide(net.Name,18),y+30,790-Wide(net.Name,18),15,dim);
-                if(won>0){Box(900,y+24,112,25,gold,gold,6);DrawString(bold,new(910,y+42),Count(won,"рекорд","рекорда","рекордов"),HorizontalAlignment.Left,-1,14,white);}
-                Button("Итоги",sells.Length>0||suits.Length>0?1024:1118,y+14,94,44,()=>OpenReport(id));
-            }
-            Fit(sells.Length>0?"Продаётся: "+NicheNames(sells.Select(l=>l.Niche).ToArray()):suits.Length>0?"Подойдёт для: "+NicheNames(suits):"Уступает тому, чего ждут клиенты. Лучше обучить новую.",72,y+55,800,15,sells.Length>0?cyan:suits.Length>0?dim:gold);
-            if(net.Era<w.Era()&&net.Power==null)Fit("Прошлая эпоха",900,y+42,150,15,gold);
-            if(sells.Length>0||suits.Length>0)Button(w.Labs?sells.Length>0?"Ниша":"Продать":sells.Length>0?"Открыть нишу":"Продавать",w.Labs?1126:1062,y+14,w.Labs?88:150,44,()=>{
-                ShowNiches(sells.Length>0?sells[0].Niche:suits.OrderBy(k=>a.Listings.Any(l=>l.Niche==k)).First());
-                if(sells.Length==0){offerNet=id;if(a.Listings.All(l=>l.Niche!=niche))offerPrice=Suggested();}});
-            y+=82;
-        }
-        if(a.Nets.Count==0&&a.Run==null)Para("Выберите размер и умения модели. Узкая модель дешевле и точнее в своём деле. Универсальная закрывает много задач, но дорого стоит и в обучении, и в работе.",57,y+30,900,18,ink);
-        int at=a.Run==null?Primary("Создать модель",57,628,()=>{if(w.Labs)StartMaker(BestPurpose());else making=true;},!w.Over&&w.Period<w.Months-1):57;
-        if(w.Labs&&a.Models.Any(m=>w.NetOf(a,m.Spec)==null))Second("Модели для заказов",at,628,()=>{Go(12);classic=true;});
-        if(pages>1){Button("‹",1077,634,68,44,()=>scroll--,false,scroll>0);Button("›",1155,634,68,44,()=>scroll++,false,scroll<pages-1);}
-    }
     void ModelMaker(){
         var a=w.Me;
         Panel(32,151,776,546);Panel(824,151,424,546);
@@ -134,7 +83,7 @@ public partial class Main {
         if(w.Era()==0||w.Period>=w.Months-1)return false;
         if(Awaits(w)){card("Готов прогноз по большой модели","Можно заплатить вторую часть и закончить обучение или остановиться и сохранить деньги.","Посмотреть прогноз",()=>Go(12));return true;}
         if(Enumerable.Range(0,w.Lots.Count).Any(i=>w.LotBlock(a,i)==""&&w.Serves(w.Lots[i].Net).Length>0)){
-            card($"{w.Lots[^1].Seller} закрывается",$"Клиенты этой студии ищут замену, а её модели продаются за полцены до {DayOf(Month(w.Lots[^1].Until))}.","Посмотреть модели",()=>{Go(12);classic=false;making=false;});return true;
+            card($"{w.Lots[^1].Seller} закрывается",$"Клиенты этой студии ищут замену, а её модели продаются за полцены до {DayOf(Month(w.Lots[^1].Until))}.","Посмотреть модели",()=>{Go(12);bargains=true;});return true;
         }
         int idle=Enumerable.Range(0,a.Nets.Count).Where(i=>a.Listings.All(l=>l.Net!=i)&&w.Serves(a.Nets[i]).Any(k=>a.Listings.All(l=>l.Niche!=k))).DefaultIfEmpty(-1).Last();
         if(idle>=0&&a.Listings.Count<2){

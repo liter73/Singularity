@@ -8,10 +8,6 @@ public partial class Main {
     int yearView=2019,tech,techNode;
     bool timeline;
     void Era(){
-        if(w.Labs){if(timeline)Chronology();else Tree();return;}
-        Button("Древо исследований",415,89,255,42,()=>timeline=false,!timeline);
-        Button("Хронология",681,89,186,42,()=>timeline=true,timeline);
-        if(timeline){Chronology();return;}
         Panel(32,151,774,546);Panel(822,151,426,546,true);
         T("Программа разработки",54,191,22,ink);
         T($"Внедрено   {w.Me.Installed.Count(x=>x>0)} / 12",596,191,16,cyan);
@@ -50,27 +46,6 @@ public partial class Main {
         }
         Fit("Линии показывают зависимости. Для последнего узла нужны оба входа.",54,671,730,16,dim);
         Detail();
-    }
-    void Chronology(){
-        Panel(32,151,774,546);Panel(822,151,426,546,true);
-        T("История технологий",54,199,26,ink);
-        T("Даты публикаций и поставок",544,197,15,dim);
-        for(int i=0;i<6;i++){
-            int y=2019+i;
-            Button(y.ToString(),54+i*122,221,115,41,()=>yearView=y,y==yearView,y<=w.LastYear);
-        }
-        var entries=News.Where(x=>Origin.AddMinutes(x.Time).Year==yearView).ToArray();
-        int top=303;
-        foreach(var n in entries){
-            bool past=n.Time<=w.Now;
-            DrawCircle(new(62,top-5),5,past?cyan:edge);
-            T(Date(n.Time)[..5],80,top,16,past?cyan:dim);
-            Fit(n.Text,151,top,628,16,past?ink:dim);
-            R(55,top+15,722,1,edge);top+=45;
-        }
-        T("Цветные отметки показывают прошедшие события.",55,635,16,dim);
-        T("Исторический релиз не даёт компании в игре готовую модель.",55,668,16,gold);
-        if(w.Labs)Discoveries();else Detail();
     }
     void Detail(){
         T(tech<3?"НАУЧНЫЙ МЕТОД":"ПРОЕКТ СТУДИИ",846,189,14,gold);

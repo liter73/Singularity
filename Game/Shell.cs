@@ -25,8 +25,8 @@ public partial class Main {
             new("Прошлые заказы",page==2,()=>Go(2),Opened>0||page==2)],
         3=>w.Labs?[new("Мои модели",page==12&&!making&&!racing&&!bargains,()=>Go(12)),new("Конструктор",making,()=>StartMaker(BestPurpose())),new("Гонка моделей",racing,ShowRace),
                 new("Распродажа",bargains,()=>{Go(12);bargains=true;},w.Lots.Count>0||bargains)]:
-            [new("Для ниш",page==12&&!classic&&!making,()=>Go(12),w.Era()>0),new("Новая модель",making,()=>{Go(12);making=true;},w.Era()>0),
-                new(w.Era()>0?"Для документов":"Мои модели",page==12&&(classic||w.Era()==0),()=>{Go(12);classic=true;}),new("Мастерская",page==5,()=>Go(5))],
+            [new("Мои модели",page==12&&!making&&!bargains,()=>Go(12)),new("Новая модель",making,()=>{Go(12);making=true;},w.Era()>0),new("Мастерская",page==5,()=>Go(5)),
+                new("Распродажа",bargains,()=>{Go(12);bargains=true;},w.Lots.Count>0||bargains)],
         4=>w.Labs?[new("Исследования",!timeline&&labTab==0,()=>{Go(10);topic=-1;}),new("Лаборатория",!timeline&&labTab==1,()=>{Go(10);labTab=1;}),new("История и открытия",timeline,()=>{Go(10);timeline=true;})]:
             [new("Технологии",page==10&&!timeline,()=>Go(10)),new("Опыты",page==8&&scienceTab==2,()=>OpenScience(2)),new("Отчёты",page==8&&scienceTab==3,()=>OpenScience(3)),
                 new("Публикации",page==8&&scienceTab==4,()=>OpenScience(4)),new("История",timeline,()=>{Go(10);timeline=true;})],

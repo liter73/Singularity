@@ -7,35 +7,6 @@ using System.Linq;
 
 // First screens of Models, Servers and Company, and the short product form.
 public partial class Main {
-    void ModelsHome(){
-        var a=w.Me;
-        Panel(32,151,1216,546);
-        var all=a.Models.GroupBy(m=>m.Spec).Reverse().ToArray();
-        T(all.Length==0?"Готовых моделей пока нет":"Ваши модели",57,199,26,ink);
-        var next=a.Research.Select(r=>r.End).Concat(a.Jobs.Where(j=>!j.Quote.Reuse).Select(j=>j.Quote.Finish)).Where(t=>t>w.Now).Order().ToArray();
-        T(next.Length>0?$"Сейчас учится новая модель. Она будет готова {DayOf(next[0])}.":"Полоса показывает, как часто модель отвечает верно.",57,231,16,dim);
-        int pages=Math.Max(1,(all.Length+3)/4);scroll=Math.Clamp(scroll,0,pages-1);
-        int y=251;
-        foreach(var g in all.Skip(scroll*4).Take(4)){
-            Box(54,y,1172,80,coal,edge);
-            Fit(ModelName(g.Key),72,y+34,260,19,ink);
-            Fit(w.NetOf(a,g.Key) is {} net?NetName(net.Plan):$"{g.Key.Size} млн параметров, {g.Key.Tokens} млрд токенов",72,y+60,262,14,dim);
-            foreach(var m in g){
-                int x=350+m.Field*245;double now=m.AtMonth(w.Period);
-                Fit(Areas[m.Field],x,y+34,150,15,dim);T($"{now:F1}%",x+163,y+34,16,ink);
-                Meter(x,y+48,218,now,100,cyan);
-            }
-            int field=g.OrderByDescending(m=>m.AtMonth(w.Period)).First().Field;
-            Button("Продавать",1092,y+18,120,44,()=>{Go(4);Choose(field,0);modelIndex=Math.Max(0,Array.FindIndex(LibraryHere,x=>x.Spec==g.Key));},false,w.Period<w.Months-1&&!w.Over);
-            y+=90;
-        }
-        if(all.Length==0)Para("Обучите первую модель. Её можно отдать заказчику и продавать другим компаниям.",57,290,900,18,ink);
-        if(w.Labs){Primary("Обучить новую модель",57,628,()=>Go(5),!w.Over);if(pages>1){Button("‹",1077,634,68,44,()=>scroll--,false,scroll>0);Button("›",1155,634,68,44,()=>scroll++,false,scroll<pages-1);}return;}
-        int at=Primary("Обучить новую модель",57,628,()=>Go(5),!w.Over);
-        at=Second("Опыты и исследования",at,628,()=>OpenScience(2));
-        Second("Технологии",at,628,()=>Go(10));
-        if(pages>1){Button("‹",1077,634,68,44,()=>scroll--,false,scroll>0);Button("›",1155,634,68,44,()=>scroll++,false,scroll<pages-1);}
-    }
     void ServersHome(){
         Panel(32,151,1216,546);
         var own=Enumerable.Range(0,2).Where(i=>H.Bays[i]!=null).ToArray();

@@ -13,201 +13,137 @@ public partial class Main {
     static string One(double x)=>x.ToString("0.#",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
     static string Often(int months)=>Count(months,"месяц","месяца","месяцев");
     void OpenTopic(int id){Go(10);topic=id;}
-    static Rect2 Node(int id)=>new(166+id%Topics.Row*153,170+id/Topics.Row*67,145,56);
+    static Rect2 Node(int id)=>new(ListX+22+112+id%Topics.Row*123,Top+76+id/Topics.Row*101,116,82);
+    static readonly Color[] BranchInk={new("6b7f9e"),new("5f8f6b"),new("c08a2e"),new("8a6fa3"),new("b5635a")};
     void Tree(){
-        Panel(32,151,1216,546);
         var a=w.Me;var lab=a.Lab;int advice=w.SuggestTopic(a);
         if(topic<0)topic=lab.Plan.Count>0?lab.Plan[0]:advice>=0?advice:0;
+        Mid("Исследования","",true);Put(sans,"Пять веток. Каждое открытие меняет ваши модели. Выбранная тема описана справа.",midX+230,Top+44,15,dim);
         for(int b=0;b<Topics.Branches.Length;b++){
-            int y=170+b*67;R(48,y+4,4,48,BranchTint[b]);
-            T(Topics.Branches[b],60,y+17,16,ink);Para(BranchAbout[b],60,y+35,104,12,dim);
+            int y=Top+76+b*101;Box(midX,y+4,4,74,BranchInk[b],BranchInk[b],2);
+            Put(bold,Topics.Branches[b],midX+14,y+22,15,ink);Para(BranchAbout[b],midX+14,y+43,92,13,dim);
         }
         // Lines inside a branch are always there. Lines between branches appear for the chosen study.
         for(int id=0;id<Topics.All.Length;id++)foreach(int need in Topics.All[id].Needs){
             bool own=need/Topics.Row==id/Topics.Row,lit=topic==id;
             if(!own&&!lit)continue;
-            var from=Node(need);var to=Node(id);var color=lit?gold:lab.Knows(need)?new Color("3d6f69"):edge;
+            var from=Node(need);var to=Node(id);var color=lit?copper:lab.Knows(need)?new Color("8fb59a"):edge;
             if(own&&need==id-1)DrawLine(new(from.End.X,from.GetCenter().Y),new(to.Position.X,to.GetCenter().Y),color,lit?3:2);
             else if(own){
-                float top=from.Position.Y-5;DrawLine(new(from.GetCenter().X,from.Position.Y),new(from.GetCenter().X,top),color,lit?3:2);
+                float top=from.Position.Y-8;DrawLine(new(from.GetCenter().X,from.Position.Y),new(from.GetCenter().X,top),color,lit?3:2);
                 DrawLine(new(from.GetCenter().X,top),new(to.GetCenter().X,top),color,lit?3:2);DrawLine(new(to.GetCenter().X,top),new(to.GetCenter().X,to.Position.Y),color,lit?3:2);
             }else{
                 bool down=to.Position.Y>from.Position.Y;var start=new Vector2(from.GetCenter().X,down?from.End.Y:from.Position.Y);var end=new Vector2(to.GetCenter().X,down?to.Position.Y:to.End.Y);
-                float mid=down?end.Y-5:end.Y+5;
+                float mid=down?end.Y-8:end.Y+8;
                 DrawLine(start,new(start.X,mid),color,3);DrawLine(new(start.X,mid),new(end.X,mid),color,3);DrawLine(new(end.X,mid),end,color,3);
             }
         }
         for(int id=0;id<Topics.All.Length;id++)TopicCard(id,advice==id);
-        TopicDetail();LabCard();
+        TopicDetail();
     }
     void TopicCard(int id,bool advised){
         var a=w.Me;var lab=a.Lab;var item=Topics.All[id];var box=Node(id);int x=(int)box.Position.X,y=(int)box.Position.Y,place=lab.Plan.IndexOf(id);
-        bool known=lab.Knows(id),needs=item.Needs.All(lab.Knows),ripe=w.Now>=w.Earliest(id),early=w.Now<w.OpenSince(id);
-        Box(x,y,145,56,known?pick:place==0?pick:needs&&ripe?panel:coal,topic==id?ink:place>=0?gold:box.HasPoint(pointer)?dim:known?new("2f6660"):edge,7);
-        // Two lines at most. Names are chosen to fit.
-        string line="",rest="";
-        foreach(var word in item.Name.Split(' ')){string longer=line==""?word:line+" "+word;if(rest==""&&Wide(longer,13)<=128)line=longer;else rest=rest==""?word:rest+" "+word;}
-        var color=known?cyan:needs&&ripe||place>=0?ink:dim;
-        Fit(line,x+9,y+(rest==""?22:17),130,13,color);if(rest!="")Fit(rest,x+9,y+32,130,13,color);
-        string state=known?w.First(id)?.Firm==a.Name?"✓ открыли вы":"✓ изучено":place==0?"ещё "+Often(w.MonthsLeft(a,id)):place>0?"в очереди: "+(place+1):!ripe?"с "+MonthGen(w.Earliest(id)):!needs?"закрыто":early?"опередить всех":Often(w.MonthsLeft(a,id));
-        Fit(state,x+9,y+49,130,12,known?new("6fbfae"):place>=0?gold:needs&&ripe&&early?gold:dim);
-        if(!known&&lab.Part[id]>.01){R(x+4,y+53,137,2,edge);R(x+4,y+53,(float)(137*lab.Part[id]),2,gold);}
-        if(advised){DrawCircle(new(x+136,y+9),7,gold);DrawString(bold,new(x+133,y+14),"!",HorizontalAlignment.Left,-1,13,white);}
+        bool known=lab.Knows(id),needs=item.Needs.All(lab.Knows),ripe=w.Now>=w.Earliest(id),early=w.Now<w.OpenSince(id),on=topic==id,hover=box.HasPoint(pointer),free=needs&&ripe;
+        var green=new Color("e3eee1");Box(x,y,116,82,known?green:place==0?pick:free?panel:coal,on?copper:hover?copper:place>=0?glow:known?new Color("a9c9b0"):edge,10,on?3:1);
+        // Three lines at most. A long word makes the text smaller.
+        var words=item.Name.Split(' ');int size=13;while(size>11&&words.Max(v=>Len(bold,v,size))>98)size--;
+        var lines=new System.Collections.Generic.List<string>();
+        foreach(var word in words){if(lines.Count>0&&Len(bold,lines[^1]+" "+word,size)<=99)lines[^1]+=" "+word;else lines.Add(word);}
+        for(int i=0;i<Math.Min(3,lines.Count);i++)Put(bold,lines[i],x+9,y+20+i*15,size,known||free||place>=0?ink:dim);
+        string state=known?w.First(id)?.Firm==a.Name?"открыли вы":"изучено":place==0?"ещё "+Often(w.MonthsLeft(a,id)):place>0?"в очереди: "+(place+1):!ripe?"с "+MonthOf(PeriodOf(w.Earliest(id))):!needs?"закрыто":early?"стать первым":Often(w.MonthsLeft(a,id));
+        Put(sans,Cut(sans,state,100,13),x+9,y+71,13,known?cyan:place>=0||free&&early?copper:dim);
+        if(!known&&lab.Part[id]>.01){Box(x+9,y+76,98,3,edge,edge,1);Box(x+9,y+76,(float)Math.Max(2,98*lab.Part[id]),3,copper,copper,1);}
+        if(advised){DrawCircle(new(x+111,y+5),9,copper,true,-1,true);Put(bold,"!",x+109,y+10,13,white);}
         Link(box,item.Name,()=>topic=id);
-        Tip(x,y,145,56,(advised?"Совет инженера. ":"")+item.Gives);
+        Tip(x,y,116,82,(advised?"Совет инженера. ":"")+item.Gives);
     }
     static string MonthGen(int time){var d=Origin.AddMinutes(time);return MonthNames[d.Month-1]+" "+d.Year;}
     void TopicDetail(){
-        var a=w.Me;var lab=a.Lab;int id=topic;var item=Topics.All[id];var tint=BranchTint[id/Topics.Row];
-        R(48,508,1184,1,edge);
+        var a=w.Me;var lab=a.Lab;int id=topic;var item=Topics.All[id];string branch=Topics.Branches[id/Topics.Row];
         bool known=lab.Knows(id),early=w.Now<w.OpenSince(id),ripe=w.Now>=w.Earliest(id);int place=lab.Plan.IndexOf(id);
-        T(item.Name,56,534,21,ink);T(Topics.Branches[id/Topics.Row],70+Wide(item.Name,21),534,15,tint);
-        int y=Para(item.Gives,56,558,735,16,cyan);
-        y=Para(item.Story+" "+(w.Now>=item.Paper?"Опубликовано: ":"По истории выйдет: ")+MonthYear(item.Paper)+".",56,y,735,14,dim);
+        Panel(LiveX,Top,LiveW,High,true);liveY=Top+36;string line="";
+        foreach(var word in item.Name.Split(' ')){string longer=line==""?word:line+" "+word;if(line!=""&&Len(serif,longer,20)>LiveW-36){Put(serif,line,LiveX+18,liveY,20,ink);liveY+=27;line=word;}else line=longer;}
+        Put(serif,line,LiveX+18,liveY,20,ink);liveY+=14;
+        var missing=item.Needs.Where(n=>!lab.Knows(n)).ToArray();int cost=w.StudyCost(a,id)/100*100;
+        if(!known)Stats(("Цена",Cash(cost),cost>a.Cash?gold:null),("Займёт",Often(w.MonthsLeft(a,id)),null),("Ветка",branch,null),("Изучено",$"{lab.Done.Count(d=>d>0)} из {Topics.All.Length}",null));
+        else Stats(("Изучено",MonthYear(lab.Done[id]),null),("Ветка",branch,null));
+        Say(item.Gives,mint);Say(item.Story+" "+(w.Now>=item.Paper?"Опубликовано: ":"По истории выйдет: ")+MonthYear(item.Paper)+".");
+        if(!known){
+            int now=lab.Plan.Count>0?lab.Plan[0]:-1;
+            Rows("Очередь лаборатории",lab.Plan.Count==0?[("Никто не занят","",(Color?)null)]:lab.Plan.Take(3).Select((t,i)=>(Topics.All[t].Name,i==0?Often(w.MonthsLeft(a,t)):"",(Color?)(t==id?glow:null))).ToArray());
+        }
         var first=w.First(id);string block=w.StudyBlock(a,id);
         if(known){
-            Fit(first?.Firm==a.Name?first.Opened>0?"Вы открыли это раньше всех и опубликовали статью.":w.CanReveal(a,id)?"Вы открыли это раньше всех. Соперники пока не знают, как это сделать.":"Вы открыли это раньше всех в мире.":"Изучено "+LongDate(lab.Done[id])+".",56,y+3,735,15,ink);
-            if(w.CanReveal(a,id)){int at=Primary("Опубликовать статью",56,636,()=>{w.Reveal(a,id);note="Статья вышла. О вас заговорили.";});T("Слава +10, но метод получат все.",at+6,659,15,dim);T("Если молчать, фора продлится до "+MonthGen(item.Paper)+".",at+6,679,15,dim);}
-            return;
+            bool secret=w.CanReveal(a,id);
+            Say(first?.Firm==a.Name?first.Opened>0?"Вы открыли это раньше всех и опубликовали статью.":secret?"Вы открыли это раньше всех. Соперники пока не знают, как это сделать.":"Вы открыли это раньше всех в мире.":"Метод уже помогает вашим новым моделям.");
+            if(secret)Say("Статья даст славу +10, но метод получат все. Если молчать, фора продлится до "+MonthGen(item.Paper)+".");
+            Foot("Метод изучен",true,secret?("Опубликовать статью",()=>{w.Reveal(a,id);note="Статья вышла. О вас заговорили.";},true):default,!secret&&w.SuggestTopic(a) is >=0 and var good?("Показать совет инженера",()=>topic=good,true):default);return;
         }
-        var missing=item.Needs.Where(n=>!lab.Knows(n)).ToArray();
-        string when=!ripe?$"Наука дорастёт до этого {DayOf(w.Earliest(id))} {Origin.AddMinutes(w.Earliest(id)).Year} года.":missing.Length>0?"Сначала нужно: "+string.Join(", ",missing.Select(n=>"«"+Topics.All[n].Name+"»"))+".":
-            early?$"Статьи ещё нет: работы больше, зато вы можете стать первыми в мире. {Often(w.MonthsLeft(a,id))}, около {Cash(w.StudyCost(a,id)/100*100)}.":
-            $"Займёт {Often(w.MonthsLeft(a,id))} и около {Cash(w.StudyCost(a,id)/100*100)}."+(World.Points(1)>0&&w.Effort(id)<1.5*item.Work?" Метод уже всем известен, поэтому дешевле.":"");
-        Fit(when,56,y+3,735,15,early&&ripe&&missing.Length==0?gold:ink);
+        if(missing.Length>0)Say("Сначала нужно: "+string.Join(", ",missing.Select(n=>"«"+Topics.All[n].Name+"»"))+".",gold);
+        else if(!ripe)Say($"Наука дорастёт до этого {LongDate(w.Earliest(id))} года.",gold);
+        else if(early)Say("Статьи ещё нет: работы больше, зато вы можете стать первыми в мире.",glow);
+        else if(w.Effort(id)<1.5*item.Work)Say("Метод уже всем известен, поэтому дешевле.");
+        string status=place==0?"Лаборатория занята этой темой":place>0?$"Место в очереди: {place+1}":missing.Length>0?"Эта тема пока закрыта":!ripe?"До этой темы наука ещё не доросла":lab.Plan.Count==0?"Лаборатория свободна":"Лаборатория занята темой «"+Topics.All[lab.Plan[0]].Name+"»";
         if(missing.Length>0&&place<0){
             int need=missing[0];while(Topics.All[need].Needs.FirstOrDefault(n=>!lab.Knows(n),-1) is >=0 and var deeper)need=deeper;
-            Primary("Начать с «"+Topics.All[need].Name+"»",56,636,()=>topic=need);return;
+            Foot(status,false,("Начать с «"+Topics.All[need].Name+"»",()=>topic=need,true));return;
         }
-        if(place==0){Second("Остановить",56,636,()=>{w.Drop(a,id);note="Сделанная часть работы сохранилась.";});return;}
-        int next=56;
-        if(block==""&&missing.Length==0)next=Primary(lab.Plan.Count==0?"Изучать":"Изучать сейчас",next,636,()=>{if(w.Research(a,id,true))note="Лаборатория взялась за дело.";});
-        if(place>0)Second("Убрать из очереди",next,636,()=>w.Drop(a,id));
-        else if(block==""&&lab.Plan.Count is >0 and <4)Second("В очередь",next,636,()=>w.Research(a,id));
+        if(place==0){Foot(status,true,("Остановить",()=>{w.Drop(a,id);note="Сделанная часть работы сохранилась.";},!w.Over));return;}
+        bool can=block==""&&missing.Length==0;
+        Foot(status,can,(lab.Plan.Count==0?"Изучать":"Изучать сейчас",()=>{if(w.Research(a,id,true))note="Лаборатория взялась за дело.";},can),
+            place>0?("Убрать из очереди",()=>w.Drop(a,id),true):can&&lab.Plan.Count is >0 and <4?("В очередь",()=>w.Research(a,id),true):default);
     }
-    void LabCard(){
-        var a=w.Me;var lab=a.Lab;
-        Box(812,520,420,168,coal,edge);
-        int now=lab.Plan.Count>0?lab.Plan[0]:-1,branch=(now>=0?now:topic)/Topics.Row;
-        Fit(now<0?"Лаборатория простаивает":"Сейчас: "+Topics.All[now].Name,828,546,388,17,now<0?gold:ink);
-        if(now>=0){Meter(828,555,388,lab.Part[now]*100,100,gold);T($"Осталось {Often(w.MonthsLeft(a,now))}, {Cash(w.LabCost(a,now))} в месяц",828,581,14,dim);}
-        else T("Выберите исследование на схеме.",828,572,14,dim);
-        double speed=w.Speed(a,branch);var best=a.Team.Where(c=>!c.Leaving).OrderByDescending(c=>w.Hands(c.Person,branch)).FirstOrDefault();
-        Fit($"Скорость {One(speed*World.Paces[lab.Pace].Speed)}: основатели 4"+(best!=null?$", {best.Person.Name} {One(w.Hands(best.Person,branch))}":"")+(a.Team.Count>1?" и другие":""),828,603,388,14,dim);
-        Tip(820,588,404,20,$"Ветке «{Topics.Branches[branch]}» лучше всего помогает {new[]{"исследователь","инженер ML","аналитик данных"}[Topics.Expert[branch]]}.");
-        for(int i=0;i<3;i++){int k=i;Button(World.Paces[i].Name,828+i*88,614,82,32,()=>w.SetPace(a,k),lab.Pace==i,!w.Over);
-            Tip(828+i*88,614,82,32,new[]{"Медленно, зато работа обходится на 15 % дешевле.","Обычная скорость и цена.","В полтора раза быстрее, но каждая единица работы в полтора раза дороже."}[i]);}
-        Button("Команда",1096,614,120,32,()=>OpenScience(0));
-        T("Слава",828,674,14,dim);Meter(880,667,160,lab.Fame,100,cyan);T($"{lab.Fame:F0} из 100",1052,674,14,dim);
-        Tip(820,655,404,30,"Славу дают рекорды и статьи. С ней новые клиенты доверяют сразу, а специалисты охотнее идут к вам.");
-        Tip(1096,614,120,32,"Нанятые специалисты ускоряют исследования. Подбирайте их под ветку.");
-    }
-    void Discoveries(){
-        T("Кто открыл раньше статьи",846,199,20,ink);
-        var list=w.Found.OrderByDescending(d=>d.At).Take(8).ToArray();int y=236;
-        if(list.Length==0)Para("Пока никто не опередил науку. Исследование можно начать за год до статьи.",846,y,380,16,dim);
-        foreach(var d in list){
-            Fit(Topics.All[d.Id].Name,846,y,376,16,d.Firm==w.Me.Name?cyan:ink);
-            Fit($"{d.Firm}, {MonthYear(d.At)}"+(d.Opened>0?", статья опубликована":""),846,y+21,376,14,dim);y+=52;
+    // The laboratory itself: what it does now, its queue, pace and fame.
+    void LabTab(){
+        var a=w.Me;var lab=a.Lab;int now=lab.Plan.Count>0?lab.Plan[0]:-1,advice=w.SuggestTopic(a);
+        List("Очередь");
+        for(int i=0;i<lab.Plan.Count;i++){int id=lab.Plan[i];Item(Topics.All[id].Name,i==0?"сейчас":(i+1).ToString(),i==0?"Осталось "+Often(w.MonthsLeft(a,id)):Topics.Branches[id/Topics.Row],i==0,()=>OpenTopic(id),i==0?cyan:null);}
+        if(lab.Plan.Count<4&&advice>=0&&!lab.Plan.Contains(advice))Item("Совет инженера","добавить",Topics.All[advice].Name,false,()=>{if(w.Research(a,advice))note="Тема добавлена в очередь.";},copper,!w.Over);
+        else if(lab.Plan.Count==0)Para("Лаборатория ничем не занята.",ListX+18,listY+20,ListW-36,15,dim);
+        var found=w.Found.Where(d=>d.Firm==a.Name).ToArray();
+        Facts("Ваши открытия",("Раньше всех в мире",found.Length.ToString()),("Опубликовано статей",found.Count(d=>d.Opened>0).ToString()),("Изучено тем",$"{lab.Done.Count(d=>d>0)} из {Topics.All.Length}"));
+        Mid(now<0?"Лаборатория простаивает":Topics.All[now].Name,now<0?"Выберите исследование. Каждый открытый метод делает новые модели сильнее или дешевле.":Topics.All[now].Gives,false,now<0?gold:null);
+        Ring(midX+midW/2f,Top+276,112,now<0?0:lab.Part[now],now<0?"0 %":$"{Math.Floor(lab.Part[now]*100)} %",now<0?"ничего не изучаем":"готово");
+        for(int b=0;b<5;b++){
+            int done=Enumerable.Range(0,Topics.Row).Count(i=>lab.Knows(b*Topics.Row+i)),x=midX+b*(midW/5),k=b;
+            Put(sans,Topics.Branches[b],x+2,Top+444,14,dim);for(int i=0;i<Topics.Row;i++)Box(x+2+i*15,Top+456,12,8,i<done?BranchInk[b]:edge,i<done?BranchInk[b]:edge,3);
+            Tip(x,Top+426,midW/5-6,44,$"{BranchAbout[b]}. Изучено {done} из {Topics.Row}.");
         }
+        Strip(("В месяц",now<0?"0 $":Cash(w.LabCost(a,now)),null),("Осталось",now<0?"—":Often(w.MonthsLeft(a,now)),null),("Всего людей",a.Team.Count==0?"основатели":Count(a.Team.Count,"специалист","специалиста","специалистов"),null));
+        Live("Как идёт работа");int branch=(now>=0?now:Math.Max(0,topic))/Topics.Row;double speed=w.Speed(a,branch);var best=a.Team.Where(c=>!c.Leaving).OrderByDescending(c=>w.Hands(c.Person,branch)).Take(3).ToArray();
+        Stats(("Скорость",One(speed*World.Paces[lab.Pace].Speed),null),("Слава",$"{lab.Fame:F0} из 100",null));
+        Choice("Темп",World.Paces.Take(3).Select(p=>p.Name).ToArray(),lab.Pace,i=>w.SetPace(a,i),!w.Over);
+        Tip(LiveX+18,liveY-94,LiveW-36,82,"Спокойный темп дешевле на 15 %. Рывок в полтора раза быстрее, но каждая единица работы в полтора раза дороже.");
+        Rows("Кто помогает",best.Select(c=>(c.Person.Name,One(w.Hands(c.Person,branch)),(Color?)null)).Prepend(("Основатели","4",null)).ToArray());
+        Say($"Ветке «{Topics.Branches[branch]}» лучше всего помогает {new[]{"исследователь","инженер ML","аналитик данных"}[Topics.Expert[branch]]}.");
+        LiveLink("Нанять специалиста",()=>OpenScience(0));
+        Foot(now<0?"Лаборатория свободна":"Лаборатория работает",now>=0,("Выбрать исследование",()=>{Go(10);topic=advice>=0?advice:-1;},!w.Over));
+    }
+    // What really happened in the field and who managed to get there first.
+    void HistoryTab(){
+        List("Годы");
+        for(int y=2019;y<=w.LastYear;y++){int k=y,at=y;var all=News.Where(n=>Origin.AddMinutes(n.Time).Year==at).ToArray();Item(y.ToString(),all.Length.ToString(),"",yearView==y,()=>yearView=k);}
+        Mid($"{yearView} год","Настоящие публикации и поставки того времени.");int top=Top+92;
+        foreach(var n in News.Where(x=>Origin.AddMinutes(x.Time).Year==yearView)){
+            bool past=n.Time<=w.Now;DrawCircle(new(midX+6,top+15),5,past?copper:edge,true,-1,true);Put(bold,DayOf(n.Time),midX+22,top+21,15,past?ink:dim);
+            Put(sans,Cut(sans,n.Text,midW-132,15),midX+132,top+21,15,past?ink:dim);Tip(midX,top,midW,36,n.Text);R(midX,top+35,midW,1,new Color("e9dfcf"));top+=37;
+        }
+        Live("Кто опередил науку");
+        if(w.Labs){
+            var list=w.Found.OrderByDescending(d=>d.At).Take(7).ToArray();
+            if(list.Length==0)Say("Пока никто. Исследование можно начать за год до статьи и стать первым в мире.");
+            foreach(var d in list){Put(bold,Cut(bold,Topics.All[d.Id].Name,LiveW-36,15),LiveX+18,liveY+16,15,d.Firm==w.Me.Name?glow:ink);Put(sans,(d.Firm==w.Me.Name?"Вы":d.Firm)+", "+MonthYear(d.At)+(d.Opened>0?", есть статья":""),LiveX+18,liveY+38,14,dim);liveY+=54;}
+        }
+        Foot("Цветные точки отмечают то, что уже случилось",true);
     }
 
     // Records, the arch-rival and the way to beat it.
     bool racing;
     int report=-1;
     void ShowRace(){Go(12);racing=true;}
-    void RaceDesk(){
-        var a=w.Me;var open=Enumerable.Range(0,Niches.Skills.Length).Where(i=>Niches.SkillEra[i]<=w.Era()).ToArray();
-        Panel(32,151,800,546);Panel(848,151,400,546,true);
-        T("Чья модель сильнее",57,190,22,ink);
-        T("Сила лучшей модели каждой студии. Золотом отмечен мировой рекорд.",57,216,15,dim);
-        int step=Math.Min(104,560/open.Length),left=252;
-        for(int k=0;k<open.Length;k++)Fit(open[k]==0?"Разбор":Niches.Skills[open[k]],left+k*step,250,step-8,14,dim);
-        var firms=w.Firms.Where(f=>!f.Closed&&(f==a||f.Nets.Count>0)).OrderByDescending(w.Records).ThenByDescending(f=>open.Sum(s=>w.Best(f,s))).ToArray();
-        int y=268;
-        foreach(var firm in firms){
-            bool foe=w.Nemesis==firm.Name;
-            Box(48,y,768,42,firm==a?pick:coal,foe?gold:edge);
-            Fit(firm.Name,62,y+(foe?20:27),176,foe?16:17,firm==a?cyan:ink);if(foe)T("главный соперник",62,y+36,12,gold);
-            for(int k=0;k<open.Length;k++){
-                double best=w.Best(firm,open[k]);bool record=w.Crowns[open[k]]?.Firm==firm.Name;
-                if(record)Box(left-6+k*step,y+8,54,26,gold,gold,6);
-                string v=best<=0?"—":Force(best);DrawString(bold,new(left+k*step,y+27),v,HorizontalAlignment.Left,-1,16,record?white:best<=0?edge:ink);
-                if(best>0)Tip(left-8+k*step,y,step-4,42,(firm.Nets.Where(n=>n.Power!=null).MaxBy(n=>n.Power[open[k]])?.Name??"")+(record?": рекорд с "+MonthGen(w.Crowns[open[k]].Since):""));
-            }
-            y+=48;
-        }
-        if(a.Nets.Count==0)T("Ваших моделей здесь пока нет. Создайте первую.",57,y+20,16,gold);
-        y=Math.Max(y+22,626);
-        T($"Победа в гонке: три рекорда из шести в конце {w.LastYear} года. Сейчас у вас {w.Records(a)}.",57,Math.Min(y,652),16,w.Records(a)>=3?cyan:ink);
-        Meter(57,Math.Min(y,652)+12,750,w.Records(a),3,gold);
-        var enemy=w.Foe();
-        if(enemy==null){
-            T("Выберите главного соперника",868,192,20,ink);
-            Para("Обгоните его модель, и часть его репутации перейдёт к вам. Он будет стараться вернуть рекорд.",868,218,360,15,dim);
-            y=286;
-            foreach(var firm in w.Firms.Skip(1).Where(f=>!f.Closed)){
-                var habit=Rivals.Find(firm.Name);var box=new Rect2(862,y,372,52);
-                Box(862,y,372,52,box.HasPoint(pointer)?over:panel,box.HasPoint(pointer)?gold:edge);
-                T(firm.Name,878,y+22,17,ink);Fit(habit?.Title??"",878,y+43,340,14,dim);
-                Link(box,"Соперник: "+firm.Name,()=>w.Challenge(firm.Name));Tip(862,y,372,52,habit?.Habit??"");y+=58;
-            }
-            if(w.Nemesis!=null)Para($"{w.Nemesis} больше нет на рынке. Можно выбрать нового соперника.",868,Math.Max(y+12,640),360,14,gold);
-            return;
-        }
-        T("Вы против "+enemy.Name,868,192,20,ink);
-        int ahead=open.Count(s=>w.Best(a,s)>w.Best(enemy,s));int below=Para(Rivals.Find(enemy.Name)?.Habit??"",868,216,360,14,dim);
-        T($"Вы впереди: {ahead} из {open.Length}",868,below+10,17,ahead*2>open.Length?cyan:gold);
-        y=below+44;
-        foreach(int s in open){
-            double mine=w.Best(a,s),theirs=w.Best(enemy,s),most=Math.Max(80,Math.Max(mine,theirs));
-            float Len(double v)=>v<=0?0:(float)(200*Math.Clamp((v-50)/(most-50),.04,1));
-            T(Niches.Skills[s],868,y,15,ink);
-            R(990,y-13,200,6,edge);R(990,y-13,Len(mine),6,cyan);R(990,y-4,200,6,edge);R(990,y-4,Len(theirs),6,gold);
-            T(mine<=0?"—":Force(mine),1198,y-7,13,cyan);T(theirs<=0?"—":Force(theirs),1198,y+6,13,gold);y+=38;
-        }
-        // The cheapest record to take back is the smallest gap.
-        var goal=open.Where(s=>w.Best(enemy,s)>=w.Best(a,s)&&w.Best(enemy,s)>0).OrderBy(s=>w.Best(enemy,s)-w.Best(a,s)).DefaultIfEmpty(-1).First();
-        if(goal>=0)Para(w.Best(a,goal)<=0?$"У вас ещё нет модели с умением «{Niches.Skills[goal]}».":$"Ближе всего реванш в умении «{Niches.Skills[goal]}»: не хватает {Count(Math.Max(1,World.Points(w.Best(enemy,goal))-World.Points(w.Best(a,goal))),"балла","баллов","баллов")}.",868,y+10,360,15,gold);
-        else Para("Вы впереди во всём. Держите темп: он готовит ответ.",868,y+10,360,15,cyan);
-        if(w.Firms.Skip(1).Any(f=>f!=enemy&&w.NemesisBlock(f.Name)==""))Button("Сменить соперника",868,584,190,36,()=>w.Nemesis=null);
-        Button(goal>=0?"Создать модель и обойти":"Создать новую модель",862,634,372,50,()=>StartMaker(ForRecord,goal>=0?1<<goal:0),true,!w.Over&&w.Period<w.Months-1);
-    }
     // What came out of a training: strength, places, lessons and the next step.
     static string Capital(string s)=>s==""?s:char.ToUpper(s[0])+s[1..];
     void OpenReport(int id){Go(12);report=id;w.Me.Fresh=-1;}
-    void ReportDesk(){
-        var a=w.Me;if(report>=a.Nets.Count){report=-1;return;}
-        var net=a.Nets[report];var ids=Skills(net.Plan.Skills);
-        Panel(32,151,1216,546);
-        T(net.Name,57,200,30,ink);
-        Fit($"{Niches.Sizes[net.Plan.Size].Name} модель{(net.Plan.Kind==1?", копия большой":net.Plan.Kind==2?", на открытой основе":"")}. Готова {LongDate(Month(net.Made))}.",57,230,560,16,dim);
-        int gold1=ids.Count(s=>w.Crowns[s]?.Model==net.Name&&w.Crowns[s]?.Firm==a.Name);
-        if(gold1>0){string text=gold1==1?"Мировой рекорд":"Мировых рекордов: "+gold1;int width=Wide(text,18)+40;Box(1224-width,172,width,40,gold,gold,8);DrawString(bold,new(1244-width,199),text,HorizontalAlignment.Left,-1,18,white);}
-        T("Сила по умениям",57,276,18,ink);T("Белая черта — прогноз",330,276,14,dim);
-        int y=306;
-        foreach(int s in ids){
-            var board=w.Ranking(s);double most=Math.Max(board.Length>0?board[0].Power:0,net.Power[s]);
-            float Len(double v)=>(float)(240*Math.Clamp((v-50)/(most-50),.03,1));
-            int place=1+board.Count(p=>p.Firm!=a&&p.Power>net.Power[s]);
-            T(Niches.Skills[s],57,y,17,ink);R(200,y-12,240,12,edge);R(200,y-12,Len(net.Power[s]),12,place==1?gold:cyan);
-            if(net.Promise!=null&&net.Promise.Length>s&&net.Promise[s]>0)R(199+Len(net.Promise[s]),y-16,3,20,ink);
-            T(Force(net.Power[s]),456,y,18,place==1?gold:ink);T(place+"-е место",512,y,16,dim);y+=36;
-        }
-        R(640,252,1,350,edge);
-        T("Что мы узнали",668,276,18,ink);int line=306;
-        foreach(var text in w.Review(a,net)){DrawCircle(new(674,line-5),4,gold);line=Para(text,688,line,530,16,ink)+8;}
-        var suits=w.Serves(net).Where(i=>!w.Over).ToArray();
-        y=Math.Max(y+10,520);
-        T("Где пригодится",57,y,18,ink);
-        Para(suits.Length>0?Capital(NicheNames(suits))+(ids.Contains(0)?", а также заказы и продукты.":"."):ids.Contains(0)?"Заказы и продукты для компаний. В нишах эта модель пока слабовата.":"Клиенты уже ждут большего. Модель даёт опыт и имя, но продать её трудно.",57,y+26,560,16,suits.Length>0||ids.Contains(0)?cyan:gold);
-        int id=report,at=57;
-        if(suits.Length>0)at=Primary("Назначить цену и продавать",at,628,()=>{ShowNiches(suits.OrderBy(k=>a.Listings.Any(l=>l.Niche==k)).First());offerNet=id;if(a.Listings.All(l=>l.Niche!=niche))offerPrice=Suggested();});
-        else if(ids.Contains(0)&&w.Period<w.Months-1)at=Primary("Продавать компаниям",at,628,()=>Go(4));
-        at=Second("Гонка моделей",at,628,ShowRace);
-        if(!w.Over&&w.Period<w.Months-1)Second("Сделать лучше",at,628,()=>{int skills=net.Plan.Skills,tone=net.Plan.Tone;Go(12);making=true;quick=false;makerTab=0;draft=w.Advise(a,new(Math.Min(2,net.Plan.Size),skills,tone),2);if(w.RecipeBlock(a,draft)!="")draft=w.Advise(a,new(1,skills,tone),2);});
-    }
-
     string LabGuide()=>page==10?"Исследования|Каждое открытие меняет ваши модели: даёт силу, скидку или новый выбор в конструкторе.|Начните раньше даты статьи, и сможете стать первыми в мире. Чужие методы изучать дешевле.":
         racing?"Гонка моделей|Рекорд держит самая сильная модель в мире. Он приносит славу, а слава даёт доверие клиентов.|Три рекорда из шести в конце партии означают победу. Сильно помогают огромные модели.":
         report>=0?"Итоги модели|Белая черта показывает прогноз. Разница появляется из-за случайности и удачных сочетаний.|Совет справа подсказывает, что сильнее всего поднимет следующую модель.":
