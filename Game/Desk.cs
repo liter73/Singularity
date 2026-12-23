@@ -86,7 +86,7 @@ public partial class Main {
     }
     // Screens in the new layout draw in window coordinates.
     Action Fresh()=>page switch{7=>Home,0=>Orders,2=>PastOrders,1=>ledger?LedgerTab:moneyTab==1?LoanTab:moneyTab==2?InvestTab:MoneyTab,6=>rack?Shop:compareCompute?RentTab:MyServers,
-        8 when scienceTab<2=>TeamTab,9=>JournalTab,3 when standings=>rivalTab==0?StudiosTab:rivalTab==2?MapTab:RatingTab,3 when !standings=>documents||w.Era()==0?CompaniesTab:comparing?CompareTab:NicheTab,4 when !productMore&&!selling&&!analysis&&!lab=>ProductsTab,
+        8 when scienceTab<2=>TeamTab,9=>JournalTab,3 when standings=>rivalTab==0?StudiosTab:rivalTab==2?MapTab:RatingTab,3 when !standings=>documents||w.Era()==0?CompaniesTab:comparing?CompareTab:NicheTab,4=>selling?SalesTabs:productMore&&LibraryHere.Length>0?ProductDetail:ProductsTab,
         10 when timeline=>HistoryTab,10 when w.Labs=>labTab==1?LabTab:Tree,12 when making&&w.Labs=>Workshop,12 when racing=>RaceDesk,12 when bargains=>LotTab,12 when report>=0=>ReportDesk,12 when !making=>MyModels,
         11 when section==2=>AppTab,11 when section==3=>Contracts,11 when section==4=>IncomeTab,11 when section==1=>Atlas,11=>LoanTab,_=>null};
     Vector2 Old=>Fresh()!=null?Vector2.Zero:new(-42,0);
@@ -98,7 +98,7 @@ public partial class Main {
         if(tab==3)standings=true;
         if(tab==10)timeline=false;
         if(tab==5&&page!=5)step=Selected!=null?4:0;
-        page=tab;scroll=0;expert=library=help=history=analysis=lab=selling=making=documents=false;niche=-1;confirm="";picker=null;moving=wire=-1;
+        page=tab;scroll=0;expert=library=help=history=selling=making=documents=false;niche=-1;confirm="";picker=null;moving=wire=-1;
         if(page==11)SyncApp();
         if(page==9)archiveIndex=0;
         if(page==10&&w.Labs)yearView=Math.Min(w.LastYear,Origin.AddMinutes(w.Now).Year);
@@ -108,15 +108,15 @@ public partial class Main {
             if(LibraryHere.Length==0&&w.Me.Models.Count>0)segment=w.Me.Models[^1].Field;
             OpenProduct(segment);
         }
+        if(page==6&&H.Bays[bay]==null)bay=Math.Max(0,Array.FindIndex(H.Bays,b=>b!=null));
         if(page==6)selectedServer=H.Bays[bay]?.Model??H.Orders.Find(d=>d.Slot==bay)?.Model??selectedServer;
         if(page==0){
             slot=Math.Max(0,Array.FindIndex(w.Market.ToArray(),o=>o==Pending()));
             if(H.Get(node,w.Now).Block!="")node=H.Routes(w.Now).First();
         }
     }
+    // The shop starts from a free place, the list of servers from a taken one.
+    void OpenShop(){Go(6);rack=true;int free=Enumerable.Range(0,2).FirstOrDefault(i=>H.Bays[i]==null&&H.Orders.All(o=>o.Slot!=i),-1);if(free>=0)bay=free;}
     Fleet H=>w.Me.Hardware;
     bool Open(Request o)=>o.Due>w.Now&&!w.Me.Jobs.Any(j=>j.Plan.RequestId==o.Id);
-    void Position_(){
-        Panel(32,151,482,546);T("Положение студии",57,202,26,ink);Scorecard();
-    }
 }

@@ -17,10 +17,10 @@ public partial class Main {
         await Press("Дальше  ›");Expect(page==0&&w.Now==0,"next leads to the order");
         Expect(!await Sees("Мои модели"),"no advanced choices yet");
         Expect(spec==Presets[1]&&price==10000,"suggested model");
-        await Press("Подробнее");await Press("Скрыть подробности");
+        await Press("Подробнее");Expect(orderMore,"details");await Press("Скрыть");Expect(!orderMore,"details closed");
         // Dragging the price: press, move, release.
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-        var grip=hit.Last(h=>h.box.Size.Y==36&&h.box.Size.X>1000).box;var at=grip.GetCenter()+Position;
+        var grip=hit.Last(h=>h.box.Size.Y==36&&h.box.Size.X>200&&h.box.Position.X>LiveX).box;var at=grip.GetCenter()+Position;
         _Input(new InputEventMouseButton{Position=at,ButtonIndex=MouseButton.Left,Pressed=true});
         int middle=price;
         _Input(new InputEventMouseMotion{Position=at+new Vector2(1200,0),ButtonMask=MouseButtonMask.Left});
@@ -31,7 +31,7 @@ public partial class Main {
         _Input(new InputEventMouseButton{Position=at,ButtonIndex=MouseButton.Left,Pressed=false});
         Expect(price==1000,"drag to the lowest price");
         _Input(new InputEventMouseMotion{Position=at+new Vector2(400,0)});Expect(price==1000,"released");
-        for(int i=0;i<9;i++)await Press("+");
+        {var o=w.Market.ElementAt(slot);int most=Math.Max(5000,Math.Min(o.Limit/1000,(o.Limit-Loss(o,w.Price(w.Me,new(o.Id,spec,node,1000)).Forecast))/1000+4)*1000);await Slide((10000-1000)/(float)(most-1000));}
         await Press("Подать заявку на "+Cash(10000));
         Expect(page==7&&w.Me.Jobs.Count==1,"bid sent");
         await Press("Дождаться решения");Expect(w.Me.Wins==1,"order won");await Sections(0,"won");
@@ -96,18 +96,18 @@ public partial class Main {
         void Type(string text){foreach(char c in text)_Input(new InputEventKey{Unicode=c,Pressed=true});}
         void Hit(Key key)=>_Input(new InputEventKey{Keycode=key,Pressed=true});
         void Wait(int year,int month,int cash){while(w.Now<Calendar.At(year,month,1)){w.Me.Cash=Math.Max(w.Me.Cash,200000);w.Advance(Month(w.Period+1));}w.Me.Cash=cash;Go(7);}
-        await Press("Назвать компанию");Type("OpenAI");Expect(await Sees("Сохранить")==false||askWrong(askText)!="","a rival's name is refused");
+        await Press("Меню");await Press("Назвать компанию");Type("OpenAI");Expect(await Sees("Сохранить")==false||askWrong(askText)!="","a rival's name is refused");
         for(int i=0;i<6;i++)Hit(Key.Backspace);Type("Дальний свет");Hit(Key.Space);Expect(pace==0,"keys go to the text");Hit(Key.Enter);
         Expect(w.Me.Name=="Дальний свет"&&!Asking,"company named");
-        opened=2;await Press("Модели");await Press("Исследования");await Press("Оценки людей");await Press("Изучать");
+        opened=2;await Press("Наука");await Press("Оценки людей");await Press("Изучать");
         Expect(w.Me.Lab.Plan.SequenceEqual([Topics.People]),"study started");
-        await Press("Рывок");Expect(w.Me.Lab.Pace==2,"rush");
+        await Press("Лаборатория");await Press("Рывок");Expect(w.Me.Lab.Pace==2,"rush");await Press("Исследования");
         await Press("Учитель и ученик");await Press("В очередь");await Press("Очистка текстов");await Press("Изучать сейчас");
         Expect(w.Me.Lab.Plan.SequenceEqual([Topics.Clean,Topics.People,Topics.Pupil]),"queue");
         await Press("Учитель и ученик");await Press("Убрать из очереди");Expect(w.Me.Lab.Plan.Count==2,"left the queue");
         await Press("Точный объём данных");await Press("Начать с");Expect(topic==Topics.Stable||topic==Topics.Clean||topic==Topics.Laws,"leads to the first step");
-        await Press("История и открытия");Expect(timeline,"history");await Press("История и открытия");
-        await Press("Конструктор");await Press("Экономно");await Press("Разумно");
+        await Press("История и открытия");Expect(timeline,"history");
+        await Press("Модели");await Press("Конструктор");await Press("Экономно");await Press("Разумно");
         await Press("Имя модели");Type(" Пробный шар");for(int i=0;i<30;i++)Hit(Key.Backspace);Type("Чтец");await Press("Сохранить");
         await Press("Сила: Разбор текста");Expect(skillView==0,"breakdown");
         await Press("Обучить за");Expect(w.Me.Run?.Name=="Чтец"&&!making,"training started");
@@ -124,15 +124,15 @@ public partial class Main {
         await Press("Обучение");await Press("Долгое");Expect(draft.Recipe.Length==2,"long training");
         await Press("Доводка");int polish=draft.Recipe.Polish;await Press("Оценки людей");Expect(draft.Recipe.Polish!=polish,"polish");
         await Press("Изучить: Работа с инструментами");Expect(page==10&&topic==Topics.Tools,"a locked choice leads to its study");
-        await Press("Конструктор");await Press("Поддержка клиентов");await Press("Настроить подробно");await Press("Сочетания");await Press("‹ Быстро");Expect(quick&&purpose==1,"back to quick mode");
+        await Press("Модели");await Press("Конструктор");await Press("Поддержка клиентов");await Press("Настроить подробно");await Press("Сочетания");await Press("Быстрый выбор");Expect(quick&&purpose==1,"back to quick mode");
         await Press("Обучить за");while(w.Me.Run!=null){w.Me.Cash=900000;w.Advance(Month(w.Period+1));}w.Me.Cash=900000;
         await Press("Главная");await Press("Открыть итоги");await Press("Назначить цену и продавать");Expect(page==3&&niche>=0,"niche from the report");
         await Press("Выйти в нишу");Expect(w.Me.Listings.Count==1,"on sale");
-        await Press("Модели");Expect(await Sees("Ниша"),"sold model leads to its niche");await Press("Гонка моделей");
+        await Press("Модели");Expect(await Sees("Открыть нишу"),"sold model leads to its niche");await Press("Гонка моделей");
         if(await Sees("Создать модель и обойти")){await Press("Создать модель и обойти");Expect(making&&purpose==ForRecord&&recordSkill!=0,"record maker");}
         guide=true;await Press("Понятно");
         Restore(Session.Decode(State().Encode()));Expect(w.Labs&&w.Me.Name=="Дальний свет"&&w.Me.Nets.Any(n=>n.Name=="Чтец")&&w.Nemesis=="OpenAI","reloaded");
-        await Press("Новая игра");await Press("Кампания");Expect(Asking&&w.Me.Name=="Дальний свет"&&w.Now==0,"the name stays for a new game");Hit(Key.Escape);Expect(!Asking,"closed");
+        await Press("Меню");await Press("Новая игра");await Press("Кампания");Expect(Asking&&w.Me.Name=="Дальний свет"&&w.Now==0,"the name stays for a new game");Hit(Key.Escape);Expect(!Asking,"closed");
         GD.Print("Names, studies, both makers, report, niche, race and reload: "+ok);
         GetTree().Quit(ok?0:1);
     }
@@ -143,7 +143,7 @@ public partial class Main {
         void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
         void Wait(int year,int month,int cash){while(w.Now<Calendar.At(year,month,1)){w.Me.Cash=Math.Max(w.Me.Cash,200000);w.Advance(Month(w.Period+1));}w.Me.Cash=cash;Go(7);}
         Expect(w.Eras&&w.Labs,"new campaigns have eras and a laboratory");w.Labs=false;
-        Wait(2020,5,300000);await Press("Модели");Expect(!await Sees("Для ниш"),"no niches in 2019");
+        Wait(2020,5,300000);await Press("Модели");Expect(!await Sees("Новая модель"),"no niches in 2019");
         Wait(2020,7,300000);await Press("Создать модель");Expect(page==12&&making&&draft.Size==1,"maker from the home screen");
         Expect(await Sees("Код: позже")==false,"locked skills are not links");
         await Press("Маленькая");await Press("Средняя");await Press("Обучить за");
@@ -153,11 +153,11 @@ public partial class Main {
         await Press("Выйти в нишу");Expect(w.Me.Listings.Count==1,"on sale");
         w.Advance(Month(w.Period+1));
         Expect(w.Me.Listings[0].Bill!=null,"first bill");
-        await Press("Главная");await Press("Продажи");await Press("Спрос");Expect(niche<0,"board");
-        await Press("Документы и отзывы");Expect(documents,"the first market is a card too");await Press("Спрос");
+        await Press("Рынок");await Press("Сравнение");Expect(comparing,"all niches in one table");
+        await Press("Компании");Expect(documents,"companies are a tab too");await Press("Ниши");
         await Press("Тексты");offerPrice++;await Press("Сохранить изменения");Expect(w.Me.Listings[0].Price==offerPrice,"price changed");
-        await Press("Уйти из ниши");Expect(w.Me.Listings.Count==0,"left");await Press("‹  Все ниши");Expect(niche<0,"back to the board");
-        Wait(2023,1,900000);await Press("Модели");Expect(await Sees("Маленькая")||await Sees("Средняя"),"old models stay reachable");
+        await Press("Уйти из ниши");Expect(w.Me.Listings.Count==0,"left");
+        Wait(2023,1,900000);await Press("Модели");Expect(await Sees(NetTitle(w.Me.Nets[0])),"old models stay reachable");
         await Press("Создать модель");await Press("Большая");await Press("Общение");await Press("Код");
         Expect((draft.Skills&Niches.Code)!=0,"skill added");await Press("Тёплый");await Press("Начать за");
         Expect(w.Me.Run?.Rest>0,"first part paid");w.Advance(Month(w.Period+1));w.Me.Cash=900000;
@@ -169,7 +169,7 @@ public partial class Main {
         var gone=w.Firms.Skip(1).First(f=>!f.Closed&&f.Nets.Count>0);gone.Cash=-9000000;w.Me.Cash=2000000;w.Advance(Month(w.Period+1));w.Me.Cash=2000000;
         await Press("Главная");await Press("Посмотреть модели");Expect(page==12&&!making,"lots from the home screen");
         int owned=w.Me.Nets.Count;await Press("Купить за");Expect(w.Me.Nets.Count==owned+1,"lot bought");
-        await Press("Компания");await Press("Соперники");Expect(section==4,"rivals");
+        await Press("Соперники");await Press("Доходы");Expect(section==4,"rivals");
         Restore(Session.Decode(State().Encode()));Expect(w.Me.Nets.Count==owned+1&&w.Eras&&w.Living,"reloaded");
         GD.Print("Eras, maker, niche, price, leaving, large model, light version and a closed rival: "+ok);
         GetTree().Quit(ok?0:1);
@@ -234,23 +234,20 @@ public partial class Main {
     }
     async void SectionsTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
-        w=World.FreePlay(73);
-        await Press("Модели");await Press("Обучить новую модель");await Press("4   Данные");
-        await Click(216,617);bool ok=step==3&&D.Corpus.Dialogue==39;
-        await Click(362,479);ok&=D.Tokens==23;
-        await Press("Серверы");await Press("Сравнить с арендой");ok&=compareCompute;
-        await Press("‹  Серверы");ok&=!compareCompute&&page==6;
-        await Press("Сравнить с арендой");await Press("Выбрать");ok&=page==5&&step==4;
-        await Press("Серверы");await Press("Дата-центры в США");await Press("Сравнить штаты");ok&=locations;
-        await Press("На карте");ok&=!locations&&section==1;
-        await Press("Продажи");
-        foreach(var (tab,where) in new[]{("Продукты",4),("Приложение",11),("Договоры",11),("Спрос",3),("Итоги",2),("Заказы",0)}){await Press(tab);ok&=page==where&&Section()==1;}
-        await Press("Другая модель");await Press("Собрать модель");ok&=page==5&&step==0;
-        await Press("Компания");
-        await Press("Все операции");ok&=ledger;await Press("Компания");
-        await Press("Рейтинг и цели");ok&=page==3&&standings;await Press("Журнал решений");ok&=page==9;
-        await Press("Главная");await Press("Другая цель");ok&=w.Me.Goal==1;
-        await Press("Пуск");ok&=pace==360;await Press("Пауза");ok&=pace==0;
+        w=World.FreePlay(73);w.Labs=false;opened=2;bool ok=true;
+        void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
+        await Press("Модели");await Press("Создать модель");await Press("Собрать по блокам");await Press("К размеру сети");await Press("К данным");
+        await Click(216,617);Expect(step==3&&D.Corpus.Dialogue==39,"mix");await Click(362,479);Expect(D.Tokens==23,"tokens");
+        await Press("Серверы");await Press("Аренда");Expect(compareCompute,"rent");await Slide(1);Expect(usage==100,"usage");
+        await Press("Перейти в магазин");Expect(rack&&!compareCompute&&bay==1,"shop starts from the free place");
+        await Press("Дата-центры");await Press("Таблица штатов");Expect(locations,"table");await Press("Орегон");Expect(World.Zones[region].Code=="OR","state");
+        await Press("Вернуться к карте");Expect(!locations&&section==1,"map");
+        await Press("Заказы");foreach(var (tab,where) in new[]{("Договоры",11),("Продукты",4),("Прошлые заказы",2),("Заявки",0)}){await Press(tab);Expect(page==where&&Section()==2,tab);}
+        await Press("Рынок");await Press("Приложение");Expect(page==11&&section==2,"app");
+        await Press("Финансы");await Press("Операции");Expect(ledger,"ledger");await Press("Приход");Expect(ledgerMode==2,"filter");await Press("Доходы и расходы");Expect(!ledger&&moneyTab==0,"money");
+        await Press("Соперники");await Press("Рейтинг");Expect(page==3&&standings&&rivalTab==1,"rating");await Press("Журнал");Expect(page==9,"journal");await Press("OpenAI");Expect(archiveIndex==1,"journal of a rival");
+        await Press("Главная");await Press("Цели");await Press(Aim(1).Name);await Press("Сделать главной");Expect(w.Me.Goal==1,"goal");
+        await Press("Пуск");Expect(pace==360,"clock");await Press("Пауза");Expect(pace==0,"pause");
         GD.Print("Mix, arrows, compute, locations, tabs, goal and pause: "+ok);
         GetTree().Quit(ok?0:1);
     }

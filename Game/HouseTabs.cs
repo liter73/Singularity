@@ -23,7 +23,7 @@ public partial class Main {
         if(item!=null)Strip(("Карт",$"{item.Cards} × {item.Gpu}",null),("Память карты",item.GB+" ГБ",null),("Питание",One(item.KW)+" кВт",null),(here!=null?"Можно продать за":"Цена",Cash(here!=null?H.Resale(bay,w.Now):due?.Cost??0),null));
         else Strip(("Занято мест",H.Bays.Count(b=>b!=null)+" из 2",null),("Питание",$"{One(H.Reserved())} из {H.Limit()} кВт",null),("Сеть",(H.Fabric?100:10)+" Гбит/с",null));
         Live("Мощность студии");double own=w.OwnShare(a);
-        Stats(("Свои серверы",H.Bays.Count(b=>b!=null).ToString(),null),("Дата-центры",a.Sites.Count.ToString(),null),w.Labs?("Обучение дешевле",$"{Math.Round(own*100)} %",own>0?cyan:null):("Часы дома",Num((int)H.LocalHours),null),("Аренда, часов",Num((int)H.CloudHours),null));
+        Stats(("Свои серверы",H.Bays.Count(b=>b!=null).ToString(),null),("Дата-центры",a.Sites.Count.ToString(),null),w.Labs?("Цена обучения",own>0?$"−{Math.Round(own*100)} %":"обычная",own>0?cyan:null):("Часы дома",Num((int)H.LocalHours),null),("Аренда, часов",Num((int)H.CloudHours),null));
         bool can=!w.Over&&w.Period<w.Months;
         void Upgrade(string title,string about,string code,bool power,int cost,bool done){
             int x=LiveX+18,wide=LiveW-36;Box(x,liveY,wide,104,coal,edge,12);Put(bold,title,x+13,liveY+25,15,ink);Put(sans,done?"готово":about,x+13,liveY+47,14,dim);
@@ -31,7 +31,7 @@ public partial class Main {
         }
         Upgrade("Питание 14 кВт","Потянет два мощных сервера","power",true,Hardware.PowerCost,H.Power);Upgrade("Быстрая сеть","Два сервера учат одну модель","link",false,Hardware.LinkCost,H.Fabric);
         var pair=H.Get(3,w.Now);Say(pair.Block==""?$"Вместе серверы работают со скоростью {pair.Speed:F0} терафлопс.":H.Bays.All(b=>b!=null)?"Серверы разные, поэтому учат модели по отдельности.":"Два одинаковых сервера можно объединить в один.");
-        Foot(here!=null?work?"Сервер работает":"Сервер свободен":"Место свободно",true,("Купить сервер",()=>rack=true,can),here!=null?Sure("sale","Продать за "+Cash(H.Resale(bay,w.Now)),()=>w.Sell(a,bay),!work):default);
+        Foot(here!=null?work?"Сервер работает":"Сервер свободен":"Место свободно",true,("Купить сервер",OpenShop,can),here!=null?Sure("sale","Продать за "+Cash(H.Resale(bay,w.Now)),()=>w.Sell(a,bay),!work):default);
     }
     // A server seen from the front: eight or four cards with fans.
     void Machine(Server item,bool here,bool busy,int y,int h){
@@ -83,7 +83,7 @@ public partial class Main {
         SlideCard("Сколько он занят",usage+" %",5,100,5,usage,v=>usage=v);
         Rows("У вас сейчас",("Аренда, часов",Num((int)H.CloudHours),null),("Свои серверы, часов",Num((int)H.LocalHours),null),("Заплачено за аренду",Short(H.CloudSpend),null));
         Say(cross<=12?"При такой загрузке свой сервер выгоднее.":cross<=24?"Свой сервер окупится, но не скоро.":"Если учить модели редко, аренда дешевле.");
-        Foot("Обучение само выбирает самый дешёвый путь",true,("Перейти в магазин",()=>{compareCompute=false;rack=true;},true));
+        Foot("Обучение само выбирает самый дешёвый путь",true,("Перейти в магазин",OpenShop,true));
     }
 
     static string Sort(Line l){

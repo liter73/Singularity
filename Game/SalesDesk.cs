@@ -6,16 +6,13 @@ using System;
 using System.Linq;
 
 public partial class Main {
-    bool selling,poach,threeMonths;
+    bool selling,poach;
     int promoOwner,promoPercent=50,promoBudget=1500,salesTab,pilotBack,previewPeriod=-1;
     Intro previewOffer;
     Impact projection;
-    static string ProductTitle(int key)=>Areas[key/3]+" · "+Names[key%3];
+    static string ProductTitle(int key)=>Areas[key/3]+", "+new[]{"за объём","подписка","лицензия"}[key%3];
     static string Signed(int value)=>value.ToString("+0;-0;0");
     static string DeltaCash(int value)=>(value>0?"+":"")+Cash(value);
-    void SelectProduct(int field,int kind){
-        if(selling)OpenSales(field*3+kind);else Choose(field,kind);
-    }
     void OpenSales(int key,int tab=0){
         Choose(key/3,key%3);
         selling=true;promoOwner=0;previewPeriod=-1;pilotBack=0;salesTab=tab;
@@ -24,152 +21,81 @@ public partial class Main {
         promoPercent=offer?.Key==key?offer.Percent:50;
         promoBudget=offer?.Key==key?offer.Budget:1500;
     }
-    void SwitchBoard(){
-        int last=Math.Min(w.Period,w.Months-1);
-        var flows=w.Transfers.Where(t=>t.Month>=last-(threeMonths?2:0)&&t.Month<=last&&t.From!=t.To).ToArray();
-        int Count(int from,int to)=>flows.Where(t=>t.From==from&&t.To==to).Sum(t=>t.Count);
-        var rows=Enumerable.Range(-1,w.Firms.Count+1).Where(i=>i!=0)
-            .Select(i=>(id:i,name:i<0?"Ручная работа":w.Firms[i].Name,won:Count(i,0),lost:Count(0,i))).ToArray();
-        int won=rows.Sum(x=>x.won),lost=rows.Sum(x=>x.lost);
-        T("Клиенты всей студии",55,190,22,ink);
-        Fit(w.Me.Products.Sum(p=>p.Accounts.Count)+" орг.",382,190,108,17,cyan);
-        Button("Этот месяц",55,209,204,36,()=>threeMonths=false,!threeMonths);
-        Button("3 месяца",270,209,218,36,()=>threeMonths=true,threeMonths);
-        T("Изменение числа клиентов",55,282,17,dim);
-        Fit(Signed(won-lost),370,283,198,20,won>=lost?cyan:gold);
-        T("Поставщик",55,325,15,dim);T("Ушли к ним",221,325,15,gold);T("Пришли к нам",370,325,15,cyan);
-        R(334,338,1,rows.Length*38,edge);
-        int max=Math.Max(1,rows.Max(r=>Math.Max(r.won,r.lost)));
-        int y=363;
-        foreach(var r in rows.OrderByDescending(r=>r.won+r.lost)){
-            if(r.id>0)Button(r.name,54,y-21,122,30,()=>{salesTab=1;promoOwner=r.id;pilotBack=0;},salesTab==1&&promoOwner==r.id);
-            else Fit(r.name,55,y,119,15,ink);
-            Fit(r.lost.ToString(),184,y,43,15,r.lost==0?dim:gold);
-            Fit(r.won.ToString(),447,y,44,15,r.won==0?dim:cyan);
-            float l=98f*r.lost/max,h=98f*r.won/max;
-            R(232,y-11,98,10,edge);R(339,y-11,98,10,edge);
-            if(l>0)R(330-l,y-11,l,10,gold);
-            if(h>0)R(339,y-11,h,10,cyan);
-            Tip(54,y-24,436,35,r.id<0?"Эти компании обрабатывали документы сами или вернулись к ручной работе.":
-                $"{r.name}   •   Нажмите на компанию, чтобы открыть историю её акций.");
-            y+=38;
-        }
-        if(rows.Length<=5){
-            R(55,553,432,1,edge);
-            Fit("Нажмите на компанию, чтобы изучить её скидки.",55,585,432,16,dim);
-        }
-        Fit($"Все продукты    •    Пришли {won}    •    Ушли {lost}",55,622,431,16,dim);
+    // Discounts: a new one, how earlier ones went, and a department that decides alone.
+    void SalesTabs(){
+        var a=w.Me;List("Скидки");
+        Item("Новая скидка",a.NextIntro!=null?"назначена":"","",salesTab==0,()=>salesTab=0,cyan);
+        Item("Мои прошлые скидки",a.Pilots.Count.ToString(),"",salesTab==1&&promoOwner==0,()=>{salesTab=1;promoOwner=pilotBack=0;});
+        Item("Отдел продаж",a.AutoSales?"работает":"","",salesTab==2,()=>salesTab=2,cyan);
+        for(int i=1;i<w.Firms.Count;i++){int k=i;var f=w.Firms[i];if(f.Pilots.Count>0||promoOwner==i)Item("Скидки "+f.Name,f.Pilots.Count.ToString(),"",salesTab==1&&promoOwner==i,()=>{salesTab=1;promoOwner=k;pilotBack=0;});}
+        if(salesTab==1)PastOffers();else if(salesTab==2)SalesManager();else NewOffer();
     }
-    void SalesDesk(){
-        string[] tabs={"Пробный месяц","Мои акции","Управление"};
-        for(int i=0;i<3;i++){int j=i;Button(tabs[i],555+i*225,264,215,37,()=>{salesTab=j;promoOwner=pilotBack=0;},salesTab==i&&(i!=1||promoOwner==0));}
-        if(salesTab==1){PromoHistory();return;}
-        if(salesTab==2){SalesManager();return;}
-        var a=w.Me;var item=ProductHere;
-        var p=new Intro(ProductKey,poach,promoPercent,promoBudget);
-        string block=w.PromoBlock(a,p);
-        var prev=a.NextIntro;
-        if(block!=""){
-            Fit(block,556,384,660,21,gold);
-            Fit("Акция действует один месяц. Можно выбрать один продукт на всю компанию.",556,426,661,16,ink);
-            Button("К настройке продукта",556,466,320,47,()=>Choose(segment,channel),true);
-            if(prev!=null)Button("Открыть назначенную акцию",889,466,329,47,()=>OpenSales(prev.Key));
-            return;
-        }
-        if(previewOffer!=p||previewPeriod!=w.Period){
-            previewOffer=p;previewPeriod=w.Period;projection=w.PreviewIntro(a,p);
-        }
+    (string,Action,bool) Leave=>("Вернуться к продукту",()=>{int f=segment,c=channel;Go(4);Choose(f,c);},true);
+    void NewOffer(){
+        var a=w.Me;var item=ProductHere;var p=new Intro(ProductKey,poach,promoPercent,promoBudget);var prev=a.NextIntro;string block=w.PromoBlock(a,p);
+        int last=Math.Min(w.Period,w.Months-1);var flows=w.Transfers.Where(t=>t.Month>=last-2&&t.Month<=last&&t.From!=t.To).ToArray();
+        int Moved(int from,int to)=>flows.Where(t=>t.From==from&&t.To==to).Sum(t=>t.Count);
+        var rows=Enumerable.Range(-1,w.Firms.Count+1).Where(i=>i!=0).Select(i=>(Name:i<0?"Ручная работа":w.Firms[i].Name,Won:Moved(i,0),Lost:Moved(0,i))).OrderByDescending(r=>r.Won+r.Lost).Take(7).ToArray();
+        Mid("Скидка на первый месяц","Клиент пробует продукт дешевле, а потом платит полную цену.");
+        Put(bold,"Откуда пришли и куда ушли клиенты за 3 месяца",midX,Top+138,16,ink);
+        Bars(rows.Select(r=>(r.Name,(double)(r.Won-r.Lost),$"+{r.Won}, −{r.Lost}",false)).ToArray(),Top+180,42,170);
+        Live("Живой расчёт");
+        if(block!=""){Say(block.TrimEnd('.')+".",gold);Foot("Скидку сейчас не назначить",false,Leave,prev!=null?("Отменить скидку",()=>w.ScheduleIntro(a,null),true):default);Strip(("Назначена",prev==null?"нет":ProductTitle(prev.Key),null));return;}
+        if(previewOffer!=p||previewPeriod!=w.Period){previewOffer=p;previewPeriod=w.Period;projection=w.PreviewIntro(a,p);}
         var effect=projection;
-        Fit($"С 1-го числа    •    {ProductTitle(p.Key)}    •    тариф {Cash((item.Draft??item.Live).Price)}"+(channel==0?" за 1 000 документов":" в месяц"),556,331,657,17,ink);
-        T("Кому предложить",556,377,17,dim);
-        Button("Работают вручную",763,350,218,38,()=>poach=false,!poach);
-        Button("У конкурентов",993,350,227,38,()=>poach=true,poach);
-        T("Скидка на 1-й месяц",556,424,17,dim);T("Лимит на все скидки",556,471,17,dim);
-        for(int i=0;i<3;i++){
-            int d=(i+1)*25,c=new[]{500,1500,4000}[i];
-            Button(d+"%",763+i*155,397,147,38,()=>promoPercent=d,promoPercent==d);
-            Button(Cash(c),763+i*155,444,147,38,()=>promoBudget=c,promoBudget==c);
-        }
-        Tip(551,443,663,40,"Платите только скидками из выставленных счетов. Один клиент может получить скидку раз в полгода.");
-        Box(555,497,666,87,coal,edge);
-        T("Прогноз относительно обычных продаж",572,524,16,dim);
-        Fit($"Клиенты  {Signed(effect.Extra)}",572,561,147,19,ink);
-        Fit($"Скидки  {Cash(effect.Credit)}",729,561,184,18,gold);
-        Fit($"Прибыль  {DeltaCash(effect.Change)}",920,561,281,19,effect.Change<0?gold:cyan);
-        Tip(555,497,666,87,"Оценка по выборке клиентов и публичным тарифам. В обоих вариантах вычисления оплачены по цене облака.");
-        string text=prev==null?"Действует один месяц. При продлении клиент платит полную цену.":$"Назначено   •   {ProductTitle(prev.Key)}   −{prev.Percent}%  до {Cash(prev.Budget)}";
-        Fit(text,556,611,662,16,prev==null?dim:cyan);
-        Button(prev==p?"Акция назначена":prev==null?"Назначить на следующий месяц":"Заменить назначенную акцию",555,626,422,47,()=>w.ScheduleIntro(a,p),true,prev!=p);
-        Button("Отменить акцию",988,626,231,47,()=>w.ScheduleIntro(a,null),false,prev!=null);
+        Strip(("Продукт",ProductTitle(p.Key),null),("Обычная цена",Cash((item.Draft??item.Live).Price),null),("Назначена",prev==null?"нет":$"−{prev.Percent} %, до {Cash(prev.Budget)}",prev==null?null:cyan));
+        Stats(("Новых клиентов",Signed(effect.Extra),null),("Прибыль",DeltaCash(effect.Change),Tone(effect.Change)));
+        Tip(LiveX+18,Top+52,LiveW-36,62,"Сравнение с тем же месяцем без скидки. Соперники могут изменить цены.");
+        var mine=a.Products.Where(v=>!v.Retire).Select(v=>v.Key).OrderBy(k=>k).ToArray();int at=Array.IndexOf(mine,ProductKey);
+        Picker("Продукт",ProductTitle(ProductKey),mine.Length,s=>OpenSales(mine[(at+s+mine.Length)%mine.Length]));
+        Choice("Кому предложить",["Без студии","У соперников"],poach?1:0,i=>poach=i==1);
+        Choice("Скидка",["25 %","50 %","75 %"],promoPercent/25-1,i=>promoPercent=(i+1)*25);
+        int[] limits={500,1500,4000};Choice("Не больше, чем",limits.Select(Cash).ToArray(),Array.IndexOf(limits,promoBudget),i=>promoBudget=limits[i]);
+        Foot(prev==p?"Скидка начнёт действовать с 1-го числа":effect.Change<0?"По расчёту скидка не окупится за месяц":"Скидка должна окупиться",prev==p||effect.Change>=0,
+            (prev==p?"Скидка назначена":prev==null?"Назначить скидку":"Заменить скидку",()=>w.ScheduleIntro(a,p),prev!=p),prev!=null?("Отменить",()=>w.ScheduleIntro(a,null),true):default,Leave);
     }
-    void PromoHistory(){
-        var series=w.Firms[promoOwner].Pilots;
+    void PastOffers(){
+        var series=w.Firms[promoOwner].Pilots;string whose=promoOwner==0?"Мои прошлые скидки":"Скидки "+w.Firms[promoOwner].Name;
         if(series.Count==0){
-            if(promoOwner!=0){Fit(w.Firms[promoOwner].Name+" пока не проводит акций.",556,382,663,21,ink);return;}
-            T("Здесь появятся итоги всех акций",556,382,22,ink);
-            Fit("Задайте скидку и закройте месяц. Вы увидите, сколько клиентов прибавилось.",556,428,660,16,dim);
-            Fit("Ещё через два месяца станет ясно, сколько из них осталось.",556,461,660,16,dim);
-            Button("Настроить пробный месяц",556,497,323,45,()=>salesTab=0,true);return;
+            Mid(whose,"Здесь будет видно, сколько клиентов пришло по скидке и сколько осталось.");NetArt(Top+130,310,1,["Скидки"]);Live("Итоги");Stats(("Скидок","0",null));
+            Foot("Скидок ещё не было",true,promoOwner==0?("Назначить скидку",()=>salesTab=0,true):Leave);return;
         }
-        pilotBack=Math.Min(pilotBack,series.Count-1);
-        var row=series[^(pilotBack+1)];var p=row.Offer;var e=row.Effect;
-        Fit($"{w.Firms[promoOwner].Name}   •   {Origin.AddMonths(row.Month):MM.yyyy}   •   {ProductTitle(p.Key)}   −{p.Percent}%",555,339,453,19,ink);
-        Button("‹ Раньше",1015,312,100,37,()=>pilotBack++,false,pilotBack+1<series.Count);
-        Button("Позже ›",1123,312,96,37,()=>pilotBack--,false,pilotBack>0);
-        Fit((p.Switchers?"От других поставщиков":"С ручной обработки")+$"    •    Скидки {Cash(e.Credit)} из {Cash(p.Budget)}",556,375,661,16,dim);
-        T("Сколько клиентов осталось",556,420,19,ink);
-        int[] counts={e.Clients,row.Second,row.Third};
-        for(int i=0;i<3;i++){
-            int y=453+34*i;
-            T(i==0?"Получили скидку":i==1?"Второй месяц":"Третий месяц",556,y,16,dim);
-            if(counts[i]<0)T("Ждём продления",787,y,16,dim);
-            else{
-                Meter(787,y-10,359,counts[i],Math.Max(1,e.Clients),cyan);
-                T(counts[i].ToString(),1160,y,16,ink);
-            }
-        }
-        Box(555,544,665,92,coal,edge);
-        Fit("Первый месяц в сравнении с тем же рынком без этой акции",572,573,627,16,dim);
-        Fit($"Дополнительные клиенты  {Signed(e.Extra)}",572,612,318,18,ink);
-        Fit($"Изменение прибыли  {DeltaCash(e.Change)}",900,612,302,18,e.Change<0?gold:cyan);
-        Tip(555,544,666,92,"Повторный расчёт при тех же ценах и составе клиентов. Для обоих вариантов применён тариф облака.");
-        Fit("Учтены все продукты компании по этой задаче и продления без перерыва.",556,666,663,15,dim);
+        pilotBack=Math.Clamp(pilotBack,0,series.Count-1);var row=series[^(pilotBack+1)];var p=row.Offer;var e=row.Effect;
+        Mid(whose,$"{Capital(MonthNames2[row.Month%12])} {2019+row.Month/12}. {ProductTitle(p.Key)}. Скидка {p.Percent} %.");
+        Button("‹",midX+midW-100,Top+20,44,36,()=>pilotBack++,false,pilotBack+1<series.Count);Button("›",midX+midW-48,Top+20,44,36,()=>pilotBack--,false,pilotBack>0);
+        Put(bold,"Сколько клиентов осталось",midX,Top+134,16,ink);
+        Bars([("Получили скидку",e.Clients,e.Clients.ToString(),true),("Второй месяц",Math.Max(0,row.Second),row.Second<0?"ещё рано":row.Second.ToString(),false),("Третий месяц",Math.Max(0,row.Third),row.Third<0?"ещё рано":row.Third.ToString(),false)],Top+190,64,180);
+        Strip(("Кому",p.Switchers?"у соперников":"без студии",null),("Потратили на скидки",Cash(e.Credit),null),("Можно было до",Cash(p.Budget),null),("Осталось клиентов",row.Third>=0?$"{100*row.Third/Math.Max(1,e.Clients)} %":"узнаем позже",null));
+        Live("Первый месяц");Stats(("Новых клиентов",Signed(e.Extra),null),("Прибыль",DeltaCash(e.Change),Tone(e.Change)));
+        Say("Это сравнение с тем же рынком, но без скидки.");Say("Показана скидка "+(series.Count-pilotBack)+" из "+series.Count+".");
+        Foot(e.Change<0?"В первый месяц скидка не окупилась":"Скидка окупилась сразу",e.Change>=0,promoOwner==0?("Назначить новую",()=>salesTab=0,true):Leave,promoOwner==0?Leave:default);
     }
     void SalesManager(){
-        var a=w.Me;
-        T("Цены и скидки всей студии",556,348,22,ink);
-        Button(a.AutoSales?"Вернуть ручное управление":"Поручить отделу продаж",994,318,225,42,()=>{w.DelegateSales(a,!a.AutoSales);previewPeriod=-1;},!a.AutoSales,!w.Over&&w.Period<w.Months-1);
-        Fit("После закрытия месяца отдел предложит новые тарифы и не более одной акции.",556,389,664,16,ink);
-        Fit("До 1-го числа их можно изменить. Отключение отменит только решения отдела.",556,418,665,16,dim);
-        Fit("Запуск, выбор модели, проверка и остановка продаж останутся за вами.",556,447,665,16,dim);
-        R(556,467,662,1,edge);
-        var changes=a.Products.Where(p=>p.AutoPrice).OrderBy(p=>p.Key).ToArray();
-        T($"Автоматические изменения цен   •   {changes.Length}",556,498,18,ink);
-        for(int i=0;i<changes.Length;i++){
-            var item=changes[i];int key=item.Key;
-            Button($"{ProductTitle(key)}   {item.Live.Price} → {item.Draft.Price} $",556+i%3*224,513+i/3*36,215,31,()=>Choose(key/3,key%3));
-        }
-        if(changes.Length==0)Fit(a.AutoSales?"Пока тарифы не менялись.":"Сейчас вы сами задаёте цены и скидки.",556,558,662,16,dim);
-        Button(a.NextIntro is {} p?$"Акция   •   {ProductTitle(p.Key)}   −{p.Percent}%":"Выбрать акцию",556,631,415,42,()=>OpenSales(a.NextIntro?.Key??ProductKey));
-        Button("Итоги моих акций",983,631,236,42,()=>salesTab=1);
+        var a=w.Me;var changes=a.Products.Where(p=>p.AutoPrice).OrderBy(p=>p.Key).ToArray();
+        Mid("Отдел продаж",a.AutoSales?"Отдел сам меняет цены и назначает скидки. До 1-го числа вы можете всё исправить.":"Отдел может сам менять цены и назначать скидки. Запуск, модели и остановка останутся за вами.");
+        Heads(Top+140,("Продукт",0,false),("Сейчас",midW-130,true),("С 1-го числа",midW,true));int y=Top+152;
+        foreach(var item in changes.Take(7)){int key=item.Key;RowBox(y,44,ProductTitle(key),()=>{Go(4);Choose(key/3,key%3);});Cell(ProductTitle(key),0,y+28,false,null,true,340);Cell(Cash(item.Live?.Price??0),midW-130,y+28,true,dim);Cell(Cash(item.Draft?.Price??item.Live?.Price??0),midW,y+28,true,copper,true);y+=46;}
+        if(changes.Length==0)Cell(a.AutoSales?"Пока отдел оставил цены как есть.":"Сейчас вы сами задаёте все цены.",0,y+28,false,dim);
+        Live("Как идут продажи");var bills=a.Products.Where(p=>p.Bill!=null).Select(p=>p.Bill).ToArray();
+        Stats(("Клиентов",bills.Sum(b=>b.Clients).ToString(),null),("Прибыль",DeltaCash(bills.Sum(b=>b.Profit)),Tone(bills.Sum(b=>b.Profit))),("Продуктов",a.Products.Count(p=>!p.Retire).ToString(),null),("Скидок было",a.Pilots.Count.ToString(),null));
+        Say(a.NextIntro is {} n?$"Назначена скидка {n.Percent} % на продукт «{ProductTitle(n.Key)}».":"Скидок на следующий месяц нет.");Say("Если забрать управление, отменятся только решения отдела.");
+        Foot(a.AutoSales?"Отдел работает":"Ценами управляете вы",true,(a.AutoSales?"Управлять самому":"Поручить отделу",()=>{w.DelegateSales(a,!a.AutoSales);previewPeriod=-1;},!w.Over&&w.Period<w.Months-1),Leave);
     }
     async void SalesTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
-        await Press("Подробнее");await Press("Отдел продаж");await Click(1080,366);await Click(1130,413);await Click(800,457);
-        await Click(675,650);
-        bool ok=w.Me.NextIntro==new Intro(0,true,75,500);
-        await Click(1080,643);ok&=w.Me.NextIntro==null;
-        await Click(960,459);await Click(695,649);await Click(381,666);
-        ok&=w.Me.Pilots.Count==1&&w.Me.NextIntro==null;
-        await Click(865,283);ok&=salesTab==1;
-        await Click(1120,287);await Click(1110,345);ok&=w.Me.AutoSales;
-        await Click(389,665);await Click(389,665);ok&=w.Me.Pilots[0].Third>=0;
-        await Click(1120,338);ok&=!w.Me.AutoSales;
-        await Click(110,355);if(promoOwner!=1)await Click(110,393);
-        ok&=promoOwner==1&&salesTab==1;
-        await Click(881,281);ok&=promoOwner==0;
-        Go(9);await Click(284,244);ok&=archiveIndex==1;
-        GD.Print("Sales, targeting, cancel, credit, history, delegation, retention, rival reports and journal: "+ok);
+        bool ok=true;void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
+        opened=2;await Press("Скидки");await Press("У соперников");await Press("75 %");await Press("500\u00a0$");await Press("Назначить скидку");
+        Expect(w.Me.NextIntro==new Intro(0,true,75,500),"scheduled "+w.Me.NextIntro);await Press("Отменить");Expect(w.Me.NextIntro==null,"cancelled");
+        await Press("Без студии");await Press("4\u00a0000");await Press("Назначить скидку");NextMonth();Expect(w.Me.Pilots.Count==1&&w.Me.NextIntro==null,"first month");
+        await Press("Мои прошлые скидки");Expect(salesTab==1,"history");
+        await Press("Отдел продаж");await Press("Поручить отделу");Expect(w.Me.AutoSales,"delegated");
+        NextMonth();NextMonth();Expect(w.Me.Pilots[0].Third>=0,"third month");await Press("Управлять самому");Expect(!w.Me.AutoSales,"back by hand");
+        while(w.Firms[1].Pilots.Count==0&&w.Period<40){w.Me.Cash=900000;NextMonth();}
+        await Press("Скидки "+w.Firms[1].Name);Expect(promoOwner==1&&salesTab==1,"a rival's discounts");await Press("Вернуться к продукту");Expect(!selling&&page==4,"back to the product");
+        await Press("Подробнее");Expect(productMore,"details");await Press("5 %");Expect(review==5,"checks by hand");await Press("Сохранить");Expect(ProductHere.Draft?.Review==5,"saved");
+        await Press("Остановить продажи");await Press("Подтвердить");Expect(ProductHere.Retire,"stopped");
+        await Press("Соперники");await Press("Журнал");await Press("OpenAI");Expect(archiveIndex==1,"journal of a rival");
+        GD.Print("Discounts, history, delegation, retention, rivals, details and stopping: "+ok);
         GetTree().Quit(ok?0:1);
     }
 }

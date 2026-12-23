@@ -289,7 +289,7 @@ public partial class Main {
         Head("Сжатие готовой модели","Меньше памяти, дешевле ответы.",Top+266);Choices(Recipes.Press,r.Press,Top+278,i=>draft with{Recipe=r with{Press=i}});
         double own=w.OwnShare(w.Me);Put(bold,"Свои серверы",midX,Top+422,17,ink);
         Para(own>0?$"Ваши серверы берут на себя {Math.Round(own*100)}\u00a0% цены обучения. Чем мощнее оборудование, тем больше доля, максимум 25 %.":"Своих серверов нет, всё обучение идёт на арендованных. Свой сервер снизил бы цену.",midX,Top+448,midW,15,dim);
-        Button("Купить оборудование",midX,Top+490,220,40,()=>{Go(6);rack=true;});
+        Button("Купить оборудование",midX,Top+490,220,40,OpenShop);
     }
     void Finishing(Recipe r){
         int slots=w.PolishSlots(w.Me),used=Recipes.Count(r.Polish),half=(midW-10)/2;

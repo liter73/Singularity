@@ -12,7 +12,6 @@ public partial class Main {
     static readonly string[] Heavy={"почти неважно","немного важно","заметно","важно","решает всё"};
     static string SkillList(int skills)=>string.Join(", ",Niches.Bits(skills).Select(s=>Niches.SkillName(s).ToLower()));
     static string NetName(NetPlan p)=>(p.Kind==1?"Лёгкая ":p.Kind==2?"Открытая ":"")+(p.Kind==0?Niches.Sizes[p.Size].Name:Niches.Sizes[p.Size].Name.ToLower())+": "+SkillList(p.Skills);
-    static string Called(string name,NetPlan p)=>name==null?NetName(p):name+", "+NetName(p).ToLower();
     string NicheNames(int[] ids)=>string.Join(", ",ids.Select(i=>Niches.All[i].Name.ToLower()));
     static string Dollars(double sum)=>sum.ToString("0.0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+"\u00a0$";
     static bool Awaits(World w)=>w.Me.Run is {Rest:>0} r&&w.Period>=r.Check;

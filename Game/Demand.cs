@@ -14,12 +14,12 @@ public partial class Main {
     }
     async void MarketTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
-        w=World.FreePlay(73);opened=2;OpenDemand(0);await Press(Areas[1]);await Press("Закрытые данные");
+        w=World.FreePlay(73);w.Labs=false;opened=2;OpenDemand(0);await Press(Areas[1]);await Press("Закрытые данные");
         bool ok=page==3&&!standings&&demandField==1&&buyerGroup==2;
         await Press("Создать модель");ok&=page==5&&step==0&&D.Field==1;
         await Press("Быстрая настройка");await Click(245,304);ok&=guided&&Blueprint.Width==Presets[0].Width;
         await Press("Перейти к обучению");ok&=step==4;
-        await Press("Модели");await Press("Технологии");await Press("Внедрить технологию");ok&=w.Me.Build?.Id==3;
+        await Press("Наука");await Press("Технологии");await Press("Внедрить технологию");ok&=w.Me.Build?.Id==3;
         if(w.Me.Build!=null)Move(w.Me.Build.End);
         ok&=w.Me.Knows(3);
         GD.Print("Demand, guided model and research: "+ok);

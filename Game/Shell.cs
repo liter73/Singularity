@@ -30,7 +30,7 @@ public partial class Main {
         4=>w.Labs?[new("Исследования",!timeline&&labTab==0,()=>{Go(10);topic=-1;}),new("Лаборатория",!timeline&&labTab==1,()=>{Go(10);labTab=1;}),new("История и открытия",timeline,()=>{Go(10);timeline=true;})]:
             [new("Технологии",page==10&&!timeline,()=>Go(10)),new("Опыты",page==8&&scienceTab==2,()=>OpenScience(2)),new("Отчёты",page==8&&scienceTab==3,()=>OpenScience(3)),
                 new("Публикации",page==8&&scienceTab==4,()=>OpenScience(4)),new("История",timeline,()=>{Go(10);timeline=true;})],
-        5=>[new("Мои серверы",page==6&&!rack&&!compareCompute,()=>Go(6)),new("Магазин",page==6&&rack,()=>{Go(6);rack=true;}),new("Аренда",page==6&&compareCompute,()=>{Go(6);compareCompute=true;}),
+        5=>[new("Мои серверы",page==6&&!rack&&!compareCompute,()=>Go(6)),new("Магазин",page==6&&rack,OpenShop),new("Аренда",page==6&&compareCompute,()=>{Go(6);compareCompute=true;}),
             new("Дата-центры",page==11,()=>OpenBusiness(1))],
         6=>[new("Доходы и расходы",page==1&&!ledger&&moneyTab==0,()=>Go(1)),new("Кредит",page==1&&!ledger&&moneyTab==1,()=>{Go(1);moneyTab=1;},Opened==2||moneyTab==1),
             new("Инвесторы",page==1&&!ledger&&moneyTab==2,()=>{Go(1);moneyTab=2;},Opened==2||moneyTab==2),new("Операции",ledger,()=>{Go(1);ledger=true;})],
@@ -148,8 +148,6 @@ public partial class Main {
         Fit(fresh?note:status,-154,743,x+140,16,fresh?ink:dim);
         Place(kept);
     }
-    // Leads from a deep screen back to its tab.
-    void Back(string text,Action act,string title){Button("‹  "+text,32,112,(int)Len(sans,"‹  "+text,15)+34,34,act);Fit(title,58+(int)Len(sans,"‹  "+text,15)+30,137,700,22,ink);}
     void Tab(string text,int x,int y,int width,bool on,Action open)=>Button(text,x,y,width,42,open,on);
     void GameMenu(){
         overlay=true;hit.Clear();named.Clear();hint="";
@@ -200,9 +198,6 @@ public partial class Main {
         return text.TrimEnd()+"…";
     }
     static int Wide(string text,int size)=>(int)Len(Pick(text,size),text,size);
-    int Primary(string text,int x,int y,Action act,bool enabled=true){
-        int width=Math.Max(230,Wide(text,16)+56);Button(text,x,y,width,52,act,true,enabled);return x+width+12;
-    }
     int Second(string text,int x,int y,Action act,bool on=false){
         int width=(int)Len(bold,text,16)+40;Button(text,x,y,width,52,act,on);return x+width+12;
     }
@@ -229,6 +224,12 @@ public partial class Main {
     async System.Threading.Tasks.Task Click(int x,int y){
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
         ClickAt(new Vector2(x,y)+Old);
+    }
+    // Presses the slider in the panel on the right at a share of its length.
+    async System.Threading.Tasks.Task Slide(float part,int which=0){
+        await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        var bars=hit.Where(h=>h.box.Size.Y==36&&h.box.Size.X>200&&h.box.Position.X>LiveX).ToArray();var box=bars[which].box;
+        ClickAt(new Vector2(box.Position.X+14+(box.Size.X-28)*part,box.GetCenter().Y));
     }
     void ClickAt(Vector2 at){
         _Input(new InputEventMouseButton{Position=at+Position,ButtonIndex=MouseButton.Left,Pressed=true});

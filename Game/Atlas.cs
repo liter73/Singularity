@@ -72,7 +72,7 @@ public partial class Main {
     }
     void SelectState(int i){region=i;confirm="";unitIndex=facilityTab=0;managing=false;}
     bool locations;
-    static readonly string[] Layers={"Цена тока","Соперники","Спрос"};
+    static readonly string[] Layers={"Цена тока","У соперников","Спрос"};
     // The map or the table of states, with the chosen state on the right.
     void Atlas(){
         var a=w.Me;var site=a.Sites.Find(s=>s.Region==region);
@@ -163,7 +163,7 @@ public partial class Main {
         foreach(var v in a.Sites.Take(5)){int id=v.Region;var bill=v.Bill??v.Last;int net=(bill?.Sales??0)-(bill?.Cost??0);bool ready=v.Ready();Item(v.Zone().Name,ready?DeltaCash(net):"",ready?$"Серверов {v.Servers.Count}, мощность {v.Limit()} кВт":"Ещё строится",region==id,()=>{int tab=facilityTab;SelectState(id);managing=ready;facilityTab=tab;},Tone(net));}
         double load=Math.Max(s.Reserved(),s.Planned());Facts("Этот зал",("Залов",s.Halls+" из 4"),("Питание",$"{One(load)} из {s.Limit()} кВт"),("Занято часов",cap==0?"0 %":$"{100L*(own+rent)/cap} %"));
         Mid(z.Name,facilityTab switch{1=>"Нажмите на стойку, чтобы выбрать сервер.",2=>"Новый зал добавит два места и 16 кВт. Старые продолжат работать.",_=>"Выберите цену часа. Высота столбика показывает доход за месяц после расходов."});
-        string[] labels={"Аренда","Серверы","Расширение"};for(int i=0;i<3;i++){int j=i;Button(labels[i],midX+midW-3*116+i*116,Top+18,110,36,()=>{facilityTab=j;confirm="";},facilityTab==i);}
+        string[] labels={"Цена","Стойки","Расширение"};for(int i=0;i<3;i++){int j=i;Button(labels[i],midX+midW-3*116+i*116,Top+18,110,36,()=>{facilityTab=j;confirm="";},facilityTab==i);}
         if(facilityTab==0&&s.Servers.Count>0)RateChart(s,active);else Plant(s);
         if(s.Closing){Live("Зал закрывается");Say("Он закроется 1-го числа, после расчёта за месяц.",gold);Foot("Зал закрывается",false,("Вернуться к карте",()=>managing=false,true));return;}
         (string,Action,bool) back=("Вернуться к карте",()=>managing=false,true);

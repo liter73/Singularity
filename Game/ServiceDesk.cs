@@ -58,7 +58,7 @@ public partial class Main {
         if(ids.Length==0){
             MonthBoxes(o,o.Budget,Top+170);Strip(("Точность",$"от {o.Target} %",null),("Бюджет в месяц",Cash(o.Budget),null),("Выбор",DayOf(Month(w.Period+1)),null));
             Live("Ваше предложение");Stats(("Места",a.Clients.Count+" из 2",null),("Моделей","нет",gold));Say("Для этой задачи нужна модель. Обучите её до конца месяца и вернитесь к договору.");
-            Foot("Нет модели для этой задачи",false,("Обучить модель",()=>{Go(4);Choose(o.Field,0);if(w.Labs)Go(5);else{productMore=true;lab=true;}},!w.Over));return;
+            Foot("Нет модели для этой задачи",false,("Обучить модель",()=>{Go(5);if(!w.Labs)D.Field=o.Field;},!w.Over));return;
         }
         if(!ids.Contains(proposalModel))proposalModel=ids[0];
         int pos=Array.IndexOf(ids,proposalModel);var recent=w.RecentAwards(o.Field);int errors=World.Score(a,o,new(o.Id,proposalModel,0,checkWork)).Evaluated;
@@ -93,58 +93,16 @@ public partial class Main {
         if(r.Scores.Length==0)Cell("Подходящих предложений не было.",0,y+30,false,dim);
         foreach(var row in r.Scores){bool first=row==r.Scores[0],me=row.Company==w.Me.Name;Cell(me?"Вы":row.Company,0,y+30,false,first?cyan:null,me||first,200);Cell(Cash(row.Fee),320,y+30,true);Cell($"{row.Quality:F1} %",480,y+30,true);Cell(Cash(row.Evaluated),midW,y+30,true,first?cyan:null,true);R(midX,y+46,midW,1,new Color("e9dfcf"));y+=47;}
     }
-    void Comparison(){
-        Panel(32,207,748,490);Panel(795,207,453,490,true);
-        T("Откуда приходят деньги",54,246,21,ink);
-        Button("3 месяца",466,220,136,38,()=>allMonths=false,!allMonths);
-        Button("С начала учёта",611,220,148,38,()=>allMonths=true,allMonths);
-        string[] labels={"Заказы","Компании","Подписки","ЦОД","Договоры"};
-        Color[] colors={new("82adff"),cyan,new("be9afa"),gold,new("ff8890")};
-        for(int i=0;i<5;i++){
-            int x=56+i*141;DrawCircle(new(x+5,292),5,colors[i]);T(labels[i],x+17,298,15,dim);
-        }
-        var rows=w.Firms.Select((firm,id)=>{
-            var data=firm.Mix.Where(v=>allMonths||v.Month>=Math.Min(w.Period,w.Months)-3).ToArray();
-            int[] amounts=new int[5];
-            foreach(var m in data){var p=m.Parts();for(int j=0;j<5;j++)amounts[j]+=p[j];}
-            return (firm,id,amounts,total:amounts.Sum());
-        }).ToArray();
-        int max=Math.Max(rows.Max(v=>v.total),1),y=324;
-        foreach(var r in rows.OrderByDescending(row=>row.total)){
-            Button(r.firm.Name,53,y,157,38,()=>compareFirm=r.id,compareFirm==r.id);
-            float x=223;R(x,y+11,382,16,edge);
-            for(int j=0;j<5;j++){
-                float len=382f*r.amounts[j]/max;R(x,y+11,len,16,colors[j]);x+=len;
-            }
-            Fit(Cash(r.total),619,y+26,140,17,ink);y+=43;
-        }
-        Fit("Поступления за закрытые месяцы. Кредиты, инвестиции и продажа серверов исключены.",53,665,705,15,dim);
-        var selected=rows[compareFirm];var a=selected.firm;
-        T(a.Name,818,251,23,ink);
-        if(w.Character(a) is {} habit){Fit(habit.Title,1010,249,215,16,gold);Tip(818,225,410,36,habit.Habit);}
-        Fit(a.Closed?"Компания закрыта":$"ЦОД   {a.Sites.Count}    •    Договоры   {a.Clients.Count} / 2    •    Штат   {a.Team.Count}",819,287,404,16,dim);
-        string[] titles={"Оплаченные заказы","Продукты для компаний","Частные подписки","Аренда серверов","Долгосрочные договоры"};
-        for(int j=0;j<5;j++){
-            y=328+j*47;T(titles[j],819,y,16,ink);Fit(Cash(selected.amounts[j]),1085,y,135,16,colors[j]);
-            Meter(819,y+10,404,selected.amounts[j],selected.total,colors[j]);
-        }
-        Fit(selected.total==0?"Поступлений за выбранный период нет.":"Главный источник   •   "+titles[Array.IndexOf(selected.amounts,selected.amounts.Max())],819,574,402,17,cyan);
-        Button("Договоры",819,612,196,48,()=>OpenBusiness(3));
-        Button("ЦОД на карте",1024,612,198,48,()=>{
-            OpenBusiness(1);layer=a==w.Me?0:1;company=Math.Max(0,w.Firms.Skip(1).Where(v=>!v.Closed).ToList().IndexOf(a)+1);
-            if(a.Sites.Count>0)SelectState(a.Sites[0].Region);
-        },false,!a.Closed);
-    }
     async void ServiceTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
-        w.Me.Models.Add(new(spec,0,96));opened=2;await Press("Продажи");await Press("Договоры");await Click(336,417);await Click(137,413);await Click(211,635);
-        bool ok=w.Me.Offer!=null;await Click(510,637);ok&=w.Me.Offer==null;
+        bool ok=true;void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
+        w.Me.Models.Add(new(spec,0,96));opened=2;await Press("Заказы");await Press("Договоры");await Press("Подать заявку");Expect(w.Me.Offer!=null,"bid");await Press("Отозвать");Expect(w.Me.Offer==null,"withdrawn");
         // OpenAI keeps little in reserve and bids low, so undercut the suggested price by four steps.
-        int suggested=contractFee;for(int i=0;i<4;i++)await Click(336,417);ok&=contractFee==suggested-1000;
-        await Click(222,633);await Press("К началу месяца");ok&=w.Me.Clients.Count==1;
-        await Click(1072,551);ok&=w.Me.Clients.FirstOrDefault()?.Plan.Review==true;
-        await Click(1010,235);ok&=dealView==1;await Press("К началу месяца");await Press("Компания");await Press("Соперники");
-        ok&=section==4&&w.Me.Mix.Last().Services>0;
+        int suggested=contractFee,most=w.Contract().Budget/250*250;await Slide((suggested-1000-500)/(float)(most-500));Expect(contractFee==suggested-1000,"price");
+        await Press("Подать заявку");NextMonth();Expect(w.Me.Clients.Count==1,"won");NextMonth();
+        await Press(ServiceName(w.Me.Clients[0].Order));await Press("Каждый 20-й");Expect(w.Me.Clients.FirstOrDefault()?.Plan.Review==true,"review");
+        await Press("Прошлые конкурсы");Expect(dealView==1,"awards");NextMonth();await Press("Соперники");await Press("Доходы");
+        Expect(section==4&&w.Me.Mix.Last().Services>0,"income");
         GD.Print("Service bid, withdrawal, award, review and payment: "+ok);
         GetTree().Quit(ok?0:1);
     }
