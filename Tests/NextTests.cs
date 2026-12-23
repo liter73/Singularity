@@ -234,6 +234,10 @@ static class NextTests {
         var b=World.Decode(a.Encode());Expect(a.Encode()==b.Encode(),"a save is complete");
         for(int i=0;i<30;i++){Play(a,Even);a.Step();Play(b,Even);b.Step();}
         Expect(a.Encode()==b.Encode(),"a loaded campaign goes the same way");
+        // A save from before the studies: nobody loses the settings that were open by then.
+        var json=System.Text.Json.Nodes.JsonNode.Parse(a.Encode());foreach(var name in new[]{"Edition","Papers","Dawns"})json.AsObject().Remove(name);
+        foreach(var s in json["Studios"].AsArray())foreach(var name in new[]{"Learned","Queue","Reached","Secrets","Firsts","Fame","Helper","Ask"})s.AsObject().Remove(name);
+        var old=World.Decode(json.ToJsonString());Expect(Science.Studies.All(x=>x.From>old.Month||old.Studios.All(s=>s.Has(x.Code))&&old.Published(x.Code))&&old.Me.Models.Count==a.Me.Models.Count&&old.Dawn(6)==Market.Niches[6].From,"an older save opens");for(int i=0;i<6;i++)old.Step();
     }
     static void Campaigns(){
         int alive=0,rivals=0;double grown=0;const int games=6;

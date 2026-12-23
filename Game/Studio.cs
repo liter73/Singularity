@@ -29,9 +29,12 @@ public partial class Main {
         ("Модели","Обучение и готовые модели",3,["Мои модели","Быстрая модель","Конструктор"]),
         ("Мощность","Один общий пул для всего",5,["Пул","Серверы","Облако","Места"]),
         ("Финансы","Деньги студии",6,["Доходы и расходы","Инвесторы"]),
-        ("Статистика","Все студии и числа",8,["Рейтинг","Студии","Все модели","Кто где продаёт","Хроника"])};
+        ("Статистика","Все студии и числа",8,["Рейтинг","Студии","Все модели","Кто где продаёт","Хроника"]),
+        ("Наука","Исследования и открытия",4,["Исследования","Лаборатория","Открытия мира"])};
+    // The rail shows the halls in this order.
+    static readonly int[] Rail={0,1,2,6,3,4,5};
 
-    void BeginStudio(World world){g=world;hall=shelf=nicheAt=modelAt=machineAt=placeAt=rivalAt=rentAt=scroll=0;day=0;pace=0;askPrice=0;batchCount=1;confirm="";slide=null;menu=reset=guide=false;note="";ResetPlan();}
+    void BeginStudio(World world){g=world;hall=shelf=nicheAt=modelAt=machineAt=placeAt=rivalAt=rentAt=scroll=0;day=0;pace=0;askPrice=0;batchCount=1;branch=0;study=null;studyOf=-1;kin=0;confirm="";slide=null;menu=reset=guide=false;note="";ResetPlan();}
     bool LoadStudio(){
         foreach(string path in new[]{StudioPath,StudioPath+".bak"})if(FileAccess.FileExists(path))try{BeginStudio(World.Decode(FileAccess.GetFileAsString(path)));return true;}catch(Exception){note="Ошибка сохранения. Проверена резервная копия.";}
         return false;
@@ -47,7 +50,7 @@ public partial class Main {
         if(dir.Rename(StudioPath+".tmp",StudioPath)!=Error.Ok)note="Ошибка замены сохранения";
     }
     void OpenHall(int id,int tab=0){
-        hall=id;shelf=tab;scroll=0;confirm="";
+        hall=id;shelf=tab;scroll=0;kin=0;confirm="";
         if(id==1&&GroupOf(nicheAt)!=tab){nicheAt=Enumerable.Range(0,Market.Niches.Length).First(i=>GroupOf(i)==tab);askPrice=0;}
     }
     void ShowNiche(int id){nicheAt=id;askPrice=0;OpenHall(1,GroupOf(id));}
@@ -61,19 +64,19 @@ public partial class Main {
     }
     void StepStudio(){
         int from=g.Notes.Count;day=0;confirm="";g.Step();
-        var fresh=g.Notes.Skip(from).Where(n=>n.Studio==""||n.Studio==Us.Name).ToArray();
+        var fresh=g.Notes.Skip(from).Where(n=>!n.Quiet&&(n.Studio==""||n.Studio==Us.Name)).ToArray();
         if(g.Over||fresh.Length>0||g.Forecast(Us)<0)pace=0;
         Signal(Us.Closed?"bad":fresh.Any(n=>n.Studio==Us.Name)?"good":"month");
-        if(fresh.Length>0)note=fresh[^1].Text;
+        if(fresh.Length>0)note=fresh[^1].Text;else if(g.Notes.Skip(from).LastOrDefault(n=>n.Studio==Us.Name) is {} quiet)note=quiet.Text;
         SaveStudio();
     }
     bool StudioKey(InputEventKey key){
         if(!key.Pressed||key.Echo)return false;
         if(key.Keycode==Key.Escape){if(settings){settings=false;KeepSettings();}else if(menu)menu=false;else if(confirm!="")confirm="";else OpenHall(0);return true;}
-        if(settings||menu)return true;
+        if(settings||menu||Undecided)return true;
         if(key.Keycode==Key.Space&&!g.Over)pace=pace==0?360:0;
         else if(key.PhysicalKeycode==Key.M&&!g.Over)StepStudio();
-        else if(key.Keycode>=Key.Key1&&key.Keycode<Key.Key1+Halls.Length)OpenHall((int)(key.Keycode-Key.Key1));
+        else if(key.Keycode>=Key.Key1&&key.Keycode<Key.Key1+Halls.Length)OpenHall(Rail[(int)(key.Keycode-Key.Key1)]);
         else if(key.Keycode is Key.Left or Key.Right&&Halls[hall].Tabs.Length>1)OpenHall(hall,(shelf+(key.Keycode==Key.Right?1:Halls[hall].Tabs.Length-1))%Halls[hall].Tabs.Length);
         return true;
     }
@@ -100,17 +103,17 @@ public partial class Main {
             Link(box,h.Tabs[i],()=>OpenHall(hall,k));x+=width;
         }
         Box(-174,112,92,585,panel,edge,16);
-        for(int i=0;i<Halls.Length;i++){
-            int k=i,y=126+i*92;var box=new Rect2(-168,y,80,76);bool on=i==hall,hover=box.HasPoint(mouse);
+        for(int i=0;i<Rail.Length;i++){
+            int k=Rail[i],y=118+i*82;var box=new Rect2(-168,y,80,76);bool on=k==hall,hover=box.HasPoint(mouse);
             if(on||hover)Box(-168,y,80,76,on?copper:over,on?copper:over,13);
-            Icon(Halls[i].Icon,-128,y+29,1.1f,on?white:dim,1.7f);Put(sans,Halls[i].Name,-128-Len(sans,Halls[i].Name,13)/2,y+63,13,on?white:ink);
-            if(!on&&Alarm(i)){DrawCircle(new(-109,y+15),6,panel,true,-1,true);DrawCircle(new(-109,y+15),4.6f,gold,true,-1,true);}
-            Link(box,Halls[i].Name,()=>OpenHall(k));if(hover)hint=$"{Halls[i].About}. Клавиша {i+1}.";
+            Icon(Halls[k].Icon,-128,y+29,1.1f,on?white:dim,1.7f);Put(sans,Halls[k].Name,-128-Len(sans,Halls[k].Name,13)/2,y+63,13,on?white:ink);
+            if(!on&&Alarm(k)){DrawCircle(new(-109,y+15),6,panel,true,-1,true);DrawCircle(new(-109,y+15),4.6f,gold,true,-1,true);}
+            Link(box,Halls[k].Name,()=>OpenHall(k));if(hover)hint=$"{Halls[k].About}. Клавиша {i+1}.";
         }
         DrawRect(new Rect2(-192,706,1472,62),bar);DrawRect(new Rect2(-192,706,1472,1),edge);
-        ((Action)((hall,shelf) switch{(0,_)=>StudioHome,(1,_)=>StudioMarket,(2,0)=>StudioModels,(2,1)=>StudioQuick,(2,_)=>StudioMaker,(3,0)=>StudioPool,(3,1)=>StudioShop,(3,2)=>StudioCloud,(3,_)=>StudioPlaces,(4,0)=>StudioBooks,(4,_)=>StudioInvestors,(5,0)=>StudioRating,(5,1)=>StudioCard,(5,2)=>StudioCatalog,(5,3)=>StudioShares,_=>StudioNews}))();
+        ((Action)((hall,shelf) switch{(0,_)=>StudioHome,(1,_)=>StudioMarket,(2,0)=>StudioModels,(2,1)=>StudioQuick,(2,_)=>StudioMaker,(3,0)=>StudioPool,(3,1)=>StudioShop,(3,2)=>StudioCloud,(3,_)=>StudioPlaces,(4,0)=>StudioBooks,(4,_)=>StudioInvestors,(5,0)=>StudioRating,(5,1)=>StudioCard,(5,2)=>StudioCatalog,(5,3)=>StudioShares,(6,0)=>StudioScience,(6,1)=>StudioLab,(6,_)=>StudioPapers,_=>StudioNews}))();
         if(!footed)Foot(Status(),Us.Cash>=0&&soon>=0);
-        if(settings)SettingsBox();else if(menu)StudioMenu();else if(hint!="")Bubble(hint);
+        if(settings)SettingsBox();else if(menu)StudioMenu();else if(Undecided)StudioAsk();else if(hint!="")Bubble(hint);
         Input.SetDefaultCursorShape(hit.Any(z=>z.box.HasPoint(mouse))?Input.CursorShape.PointingHand:Input.CursorShape.Arrow);
     }
     // An explanation next to the pointer.
@@ -137,9 +140,9 @@ public partial class Main {
         if(confirm!=code){confirm=code;note="Нажмите ещё раз, чтобы подтвердить.";return;}
         confirm="";note=act()?"Готово.":"Сейчас это невозможно.";},block==""&&!g.Over);
     double Queue()=>Us.Busy/Math.Max(1e-9,Us.PF()*Us.Serve);
-    int FreeNiche()=>Enumerable.Range(0,Market.Niches.Length).Where(i=>Market.Niches[i].From<=g.Month&&Us.Offers.All(o=>o.Niche!=i)&&
+    int FreeNiche()=>Enumerable.Range(0,Market.Niches.Length).Where(i=>g.Dawn(i)<=g.Month&&Us.Offers.All(o=>o.Niche!=i)&&
         Us.Models.Any(m=>g.Worth(i,m,Us.Trust)>.12*Market.Niches[i].Budget)).DefaultIfEmpty(-1).First();
-    bool Alarm(int id)=>!g.Over&&id switch{1=>FreeNiche()>=0,2=>Us.Project==null,3=>Queue()>1,4=>g.Forecast(Us)<0,_=>false};
+    bool Alarm(int id)=>!g.Over&&id switch{1=>FreeNiche()>=0,2=>Us.Project==null,3=>Queue()>1,4=>g.Forecast(Us)<0,6=>!Us.Helper&&Us.Queue.Count==0&&Us.Trials()>0&&NextStudy()!=null,_=>false};
 
     async void StudioTest(){
         if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
@@ -155,8 +158,14 @@ public partial class Main {
         await Press("Доводка");await Press("Размышления");await Press("Чувства");await Press("Выпуск");await Press("Тексты");
         await Press("Подобрать за меня");Expect(plan.Set[Knobs.Depth]==deep+1&&plan.Set[Knobs.Optimizer]==1,"the engineer respects the lock");
         await Press("Начать обучение");Expect(Us.Project!=null,"training");
-        for(int i=0;i<9&&Us.Project!=null;i++)await Press("Месяц  ›");Expect(Us.Models.Count==1&&Us.Known[Knobs.Pace]>.3,"a model and a trial are ready");
+        Us.Project.Done=Us.Project.Need*.1;Us.Project.Broken=true;await Sees("");Expect(Undecided,"a setback asks");await Press("Вернуться и сбавить темп");Expect(!Us.Project.Broken&&Us.Project.Design.Set[Knobs.Pace]<plan.Set[Knobs.Pace],"calmer steps");
+        for(int i=0;i<12&&Us.Project!=null;i++){if(Undecided)await Press("Вернуться к копии");await Press("Месяц  ›");}Expect(Us.Models.Count==1&&Us.Known[Knobs.Pace]>.3,"a model and a trial are ready");
         await Press("Мои модели");await Press("Открыть в конструкторе");Expect(plan.Same(Us.Models[0].Design),"a model becomes a plan");
+        await Press("Мои модели");await Press("Сделать потомка");await Press("Сменить форму");await Press("Дообучить");await Press("Дообучить: Общение");Expect(kin==1&&lesson==Talent.Talk,"lessons of talk");await Press("Начать");Expect(Us.Project?.Kind==Origin.Tuned&&kin==0,"extra lessons");
+        await Press("Месяц  ›");Expect(Us.Models.Count==2&&Us.Models[1].Scores[Talent.Talk]>Us.Models[0].Scores[Talent.Talk],"a descendant talks better");
+        await Press("Наука");await Press("Выпуск");await Press("Обучение");Expect(branch==3,"a branch");var idea=Science.Studies.First(x=>!g.Published(x.Code)&&g.StudyBlock(Us,x)==""&&g.Studios.All(q=>!q.Has(x.Code)));await Press(Knobs.Groups[idea.Branch]);await Press(idea.Name);await Press("Изучать сейчас");Expect(Us.Queue[0]==idea.Code,"the lab has work");
+        await Press("Лаборатория");await Slide(.5f);Expect(Math.Abs(Us.Trials()-.3)<.03,"share of the lab "+Us.Trials());await Press("Вы сами");Expect(!Us.Helper,"own choice of studies");Us.Reached[idea.Code]=.9999;await Press("Месяц  ›");Expect(Us.Ask==idea.Code&&Undecided,"a discovery asks");
+        await Press("Опубликовать");Expect(g.Papers[idea.Code].Studio==Us.Name&&!Undecided&&Us.Fame==1,"a publication");await Press("Открытия мира");await Press("Ваша студия");await Press(idea.Name);Expect(study==idea.Code&&shelf==0,"from a publication to the tree");
         await Press("Рынок");await Press("Подсказки при наборе");await Slide(.4f);await Press("Начать продавать");Expect(Us.Offers.Count==1,"an offer");
         await Press("Месяц  ›");await Press("Месяц  ›");Expect(Us.Pages[^1].Income>0,"clients pay");
         await Press("Мощность");await Slide(.5f);await Slide(.4f,1);Expect(Math.Abs(Us.Train-.5)<.03&&Math.Abs(Us.Serve-.4)<.03,"the pool is divided "+Us.Train+" "+Us.Serve);
@@ -185,5 +194,8 @@ public partial class Main {
         foreach(var a in args){if(a.StartsWith("hall"))OpenHall(a[4]-'0',a.Length>5?a[5]-'0':0);}
         if(args.Contains("free"))Us.Project=null;if(args.Contains("menu"))menu=true;if(args.Contains("pair")){pinnedKey=Us.Models[^1];chosenKey=g.Studios[1].Models[^1];}foreach(var a in args)if(a.StartsWith("view"))traitView=new[]{"Обзор","Устройство","Умения","Тексты","Чувства","Работа","Рынок"}[a[4]-'0'];
         nicheAt=hall==1?Us.Offers.Select(o=>o.Niche).Where(i=>GroupOf(i)==shelf).DefaultIfEmpty(Enumerable.Range(0,Market.Niches.Length).First(i=>GroupOf(i)==shelf)).Last():0;PreviewPlan(args);modelAt=Math.Max(0,Us.Models.Count-1);machineAt=Power.Newest(g.Month);
+        foreach(var a in args){if(a.StartsWith("branch")){branch=a[6]-'0';study=OfBranch(branch)[int.Parse(a[7..])].Code;}if(a.StartsWith("kin"))PlanKin(a[3]-'0',Us.Models[modelAt]);}
+        if(args.Contains("found")){Us.Learn("shape");Us.Firsts.Add("shape");Us.Secrets.Add("shape");Us.Ask="shape";}if(args.Contains("secret")){Us.Learn("shape");Us.Secrets.Add("shape");}
+        if(args.Contains("broken")){if(Us.Project==null)g.Start(Us,Us.Models[^1].Design,"Проба");Us.Project.Done=Us.Project.Need*.6;Us.Project.Broken=true;}if(args.Contains("tutor")){group=3;tutor=true;}
     }
 }

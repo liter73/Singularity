@@ -6,11 +6,11 @@ public record Persona(string Name,int From,long Cash,double[] Taste,double Appet
 public static class Bot {
     public static Persona Of(Studio s)=>Array.Find(All,x=>x.Name==s.Name);
     public static readonly Persona[] All={
-        new("OpenAI",0,3_000_000,[1,1.2,1.5,1,1.2,1,.8,1.6,1.4,1.3,1.3],.8,1,.15,.2,.6,.35),
-        new("Google",0,6_000_000,[1.6,1,.9,1,1.2,1.6,1.4,1.2,1.2,1.8,.8],.6,1,.15,.18,.35,.85),
+        new("OpenAI",0,3_000_000,[1,1.2,1.5,1,1.2,1,.8,1.6,1.4,1.3,1.3],.8,1,.15,.14,.35,.35),
+        new("Google",0,6_000_000,[1.6,1,.9,1,1.2,1.6,1.4,1.2,1.2,1.8,.8],.6,1,.15,.1,.25,.85),
         new("AI21",Dates.At(2019,6),1_500_000,[.8,2.2,.7,.4,.6,.3,1.3,.2,.2,.1,.3],.55,.9,.15,.08,.1,.6),
         new("Cohere",Dates.At(2020,3),4_000_000,[1.4,.8,1.8,.5,.7,.6,1.8,.2,.7,.1,.8],.55,1.1,.15,.1,.15,.6),
-        new("Anthropic",Dates.At(2021,5),60_000_000,[.9,.8,1,2,1.8,.7,1.3,.2,.3,.1,2],.75,1.1,.15,.22,.6,.5),
+        new("Anthropic",Dates.At(2021,5),60_000_000,[.9,.8,1,2,1.8,.7,1.3,.2,.3,.1,2],.75,1.1,.15,.15,.4,.5),
         new("Mistral AI",Dates.At(2023,6),200_000_000,[.9,1,1,1.4,.9,.7,1.4,.3,.9,.1,.8],.7,.65,.6,.12,.25,.9),
         new("DeepSeek",Dates.At(2023,9),350_000_000,[.8,.6,.7,1.7,1.9,.4,.9,.3,.2,.1,1.2],.7,.55,.4,.22,.6,1)};
     static double Lean(World w,Studio s,int salt)=>.85+.3*new Random(unchecked(w.Seed*397+s.Name.Sum(c=>c)*31+salt)).NextDouble();

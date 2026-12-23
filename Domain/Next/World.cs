@@ -35,7 +35,7 @@ public sealed partial class World {
         var w=new World{Seed=seed,Edition=2};
         w.Studios.Add(new(){Name=name,Cash=600_000});
         w.Tell(w.Me,"Студия открыта. Первая задача: обучить свою модель и найти ей покупателей.");
-        w.Arrive();return w;
+        w.Arrive();w.Suggest(w.Me,null,0);return w;
     }
     public string Encode()=>JsonSerializer.Serialize(this);
     public static World Decode(string json)=>JsonSerializer.Deserialize<World>(json) is {Studios.Count:>0} w?w.Fresh():throw new FormatException();
