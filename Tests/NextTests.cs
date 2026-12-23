@@ -259,13 +259,15 @@ static class NextTests {
     // The numbers shown before a decision come true if nobody else moves.
     // Which tools the studios of a campaign really use.
     public static void Kits(){
-        var use=new System.Collections.Concurrent.ConcurrentDictionary<string,int>();
+        var use=new System.Collections.Concurrent.ConcurrentDictionary<string,int>();var sellers=new System.Collections.Concurrent.ConcurrentDictionary<(int,int),int>();var money=new System.Collections.Concurrent.ConcurrentDictionary<(int,int),double>();
         var lines=Enumerable.Range(1,4).AsParallel().AsOrdered().Select(seed=>{
             var w=World.Create(seed);var text=new List<string>();
             while(!w.Over){Play(w,Even);w.Step();foreach(var o in w.Studios.SelectMany(s=>s.Offers))foreach(var c in o.Kit)use.AddOrUpdate(c,1,(_,n)=>n+1);
+                foreach(var o in w.Studios.Where(s=>!s.Closed).SelectMany(s=>s.Offers).Where(o=>o.Clients>0)){sellers.AddOrUpdate((o.Niche,w.Month),1,(_,n)=>n+1);money.AddOrUpdate((o.Niche,w.Month),o.Income,(_,n)=>n+o.Income);}
                 if(seed==1&&w.Month is 60 or 96 or 143)foreach(var f in w.Studios.Where(f=>!f.Closed).OrderByDescending(f=>f.Sales()).Take(3).Append(w.Me))text.Add($"{Dates.Name(w.Month)} {f.Name} {Dates.Short(f.Sales())}: "+string.Join("; ",f.Offers.OrderByDescending(o=>o.Income).Take(5).Select(o=>$"{Market.Niches[o.Niche].Name} {Dates.Short(o.Income)} [{string.Join(" ",o.Kit)}]")));}
             return text;}).ToArray();
         foreach(var t in lines.SelectMany(l=>l))Console.WriteLine(t);
+        foreach(var (n,i) in Market.Niches.Select((n,i)=>(n,i)))Console.WriteLine($"{n.Name,-24} {string.Join(" ",new[]{60,84,96,108,120,132,143}.Select(m=>$"{Dates.Year(m)}: {sellers.GetValueOrDefault((i,m))/4.0:F1} {Dates.Short(money.GetValueOrDefault((i,m))/4),-9}"))}");
         Console.WriteLine(string.Join(", ",Tools.All.Select(t=>$"{t.Name} {use.GetValueOrDefault(t.Code)}")));
     }
     static void Tooling(){
@@ -289,6 +291,9 @@ static class NextTests {
         var b=World.Decode(w.Encode());Expect(b.Encode()==w.Encode(),"tools are saved");
     }
     static void Openness(){
+        // A campaign saved before the niches of the future goes on with them.
+        var past=World.Create(3);for(int i=0;i<10;i++)past.Step();past.Dawns=past.Dawns[..25];past.FreePart=past.FreePart[..25];past=World.Decode(past.Encode());while(past.Month<Dates.At(2028,3)&&!past.Over){Play(past,Even);past.Step();}
+        Expect(past.Dawns.Length==Market.Niches.Length&&past.Over||past.Studios.Any(x=>x.Offers.Any(o=>o.Niche>=25)),"niches of the future in an older save");
         foreach(var g in Commons.Gifts){var d=Commons.Plan(g);Expect(d.Set.Length==Knobs.Count&&d.Set.Where((v,k)=>v<0||v>=Knobs.All[k].Levels.Length).Count()==0&&Math.Abs(Math.Log(d.Size/g.Size))<.05,"design of "+g.Name);
             Expect(Rules.Needs(d,Flat).Device<=Rules.DeviceRoom(g.Home,g.From),"fits its place: "+g.Name);}
         var (w,s)=Rich(Dates.At(2024,6));w.Edition=2;w=World.Decode(w.Encode());s=w.Me;var llama=w.Library().First(x=>x.Model.Name=="Llama 3");var strict=w.Library().First(x=>x.Model.Name=="LLaMA");

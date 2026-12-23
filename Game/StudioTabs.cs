@@ -71,13 +71,13 @@ public partial class Main {
         else{Heads(y,("Студия",0,false),("Подходит",midW-370,true),("Цена в месяц",midW-240,true),("Клиентов",midW-110,true),("Доля",midW,true));
         foreach(var (s,o) in offers){
             y+=step;if(s==Us)Box(midX-8,y-24,midW+16,34,pick,pick,8);
-            Cell(s.Name,0,y,false,null,s==Us,midW-470);Cell(Math.Clamp(g.Fit(nicheAt,s.Models[o.Model].Scores,g.Month),0,1.5).ToString("P0",Ru),midW-370,y,true);Cell(o.Price.ToString("0.##",Ru)+" $",midW-240,y,true);
+            Cell(s.Name,0,y,false,null,s==Us,midW-470);Cell(Math.Clamp(g.Fit(nicheAt,s.Models[o.Model].Scores,g.Month),0,1.5).ToString("P0",Ru),midW-370,y,true);Cell(Tag(o.Price),midW-240,y,true);
             Cell(Dates.Short(o.Clients),midW-110,y,true);Cell(o.Share.ToString("P0",Ru),midW,y,true);
         }
         if(offers.Length==0)Para("Здесь пока никто не продаёт. Первый получит всех покупателей.",midX,y+40,midW,16,dim);
         if(g.FreeAt(nicheAt).Who is {} gift&&g.FreePart[nicheAt]>.005&&y+step<Top+High-80){y+=step;Cell("Сами, на открытой «"+gift.Model.Name+"»",0,y,false,dim,false,midW-250);Cell("0 $",midW-240,y,true,dim);Cell(Dates.Short(g.Size(nicheAt,g.Month)*g.FreePart[nicheAt]),midW-110,y,true,dim);Cell(Pct(g.FreePart[nicheAt]),midW,y,true,dim);Tip(midX,y-22,midW,30,"Эти покупатели обходятся бесплатной моделью и студиям не платят.");}}
         if(tools){var held=Us.Models[modelAt];Strip(("Занято мест",$"{kit.Count} из {Tools.Room(held.Design)}",null),("Покупателям дороже",Plus(World.KitWorth(nicheAt,held,kit)-1),cyan),("Мощность на ответы",Plus(KitPower(held)-1),null),("Скорость ответов",Plus(Tools.Drag(kit.Count)-1),null));}
-        else Strip(("Нужно очков","от "+g.Floor(nicheAt,g.Month).ToString("0"),null),("Покупателей",Dates.Short(g.Size(nicheAt,g.Month)),null),("Через год",Dates.Short(g.Size(nicheAt,g.Month+12)),null),("Готовы платить","до "+n.Budget.ToString("0",Ru)+" $",null),("Ещё выбирают",Math.Max(0,1-offers.Sum(p=>p.o.Share)-g.FreePart[nicheAt]).ToString("P0",Ru),null));
+        else Strip(("Нужно очков","от "+g.Floor(nicheAt,g.Month).ToString("0"),null),("Покупателей",Dates.Short(g.Size(nicheAt,g.Month)),null),("Через год",Dates.Short(g.Size(nicheAt,g.Month+12)),null),("Готовы платить","до "+Tag(n.Budget),null),("Ещё выбирают",Math.Max(0,1-offers.Sum(p=>p.o.Share)-g.FreePart[nicheAt]).ToString("P0",Ru),null));
 
         if(g.Dawn(nicheAt)>g.Month){Live("Скоро");Say("Эта ниша откроется в "+In(g.Dawn(nicheAt))+". Модель для неё можно готовить заранее."+(Market.Waits(nicheAt)?$" Если первым выпустить модель на {World.Wake(nicheAt):0} очков, покупатели придут раньше, но не больше чем на год.":""));if(Lacks(nicheAt) is {} need){Say($"Лаборатория ещё не изучила «{need.Name}».");LiveLink("Открыть исследование  ›",()=>OpenStudy(need.Code));}else LiveLink("Подобрать модель  ›",()=>AimAt(nicheAt));return;}
         Live(mine==null?"Выйти в нишу":"Ваше предложение");
@@ -88,12 +88,12 @@ public partial class Main {
             Say(m.Home!=n.Home?"Этой нише нужна модель, которая работает "+Market.Where[n.Home]+".":$"Модель слишком слаба для этой ниши: нужно хотя бы {g.Floor(nicheAt,g.Month):0} очков, а у неё {Market.Points(n,m.Scores):0}.",peach);
             if(Lacks(nicheAt) is {} lack)LiveLink("Нужно исследование  ›",()=>OpenStudy(lack.Code));else LiveLink("Обучить подходящую модель  ›",()=>AimAt(nicheAt));if(mine!=null)LiveButton(("Уйти из ниши",()=>{g.Leave(Us,nicheAt);askPrice=0;},true));return;
         }
-        SlideCard("Цена в месяц",askPrice.ToString("0.##",Ru)+" $",1,60,1,(int)Math.Round(askPrice/worth*50),v=>askPrice=Math.Round(worth*v/50,2));
+        SlideCard("Цена в месяц",Tag(askPrice),1,60,1,(int)Math.Round(askPrice/worth*50),v=>askPrice=Math.Round(worth*v/50,2));
         var (next,later)=g.Outlook(Us,nicheAt,m,askPrice,kit);
         double each=m.Load*n.Usage*KitPower(m)/1000,load=later*each;
         Twin("через месяц","через год",("Клиенты",Dates.Short(next),Dates.Short(later),null,null),("Выручка",Usd(next*askPrice),Usd(later*askPrice),null,null),
             ("Займут",Petas(next*each),Petas(load),null,null));
-        Rows("",("Подходит нише",g.Fit(nicheAt,m.Scores,g.Month).ToString("P0",Ru),null),("Больше не заплатят",worth.ToString("0.##",Ru)+" $",null));
+        Rows("",("Подходит нише",g.Fit(nicheAt,m.Scores,g.Month).ToString("P0",Ru),null),("Больше не заплатят",Tag(worth),null));
         if(bench&&kitHand)LiveLink("Подобрать инструменты  ›",()=>{kitHand=false;kit=g.BestKit(nicheAt,m);kitMate=g.BestMate(Us,nicheAt,m);});else if(!bench&&Tools.All.Any(t=>Tools.Worth(t,nicheAt)>0&&t.From<=g.Month))LiveLink($"Инструменты: {kit.Count} из {Tools.Room(m.Design)}  ›",()=>bench=true);
         if(later*askPrice<load*g.RentPrice()*.6)Say("Ответы обойдутся дороже выручки. Поднимите цену или возьмите модель меньше.",peach);
         else Say("Прогноз верен, пока соперники не меняют цены и модели.");

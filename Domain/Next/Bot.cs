@@ -23,6 +23,7 @@ public static class Bot {
         if(ripe==null||s.Made.Any(m=>m.Home==ripe.Home&&m.Open!=Licence.Closed&&(m.Made>=ripe.Made||w.Month-m.Opened<5)))return;
         w.Release(s,ripe,Habit(s.Name,ripe.Home>0).Deal);
     }
+    const double Side=.25;
     static double Lean(World w,Studio s,int salt)=>.85+.3*new Random(unchecked(w.Seed*397+s.Name.Sum(c=>c)*31+salt)).NextDouble();
     // The price that brings most money while nobody answers it.
     public static double BestPrice(World w,Studio s,int niche,Model m){
@@ -71,6 +72,12 @@ public static class Bot {
         int home=homes.Length>0&&s.Models.Count>3&&dice.NextDouble()<devices?homes[dice.Next(homes.Length)]:0;
         var aims=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==home&&w.Near(s,k)).
             Select(k=>(Niche:k,Weight:Market.Niches[k].Needs.Select((v,i)=>v*taste[i]).Sum()*Math.Sqrt(Math.Max(Market.Niches[k].Crowd,w.Size(k,soon))*Market.Niches[k].Budget)*(.6+.8*dice.NextDouble()))).OrderByDescending(a=>a.Weight).Take(3).ToArray();
+        // Now and then a studio trains a model for one kind of buyers it does not serve yet, for example those who need video.
+        if(home==0&&s.Models.Count>3&&dice.NextDouble()<Side){
+            var fresh=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==0&&w.Dawn(k)<=soon&&w.Near(s,k)&&s.Offers.All(o=>o.Niche!=k)).
+                Select(k=>(Niche:k,Weight:Market.Niches[k].Needs.Select((v,i)=>v*taste[i]).Sum()*Math.Pow(Math.Max(Market.Niches[k].Crowd,w.Size(k,soon))*Market.Niches[k].Budget,.25)*(.4+1.2*dice.NextDouble()))).OrderByDescending(a=>a.Weight).Take(1).ToArray();
+            if(fresh.Length>0)aims=fresh;
+        }
         if(aims.Length==0)return;
         double all=aims.Sum(a=>a.Weight);
         var from=s.Models.LastOrDefault(m=>m.Home==home)?.Design??Design.Basic().With(Knobs.Home,home);

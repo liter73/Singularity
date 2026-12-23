@@ -50,6 +50,7 @@ public static class Science {
         new("mla",0,At(2024,5),.6,"Сжатая память","Память разговора хранится сжатой. Дёшево и точно.","DeepSeek, вторая версия модели, 2024 год."){Opens=Open(Attention,4),After=["gqa"],Use=1.2},
         new("fine",0,At(2024,12),.7,"Мелкие эксперты","Десятки маленьких групп вместо нескольких больших.","DeepSeek, третья версия модели, 2024 год."){Opens=Open(Experts,6,7),After=["mixtral"]},
         new("shape",0,At(2027,6),1,"Сеть, которая растёт сама","Модель добавляет себе слои там, где ей не хватает сил.","Догадка игры: такой работы ещё нет."){After=["fine"],Gain=All(18),Dream=true},
+        new("silent",0,At(2028,8),1.1,"Мысли без слов","Модель думает числами, а не словами. Размышления занимают меньше места и времени.","Догадка игры: первые опыты идут, но надёжно так думать ещё не научили."){After=["shape"],Load=.88,Gain=[(Skills.Reason,25),(Skills.Code,15)],Dream=true},
         // Senses.
         new("clip",1,At(2021,1),.5,"Слова и картинки вместе","Модель учится на картинках с подписями и начинает понимать фотографии.","OpenAI, модель CLIP, 2021 год."){Opens=Open(Images,1),For=[Skills.Sight],Use=1.3},
         new("diffusion",1,At(2022,8),.7,"Рисование из шума","Модель убирает шум, пока не проступит картина.","Мюнхенский университет, Runway и Stability AI, Stable Diffusion, 2022 год."){Opens=Open(Images,3),After=["clip"],For=[Skills.Draw],Use=1.3},
@@ -62,6 +63,7 @@ public static class Science {
         new("screen",1,At(2024,10),.7,"Работа за компьютером","Модель видит экран и сама нажимает кнопки.","Anthropic, Claude 3.5, 2024 год."){Opens=Open(Knobs.Act,2),After=["tools","paper"],For=[Skills.Act],Use=1.5},
         new("cinema",1,At(2024,12),1,"Создание видео","Модель снимает ролик по описанию.","OpenAI, модель Sora, 2024 год."){Opens=Open(Knobs.Video,2),After=["film","diffusion"],For=[Skills.Video]},
         new("world",1,At(2027,3),1.2,"Модель мира","Модель представляет, что случится дальше, и поэтому реже ошибается в действиях.","Догадка игры: первые опыты уже есть, готовой модели нет."){After=["cinema","omni"],Gain=[(Skills.Sight,30),(Skills.Docs,20),(Skills.Draw,30),(Skills.Voice,20),(Skills.Video,40),(Skills.Act,30)],Dream=true},
+        new("touch",1,At(2028,5),1.1,"Осязание","Модель чувствует, что держит робот, и не ломает хрупкое.","Догадка игры: сегодня роботы почти ничего не чувствуют."){After=["world"],Gain=[(Skills.Act,30),(Skills.Sight,15),(Skills.Video,15)],Dream=true},
         // Texts.
         new("filter",2,At(2019,10),.3,"Отбор страниц","Из интернета выбрасывают рекламу, меню и обрывки. Тексты можно чистить строже.","Google, набор C4 и модель T5, 2019 год."){Opens=Open(Clean,7,10),For=[Skills.Facts,Skills.Reason],Use=1.2},
         new("tongues",2,At(2019,11),.3,"Словарь ста языков","Один словарь подходит ста языкам и крупным моделям.","Facebook, модель XLM-R, 2019 год."){Opens=Open(Words,4,6),For=[Skills.Text,Skills.Talk]},
@@ -73,6 +75,7 @@ public static class Science {
         new("textbooks",2,At(2023,6),.5,"Учебники от модели","Модель пишет для другой модели целые учебники.","Microsoft, модель Phi-1, 2023 год."){After=["self"],Opens=Open(Synthetic,4,8),Sharp=[(Synthetic,.6)],For=[Skills.Code,Skills.Reason],Use=1.1},
         new("fineweb",2,At(2024,6),.5,"Лучшие страницы мира","Отбор страниц проверяют на сотнях маленьких моделей.","Hugging Face, набор FineWeb, 2024 год."){After=["copies"],Library=1.3,Gain=[(0,8),(1,6),(2,4),(3,4),(4,6)]},
         new("life",2,At(2027,9),1,"Учёба на собственном опыте","Модель учится на своих удачах и ошибках. Тексты людей больше не предел.","Догадка игры: такой модели ещё нет."){After=["textbooks","tasks"],Library=2.5,Gain=[(Skills.Reason,15),(Skills.Code,15),(Skills.Act,25)],Dream=true},
+        new("worlds",2,At(2029,2),1,"Выдуманные миры","Модель учится в мирах, которые сама построила. Чужих текстов ей нужно меньше.","Догадка игры: такие миры пока слишком просты."){After=["life"],Library=1.8,Texts=.85,Dream=true},
         // Training.
         new("megatron",3,At(2019,9),.3,"Модель на многих серверах","Каждый слой делят между видеокартами, и они меньше ждут друг друга.","NVIDIA, Megatron, 2019 год."){Work=.92,Use=1.1},
         new("zero",3,At(2019,10),.35,"Память без повторов","Серверы перестают хранить одно и то же. Помещаются модели крупнее.","Microsoft, метод ZeRO, 2019 год."){Memory=.75,Use=1.3},
@@ -84,6 +87,7 @@ public static class Science {
         new("fp8",3,At(2024,12),.6,"Числа FP8","Совсем короткие числа, с которыми всё ещё можно учить.","DeepSeek, третья версия модели, 2024 год."){After=["bf16"],Opens=Open(Digits,3)},
         new("light",3,At(2026,9),.9,"Свет вместо проводов","Серверы соединяют лучами света, и пул работает как одна машина.","Догадка игры: первые такие соединения уже делают."){After=["diloco"],Work=.82,Memory=.85,Dream=true},
         new("robolab",3,At(2028,1),1.2,"Лаборатория без людей","Модели сами ставят опыты и читают результаты. Исследования идут вдвое быстрее.","Догадка игры: полностью заменить людей ещё никто не смог."){After=["screen","tasks"],Lab=2,Dream=true},
+        new("heal",3,At(2029,1),1,"Обучение без срывов","Модель сама замечает сбой и чинит себя на ходу.","Догадка игры: сегодня за обучением день и ночь следят инженеры."){After=["robolab"],Risk=.4,Work=.88,Dream=true},
         // Lessons.
         new("lora",4,At(2021,6),.35,"Лёгкое дообучение","Вместо всей модели учат маленькую надстройку.","Microsoft, метод LoRA, 2021 год."){Tune=.35,Use=.8},
         new("chain",4,At(2022,1),.35,"Мысли по шагам","Модель просят расписать решение, и она реже ошибается.","Google, 2022 год."){Gain=[(Skills.Reason,14),(Skills.Code,6)],For=[Skills.Reason],Use=1.1},
@@ -96,6 +100,7 @@ public static class Science {
         new("thinking",4,At(2024,8),.7,"Время на размышления","Чем дольше модель думает, тем лучше ответ.","Google DeepMind и Беркли, 2024 год."){After=["steps"],Opens=Open(Thinking,1,10),For=[Skills.Reason,Skills.Code,Skills.Act],Use=1.8},
         new("tasks",4,At(2024,9),.8,"Задачи с проверкой","Модель решает миллионы задач, где ответ можно проверить, и учится рассуждать.","OpenAI, модель o1, 2024 год."){After=["steps","raters"],Opens=Open(Tasks,1,10),For=[Skills.Reason,Skills.Code,Skills.Act],Use=2},
         new("memory",4,At(2027,1),.9,"Память о человеке","Модель годами помнит собеседника и меняется вместе с ним.","Догадка игры: сегодняшние модели помнят лишь заметки."){After=["thinking","inside"],Gain=[(Skills.Talk,30),(Skills.Text,15),(Skills.Voice,20)],Trust=.06,Dream=true},
+        new("why",4,At(2028,4),1,"Честное объяснение","Модель показывает, почему ответила именно так, и это можно проверить.","Догадка игры: сегодняшние объяснения моделей не всегда правдивы."){After=["memory"],Gain=[(Skills.Facts,20),(Skills.Docs,15)],Trust=.12,Dream=true},
         // Release.
         new("distil",5,At(2019,10),.35,"Большая учит маленькую","Маленькая модель повторяет ответы большой и получается сильнее, чем если бы училась сама.","Hugging Face, модель DistilBERT, 2019 год."){Use=1.1},
         new("int8",5,At(2022,8),.35,"Сжатие до 8 бит","Числа модели укорачивают вдвое, и ответы дешевеют.","Тим Деттмерс и коллеги, 2022 год."){Opens=Open(Squeeze,1),Use=1.3},
@@ -106,7 +111,8 @@ public static class Science {
         new("pocket",5,At(2023,12),.4,"Модель в телефоне","Модель работает от батареи и без сети.","Google, Gemini Nano, 2023 год."){After=["llama","distil"],Opens=Open(Home,4),Use=.9},
         new("bitnet",5,At(2024,2),.5,"Сжатие до 2 бит","Почти каждое число модели становится нулём или единицей.","Microsoft, BitNet, 2024 год."){After=["int4"],Opens=Open(Squeeze,3),Use=.7},
         new("cache",5,At(2024,8),.45,"Память о вопросах","Одинаковое начало разговора считают один раз.","Anthropic и DeepSeek, 2024 год."){After=["pages"],Load=.87,Use=1.2},
-        new("chip",5,At(2027,1),1,"Чип под одну модель","Модель вырезают прямо в кремнии. Ответы почти ничего не стоят.","Догадка игры: первые такие чипы уже пробуют делать."){After=["cache","bitnet"],Load=.65,Dream=true}];
+        new("chip",5,At(2027,1),1,"Чип под одну модель","Модель вырезают прямо в кремнии. Ответы почти ничего не стоят.","Догадка игры: первые такие чипы уже пробуют делать."){After=["cache","bitnet"],Load=.65,Dream=true},
+        new("dust",5,At(2029,4),1,"Модель в каждой вещи","Модель помещается в часы, лампу и игрушку.","Догадка игры: пока таким моделям не хватает памяти."){After=["chip","pocket"],Memory=.85,Load=.85,Dream=true}];
     static readonly Dictionary<string,int> codes=Studies.Select((s,i)=>(s.Code,i)).ToDictionary(p=>p.Code,p=>p.i);
     public static int Of(string code)=>codes[code];
     public static Study Get(string code)=>Studies[codes[code]];

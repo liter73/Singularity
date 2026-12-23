@@ -14,6 +14,8 @@ public partial class Main {
     bool Studying=>g!=null;
     Studio Us=>g.Me;
     static string Usd(double v)=>Dates.Short(v)+"\u00a0$";
+    // A price of one client: cents matter only while it is small.
+    static string Tag(double v)=>(v>=100?Math.Round(v).ToString("#,0",Ru):v.ToString("0.##",Ru))+"\u00a0$";
     static string Petas(double v)=>Dates.Short(v)+" ПФ";
     static string Months(double v)=>double.IsInfinity(v)||v>99?"больше 99 месяцев":v<1?"меньше месяца":Count((int)Math.Ceiling(v-1e-9),"месяц","месяца","месяцев");
     // "через два месяца", "меньше чем через месяц".
