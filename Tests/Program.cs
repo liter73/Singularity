@@ -1,6 +1,7 @@
 using Singularity.Race;
 using static Singularity.Race.Calendar;
 if(args.Contains("--next")){Environment.Exit(NextTests.Run());}
+if(args.Contains("--next-makers")){NextTests.Makers();return;}
 if(args.Contains("--next-report")){NextTests.Report();return;}
 if(args.Contains("--progress")){ProgressTests.Run();return;}
 if(args.Contains("--niches")){NicheTests.Run();return;}

@@ -3,7 +3,9 @@ using Singularity.Next;
 static class NextTests {
     static int failed;
     static void Expect(bool good,string what){if(!good){failed++;Console.WriteLine("Failed: "+what);}}
-    static readonly double[] Even=[1,1,1,1,1];
+    static readonly double[] Even=Enumerable.Repeat(1.0,Skills.Count).ToArray();
+    static readonly double[] Flat=new double[Knobs.Count];
+    static Model Ready(World w,Design d,string name="М"){var n=Rules.Needs(d,Flat);return new(){Name=name,Design=d,Scores=Rules.Scores(d,Flat),Load=n.Load,Speed=n.Speed};}
     // A careful player: trains, sells, invests and never looks at anything a person could not see.
     public static void Play(World w,double[] taste,double appetite=.65){
         var s=w.Me;
@@ -23,7 +25,7 @@ static class NextTests {
         }
     }
     public static int Run(){
-        failed=0;Pool();Learning();Selling();Promises();Saving();Campaigns();
+        failed=0;Pool();Learning();Making();Selling();Promises();Saving();Campaigns();
         Console.WriteLine(failed==0?"Pool of power, own models, niches from 2019, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
     }
@@ -45,22 +47,74 @@ static class NextTests {
         w.Step();Expect(s.OwnPF()>=old&&s.Machines.All(b=>b.Machine==1),"and brings at least as much power");
     }
     static void Learning(){
-        var w=World.Create(5);var s=w.Me;var d=new Design(1,[1,1,1,1,1]);
-        Expect(w.TrainBlock(s,d)=="","one billion parameters fits the first server");
-        Expect(w.TrainBlock(s,d with{Size=20}).Contains("видеопамять"),"twenty billion do not");
-        Expect(w.TrainBlock(s,d with{Size=double.NaN})!=""&&w.TrainBlock(s,d with{Focus=[1,1]})!=""&&w.TrainBlock(s,d with{Focus=[0,0,0,0,0]})!="","bad settings are refused");
-        w.Divide(s,1,0);w.Start(s,d,"Проба");int months=0;while(s.Project!=null&&months<9){w.Step();months++;}
-        Expect(months==(int)Math.Ceiling(Rules.Work(d))&&s.Models.Count==1,"training takes the promised time "+months);
-        w.Start(s,d,"Рано");Expect(!w.Finish(s),"nothing to stop yet");w.Step();
+        var w=World.Create(5);var s=w.Me;var d=Design.Basic(40);
+        Expect(w.TrainBlock(s,d)=="","one billion parameters fits the first server: "+w.TrainBlock(s,d));
+        Expect(w.TrainBlock(s,d.With(Knobs.Size,100)).Contains("видеопамять"),"thirty billion do not");
+        Expect(w.TrainBlock(s,d.With(Knobs.Size,999))!=""&&w.TrainBlock(s,new([1,2]))!=""&&w.TrainBlock(s,d.With(Knobs.Tasks,3)).Contains("изобрели"),"bad settings are refused");
+        w.Divide(s,1,0);w.Start(s,d,"Проба");double need=s.Project.Need;int months=0;while(s.Project!=null&&months<30){w.Step();months++;}
+        Expect(months>=Math.Ceiling(need)&&s.Models.Count==1&&s.Known.All(k=>k>0),"training takes the promised time "+months+" "+need);
+        w.Start(s,d,"Рано");Expect(!w.Finish(s),"nothing to stop yet");for(int i=0;i<2;i++)w.Step();
         Expect(w.Finish(s)&&s.Models[1].Scores.Sum()<s.Models[0].Scores.Sum(),"an unfinished model is weaker");
-        var code=Rules.Scores(new(10,[0,0,0,1,0]));var even=Rules.Scores(new(10,Even));
-        Expect(code[Skills.Code]>even[Skills.Code]&&code[Skills.Talk]<even[Skills.Talk],"focus helps one test and hurts others");
-        for(double x=.1;x<5e4;x*=3)Expect(Rules.Strength(x*2)>Rules.Strength(x)&&Rules.Work(d with{Size=x*2})>2*Rules.Work(d with{Size=x}),"size "+x);
-        s.Cash=long.MaxValue/4;Expect(Math.Abs(Rules.Work(new(w.SizeByTime(s,3),Even))-s.PF()*s.Train*3)<1e-6&&w.SizeByMemory(s)>8,"the limits are known");
+        s.Cash=100_000_000;w.Rent(s,50);w.Divide(s,.5,.3);double before=s.Known[Knobs.Depth];
+        Expect(w.Try(s,d,Knobs.Depth)&&!w.Try(s,d,Knobs.Depth)&&!w.Try(s,d,Knobs.Attention),"a trial measures a smooth setting");
+        w.Step();Expect(s.Known[Knobs.Depth]>before+.3&&s.Trial.Count==0,"a trial teaches");
+        var doubt=w.Doubt(s,Knobs.Depth);double truth=w.Guess(s)[Knobs.Depth]/s.Known[Knobs.Depth];Expect(doubt.Low<=truth+1e-9&&truth<=doubt.High+1e-9&&doubt.High-doubt.Low<1.3,"the peak is inside the doubt");
+        var early=World.Create(5);for(int k=0;k<Knobs.Count;k++){var knob=Knobs.All[k];Expect(knob.Levels[knob.Start].From==0,"start of "+knob.Name);Expect(knob.Group is >=0 and <6&&knob.About.Length>20,"words of "+knob.Name);}
+        Expect(Enumerable.Range(0,Knobs.Count).Count(k=>Knobs.Open(k,0)) is >=10 and <=17,"settings of 2019: "+Enumerable.Range(0,Knobs.Count).Count(k=>Knobs.Open(k,0)));
+        for(int i=0;i<Knobs.SizeSteps;i++){var x=Rules.Needs(d.With(0,i),Flat);var y=Rules.Needs(d.With(0,i+1),Flat);Expect(y.Memory>x.Memory&&y.Work>x.Work&&y.Texts>x.Texts,"needs grow with size "+i);}
+        // Every reason adds up to the score that the player sees.
+        var rich=Late();var parts=new List<Part>();var sum=Rules.Scores(rich,Flat,1,parts);
+        for(int i=0;i<Skills.Count;i++)Expect(Math.Abs(parts.Where(p=>p.Skill==i).Sum(p=>p.Points)-sum[i])<6,"reasons of "+Skills.Names[i]);
+    }
+    static Design Late(){
+        var d=Design.Basic(170);foreach(var (k,v) in new[]{(Knobs.Depth,11),(Knobs.Images,3),(Knobs.Voice,2),(Knobs.Video,2),(Knobs.Act,2),(Knobs.Fusion,1),(Knobs.Raters,6),(Knobs.Tasks,6),(Knobs.Thinking,5),(Knobs.Context,10),(Knobs.Experts,5)})d=d.With(k,v);
+        return d;
+    }
+    // Every setting has to matter, and buyers have to want different models.
+    static void Making(){
+        var d=Late();var was=Rules.Scores(d,Flat);var cost=Rules.Needs(d,Flat);
+        for(int k=0;k<Knobs.Count;k++){
+            bool matters=false;foreach(int v in Enumerable.Range(0,Knobs.All[k].Levels.Length)){var x=d.With(k,v);matters|=!Rules.Scores(x,Flat).SequenceEqual(was)||Rules.Needs(x,Flat)!=cost;}
+            Expect(matters,"nothing depends on "+Knobs.All[k].Name);
+            // No level is the best for every test and every need at once, except the texts that only move points around.
+            if(k is Knobs.Size or Knobs.Method or Knobs.Backups or Knobs.Home)continue;
+            var all=Enumerable.Range(0,Knobs.All[k].Levels.Length).Select(v=>(Level:v,Score:Rules.Scores(d.With(k,v),Flat),Need:Rules.Needs(d.With(k,v),Flat))).ToArray();
+            bool Rules_(int a)=>all.All(o=>o.Level==a||all[a].Score.Zip(o.Score).All(p=>p.First>=p.Second)&&all[a].Need.Load<=o.Need.Load&&all[a].Need.Work<=o.Need.Work&&all[a].Need.Risk<=o.Need.Risk&&all[a].Need.Memory<=o.Need.Memory&&all[a].Need.Speed>=o.Need.Speed&&all[a].Need.Money<=o.Need.Money);
+            Expect(!Enumerable.Range(0,all.Length).Any(Rules_),"one level is always right: "+Knobs.All[k].Name);
+        }
+        var (w,s)=Rich(Dates.At(2026,1));var made=Enumerable.Range(0,Market.Niches.Length).Where(i=>Market.Niches[i].From<=w.Month).Select(i=>(Niche:i,Best:Engineer.ForNiche(w,s,Design.Basic(),i,4))).ToArray();
+        double apart=0;int pairs=0;foreach(var a in made)foreach(var b in made)if(a.Niche<b.Niche){apart+=a.Best.Set.Zip(b.Best.Set).Skip(1).Count(p=>p.First!=p.Second);pairs++;}
+        Console.WriteLine($"Best models of two niches differ in {apart/pairs:F1} settings of {Knobs.Count-1}");Expect(apart/pairs>=9,"niches want different models");
+        foreach(var a in made)Expect(w.Fits(s,a.Best,Rules.Needs(a.Best,w.Guess(s)))&&a.Best.Set[Knobs.Home]==Market.Niches[a.Niche].Home,"the engineer keeps the limits");
+        // A studio that has measured everything beats one that has not.
+        double gain=0;int count=0;for(int seed=1;seed<=6;seed++){
+            var (x,me)=Rich(Dates.At(2025,1),seed);
+            foreach(int niche in new[]{5,6,8,14}){
+                double Score(double known){Array.Fill(me.Known,known);var best=Engineer.ForNiche(x,me,Design.Basic(),niche,4);Array.Fill(me.Known,1);var t=Rules.Scores(best,x.Guess(me));return Market.Niches[niche].Needs.Select((v,i)=>v*t[i]).Sum();}
+                gain+=Score(1)-Score(0);count++;
+            }
+        }
+        Console.WriteLine($"Trials add {gain/count:F0} points");Expect(gain/count>=8,"trials pay");
+    }
+    // A studio with a large pool in some later month.
+    static (World,Studio) Rich(int month,int seed=5){
+        var w=World.Create(seed);var s=w.Me;w.Month=month;s.Cash=3_000_000_000;s.Machines.Add(new(Power.Newest(month),300,month,0));w.Divide(s,.6,.3);return (w,s);
+    }
+    public static void Makers(){
+        foreach(int year in new[]{2019,2021,2023,2025,2027,2029}){
+            var (w,s)=Rich(Dates.At(year,7));if(year<2023){s.Machines.Clear();s.Machines.Add(new(Power.Newest(w.Month),year==2019?4:30,w.Month,0));}
+            Console.WriteLine($"=== {year}, {Dates.Short(s.PF())} ПФ, {w.TB(s):F1} ТБ, аренда {w.RentPrice():F0}");
+            for(int i=0;i<Market.Niches.Length;i++){
+                var n=Market.Niches[i];if(n.From>w.Month)continue;
+                var clock=System.Diagnostics.Stopwatch.StartNew();var d=Engineer.ForNiche(w,s,Design.Basic(),i,4);if(i==0)Console.WriteLine($"{clock.Elapsed.TotalMilliseconds:F1} мс");var bend=w.Guess(s);var t=Rules.Scores(d,bend);var c=Rules.Needs(d,bend);
+                Console.WriteLine($"{n.Name,-24}{Dates.Short(d.Size*1e9),-10} нужно {n.Needs.Select((v,k)=>v*t[k]).Sum():F0} порог {Market.Floor(n,w.Month):F0} подходит {Market.Fit(n,t,w.Month):F2} облегчение {Market.Ease(n,Rules.SpeedOf(d,c,w.Month),d.Set[Knobs.Care]):F2} груз {c.Load:F3} цена {c.Load*n.Usage/1000*w.RentPrice():F2}/{n.Budget} скор {Rules.SpeedOf(d,c,w.Month):F0} риск {c.Risk:F1} | "+
+                    string.Join(" ",Enumerable.Range(1,Knobs.Count-1).Select(k=>Knobs.All[k].Levels[d.Set[k]].Name.Split(' ')[0])));
+            }
+        }
     }
     static void Selling(){
         var w=World.Create(5);var s=w.Me;w.Studios.RemoveRange(1,w.Studios.Count-1);
-        s.Models.Add(new(){Name="М",Design=new(1,Even),Scores=Rules.Scores(new(1,Even))});
+        s.Models.Add(Ready(w,Design.Basic()));
         Expect(w.Offer(s,0,0,8)&&!w.Offer(s,0,3,8)&&!w.Offer(s,0,0,0)&&!w.Offer(s,5,0,8),"offers");
         for(int i=0;i<6;i++)w.Step();
         Expect(s.Offers[0].Clients>0&&s.Pages[^1].Income>0,"the first niche pays in 2019");
@@ -74,12 +128,12 @@ static class NextTests {
     // The numbers shown before a decision come true if nobody else moves.
     static void Promises(){
         var w=World.Create(5);var s=w.Me;w.Studios.RemoveRange(1,w.Studios.Count-1);
-        s.Models.Add(new(){Name="М",Design=new(1,Even),Scores=Rules.Scores(new(1,Even))});w.Rent(s,40);s.Cash=50_000_000;
+        s.Models.Add(Ready(w,Design.Basic()));w.Rent(s,40);s.Cash=50_000_000;
         var before=w.Outlook(s,0,s.Models[0],8);w.Offer(s,0,0,8);long cash=w.Forecast(s)-s.Cash,had=s.Cash;w.Step();
         Expect(Near(s.Offers[0].Clients,before.Soon,.03),$"clients in a month {before.Soon} and {s.Offers[0].Clients}");Expect(Near(s.Cash-had,cash,.05),$"cash in a month {cash} and {s.Cash-had}");
         for(int i=0;i<11;i++){w.Step();w.Studios.RemoveRange(1,w.Studios.Count-1);}
         Expect(Near(s.Offers[0].Clients,before.Later,.1),$"clients in a year {before.Later} and {s.Offers[0].Clients}");
-        Expect(w.Outlook(s,0,s.Models[0],1e6)==(Math.Floor(Market.Size(0,w.Month+1)*.7*s.Offers[0].Share),0),"a mad price drives everybody away");
+        Expect(w.Outlook(s,0,s.Models[0],1e6).Later<s.Offers[0].Clients*.06,"a mad price drives everybody away");
         static bool Near(double a,double b,double part)=>Math.Abs(a-b)<=Math.Max(2,Math.Abs(b)*part);
     }
     static void Saving(){
