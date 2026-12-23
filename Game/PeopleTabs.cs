@@ -64,18 +64,22 @@ public partial class Main {
     string Ending()=>w.Me.Closed?"Не хватило денег на выплаты. Начните заново из меню.":!w.Over?"Нажмите на студию, чтобы узнать о ней больше.":w.Sandbox?"Спасибо за игру. Начать заново можно из меню.":!w.Victory?FateLine():
         w.CapitalLead?"Ваша доля самая дорогая среди основателей.":w.ModelLead?"Ваши рекорды в гонке моделей никто не побил.":(w.Eras?w.NicheLead:w.ProductLead)?w.Eras?"Вы первые по клиентам сразу в двух нишах.":"Ваши продукты приносят больше, чем у всех соперников.":"Вы лучшие по продажам и выиграли 18 заказов.";
     static readonly string[] Sources={"Заказы","Продукты и ниши","Приложение","Дата-центры","Договоры"};
+    // Rows of niches, columns of studios. A denser colour means a larger part of the row.
+    void Heat(string[] names,int mine,(string Name,double[] Values,Action Open)[] rows,Func<double,string> say){
+        int left=250,step=(midW-left)/names.Length,y=Top+128,h=Math.Min(56,(Top+High-16-y)/Math.Max(1,rows.Length));
+        Heads(Top+114,names.Select((n,k)=>(Cut(sans,n,step-10,14),left+(k+1)*step-14,true)).Prepend(("Ниша",0,false)).ToArray());
+        foreach(var (name,values,open) in rows){
+            double all=values.Sum(),most=Math.Max(.4*all,values.Max());RowBox(y,h,name,open);Cell(name,0,y+h/2+6,false,null,true,left-10);
+            for(int k=0;k<values.Length;k++){if(values[k]<=0)continue;var tint=coolest.Lerp(warmest,(float)(values[k]/most));Box(midX+left+k*step+3,y+3,step-6,h-7,tint,tint,7);Cell(say(values[k]),left+(k+1)*step-14,y+h/2+6,true,Contrast(ink,tint)>=Contrast(white,tint)?ink:white,k==mine);}
+            y+=h;
+        }
+    }
     // Clients of every studio in every niche. Darker cells mean a larger share.
     void MapTab(){
         var a=w.Me;var firms=w.Firms.Where(f=>!f.Closed).ToArray();var open=Enumerable.Range(0,Niches.All.Length).Where(i=>Niches.All[i].Era<=w.Era()).ToArray();
         int Clients(Firm f,int i)=>f.Listings.Find(l=>l.Niche==i) is {} l?(l.Bill??l.Last)?.Clients??0:0;
         Mid("Кто где продаёт","Чем гуще цвет клетки, тем больше доля студии в нише.",true);
-        int left=250,step=(midW-left)/firms.Length,y=Top+128;Heads(Top+114,firms.Select((f,k)=>(f==a?"Вы":f.Name,left+(k+1)*step-14,true)).Prepend(("Ниша",0,false)).ToArray());
-        foreach(int i in open){
-            int id=i,all=firms.Sum(f=>Clients(f,i));RowBox(y,56,Niches.All[i].Name,()=>ShowNiches(id));
-            Cell(Niches.All[i].Name,0,y+34,false,null,true,left-10);
-            for(int k=0;k<firms.Length;k++){int n=Clients(firms[k],i);if(n==0)continue;Box(midX+left+k*step+3,y+3,step-6,49,coolest.Lerp(warmest,(float)n/all),coolest.Lerp(warmest,(float)n/all),7);Cell(Num(n),left+(k+1)*step-14,y+34,true,null,firms[k]==a);}
-            y+=56;
-        }
+        Heat(firms.Select(Who).ToArray(),Array.IndexOf(firms,a),open.Select(i=>(Niches.All[i].Name,firms.Select(f=>(double)Clients(f,i)).ToArray(),(Action)(()=>ShowNiches(i)))).ToArray(),v=>Num((int)v));
         Live("Где есть место");
         Stats(("Ваши клиенты",Num(open.Sum(i=>Clients(a,i))),null),("Вы первые","в "+w.Led(),null),("Студий",firms.Length.ToString(),null),("Покупателей",Num(open.Sum(i=>w.NicheSize(i,w.Period))),null));
         var free=open.Select(i=>(i,n:Math.Max(0,w.NicheSize(i,w.Period)-firms.Sum(f=>Clients(f,i))))).OrderByDescending(v=>v.n).Take(4).ToArray();

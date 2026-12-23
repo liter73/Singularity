@@ -76,5 +76,6 @@ public sealed partial class World {
         }
         Arrive();Report();
         if(!Over)foreach(var s in Studios.Skip(1).Where(s=>!s.Closed))Bot.Act(this,s);
+        Remember();
     }
 }

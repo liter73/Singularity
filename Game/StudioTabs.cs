@@ -221,22 +221,4 @@ public partial class Main {
         string block=g.RoundBlock(Us);Say(block==""?"Следующий раунд будет возможен через девять месяцев.":block+".",block==""?null:peach);
         Foot(block==""?Status():block+".",block=="",Firm("raise","Продать за "+Usd(sum),()=>g.Raise(Us,share),block));
     }
-    void StudioRivals(){
-        rivalAt=Math.Clamp(rivalAt,0,g.Studios.Count-1);
-        Mid("Студии","Кто больше зарабатывает и у кого сильнее модели.",true);int y=Top+124;
-        Heads(y,("Студия",0,false),("Выручка в месяц",midW-560,true),("Мощность",midW-420,true),("Клиентов",midW-300,true),("Крупнейшая модель",midW-130,true),("Лучшая оценка",midW,true));
-        foreach(var s in g.Studios.OrderBy(s=>s.Closed).ThenByDescending(s=>s.Sales())){
-            int k=g.Studios.IndexOf(s);y+=42;if(k==rivalAt)Box(midX-8,y-26,midW+16,38,pick,pick,8);
-            Cell(s.Name+(s.Closed?", закрыта":""),0,y,false,s.Closed?dim:null,s==Us,midW-700);
-            if(!s.Closed){Cell(Usd(s.Sales()),midW-560,y,true);Cell(Petas(s.PF()),midW-420,y,true);Cell(Dates.Short(s.Offers.Sum(o=>o.Clients)),midW-300,y,true);
-                Cell(s.Models.Count==0?"нет":Params(s.Models.Max(m=>m.Design.Size)),midW-130,y,true);Cell(s.Models.Count==0?"":s.Models.Max(m=>m.Scores.Max()).ToString("0"),midW,y,true);}
-            Link(new Rect2(midX-8,y-26,midW+16,38),s.Name,()=>rivalAt=k);
-        }
-        var a=g.Studios[rivalAt];Live(a.Name);
-        if(a.Closed){Say("Студия закрылась: закончились деньги.");return;}
-        if(a.Models.Count>0){var m=a.Models[^1];Rows("Последняя модель",Talent.Names.Select((n,i)=>(n,m.Scores[i].ToString("0"),(Color?)(m.Scores[i]>=Best(i)?mint:null))).Where(q=>q.Item2!="0").Prepend((m.Name,Params(m.Design.Size),null)).ToArray());}
-        else Say("Студия ещё не выпустила ни одной модели.");
-        var where=a.Offers.OrderByDescending(o=>o.Income).Take(4).ToArray();
-        if(where.Length>0)Rows("На чём зарабатывает",where.Select(o=>(Market.Niches[o.Niche].Name,Usd(o.Income),(Color?)null)).ToArray());
-    }
 }

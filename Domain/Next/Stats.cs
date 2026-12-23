@@ -1,0 +1,102 @@
+namespace Singularity.Next;
+
+// Every figure the statistics show. One line adds it to the rating, to the card of a studio and to the monthly history.
+// Unit: "$" money, "%" a share from 0 to 100, "б" points of a test, "парам." billions of parameters, "" a plain number.
+public record Measure(string Code,string Group,string Name,string Unit,string About,Func<World,Studio,double> Read){
+    public Func<Page,double> Book {get;init;} // the books already hold past months
+    public Func<World,bool> When {get;init;}
+    public bool Plain {get;init;} // a large value is no merit, so no place is given for it
+}
+// The same for one model. NaN means that the model has no such figure. Text replaces the number where a word says more.
+public record Feature(string Code,string Group,string Name,string Unit,string About,Func<World,Studio,Model,double> Read){
+    public Func<double,string> Text {get;init;}
+    public bool Good {get;init;} // more is better
+}
+public static class Measures {
+    public const string Tests="Тесты";
+    // Niches are listed the way the market shows them.
+    public static readonly string[] Shelves={"Тексты и код","Картинки и речь","На устройствах"};
+    public static int Shelf(int niche)=>Market.Niches[niche].Home>0?2:Market.Niches[niche].Needs.Skip(Skills.Written).Take(Skills.Act-Skills.Written).Any(v=>v>0)?1:0;
+    public static readonly string[] Groups=["Деньги","Рынок",..Shelves,"Модели",Tests,"Мощность"];
+    static double Best(Studio s,Func<Model,double> f)=>s.Models.Select(f).DefaultIfEmpty(0).Max();
+    static bool Leads(World w,Studio s,Offer o)=>o.Clients>0&&w.Studios.All(x=>x==s||x.Offers.All(y=>y.Niche!=o.Niche||y.Clients<=o.Clients));
+    public static readonly Measure[] All=[
+        new("share","Деньги","Доля основателей","$","Сколько из стоимости студии принадлежит основателям.",(w,s)=>w.Valuation(s)*s.Owned),
+        new("value","Деньги","Стоимость студии","$","Во сколько инвесторы оценивают всю студию.",(w,s)=>w.Valuation(s)),
+        new("income","Деньги","Выручка за месяц","$","Все поступления от клиентов.",(w,s)=>s.Sales(1)){Book=p=>p.Income},
+        new("running","Деньги","Расходы за месяц","$","Люди, электричество и облако. Покупка серверов считается отдельно.",(w,s)=>s.Pages.Count>0?s.Pages[^1].Running:0){Book=p=>p.Running,Plain=true},
+        new("profit","Деньги","Прибыль за месяц","$","Выручка минус расходы, без покупки серверов и зданий.",(w,s)=>s.Pages.Count>0?s.Pages[^1].Income-s.Pages[^1].Running:0){Book=p=>p.Income-p.Running},
+        new("cash","Деньги","Деньги на счёте","$","Сколько студия может потратить.",(w,s)=>s.Cash){Book=p=>p.Cash},
+        new("spent","Деньги","Вложения","$","Новые серверы и здания за месяц за вычетом проданных.",(w,s)=>s.Pages.Count>0?Spent(s.Pages[^1]):0){Book=Spent,Plain=true},
+        new("staff","Деньги","Зарплаты","$","Людей нужно больше, когда растут продажи и серверы.",(w,s)=>w.Payroll(s)){Plain=true},
+        new("clients","Рынок","Всего клиентов","","Сколько покупателей платит студии.",(w,s)=>s.Offers.Sum(o=>o.Clients)),
+        new("part","Рынок","Доля рынка","%","Часть всех денег, которые покупатели платят студиям.",(w,s)=>w.Studios.Sum(x=>x.Offers.Sum(o=>o.Income)) is var all&&all>0?100*s.Offers.Sum(o=>o.Income)/all:0),
+        new("niches","Рынок","Ниш с клиентами","","В скольких нишах студия нашла покупателей.",(w,s)=>s.Offers.Count(o=>o.Clients>0)),
+        new("first","Рынок","Первых мест","","Где у студии больше клиентов, чем у остальных.",(w,s)=>s.Offers.Count(o=>Leads(w,s,o))),
+        new("trust","Рынок","Доверие","%","Доверие растёт, когда клиенты не ждут ответов.",(w,s)=>100*s.Trust),
+        ..Market.Niches.Select((n,i)=>new Measure("niche"+i,Shelves[Shelf(i)],n.Name,"",n.Buyers+".",(w,s)=>s.Offers.Find(o=>o.Niche==i)?.Clients??0){When=w=>n.From<=w.Month}),
+        new("models","Модели","Моделей выпущено","","Сколько своих моделей у студии.",(w,s)=>s.Models.Count),
+        new("size","Модели","Размер модели","парам.","Число параметров самой большой модели студии.",(w,s)=>Best(s,m=>m.Design.Size)),
+        new("records","Модели","Мировые рекорды","","В скольких тестах модель студии сильнее всех.",(w,s)=>Enumerable.Range(0,Skills.Count).Count(i=>Best(s,m=>m.Scores[i]) is var b&&b>0&&w.Studios.All(x=>x==s||Best(x,m=>m.Scores[i])<=b))),
+        ..Skills.Names.Select((name,i)=>new Measure("test"+i,Tests,name,"б","Лучший результат моделей студии в этом тесте.",(w,s)=>Best(s,m=>m.Scores[i])){When=w=>i<Skills.Written||w.Studios.Any(s=>Best(s,m=>m.Scores[i])>0)}),
+        new("pf","Мощность","Весь пул","ПФ","Вычислительная мощность: свои серверы и облако.",(w,s)=>s.PF()),
+        new("own","Мощность","Свои серверы","ПФ","Мощность серверов, которые принадлежат студии.",(w,s)=>s.OwnPF()),
+        new("cloud","Мощность","Облако","ПФ","Аренда по месяцам и договоры на два года.",(w,s)=>s.Rented+s.LeasedPF()){Plain=true},
+        new("tb","Мощность","Видеопамять","ТБ","От неё зависит, какая модель поместится.",(w,s)=>w.TB(s)),
+        new("busy","Мощность","Просят клиенты","ПФ","Сколько мощности нужно, чтобы ответить всем клиентам.",(w,s)=>s.Busy){Plain=true},
+        new("load","Мощность","Загрузка","%","Какую часть мощности для клиентов занимают ответы. Больше 100 % означает очередь.",(w,s)=>s.PF()*s.Serve>0?100*s.Busy/(s.PF()*s.Serve):0){Plain=true},
+        new("learn","Мощность","Отдано обучению","%","Часть пула, на которой учатся новые модели.",(w,s)=>100*s.Train){Plain=true},
+        new("mw","Мощность","Электричество","МВт","Сколько потребляют свои серверы вместе с заказанными.",(w,s)=>s.Draw())];
+    static Feature Set(int knob,string group,string name=null)=>new("set"+knob,group,name??Knobs.All[knob].Name,"",Knobs.All[knob].About,(w,s,m)=>m.Design.Set[knob]){Text=v=>Plainly(Knobs.All[knob].Levels[(int)v].Name)};
+    // Words start with a small letter in a table, names such as MLA keep theirs.
+    static string Plainly(string s)=>s.Length>1&&char.IsLower(s[1])&&s[0]>'z'?char.ToLower(s[0])+s[1..]:s;
+    static IEnumerable<Offer> Sold(Studio s,Model m)=>s.Offers.Where(o=>o.Model<s.Models.Count&&s.Models[o.Model]==m);
+    public static readonly Feature[] Models=[
+        new("made","Выпуск","Выпуск","дата","Когда закончилось обучение.",(w,s,m)=>m.Made),
+        new("size","Устройство","Размер","парам.","Число параметров.",(w,s,m)=>m.Design.Size),
+        Set(Knobs.Depth,"Устройство"),Set(Knobs.Attention,"Устройство"),Set(Knobs.Experts,"Устройство"),Set(Knobs.Context,"Устройство","Память"),
+        new("done","Устройство","Обучена","%","Меньше 100 %, если обучение остановили раньше.",(w,s,m)=>100*m.Done),
+        Set(Knobs.Images,"Умения"),Set(Knobs.Voice,"Умения"),Set(Knobs.Video,"Умения"),Set(Knobs.Act,"Умения"),
+        new("top","Тексты","Оценка","б","Самый сильный из всех тестов модели.",(w,s,m)=>m.Scores.Max()){Good=true},
+        ..Skills.Names.Select((name,i)=>new Feature("test"+i,i<Skills.Written?"Тексты":"Чувства",name,"б","Оценка в этом тесте.",(w,s,m)=>m.Scores[i]>0?m.Scores[i]:double.NaN){Good=true}),
+        new("records","Чувства","Рекордов","","В скольких тестах модель сильнее всех в мире.",(w,s,m)=>m.Scores.Where((v,i)=>v>0&&v>=w.Studios.Max(x=>Best(x,y=>y.Scores[i]))).Count()){Good=true},
+        new("speed","Работа","Скорость","","Слов в секунду. Медленные ответы раздражают собеседников и программистов.",(w,s,m)=>m.Speed){Good=true},
+        new("load","Работа","Мощность","ПФ","Сколько мощности занимает тысяча клиентов.",(w,s,m)=>m.Load),
+        Set(Knobs.Home,"Работа"),Set(Knobs.Squeeze,"Работа"),
+        new("niches","Рынок","Ниш","","В скольких нишах студия продаёт модель.",(w,s,m)=>Sold(s,m).Count()){Good=true},
+        new("clients","Рынок","Клиенты","","Сколько покупателей пользуется моделью.",(w,s,m)=>Sold(s,m).Sum(o=>o.Clients)){Good=true},
+        new("income","Рынок","Доход","$","Сколько модель приносит в месяц до расходов.",(w,s,m)=>Sold(s,m).Sum(o=>o.Income)){Good=true},
+        new("price","Рынок","Средняя цена","$","Сколько в среднем платит один клиент в месяц.",(w,s,m)=>Sold(s,m).Sum(o=>o.Clients) is var n&&n>0?Sold(s,m).Sum(o=>o.Income)/n:double.NaN)];
+    public static Feature Of(string code)=>Array.Find(Models,f=>f.Code==code);
+    public static string Say(Feature f,double v)=>double.IsNaN(v)?"—":f.Text?.Invoke(v)??(f.Unit=="дата"?$"{(int)v%12+1:00}.{Dates.Year((int)v)}":Say(f.Unit,v));
+    static double Spent(Page p)=>-(p.Sums[(int)Costs.Machines]+p.Sums[(int)Costs.Places]);
+    public static Measure Find(string code)=>Array.Find(All,m=>m.Code==code);
+    public static bool Shown(this World w,Measure m)=>m.When?.Invoke(w)!=false;
+    public static string Say(string unit,double v)=>unit switch{"$"=>Dates.Short(v)+" $","%"=>Math.Round(v)+" %","б"=>v==0?"нет":Math.Round(v).ToString(),"парам."=>v==0?"нет":Dates.Short(v*1e9),""=>Dates.Short(v),_=>Dates.Short(v)+" "+unit};
+    // Closed months, oldest first.
+    public static (int Month,double Value)[] History(this Studio s,Measure m){
+        if(m.Book!=null)return s.Pages.Select(p=>(p.Month,m.Book(p))).ToArray();
+        if(!s.Track.TryGetValue(m.Code,out var list))return [];
+        int first=s.Tracked-list.Count+1;return list.Select((v,i)=>(first+i,v)).ToArray();
+    }
+}
+public sealed partial class Studio {
+    // What the books do not hold. Each list ends with the month Tracked.
+    public Dictionary<string,List<double>> Track {get;set;}=new();
+    public int Tracked {get;set;}=-1;
+}
+public sealed partial class World {
+    // Four digits are enough for a chart and keep the save small.
+    static double Digits4(double v)=>double.IsFinite(v)&&v!=0?Math.Round(v/Math.Pow(10,Math.Floor(Math.Log10(Math.Abs(v)))-3))*Math.Pow(10,Math.Floor(Math.Log10(Math.Abs(v)))-3):0;
+    void Remember(){
+        foreach(var s in Studios.Where(s=>!s.Closed)){
+            if(s.Tracked>=0&&s.Tracked!=Month-2)s.Track.Clear(); // a save from before the history
+            foreach(var m in Measures.All.Where(m=>m.Book==null)){
+                double v=Math.Round(Digits4(m.Read(this,s)),6);
+                if(!s.Track.TryGetValue(m.Code,out var list)){if(v==0)continue;s.Track[m.Code]=list=new();}
+                list.Add(v);
+            }
+            s.Tracked=Month-1;
+        }
+    }
+}
