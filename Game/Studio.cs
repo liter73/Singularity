@@ -158,7 +158,7 @@ public partial class Main {
         await Press("Доводка");await Press("Размышления");await Press("Чувства");await Press("Выпуск");await Press("Тексты");
         await Press("Подобрать за меня");Expect(plan.Set[Knobs.Depth]==deep+1&&plan.Set[Knobs.Optimizer]==1,"the engineer respects the lock");
         await Press("Начать обучение");Expect(Us.Project!=null,"training");
-        await Press("Мягче");Expect(Us.Rescue==1,"what to do after a setback");
+        await Press("Быстрая модель");await Press("Мягче");Expect(Us.Rescue==1,"what to do after a setback");
         for(int i=0;i<12&&Us.Project!=null;i++)await Press("Месяц  ›");Expect(Us.Models.Count==1&&Us.Known[Knobs.Pace]>.3,"a model and a trial are ready");
         await Press("Мои модели");await Press("Открыть в конструкторе");Expect(plan.Same(Us.Models[0].Design),"a model becomes a plan");
         await Press("Мои модели");await Press("Сделать потомка");await Press("Сменить форму");await Press("Дообучить");await Press("Дообучить: Общение");Expect(kin==1&&lesson==Talent.Talk,"lessons of talk");await Press("Начать");Expect(Us.Project?.Kind==Origin.Tuned&&kin==0,"extra lessons");
@@ -180,6 +180,14 @@ public partial class Main {
         await Press("Кто где продаёт");await Press("Подсказки при наборе");Expect(hall==1&&nicheAt==1,"from the table to the niche");await Press("Статистика");await Press("Кто где продаёт");
         int month=g.Month;g.Month=60;await Press("Картинки и речь");Expect(shareGroup==1,"another group of niches");await Press("Каталоги магазинов");Expect(hall==1&&shelf==1,"its niche");g.Month=month;await Press("Статистика");await Press("Кто что изучил");await Press("Обучение");await Press("Работа: Числа BF16");Expect(branch==3&&study=="bf16","a row of the studies");await Press("Открыть в «Науке»");Expect(hall==ScienceHall&&study=="bf16","from the table to the tree");await Press("Статистика");await Press("Хроника");await Press("Рынок и техника");Expect(newsOf==-2,"news of the market");await Press("Главная");
         preview=false;SaveStudio();preview=true;string kept=g.Encode();Expect(LoadStudio()&&g.Encode()==kept,"save and load");
+        // Tools and open models, in a later year.
+        StudioPreview(["month75"]);await Press("Рынок");await Press("Чат-помощник");await Press("Инструменты модели");var chat=Us.Offers.Find(o=>o.Niche==nicheAt);
+        Expect(kit.Contains("recall")&&!kitHand,"the engineer has chosen tools");await Press("Инструмент: Память о собеседнике");Expect(!kit.Contains("recall")&&kitHand,"a tool is off");await Press("Сохранить предложение");Expect(!chat.Kit.Contains("recall")&&chat.Hand,"the choice is kept");
+        await Press("Подобрать инструменты");await Press("Сохранить предложение");Expect(chat.Kit.Contains("recall")&&!chat.Hand,"back to the engineer");
+        await Press("Модели");await Press("Инструменты");await Press("Память о собеседнике");Expect(Tools.All[toolAt].Code=="recall","card of a tool");await Press("Чат-помощник");Expect(hall==1&&bench,"from a tool to its niche");
+        await Press("Модели");await Press("Открытые модели");await Press("Qwen3");int had=Us.Models.Count;await Press("Взять за основу");Expect(Us.Models.Count==had+1&&Us.Models[^1].Owner=="Alibaba","a base");
+        var mine=Us.Models[had-1];await Press(mine.Name);await Press("Открыть миру");await Press("С условиями");await Press("Открыть модель");await Press("Подтвердить");Expect(mine.Open==Licence.Terms&&kin==0,"an open model");
+        await Press("Месяц  ›");Expect(mine.Fans>0,"developers");
         await Press("Меню");await Press("Вернуться в версию 2");Expect(!Studying,"back to version 2");
         GD.Print("Model, niche, pool, servers, cloud, investors, building and save: "+ok);GetTree().Quit(ok?0:1);
     }

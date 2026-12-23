@@ -35,7 +35,7 @@ public partial class Main {
         int step=Math.Min(36,(Top+High-84-y)/(all.Length+1));
         foreach(var t in all){
             var one=t;bool on=kit.Contains(t.Code);string block=Tools.Block(m.Design,t,g.Month);if(block==""&&!on&&kit.Count>=room)block="Все места заняты";
-            double skill=Tools.Skill(t,m.Scores);
+            double skill=Tools.Skill(t,m.Scores);if(block==""&&!on&&skill<=0)block="Модель слаба в тесте «"+Talent.Names[t.Skill]+"»";
             TickRow(y,step,t.Name,on,block,Pct(skill/1.2),Plus(Tools.Worth(t,nicheAt)*skill),Plus(t.Load),t.About,()=>{if(!kit.Remove(one.Code))kit.Add(one.Code);kitHand=true;});y+=step;
         }
         if(m.Home==0){

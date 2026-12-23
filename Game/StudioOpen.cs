@@ -19,7 +19,7 @@ public partial class Main {
         foreach(int i in Enumerable.Range(0,all.Length).Skip(from).Take(10)){int k=i;var z=all[i];Slim(z.Model.Name,Dates.Short(Math.Round(z.Model.Fans)),i==openAt,()=>openAt=k,z.Studio==Us?glow:cyan,z.Author+". Разработчиков: "+Dates.Short(Math.Round(z.Model.Fans)));}
         var x=all[openAt];var m=x.Model;var deal=Commons.Deals[(int)m.Open];
         Mid(m.Name,$"{(x.Studio==Us?"Ваша модель":"Автор "+x.Author)}, открыта в {In(m.Opened)}. {Params(m.Design.Size)} параметров, работает {Market.Where[m.Home]}.");
-        int y=Top+128;Put(bold,"Оценки в тестах",midX,y,17,ink);Put(sans,"черта отмечает лучшую модель в мире",midX+160,y,14,dim);y+=38;
+        int y=Top+118;Put(bold,"Оценки в тестах",midX,y,17,ink);Put(sans,"черта отмечает лучшую модель в мире",midX+160,y,14,dim);y+=38;
         int many=m.Scores.Count(v=>v>0),each=many>8?20:many>5?25:30;ScoreBars(m.Scores,y,each);Inside(m.Design,y+many*each+12);
         Live("Что с ней можно делать");Rows("",("Лицензия",deal.Name,m.Open==Licence.Free?mint:m.Open==Licence.Study?peach:null),("Разработчиков",Dates.Short(Math.Round(m.Fans)),null),("Чужих улучшений",m.Finds+" из "+Commons.Finds,null));
         Say(deal.About,ink);liveY+=8;

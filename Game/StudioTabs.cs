@@ -65,8 +65,8 @@ public partial class Main {
         var offers=g.Studios.Where(s=>!s.Closed).SelectMany(s=>s.Offers.Where(o=>o.Niche==nicheAt).Select(o=>(s,o))).OrderByDescending(p=>p.o.Clients).ToArray();
         if(askPrice==0&&Us.Models.Count>0&&g.Dawn(nicheAt)<=g.Month){modelAt=mine?.Model??Enumerable.Range(0,Us.Models.Count).MaxBy(i=>Us.Models[i].Home==n.Home?Market.Points(n,Us.Models[i].Scores):-1);askPrice=mine?.Price??Bot.BestPrice(g,Us,nicheAt,Us.Models[modelAt]);DraftKit(mine,Us.Models[modelAt]);}
         bool sells=Us.Models.Count>0&&g.Dawn(nicheAt)<=g.Month;modelAt=Math.Clamp(modelAt,0,Math.Max(0,Us.Models.Count-1));bool tools=bench&&sells&&g.Worth(nicheAt,Us.Models[modelAt],Us.Trust)>0;
-        if(sells){Button("Кто продаёт",midX,Top+110,128,32,()=>bench=false,!tools);Button("Инструменты модели",midX+136,Top+110,188,32,()=>{if(!bench)note="";bench=true;},tools);}
-        int y=Top+(sells?172:144),step=offers.Length>7?Math.Min(37,(Top+High-96-y)/(offers.Length+1)):37;
+        if(sells){Button("Кто продаёт",midX,Top+113,128,32,()=>bench=false,!tools);Button("Инструменты модели",midX+136,Top+113,188,32,()=>{if(!bench)note="";bench=true;},tools);}
+        int y=Top+(sells?174:144),step=offers.Length>7?Math.Min(37,(Top+High-96-y)/(offers.Length+1)):37;
         if(tools)KitBench(Us.Models[modelAt],y);
         else{Heads(y,("Студия",0,false),("Подходит",midW-370,true),("Цена в месяц",midW-240,true),("Клиентов",midW-110,true),("Доля",midW,true));
         foreach(var (s,o) in offers){
@@ -109,8 +109,8 @@ public partial class Main {
         int first=Turn(Us.Models.Count,9,ListX+16,Top+High-50);modelAt=Math.Clamp(modelAt,0,Us.Models.Count-1);
         foreach(int i in Enumerable.Range(0,Us.Models.Count).Reverse().Skip(first).Take(9))Slim(Us.Models[i].Name,Params(Us.Models[i].Design.Size),i==modelAt,()=>modelAt=i);
         var m=Us.Models[modelAt];Mid(m.Name,$"Готова в {In(m.Made)}. {Params(m.Design.Size)} параметров."+(m.Kind==Origin.New?"":!m.Own?$" Взята у {m.Owner}.":m.Kind==Origin.Student?$" Её учила «{m.Parent}».":$" Сделана из «{m.Parent}»."));
-        int y=Top+140;Put(bold,"Оценки в тестах",midX,y,17,ink);Put(sans,"черта отмечает лучшую модель в мире",midX+160,y,14,dim);y+=44;
-        int many=m.Scores.Count(v=>v>0),each=many>7?26:34;ScoreBars(m.Scores,y,each);Inside(m.Design,Math.Max(y+many*each+14,Top+372));
+        int y=Top+118;Put(bold,"Оценки в тестах",midX,y,17,ink);Put(sans,"черта отмечает лучшую модель в мире",midX+160,y,14,dim);y+=38;
+        int many=m.Scores.Count(v=>v>0),each=many>8?20:many>5?25:30;ScoreBars(m.Scores,y,each);Inside(m.Design,y+many*each+12);
         var sold=Us.Offers.Where(o=>o.Model==modelAt).ToArray();Live("Где работает");
         if(sold.Length==0){Say("Модель пока никому не продаётся.");LiveLink("Открыть рынок  ›",()=>OpenHall(1));}
         else Rows("Клиенты",sold.Take(8).Select(o=>(Market.Niches[o.Niche].Name,Dates.Short(o.Clients),(Color?)null)).ToArray());
