@@ -8,7 +8,7 @@ using System.Collections.Generic;
 // What the statistics show. The drawings of the rating, the cards and the table of models are in StatsDesk.cs.
 public partial class Main {
     int newsOf=-1,shareGroup;
-    void ShowStudio(int id){OpenHall(5,1);rivalAt=Math.Clamp(id,0,g.Studios.Count-1);}
+    void ShowStudio(int id){OpenHall(5,2);rivalAt=Math.Clamp(id,0,g.Studios.Count-1);}
     Board StudioBoard()=>new(){Groups=Measures.Groups,Names=g.Studios.Select((s,i)=>i==0?"Вы":s.Name).ToArray(),Closed=g.Studios.Select(s=>s.Closed).ToArray(),
         All=Measures.All.Where(g.Shown).Select(m=>new Metric(m.Code,m.Group,m.Name,m.Unit,m.About,m.Plain)).ToArray(),Now=(i,m)=>Measures.Find(m.Code).Read(g,g.Studios[i]),Past=(i,m)=>g.Studios[i].History(Measures.Find(m.Code)),
         Say=Measures.Say,Last=g.Month-1,Card=ShowStudio,Gauge=(code,id)=>{OpenHall(5);statCode=code;litFirm=id>0?id:-1;}};
@@ -26,8 +26,8 @@ public partial class Main {
         if(s.Models.Count>0)Rows("Лучшие оценки в тестах",Talent.Names.Select((n,i)=>(n,v:s.Models.Max(m=>m.Scores[i]),i)).Where(r=>r.v>0).OrderByDescending(r=>r.v>=Best(r.i)).ThenByDescending(r=>r.v).Take(6).Select(r=>(r.n,r.v.ToString("0"),r.v>=Best(r.i)?glow:(Color?)null)).ToArray());
         else Say("Студия ещё не выпустила ни одной модели.");
         if(s.Models.Count>0){var m=s.Models[^1];Say($"Последняя модель: {m.Name}, {Params(m.Design.Size)} параметров, {Dates.Name(m.Made)}.");}
-        int id=rivalAt;if(s.Models.Count>0)LiveLink(s==Us?"Все ваши модели":"Все её модели",()=>{OpenHall(5,2);modelFilter=id==0?1:3;chosenKey=null;});
-        LiveLink(s==Us?"Что происходило в студии":"Что с ней происходило",()=>{OpenHall(5,5);newsOf=id;});
+        int id=rivalAt;if(s.Models.Count>0)LiveLink(s==Us?"Все ваши модели":"Все её модели",()=>{OpenHall(5,3);modelFilter=id==0?1:3;chosenKey=null;});
+        LiveLink(s==Us?"Что происходило в студии":"Что с ней происходило",()=>{OpenHall(5,6);newsOf=id;});
         Foot("Нажмите на число, чтобы увидеть его по месяцам",true);
     }
     static readonly string[] SinceMonth={"января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"};

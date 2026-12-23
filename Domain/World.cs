@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 namespace Singularity;
 
-public enum Costs{Clients,Investors,Machines,Places,Current,Rent,People}
+public enum Costs{Clients,Investors,Machines,Places,Current,Rent,People,Ads}
 // Quiet news do not stop the time.
 public record Note(int Month,string Studio,string Text,bool Quiet=false);
 // One line of the books: money by kind for a month.
@@ -17,7 +17,7 @@ public sealed partial class Studio {
     public double Owned {get;set;}=1;
     public int LastRound {get;set;}=-9;
     public int Rounds {get;set;}
-    public long[] Open {get;set;}=new long[7]; // this month, not yet closed
+    public long[] Open {get;set;}=new long[8]; // this month, not yet closed
     public List<Page> Pages {get;set;}=new();
     public long Sales(int months=3)=>Pages.Count==0?0:Pages.TakeLast(months).Sum(p=>p.Income)/Math.Min(months,Pages.Count);
 }
@@ -31,25 +31,17 @@ public sealed partial class World {
     [JsonIgnore] public Studio Me=>Studios[0];
     [JsonIgnore] public bool Over=>Me.Closed||Month>=Dates.Last;
     public bool Trading(Studio s)=>!s.Closed&&Month<Dates.Last;
+    public const int Now=4; // saves of other rules stay with their version of the game
     public const string NoName="Ваша студия";
     public const int NameLimit=20;
     public static World Create(int seed,string name=NoName,long cash=600_000){
-        var w=new World{Seed=seed,Edition=3};
+        var w=new World{Seed=seed,Edition=Now};
         w.Studios.Add(new(){Name=name,Cash=cash});
-        w.Tell(w.Me,"Студия открыта. Первая задача: обучить свою модель и найти ей покупателей.");
+        w.Tell(w.Me,"Студия открыта. Первая задача: собрать свою модель и выпустить её.");
         w.Arrive();w.Suggest(w.Me,null,0);return w;
     }
     public string Encode()=>JsonSerializer.Serialize(this);
-    public static World Decode(string json)=>JsonSerializer.Deserialize<World>(json) is {Studios.Count:>0} w?w.Fresh():throw new FormatException();
-    // Saves from before the studies: everybody knows what the world has published by then.
-    World Fresh(){
-        if(Edition<2){foreach(var x in Science.Studies.Where(x=>x.From<=Month))Papers[x.Code]=new(x.From,"");foreach(var s in Studios)Study(s);Edition=2;}
-        if(Edition<3){foreach(var g in Singularity.Commons.Gifts.Where(g=>g.From<=Month))Arrive(g);Edition=3;}
-        // Niches added later.
-        if(Dawns.Length<Market.Niches.Length)Dawns=Market.Niches.Select((n,i)=>i<Dawns.Length?Dawns[i]:n.From).ToArray();
-        if(FreePart.Length<Dawns.Length)FreePart=new double[Dawns.Length];
-        return this;
-    }
+    public static World Decode(string json)=>JsonSerializer.Deserialize<World>(json) is {Studios.Count:>0,Edition:Now} w?w:throw new FormatException();
     // The world already uses these names for studios and for authors of open models.
     public static string NameBlock(string name)=>string.IsNullOrWhiteSpace(name)?"Введите название":name.Trim().Length>NameLimit?$"Не длиннее {NameLimit} букв":
         Bot.All.Select(p=>p.Name).Concat(Singularity.Commons.Gifts.Select(g=>g.Author)).Any(n=>n.Equals(name.Trim(),StringComparison.OrdinalIgnoreCase))?"Такая студия уже есть":"";
@@ -80,8 +72,8 @@ public sealed partial class World {
         Tell(s,$"Инвесторы вложили {Dates.Short(sum)} $ за {share:P0} студии.");return true;
     }
     // Cash a month from now if nothing changes.
-    public long Forecast(Studio s)=>s.Cash+(long)s.Offers.Sum(o=>Outlook(s,o.Niche,s.Models[o.Model],o.Price).Soon*o.Price)
-        -Payroll(s)-PowerBill(s)-(long)(s.Rented*RentPrice())-s.Leases.Sum(l=>l.Monthly);
+    public long Forecast(Studio s)=>s.Cash+(long)Outlook(s,OnSale(s)).Sum(l=>l.Soon*l.Pick.Pay*(l.Pick.Way==Way.Deal?1-Market.Staff:1))
+        -Payroll(s)-PowerBill(s)-(long)((s.Rented+(s.Project==null?0:s.Boost))*RentPrice())-s.Leases.Sum(l=>l.Monthly);
     // News of the whole field have no studio.
     void Report(){
         void News(string text)=>Notes.Add(new(Month,"",text));
@@ -100,7 +92,7 @@ public sealed partial class World {
         RunCommons();RunMarket();
         foreach(var s in Studios.Where(s=>!s.Closed).ToArray()){
             Pay(s,-Payroll(s),Costs.People);
-            s.Pages.Add(new(Month-1,s.Cash,s.Open));s.Open=new long[7];
+            s.Pages.Add(new(Month-1,s.Cash,s.Open));s.Open=new long[8];
             if(s.Cash<0){s.Closed=true;s.Offers.Clear();s.Project=null;Tell(s,s==Me?"Деньги закончились. Студия закрыта.":$"{s.Name} закрывается: закончились деньги.");}
         }
         Arrive();Report();

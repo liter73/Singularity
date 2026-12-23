@@ -38,10 +38,10 @@ public static class Tools {
     public static double Worth(Tool t,int niche){foreach(var (n,v) in t.For)if(n==niche)return v;return 0;}
     public static double Drag(int count)=>1-.04*count;
     // The best set: what it adds to the worth, what it adds to the load.
-    public static List<Tool> Best(int niche,Design d,double[] scores,int month,double loadCost){
+    public static List<Tool> Best(int niche,Design d,double[] scores,int month,double loadCost,List<string> barred=null){
         var good=new List<(double Gain,Tool Tool)>();
         foreach(var t in All){
-            double worth=Worth(t,niche);if(worth<=0||Block(d,t,month)!="")continue;
+            double worth=Worth(t,niche);if(worth<=0||barred?.Contains(t.Code)==true||Block(d,t,month)!="")continue;
             double gain=worth*Skill(t,scores)-t.Load*loadCost-.004;if(gain>0)good.Add((gain,t));
         }
         return good.OrderByDescending(g=>g.Gain).Take(Room(d)).Select(g=>g.Tool).ToList();
@@ -52,27 +52,11 @@ public static class Tools {
         return d.Set[Knobs.Context]<t.Memory?$"Нужна память разговора от {Knobs.All[Knobs.Context].Levels[t.Memory].Name}":"";
     }
 }
-public sealed partial class Offer {
-    public List<string> Kit {get;set;}=new();
-    public bool Hand {get;set;} // the player has chosen the tools
-}
 public sealed partial class World {
     // Part of the budget that one more unit of load would eat.
     double LoadCost(int niche,Model m)=>m.Load*Market.Niches[niche].Usage/1000*RentPrice()*.6/Market.Niches[niche].Budget;
-    public List<string> BestKit(int niche,Model m)=>Tools.Best(niche,m.Design,m.Scores,Month,LoadCost(niche,m)).Select(t=>t.Code).ToList();
+    public List<string> BestKit(int niche,Model m)=>Tools.Best(niche,m.Design,m.Scores,Month,LoadCost(niche,m),m.Barred).Select(t=>t.Code).ToList();
     public static double KitWorth(int niche,Model m,IEnumerable<string> kit){double sum=1;foreach(var c in kit){var t=Tools.Get(c);sum+=Tools.Worth(t,niche)*Tools.Skill(t,m.Scores);}return sum;}
     public static double KitLoad(IEnumerable<string> kit){double sum=1;foreach(var c in kit)sum+=Tools.Get(c).Load;return sum;}
-    public string ToolBlock(Studio s,Offer o,string code)=>!Trading(s)?"Партия завершена":o.Kit.Contains(code)?"":Tools.Block(s.Models[o.Model].Design,Tools.Get(code),Month) is {Length:>0} why?why:
-        o.Kit.Count>=Tools.Room(s.Models[o.Model].Design)?"Модель не удержит больше инструментов":"";
-    public bool Equip(Studio s,int niche,string code,bool on){
-        var o=s.Offers.Find(x=>x.Niche==niche);if(o==null||on&&ToolBlock(s,o,code)!="")return false;
-        if(!on)o.Kit.Remove(code);else if(!o.Kit.Contains(code))o.Kit.Add(code);
-        o.Hand=true;return true;
-    }
-    public void Refit(Studio s,int niche){var o=s.Offers.Find(x=>x.Niche==niche);if(o==null)return;o.Kit=BestKit(niche,s.Models[o.Model]);o.Hand=false;}
-    // Tools that the model of an offer can no longer hold are dropped, the rest is chosen anew unless the player has chosen it.
-    void Check(Studio s,Offer o){
-        var m=s.Models[o.Model];if(!o.Hand){o.Kit=BestKit(o.Niche,m);return;}
-        o.Kit.RemoveAll(c=>Tools.Block(m.Design,Tools.Get(c),Month)!="");int room=Tools.Room(m.Design);if(o.Kit.Count>room)o.Kit.RemoveRange(room,o.Kit.Count-room);
-    }
+    public bool Equip(Model m,string code,bool on){if(on)return m.Barred.Remove(code);if(m.Barred.Contains(code))return false;m.Barred.Add(code);return true;}
 }

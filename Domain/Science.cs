@@ -32,7 +32,7 @@ public record Study(string Code,int Branch,int From,double Cost,string Name,stri
 public static class Science {
     public static readonly string[] Notes={"Как устроена модель","Что она видит, слышит и делает","На чём она учится","Как её обучают","Чему учат после чтения","Как она работает у людей"};
     // A month's pool of an ordinary studio, the prices of studies grow with it.
-    public static double Pool(int month)=>2*Math.Exp(1.2*month/12);
+    public static double Pool(int month)=>2*Math.Exp(.85*month/12);
     static Opening[] Open(int knob,int from,int to=-1)=>[new(knob,from,to<0?from:to)];
     static (int,double)[] All(double points)=>Enumerable.Range(0,Skills.Count).Select(i=>(i,points)).ToArray();
     public static readonly Study[] Studies=[

@@ -26,7 +26,7 @@ public partial class Main {
         else if(key.Unicode>=32&&key.Unicode<0x10000&&nameDraft.Length<World.NameLimit)nameDraft+=(char)key.Unicode;
     }
     void DrawWelcome(){
-        DrawRect(new Rect2(-192,0,1472,768),paper);
+        DrawRect(Canvas,paper);
         const int x=184,w=720;Panel(x,64,w,640);DrawTextureRect(Dawn,new Rect2(x+8,72,w-16,420),false);
         void Center(Font face,string s,int y,int size,Color c)=>Put(face,s,x+(w-Len(face,s,size))/2,y,size,c);
         Center(serif,"Singularity",146,54,ink);Center(sans,"Своя студия искусственного интеллекта, 2019–2030 годы",182,17,dim);
@@ -41,7 +41,7 @@ public partial class Main {
             Put(bold,s.Name,cx+16,402,16,ink);Put(mono,Usd(s.Cash),cx+16,430,18,on?copper:ink);Para(s.About,cx+16,454,164,14,dim);Link(box,s.Name,()=>startAt=k);
         }
         if(g!=null)Center(sans,"Начатая партия будет заменена, когда вы начнёте новую.",556,15,dim);
-        else if(!preview&&FileAccess.FileExists("user://campaign-v11.json"))Center(sans,"Партия из версии 2 осталась на диске. Доиграть её можно в прежней версии игры.",556,15,dim);
+        else if(!preview&&(FileAccess.FileExists("user://studio-v2.json")||FileAccess.FileExists("user://campaign-v11.json")))Center(sans,"Правила изменились. Прежняя партия осталась на диске, её можно доиграть в старой версии.",556,15,dim);
         int left=x+60;Button("Настройки",left,592,140,52,()=>settings=true);
         if(g!=null)Button("Вернуться в партию",left+152,592,190,52,()=>opening=false);else Button("Выйти",left+152,592,120,52,()=>GetTree().Quit());
         Button("Начать",x+w-60-200,592,200,52,StartCampaign,true,wrong=="");

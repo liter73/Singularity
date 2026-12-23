@@ -25,7 +25,7 @@ public partial class Main {
     }
     // The strip below: what is going on and the one action that matters here.
     void Foot(string status,bool good,params (string Text,Action Act,bool On)[] buttons){
-        footed=true;var kept=shift;Place(Vector2.Zero);
+        footed=true;
         int x=1262;
         for(int i=0;i<buttons.Length;i++){
             var (text,act,on)=buttons[i];if(text==null)continue;
@@ -33,9 +33,8 @@ public partial class Main {
             Button(text,x,714,width,46,act,i==0,on);x-=12;
         }
         bool fresh=note!="";
-        DrawCircle(new(-168,737),5,fresh?copper:good?cyan:gold,true,-1,true);
-        Fit(fresh?note:status,-154,743,x+140,16,fresh?ink:dim);
-        Place(kept);
+        DrawCircle(new(-54,737),5,fresh?copper:good?cyan:gold,true,-1,true);
+        Fit(fresh?note:status,-40,743,x+26,16,fresh?ink:dim);
     }
 
     static readonly string[] MonthNames={"января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"};
@@ -54,12 +53,13 @@ public partial class Main {
     static int Wide(string text,int size)=>(int)Len(Pick(text,size),text,size);
 
     Action<float> slide;
+    float slideAt; // where the window with the slider stands
     void Slider(int x,int y,int width,int min,int max,int each,int value,Action<int> set){
         float at=width*Math.Clamp((value-min)/(float)Math.Max(1,max-min),0,1);
         Box(x,y-3,width,6,edge,edge,3);Box(x,y-3,Math.Max(6,at),6,copper,copper,3);
         Dot(x+at,y,slide!=null?11:9,copper);
-        void To(float px)=>set(Math.Clamp(min+(int)Math.Round((px-x)/width*(max-min)/each)*each,min,max));
-        hit.Add((new Rect2(x-14,y-18,width+28,36),()=>{slide=To;To(pointer.X);}));
+        float at0=shift.X;void To(float px)=>set(Math.Clamp(min+(int)Math.Round((px-x)/width*(max-min)/each)*each,min,max));
+        hit.Add((new Rect2(x-14,y-18,width+28,36),()=>{slide=To;slideAt=at0;To(mouse.X-at0);}));
     }
 
     // Names of clickable areas, so that UI scenarios press what a player reads instead of fixed coordinates.
@@ -77,7 +77,7 @@ public partial class Main {
     // Presses the slider in the panel on the right at a share of its length.
     async System.Threading.Tasks.Task Slide(float part,int which=0){
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-        var bars=hit.Where(h=>h.box.Size.Y==36&&h.box.Size.X>200&&h.box.Position.X>LiveX).ToArray();var box=bars[which].box;
+        var bars=hit.Where(h=>h.box.Size.Y==36&&h.box.Size.X>200&&h.box.Position.X>LiveX+shift.X).ToArray();var box=bars[which].box;
         ClickAt(new Vector2(box.Position.X+14+(box.Size.X-28)*part,box.GetCenter().Y));
     }
     void ClickAt(Vector2 at){

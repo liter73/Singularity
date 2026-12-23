@@ -14,7 +14,7 @@ public partial class Main {
         if(kind==2&&Us.Can(Knobs.Squeeze,cutSqueeze+1))cutSqueeze++;
     }
     void TeachPupil(Model m){
-        mentor=m;tutor=true;group=3;plan=m.Design;plan=plan.With(Knobs.Size,Math.Max(0,g.LargestSize(Us,plan,months,m)));OpenHall(2,2);
+        mentor=m;plan=m.Design;plan=plan.With(Knobs.Size,Math.Max(0,g.LargestSize(Us,plan,months,m)));GoStep(2);force=false;tutor=true;
         note="Учитель выбран. Задайте размер ученика и для кого он.";
     }
     void StudioKin(){
@@ -23,7 +23,7 @@ public partial class Main {
         Item("Обучить ученика","",Us.Has("distil")?"Маленькая, но сильная":"Нужно исследование",false,()=>{if(Us.Has("distil"))TeachPupil(m);else OpenStudy("distil");},null,m.Design.Size>1);
         Facts("Модель",("Название",m.Name),("Размер",Params(m.Design.Size)),("Готова",Dates.Name(m.Made)),("Дообучений",m.Tunes+" из 3"));
         var form=g.Recut(m,cutSqueeze,cutDraft,cutHome);double[] after=kin==1?g.Tuned(m,lesson):g.Recasted(m,form);
-        double work=kin==1?g.TuneWork(Us,m):g.RecastWork(m),wait=work/Math.Max(1e-9,Us.PF()*Us.Train);string block=kin==1?g.TuneBlock(Us,m,lesson):g.RecastBlock(Us,m,form);
+        double work=kin==1?g.TuneWork(Us,m):g.RecastWork(m),wait=work/Math.Max(1e-9,g.Force(Us));string block=kin==1?g.TuneBlock(Us,m,lesson):g.RecastBlock(Us,m,form);
         Mid(kin==1?"Дообучить: "+Talent.Names[lesson].ToLower():"Другая форма",kin==1?"Модель решает задачи одного вида. Это умение растёт, остальные немного забываются. Каждый следующий раз даёт меньше.":"Та же модель, но короче числа, с помощником или в другом месте. Учить её заново не нужно.");
         int y=Top+172;Heads(y-40,("Тест",0,false),("Было",midW-250,true),("Станет",midW-130,true),("Разница",midW,true));
         double most=Math.Max(m.Scores.Max(),after.Max())*1.05;int step=m.Scores.Count(v=>v>0)>8?28:m.Scores.Count(v=>v>0)>6?34:42;
@@ -44,7 +44,7 @@ public partial class Main {
             if(Science.Next(Knobs.Squeeze,Us.Has) is {} next)LiveLink("Сжать сильнее: исследование  ›",()=>OpenStudy(next.Code));
         }else{
             Rows("",("Прибавит",after[lesson]-m.Scores[lesson] is var up?up.ToString("+0;−0;0"):"",mint),("Нужно мощности",Dates.Short(work)+" ПФ·мес.",null),("Срок",Months(wait),null));
-            var sold=Us.Offers.Where(o=>o.Model==modelAt).ToArray();Rows("Нишам, где продаётся",sold.Length==0?[("Пока нигде","",null)]:sold.Take(5).Select(o=>{double was=g.Fit(o.Niche,m.Scores,g.Month),will=g.Fit(o.Niche,after,g.Month);return (Market.Niches[o.Niche].Name,(will-was).ToString("+0 %;−0 %;0 %",Ru),(Color?)(will>was+.004?mint:will<was-.004?peach:null));}).ToArray());
+            var sold=Us.Offers.Where(o=>o.Model==modelAt&&o.Clients>0).ToArray();Rows("Нишам, где продаётся",sold.Length==0?[("Пока нигде","",null)]:sold.Take(5).Select(o=>{double was=g.Fit(o.Niche,m.Scores,g.Month),will=g.Fit(o.Niche,after,g.Month);return (Market.Niches[o.Niche].Name,(will-was).ToString("+0 %;−0 %;0 %",Ru),(Color?)(will>was+.004?mint:will<was-.004?peach:null));}).ToArray());
             if(!Us.Has("lora")){Say("Исследование «Лёгкое дообучение» сделает уроки втрое дешевле.");LiveLink("Открыть исследование  ›",()=>OpenStudy("lora"));}
         }
         Foot(block==""?$"Новая модель появится {Wait(wait)}. Старая останется.":block+".",block=="",("Начать",()=>{

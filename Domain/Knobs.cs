@@ -23,6 +23,7 @@ public static class Knobs {
     public static readonly string[] GroupNotes={"Размер и строение модели","Что она видит, слышит и делает","На чём она учится","Как проходит обучение","Чему учат после чтения","В каком виде её получат люди"};
     public const int SizeSteps=240;
     public static double SizeOf(int level)=>Rules.Smallest*Math.Pow(Rules.Largest/Rules.Smallest,level/(double)SizeSteps);
+    public static int StepOf(double size)=>double.IsInfinity(size)?SizeSteps:Math.Clamp((int)Math.Floor(SizeSteps*Math.Log(size/Rules.Smallest)/Math.Log(Rules.Largest/Rules.Smallest)+1e-9),0,SizeSteps);
     public static readonly double[] Layers={6,8,12,16,20,24,32,40,48,56,64,72,80,96,112,128,160};
     public static readonly double[] Memory={.5,1,2,4,8,16,32,64,128,256,512,1000,2000};
     public static readonly double[] Fed={.25,.5,.75,1,1.25,1.5,2,2.5,3,4};

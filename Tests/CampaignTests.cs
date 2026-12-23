@@ -6,6 +6,12 @@ static class CampaignTests {
     static readonly double[] Even=Enumerable.Repeat(1.0,Skills.Count).ToArray();
     static readonly double[] Flat=new double[Knobs.Count];
     static Model Ready(World w,Design d,string name="М"){var n=Rules.Needs(d,Flat);return new(){Name=name,Design=d,Scores=Rules.Scores(d,Flat),Load=n.Load,Speed=n.Speed};}
+    // Puts a finished model on sale without a training.
+    static Model Sell(World w,Studio s,Design d,string name="М",params double[] price){
+        var m=Ready(w,d,name);m.Auto=price.Length==0;s.Models.Add(m);m.Price=price.Length==0?w.Prices(s,m,World.Usual(s,m.Home)):price;
+        Expect(w.Launch(s,m),"a release: "+w.LaunchBlock(s,m,0,0));return m;
+    }
+    static World Alone(int seed=5){var w=World.Create(seed);w.Studios.RemoveRange(1,w.Studios.Count-1);return w;}
     // A careful player: trains, sells, invests and never looks at anything a person could not see.
     public static void Play(World w,double[] taste,double appetite=.65){
         var s=w.Me;
@@ -62,7 +68,7 @@ static class CampaignTests {
         double before=s.PF();Expect(w.Rent(s,10)&&s.PF()==before+10&&!w.Rent(s,-1)&&!w.Rent(s,1e12)&&!w.Rent(s,double.NaN),"rent");
         long month=(long)(10*w.RentPrice());cash=s.Open[(int)Costs.Rent];w.Step();Expect(Math.Abs(-s.Pages[^1].Sums[(int)Costs.Rent]-month)<month*.1+2,"rent is paid monthly");
         w.Rent(s,0);Expect(w.Sign(s,20)&&s.LeasedPF()==20&&s.Leases[0].Monthly<20*w.RentPrice()*.7,"a contract is cheaper than rent");
-        Expect(!w.Divide(s,.8,.4)&&!w.Divide(s,double.NaN,0)&&w.Divide(s,.5,.4)&&Math.Abs(s.Trials()-.1)<1e-9,"three shares make one pool");
+        Expect(!w.Divide(s,.8,.4)&&!w.Divide(s,double.NaN,0)&&w.Divide(s,.5,.4)&&s.Plan==.5&&s.Train==0&&Math.Abs(s.Trials()-.6)<1e-9,"three shares make one pool");
         s.Cash=50_000_000;while(w.Month<Dates.At(2020,8))w.Step();
         double old=s.OwnPF();var plan=w.RenewPlan(s);Expect(plan.Count>0&&w.Renew(s)&&s.Machines.Count==0,"renewal sells the old servers");
         w.Step();Expect(s.OwnPF()>=old&&s.Machines.All(b=>b.Machine==1),"and brings at least as much power");
@@ -142,7 +148,7 @@ static class CampaignTests {
         Expect(lazy.Me.Has("clip")&&lazy.Me.Firsts.Count==0&&!lazy.Me.Has("mixtral"),"old works are common knowledge");
         // An early ability opens its niche early.
         var (y,me)=Rich(Dates.At(2021,11));me.Learn("diffusion");int draw=Array.FindIndex(Market.Niches,n=>n.Name=="Реклама и дизайн");Expect(y.Near(me,draw)&&y.Dawn(draw)==Market.Niches[draw].From,"a niche worth preparing for");
-        y.Start(me,Engineer.ForNiche(y,me,Design.Basic(),draw,5),"Кисть");me.Project.Done=me.Project.Need;y.Step();Expect(y.Dawn(draw)<Market.Niches[draw].From&&y.Dawn(draw)==y.Month+2,"the first painter wakes the buyers");
+        y.Start(me,Engineer.ForNiche(y,me,Design.Basic(),draw,5),"Кисть");me.Project.Done=me.Project.Need;y.Step();Expect(y.Dawn(draw)==Market.Niches[draw].From&&y.Launch(me,me.Models[^1]),"buyers do not know about a model before its release");Expect(y.Dawn(draw)<Market.Niches[draw].From&&y.Dawn(draw)==y.Month+2,"the first painter wakes the buyers");
     }
     // Descendants of a finished model and the ways out of a setback.
     static void Children(){
@@ -244,17 +250,30 @@ static class CampaignTests {
         }
     }
     static void Selling(){
-        var w=World.Create(5);var s=w.Me;w.Studios.RemoveRange(1,w.Studios.Count-1);
-        s.Models.Add(Ready(w,Design.Basic()));
-        Expect(w.Offer(s,0,0,8)&&!w.Offer(s,0,3,8)&&!w.Offer(s,0,0,0)&&!w.Offer(s,5,0,8),"offers");
+        var w=Alone();var s=w.Me;var m=Ready(w,Design.Basic());s.Models.Add(m);w.Step();
+        Expect(s.Offers.Count==0&&w.Outlook(s,w.OnSale(s)).Count==0,"nothing is sold before the release");
+        Expect(!w.Launch(s,m)&&!w.Charge(s,m,[0,0,0,5])&&!w.Charge(s,m,[-1,0,0,0])&&!w.Charge(s,m,[0,0,2,0])&&w.Charge(s,m,[0,20,0,0]),"prices");
+        Expect(w.Launch(s,m)&&!w.Launch(s,m)&&m.Live&&s.Offers.Count>0,"a release sells everywhere at once");
+        foreach(int i in Enumerable.Range(0,Market.Niches.Length))Expect(s.Offers.Any(o=>o.Niche==i)==(w.Dawn(i)<=w.Month&&w.Worth(i,m,s.Trust)>0),"a model goes where it is good enough: "+Market.Niches[i].Name);
         for(int i=0;i<6;i++)w.Step();
-        Expect(s.Offers[0].Clients>0&&s.Pages[^1].Income>0,"the first niche pays in 2019");
+        Expect(s.Offers[0].Clients>0&&s.Pages[^1].Income>0&&s.Offers[0].Price==20*Market.Niches[0].Usage,"the first niche pays in 2019");
         double busy=s.Busy,clients=s.Offers[0].Clients;Expect(busy>0,"clients take power");
         w.Divide(s,1,0);w.Step();Expect(s.Offers[0].Clients<clients*.5,"without power clients leave");
+        Expect(w.Withdraw(s,m,true),"off the shelf");w.Step();Expect(s.Offers.Count==0,"a model off the shelf is not sold");
+        // Every way finds its buyers, and all of them together reach more than any single one.
+        var (x,me)=Rich(Dates.At(2025,6));me.Trust=.7;me.Machines.Add(new(Power.Newest(x.Month),200_000,x.Month,0));var d=Late().With(Knobs.Home,0);var p=Ready(x,d,"Все пути");me.Models.Add(p);var all=x.Prices(me,p,[true,true,true,false]);
+        double Money(double[] price){p.Price=price;return x.Outlook(me,[p]).Sum(l=>l.Later*l.Pick.Pay);}
+        double most=Money(all);var ways=x.Outlook(me,[p]).Where(l=>l.Later>0).Select(l=>l.Pick.Way).Distinct().Count();Expect(ways==3,"three ways are in use: "+ways);
+        for(int k=0;k<3;k++){var one=new bool[4];one[k]=true;double alone=Money(x.Prices(me,p,one));Expect(alone>0&&alone<most*1.02,$"way {k} alone brings {alone/most:P0}");}
+        // A loud release with a record brings people, an empty boast costs trust.
+        p.Price=all;int star=Enumerable.Range(0,Skills.Count).First(i=>p.Scores[i]>0);long ad=(long)x.AdScale();p.Scores[star]=x.Record(star,me)+10;
+        var good=x.Promise(me,p,ad,star);p.Scores[star]-=200;var bad=x.Promise(me,p,ad,star);p.Scores[star]+=200;Expect(good.Buzz>bad.Buzz&&good.Trust>0&&bad.Trust<0&&x.Promise(me,p,0,star).Buzz==0,"what a show brings");
+        var loud=World.Decode(x.Encode());long cash=loud.Me.Cash;Expect(loud.Launch(loud.Me,loud.Me.Models[^1],ad,star)&&loud.Me.Cash==cash-ad&&x.Launch(me,p),"two releases");x.Step();loud.Step();
+        Expect(loud.Me.Offers.Sum(o=>o.Clients)>me.Offers.Sum(o=>o.Clients)*1.1,"people come faster after a show");Expect(loud.Me.Pages[^1].Sums[(int)Costs.Ads]==-ad,"advertising is in the books");
         for(int k=0;k<Market.Niches.Length;k++){var n=Market.Niches[k];
             Expect(n.Needs.Length==Skills.Count&&Math.Abs(n.Needs.Sum()-1)<1e-9,"needs of "+n.Name);
-            for(int m=n.From;m<Dates.Last;m++)Expect(w.Size(k,m+1)>=w.Size(k,m)&&w.Size(k,m)<=n.Peak,"size of "+n.Name);}
-        Expect(w.Raise(s,.1)&&!w.Raise(s,.1)&&s.Owned==.9,"one round at a time");
+            for(int t=n.From;t<Dates.Last;t++)Expect(w.Size(k,t+1)>=w.Size(k,t)&&w.Size(k,t)<=n.Peak,"size of "+n.Name);}
+        w=Alone();w.Me.Models.Add(m);Expect(w.Raise(w.Me,.1)&&!w.Raise(w.Me,.1)&&w.Me.Owned==.9,"one round at a time");
     }
     // The numbers shown before a decision come true if nobody else moves.
     // Which tools the studios of a campaign really use.
@@ -279,28 +298,24 @@ static class CampaignTests {
         }
         Expect(Enumerable.Range(0,Market.Niches.Length).Count(i=>Tools.All.Any(t=>Tools.Worth(t,i)>0))>=Market.Niches.Length-3,"almost every niche wants tools");
         var (w,s)=Rich(Dates.At(2025,1));foreach(var x in Science.Studies.Where(x=>x.From<=w.Month))s.Learn(x.Code);
-        var d=Design.Basic(150).With(Knobs.Act,1).With(Knobs.Context,8).With(Knobs.Books,8).With(Knobs.Voice,2).With(Knobs.Images,2).With(Knobs.Raters,6);s.Models.Add(Ready(w,d,"Помощник"));s.Models.Add(Ready(w,Design.Basic(150),"Простая"));
-        int chat=Array.FindIndex(Market.Niches,n=>n.Name=="Чат-помощник"),at=s.Models.Count-2;
-        Expect(w.Offer(s,chat,at,6),"an assistant "+w.OfferBlock(s,chat,at,6));var o=s.Offers.Find(x=>x.Niche==chat);
-        Expect(o.Kit.Count>0&&!o.Hand&&o.Kit.Count<=Tools.Room(d),"the engineer picks tools: "+string.Join(" ",o.Kit));
-        double load=w.LoadOf(s,o),worth=w.Worth(chat,s.Models[at],s.Trust,0,o.Kit);o.Clients=1000;load=w.LoadOf(s,o);
-        string first=o.Kit[0];Expect(w.Equip(s,chat,first,false)&&o.Hand&&w.LoadOf(s,o)<load&&w.Worth(chat,s.Models[at],s.Trust,0,o.Kit)<worth,"a tool costs power and is worth something");
-        w.Step();Expect(!o.Kit.Contains(first),"the choice of the player stays");
-        Expect(!w.Equip(s,chat,"film",true)&&w.ToolBlock(s,o,"film").Contains("Видео"),"a tool needs its ability: "+w.ToolBlock(s,o,"film"));
-        w.Offer(s,chat,at+1,3);Expect(o.Kit.All(c=>Tools.Get(c).Set.Length==0),"a plain model keeps plain tools");w.Refit(s,chat);Expect(!o.Hand,"back to the engineer");
+        var d=Design.Basic(150).With(Knobs.Act,1).With(Knobs.Context,8).With(Knobs.Books,8).With(Knobs.Voice,2).With(Knobs.Images,2).With(Knobs.Raters,6);int chat=Array.FindIndex(Market.Niches,n=>n.Name=="Чат-помощник");
+        var plain=Ready(w,Design.Basic(150),"Простая");Expect(w.BestKit(chat,plain).All(c=>Tools.Get(c).Set.Length==0),"a plain model keeps plain tools");
+        var m=Sell(w,s,d,"Помощник");var o=s.Offers.Find(x=>x.Niche==chat);
+        Expect(o!=null&&o.Kit.Count>0&&o.Kit.Count<=Tools.Room(d),"the engineer picks tools");
+        o.Clients=1000;double load=w.LoadOf(s,o),worth=w.Worth(chat,m,s.Trust,0,o.Kit);string first=o.Kit[0];
+        Expect(w.Equip(m,first,false)&&!w.Equip(m,first,false),"a release without a tool");w.Step();Expect(!o.Kit.Contains(first),"the choice of the player stays");
+        Expect(World.KitLoad(o.Kit)*.99<World.KitLoad(o.Kit.Append(first))&&Tools.Block(d,Tools.Get("film"),w.Month).Contains("Видео"),"a tool costs power and needs its ability");
+        Expect(w.Equip(m,first,true),"back to the engineer");w.Step();Expect(o.Kit.Contains(first),"a tool returns");
         var b=World.Decode(w.Encode());Expect(b.Encode()==w.Encode(),"tools are saved");
     }
     static void Openness(){
-        // A campaign saved before the niches of the future goes on with them.
-        var past=World.Create(3);for(int i=0;i<10;i++)past.Step();past.Dawns=past.Dawns[..25];past.FreePart=past.FreePart[..25];past=World.Decode(past.Encode());while(past.Month<Dates.At(2028,3)&&!past.Over){Play(past,Even);past.Step();}
-        Expect(past.Dawns.Length==Market.Niches.Length&&past.Over||past.Studios.Any(x=>x.Offers.Any(o=>o.Niche>=25)),"niches of the future in an older save");
         foreach(var g in Commons.Gifts){var d=Commons.Plan(g);Expect(d.Set.Length==Knobs.Count&&d.Set.Where((v,k)=>v<0||v>=Knobs.All[k].Levels.Length).Count()==0&&Math.Abs(Math.Log(d.Size/g.Size))<.05,"design of "+g.Name);
             Expect(Rules.Needs(d,Flat).Device<=Rules.DeviceRoom(g.Home,g.From),"fits its place: "+g.Name);}
-        var (w,s)=Rich(Dates.At(2024,6));w.Edition=2;w=World.Decode(w.Encode());s=w.Me;var llama=w.Library().First(x=>x.Model.Name=="Llama 3");var strict=w.Library().First(x=>x.Model.Name=="LLaMA");
+        var (w,s)=Rich(Dates.At(2021,5));while(w.Month<Dates.At(2024,6))w.Step();var llama=w.Library().First(x=>x.Model.Name=="Llama 3");var strict=w.Library().First(x=>x.Model.Name=="LLaMA");
         Expect(!w.Take(s,strict)&&w.TakeBlock(s,strict)!="","a licence for science is no base");Expect(w.Take(s,llama)&&!w.Take(s,llama),"a base is taken once");
         var m=s.Models[^1];Expect(m.Owner=="Meta"&&!m.Own&&w.OpenBlock(s,m,Licence.Free)!=""&&!w.Teaches(s,m),"a stranger's model stays a stranger's");
         long value=w.Valuation(s);s.Models.Remove(m);Expect(value==w.Valuation(s),"investors do not pay for a stranger's model");
-        s.Models.Add(Ready(w,Design.Basic(170).With(Knobs.Books,8),"Своя"));var own=s.Models[^1];w.Offer(s,0,s.Models.Count-1,12);var cost=w.OpenCost(s,own,Licence.Free);Expect(cost.After<cost.Before&&own.Open==Licence.Closed,$"an open model sells worse {cost}");
+        var own=Sell(w,s,Design.Basic(170).With(Knobs.Books,8),"Своя");var cost=w.OpenCost(s,own,Licence.Free);Expect(cost.After<cost.Before&&own.Open==Licence.Closed,$"an open model sells worse {cost}");
         Expect(w.Release(s,own,Licence.Free)&&!w.Release(s,own,Licence.Terms)&&w.Teaches(w.Studios[1],own),"an open model stays open");for(int i=0;i<6;i++)w.Step();Expect(own.Fans>100&&s.Fans()==own.Fans,"developers come "+own.Fans);
         var b=World.Decode(w.Encode());Expect(b.Encode()==w.Encode(),"open models are saved");for(int i=0;i<4;i++){w.Step();b.Step();}Expect(b.Encode()==w.Encode(),"and go on the same way");
     }
@@ -312,6 +327,17 @@ static class CampaignTests {
             Console.WriteLine($"{Dates.Short(cash)} $: {string.Join("; ",ends)}");
         }
     }
+    // How many times a year the largest model, the pool and the best mark of a studio grow.
+    public static void Pace(){
+        var rows=Enumerable.Range(1,6).AsParallel().AsOrdered().Select(seed=>{
+            var w=World.Create(seed);var list=new List<(int Year,bool Me,double Size,double Pool,double Mark,double Sales,int Made)>();
+            while(!w.Over){Play(w,Even);w.Step();if(w.Month%12==0)foreach(var s in w.Studios.Where(s=>!s.Closed&&s.Made.Any()))list.Add((w.Month/12,s==w.Me,s.Made.Max(m=>m.Design.Size),s.PF(),s.Made.Max(m=>m.Scores.Max()),s.Sales(),s.Made.Count()));}
+            return list;}).SelectMany(l=>l).ToArray();
+        static double Mid(IEnumerable<double> v){var a=v.Order().ToArray();return a.Length==0?0:a[a.Length/2];}
+        foreach(bool me in new[]{false,true}){Console.WriteLine(me?"Игрок":"Соперники");
+            for(int y=1;y<=12;y++){var r=rows.Where(x=>x.Year==y&&x.Me==me).ToArray();var top=r.Length==0?0:r.Max(x=>x.Size);
+                Console.WriteLine($"  {2018+y}: модель {Dates.Short(Mid(r.Select(x=>x.Size))*1e9),-9} (самая большая {Dates.Short(top*1e9),-9}) пул {Dates.Short(Mid(r.Select(x=>x.Pool))),-9} оценка {Mid(r.Select(x=>x.Mark)):F0} выручка {Dates.Short(Mid(r.Select(x=>x.Sales))),-9} моделей {Mid(r.Select(x=>(double)x.Made))}");}}
+    }
     static void Names(){
         var w=World.Create(3,"Маяк",300_000);var s=w.Me;Expect(s.Cash==300_000&&s.Name=="Маяк","name and money at the start");
         Expect(World.NameBlock(" openai ")!=""&&World.NameBlock("Meta")!=""&&World.NameBlock(" ")!=""&&World.NameBlock(new string('а',World.NameLimit+1))!=""&&World.NameBlock("Дальний свет")=="","names that are taken");
@@ -319,13 +345,17 @@ static class CampaignTests {
         Expect(w.Papers["shape"].Studio==s.Name&&w.Notes.All(n=>n.Studio!="Маяк")&&w.Notes.Any(n=>n.Studio==s.Name),"papers and news follow the name");
     }
     static void Promises(){
-        var w=World.Create(5);var s=w.Me;w.Studios.RemoveRange(1,w.Studios.Count-1);
-        s.Models.Add(Ready(w,Design.Basic()));w.Rent(s,40);s.Cash=50_000_000;
-        var before=w.Outlook(s,0,s.Models[0],8);w.Offer(s,0,0,8);long cash=w.Forecast(s)-s.Cash,had=s.Cash;w.Step();
-        Expect(Near(s.Offers[0].Clients,before.Soon,.03),$"clients in a month {before.Soon} and {s.Offers[0].Clients}");Expect(Near(s.Cash-had,cash,.05),$"cash in a month {cash} and {s.Cash-had}");
+        var w=Alone();var s=w.Me;w.Rent(s,40);s.Cash=50_000_000;s.Helper=false;var m=Sell(w,s,Design.Basic(),"М",0,12,0,0);
+        var before=w.Outlook(s,[m]);var first=before.First(l=>l.Niche==0);long cash=w.Forecast(s)-s.Cash,had=s.Cash;w.Step();
+        Expect(Near(s.Offers[0].Clients,first.Soon,.03),$"clients in a month {first.Soon} and {s.Offers[0].Clients}");Expect(Near(s.Cash-had,cash,.05),$"cash in a month {cash} and {s.Cash-had}");
         for(int i=0;i<11;i++){w.Step();w.Studios.RemoveRange(1,w.Studios.Count-1);}
-        Expect(Near(s.Offers[0].Clients,before.Later,.1),$"clients in a year {before.Later} and {s.Offers[0].Clients}");
-        Expect(w.Outlook(s,0,s.Models[0],1e6).Later<s.Offers[0].Clients*.06,"a mad price drives everybody away");
+        Expect(Near(s.Offers[0].Clients,first.Later,.1),$"clients in a year {first.Later} and {s.Offers[0].Clients}");
+        m.Price=[0,900,0,0];Expect(w.Outlook(s,[m]).First(l=>l.Niche==0).Later<s.Offers[0].Clients*.06,"a mad price drives everybody away");
+        // Power and cloud chosen for one release.
+        w=Alone();s=w.Me;s.Cash=50_000_000;w.Divide(s,.5,.3);var d=Design.Basic(40);double slow=w.MonthsFor(s,d);Expect(w.Lend(s,3)&&!w.Lend(s,1e9)&&w.MonthsFor(s,d)<slow&&w.Room(s)>w.TB(s),"cloud for one training makes it faster");
+        double plan=w.MonthsFor(s,d);Expect(w.Start(s,d,"Своя мощность")&&s.Train==.5,"the release takes its part of the pool");int months=0;while(s.Project!=null&&months<40){w.Step();months++;}Expect(months==(int)Math.Ceiling(plan-1e-9)&&s.Boost==0&&s.Train==0&&s.Models[^1].Out<0,"the cloud is given back and the model waits for its release");
+        // A step far beyond the experience of a studio is risky.
+        Expect(w.Leap(s,s.Made.Max(q=>q.Design.Size)*2.9)==0&&w.Leap(s,s.Made.Max(q=>q.Design.Size)*12)>1.9,"a leap");
         static bool Near(double a,double b,double part)=>Math.Abs(a-b)<=Math.Max(2,Math.Abs(b)*part);
     }
     static void Saving(){
@@ -333,10 +363,7 @@ static class CampaignTests {
         var b=World.Decode(a.Encode());Expect(a.Encode()==b.Encode(),"a save is complete");
         for(int i=0;i<30;i++){Play(a,Even);a.Step();Play(b,Even);b.Step();}
         Expect(a.Encode()==b.Encode(),"a loaded campaign goes the same way");
-        // A save from before the studies: nobody loses the settings that were open by then.
-        var json=System.Text.Json.Nodes.JsonNode.Parse(a.Encode());foreach(var name in new[]{"Edition","Papers","Dawns","Commons","FreePart"})json.AsObject().Remove(name);
-        foreach(var s in json["Studios"].AsArray())foreach(var name in new[]{"Learned","LearnedAt","Queue","Reached","Secrets","Firsts","Fame","Helper"})s.AsObject().Remove(name);
-        var old=World.Decode(json.ToJsonString());Expect(Science.Studies.All(x=>x.From>old.Month||old.Studios.All(s=>s.Has(x.Code))&&old.Published(x.Code))&&old.Me.Models.Count==a.Me.Models.Count&&old.Dawn(6)==Market.Niches[6].From,"an older save opens");for(int i=0;i<6;i++)old.Step();
+        var json=System.Text.Json.Nodes.JsonNode.Parse(a.Encode());json["Edition"]=World.Now-1;bool refused=false;try{World.Decode(json.ToJsonString());}catch(FormatException){refused=true;}Expect(refused,"saves of other rules are refused");
     }
     static void Campaigns(){
         int alive=0,rivals=0;double grown=0;const int games=6;
