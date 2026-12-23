@@ -92,6 +92,11 @@ public sealed partial class World {
         if(o==null)s.Offers.Add(o=new(){Niche=niche});
         o.Model=model;o.Price=price;Check(s,o);return true;
     }
+    // The same with tools and a helper chosen by the player.
+    public bool Offer(Studio s,int niche,int model,double price,List<string> kit,bool hand,int mate){
+        if(!Offer(s,niche,model,price))return false;
+        var o=s.Offers.Find(x=>x.Niche==niche);o.Hand=hand;if(hand)o.Kit=kit.ToList();Check(s,o);o.Mate=-1;if(mate>=0)Pair(s,niche,mate);return true;
+    }
     public bool Leave(Studio s,int niche)=>s.Offers.RemoveAll(o=>o.Niche==niche)>0;
     // How buyers would split between offers, with the choice to buy nothing.
     static double[] Split(double[] gains,double budget,double aside){

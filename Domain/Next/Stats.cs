@@ -17,8 +17,8 @@ public static class Measures {
     // Niches are listed the way the market shows them.
     public static readonly string[] Shelves={"Тексты и код","Картинки и речь","На устройствах"};
     public static int Shelf(int niche)=>Market.Niches[niche].Home>0?2:Market.Niches[niche].Needs.Skip(Skills.Written).Take(Skills.Act-Skills.Written).Any(v=>v>0)?1:0;
-    public static readonly string[] Groups=["Деньги","Рынок",..Shelves,"Модели",Tests,"Наука","Мощность"];
-    static double Best(Studio s,Func<Model,double> f)=>s.Models.Select(f).DefaultIfEmpty(0).Max();
+    public static readonly string[] Groups=["Деньги","Рынок",..Shelves,"Модели",Tests,"Открытые модели","Наука","Мощность"];
+    static double Best(Studio s,Func<Model,double> f)=>s.Made.Select(f).DefaultIfEmpty(0).Max();
     static bool Leads(World w,Studio s,Offer o)=>o.Clients>0&&w.Studios.All(x=>x==s||x.Offers.All(y=>y.Niche!=o.Niche||y.Clients<=o.Clients));
     public static readonly Measure[] All=[
         new("share","Деньги","Доля основателей","$","Сколько из стоимости студии принадлежит основателям.",(w,s)=>w.Valuation(s)*s.Owned),
@@ -35,10 +35,14 @@ public static class Measures {
         new("first","Рынок","Первых мест","","Где у студии больше клиентов, чем у остальных.",(w,s)=>s.Offers.Count(o=>Leads(w,s,o))),
         new("trust","Рынок","Доверие","%","Доверие растёт, когда клиенты не ждут ответов.",(w,s)=>100*s.Trust),
         ..Market.Niches.Select((n,i)=>new Measure("niche"+i,Shelves[Shelf(i)],n.Name,"",n.Buyers+".",(w,s)=>s.Offers.Find(o=>o.Niche==i)?.Clients??0){When=w=>w.Dawn(i)<=w.Month}),
-        new("models","Модели","Моделей выпущено","","Сколько своих моделей у студии.",(w,s)=>s.Models.Count),
+        new("models","Модели","Моделей выпущено","","Сколько своих моделей у студии.",(w,s)=>s.Made.Count()),
         new("size","Модели","Размер модели","парам.","Число параметров самой большой модели студии.",(w,s)=>Best(s,m=>m.Design.Size)),
         new("records","Модели","Мировые рекорды","","В скольких тестах модель студии сильнее всех.",(w,s)=>Enumerable.Range(0,Skills.Count).Count(i=>Best(s,m=>m.Scores[i]) is var b&&b>0&&w.Studios.All(x=>x==s||Best(x,m=>m.Scores[i])<=b))),
         ..Skills.Names.Select((name,i)=>new Measure("test"+i,Tests,name,"б","Лучший результат моделей студии в этом тесте.",(w,s)=>Best(s,m=>m.Scores[i])){When=w=>i<Skills.Written||w.Studios.Any(s=>Best(s,m=>m.Scores[i])>0)}),
+        new("tools","Модели","Инструментов у моделей","","Сколько разных инструментов работает у клиентов студии: поиск, голос, видео и другие.",(w,s)=>s.Offers.SelectMany(o=>o.Kit).Distinct().Count()),
+        new("opened","Открытые модели","Открыто моделей","","Сколько своих моделей студия разрешила скачивать всем.",(w,s)=>s.Made.Count(m=>m.Open!=Licence.Closed)),
+        new("fans","Открытые модели","Разработчиков","","Сколько людей строит что-то своё на открытых моделях студии.",(w,s)=>s.Fans()),
+        new("taken","Открытые модели","Взято чужих","","Сколько чужих открытых моделей студия взяла за основу.",(w,s)=>s.Models.Count(m=>!m.Own)){Plain=true},
         new("learned","Наука","Изучено работ","","Сколько исследований освоила лаборатория.",(w,s)=>s.Learned.Count),
         new("firsts","Наука","Первые в мире","","Сколько открытий студия сделала раньше всех.",(w,s)=>s.Firsts.Count),
         new("fame","Наука","Опубликовано","","Каждая публикация добавляет доверия и поднимает оценку студии.",(w,s)=>s.Fame),
@@ -65,6 +69,9 @@ public static class Measures {
         new("top","Тексты","Оценка","б","Самый сильный из всех тестов модели.",(w,s,m)=>m.Scores.Max()){Good=true},
         ..Skills.Names.Select((name,i)=>new Feature("test"+i,i<Skills.Written?"Тексты":"Чувства",name,"б","Оценка в этом тесте.",(w,s,m)=>m.Scores[i]>0?m.Scores[i]:double.NaN){Good=true}),
         new("records","Чувства","Рекордов","","В скольких тестах модель сильнее всех в мире.",(w,s,m)=>m.Scores.Where((v,i)=>v>0&&v>=w.Studios.Max(x=>Best(x,y=>y.Scores[i]))).Count()){Good=true},
+        new("open","Выпуск","Лицензия","","Кому разрешено пользоваться моделью бесплатно.",(w,s,m)=>(int)m.Open){Text=v=>Commons.Deals[(int)v].Name.ToLower()},
+        new("fans","Рынок","Разработчики","","Сколько людей скачало открытую модель и строит на ней своё.",(w,s,m)=>m.Open==Licence.Closed?double.NaN:m.Fans){Good=true},
+        new("tools","Работа","Инструменты","","Сколько разных инструментов модель использует у клиентов.",(w,s,m)=>Sold(s,m).SelectMany(o=>o.Kit).Distinct().Count()){Good=true},
         new("speed","Работа","Скорость","","Слов в секунду. Медленные ответы раздражают собеседников и программистов.",(w,s,m)=>m.Speed){Good=true},
         new("load","Работа","Мощность","ПФ","Сколько мощности занимает тысяча клиентов.",(w,s,m)=>m.Load),
         Set(Knobs.Home,"Работа"),Set(Knobs.Squeeze,"Работа"),

@@ -22,7 +22,7 @@ public partial class Main {
         if(memos.TryGetValue(slot,out var m)&&m.Key==key)return (A)m.Value;
         var value=make();memos[slot]=(key,value);return value;
     }
-    string PlanKey()=>$"{string.Join(",",plan.Set)}|{g.Seed}|{g.Month}|{aim}|{months}|{Us.Known.Sum():F4}|{Us.PF()*Us.Train:F3}|{g.TB(Us):F3}|{Us.Cash/100000}|{Us.Rented}|{string.Concat(held.Select(h=>h?1:0))}|{Us.Learned.Count}|{(mentor==null?-1:Us.Models.IndexOf(mentor))}";
+    string PlanKey()=>$"{string.Join(",",plan.Set)}|{g.Seed}|{g.Month}|{aim}|{months}|{Us.Known.Sum():F4}|{Us.PF()*Us.Train:F3}|{g.TB(Us):F3}|{Us.Cash/100000}|{Us.Rented}|{string.Concat(held.Select(h=>h?1:0))}|{Us.Learned.Count}|{(mentor==null?-1:Us.Models.IndexOf(mentor)+mentor.Name)}";
     void SetPlan(int k,int level){plan=plan.With(k,Math.Clamp(level,0,Knobs.All[k].Levels.Length-1));note="";}
     void AimAt(int niche){aim=niche;gauge=-1;OpenHall(2,1);}
     static int[] Wanted(int niche)=>Enumerable.Range(0,Talent.Count).Where(i=>Market.Niches[niche].Needs[i]>0).OrderByDescending(i=>Market.Niches[niche].Needs[i]).ToArray();
@@ -106,7 +106,9 @@ public partial class Main {
         Ring(midX+midW/2f,Top+320,130,p.Done/p.Need,(p.Done/p.Need).ToString("P0",Ru),"готово");
         Live("Если остановить сейчас");var early=g.Scores(p,bend,p.Done/p.Need);var full=g.Scores(p,bend,1);
         Twin("сейчас","в конце",Enumerable.Range(0,Talent.Count).Where(i=>full[i]>0).Select(i=>(Snip(Talent.Names[i]),early[i].ToString("0"),full[i].ToString("0"),(Color?)null,(Color?)null)).ToArray());
-        Say("Недоученная модель слабее, зато мощность освободится раньше.");
+        Say("Недоученная модель слабее, зато мощность освободится раньше.");liveY+=10;
+        Choice("Если обучение сорвётся",["К копии","Мягче","Дальше"],Us.Rescue,i=>Us.Rescue=i,!g.Over);
+        Say(Us.Rescue switch{0=>$"Обучение вернётся к запасной копии и потеряет {Pct(Rules.Setback(p.Design))} сделанного.",1=>$"Обучение вернётся к копии и потеряет {Pct(Rules.Setback(p.Design))} сделанного, а темп станет ниже: срывов меньше, ждать дольше.",_=>$"Сделанное не пропадёт, но каждая оценка модели упадёт на {World.Scar} очков."});
         if(need.Memory>g.TB(Us))Say("Модель не помещается в видеопамять, обучение стоит. Верните серверы или аренду.",peach);
         Foot(Status(),true,Firm("finish","Остановить и выпустить",()=>g.Finish(Us),p.Done<p.Need*.2?"рано":""),("Открыть конструктор",()=>OpenHall(2,2),true));
     }
@@ -178,7 +180,7 @@ public partial class Main {
                 Put(sans,Cut(sans,Knobs.All[q].Name,w-46-wide,14),x+16,y+20,14,open?ink:faint);Put(open?bold:sans,Cut(open?bold:sans,value,130,14),x+w-16-wide,y+20,14,open?held[q]?copper:ink:faint);
                 Link(row,Knobs.All[q].Name,()=>{knob=z;tutor=false;});if(!mine)Tip(x+6,y,w-12,29,Knobs.All[q].About);y+=31;
             }
-            if(i==3&&Us.Has("distil")&&Us.Models.Any(m=>m.Design.Size>1)){
+            if(i==3&&Us.Has("distil")&&Teachers().Length>0){
                 var row=new Rect2(x+6,y,w-12,29);if(tutor||row.HasPoint(pointer))Box(x+6,y,w-12,29,tutor?pick:over,copper,8);string value=mentor?.Name??"нет";float wide=Math.Min(Len(bold,value,14),130);
                 Put(sans,"Учитель",x+16,y+20,14,ink);Put(bold,Cut(bold,value,130,14),x+w-16-wide,y+20,14,ink);Link(row,"Учитель",()=>tutor=true);if(!tutor)Tip(x+6,y,w-12,29,"Большая модель может учить маленькую. Ученик сильнее и учится быстрее.");y+=31;
             }
@@ -187,9 +189,11 @@ public partial class Main {
     }
     void MentorAt(Model m){mentor=m;if(m!=null)plan=plan.With(Knobs.Size,Math.Min(plan.Set[Knobs.Size],Math.Max(0,g.LargestSize(Us,plan,months,m))));note="";}
     // A larger model as a teacher: what every one of them would give.
+    // Models of the studio and the free models of the world that are larger than any of them.
+    Model[] Teachers(){var own=Us.Models.Where(m=>m.Design.Size>1&&g.Teaches(Us,m)).ToArray();double top=own.Select(m=>m.Scores.Max()).DefaultIfEmpty(0).Max();return own.Concat(g.Library().Where(x=>x.Studio!=Us&&x.Model.Open==Licence.Free&&x.Model.Design.Size>1).Select(x=>x.Model).Where(m=>m.Scores.Max()>top).OrderByDescending(m=>m.Scores.Max()).Take(2)).Distinct().ToArray();}
     void MakerTeacher(int what,double[] bend){
         int y=Top+152;double now=Measure(plan,bend,what);var kept=mentor;
-        foreach(var m in Us.Models.Where(m=>m.Design.Size>1).OrderByDescending(m=>m.Made).Take(4).OrderByDescending(m=>m.Design.Size).Prepend(null)){
+        foreach(var m in Teachers().OrderByDescending(m=>m.Made).Take(4).OrderByDescending(m=>m.Design.Size).Prepend(null)){
             var one=m;bool on=m==kept;mentor=m;var d=m==null?plan:plan.With(Knobs.Size,Math.Min(plan.Set[Knobs.Size],World.Below(m)));double v=Measure(d,bend,what);mentor=kept;
             var box=new Rect2(midX,y,midW,41);bool hover=box.HasPoint(pointer);Box(midX,y,midW,41,on?pick:hover?over:panel,on||hover?copper:edge,10);
             Put(bold,m?.Name??"Без учителя",midX+14,y+18,15,ink);Put(sans,m==null?"Модель учится только на текстах.":$"{Params(m.Design.Size)}. Ученик может быть не больше {Params(Knobs.SizeOf(World.Below(m)))}.",midX+14,y+35,13,dim);
