@@ -74,35 +74,6 @@ public partial class Main {
         T("Через месяц   "+Cash(a.DebtDue())+"   •   "+a.Term+" мес.",669,652,15,dim);
         Commit("pay","Погасить",1010,614,212,()=>w.Repay(a),a.Loan>0&&a.Cash>=a.Loan);
     }
-    void Plant(Site s){
-        Vector2 Iso(int i,int j,int h=0)=>new(319+(i-j)*50,355+(i+j)*20-h);
-        for(int i=0;i<5;i++)for(int j=0;j<5;j++){
-            var a=Iso(i,j);var b=Iso(i+1,j);var c=Iso(i+1,j+1);var d=Iso(i,j+1);
-            DrawColoredPolygon(new[]{a,b,c,d},new Color("1d344c"));
-            DrawPolyline(new[]{a,b,c,d,a},new Color("32506c"),1.5f,true);
-            if(i!=1&&i!=3)continue;
-            a=a.Lerp(c,.09f);c=c.Lerp(a,.10f);b=b.Lerp(d,.14f);d=d.Lerp(b,.16f);
-            int n=(i-1)/2+2*(4-j),count=s.Servers.Count;
-            if(n>=Math.Max(s.Slots(),count))continue;
-            bool live=n<count&&s.Servers[n].Due<=w.Now;
-            var light=live?cyan:n<count?gold:edge;
-            if(n<count){
-                int pos=n;
-                var area=new Rect2(a.X-28,a.Y-54,56,70);
-                if(area.HasPoint(pointer))hint=Hardware.Catalog[s.Servers[n].Model].Name+"  •  Открыть управление сервером";
-                hit.Add((area,()=>{unitIndex=pos;facilityTab=1;confirm="";}));
-            }
-            int h=n<count?86:24;
-            var u=new Vector2(0,h);
-            DrawColoredPolygon(new[]{d,c,c-u,d-u},new Color("132437"));
-            DrawColoredPolygon(new[]{b,c,c-u,b-u},new Color("0a1726"));
-            DrawColoredPolygon(new[]{a-u,b-u,c-u,d-u},live?new Color("427784"):new Color("34516c"));
-            for(int k=7;k<h-4;k+=9){
-                DrawLine(d+new Vector2(5,2-k),c+new Vector2(-5,-2-k),light,2,true);
-                DrawCircle(c+new Vector2(7,-4-k),2,live&&Math.Sin(t*4+k)>.3?ink:light);
-            }
-        }
-    }
     void Tip(int x,int y,int width,int h,string text){
         if(new Rect2(x,y,width,h).HasPoint(pointer))hint=text;
     }

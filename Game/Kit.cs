@@ -123,6 +123,7 @@ public partial class Main {
         var box=new Rect2(LiveX+14,liveY-4,Len(bold,text,15)+12,28);
         Put(bold,text,LiveX+18,liveY+15,15,box.HasPoint(pointer)?white:glow);Link(box,text,act);liveY+=32;
     }
+    void LiveButton((string Text,Action Act,bool On) b){Button(b.Text,LiveX+18,liveY,LiveW-36,38,b.Act,false,b.On);liveY+=46;}
     void Say(string text,Color? tint=null){liveY=Para(text,LiveX+18,liveY+14,LiveW-36,14,tint??dim)-4;}
 
     // Drawings for the middle.
@@ -136,7 +137,7 @@ public partial class Main {
             if(len>=1)Box(x,at,w,Math.Max(2,len),on?copper:values[i]<0?new Color("d8a493"):sand,on?copper:values[i]<0?new Color("d8a493"):sand,(int)Math.Min(6,len/2));
             Put(sans,names[i],x+(w-Len(sans,names[i],14))/2,y+h+24,14,dim);
             string v=show(values[i]);var area=new Rect2(midX+step*i,y,step,h);
-            if(on||area.HasPoint(pointer))Put(bold,v,Math.Clamp(x+(w-Len(bold,v,15))/2,midX,midX+midW-Len(bold,v,15)),values[i]>=0?at-9:at+len+17,15,ink);
+            if(on||area.HasPoint(pointer))Put(bold,v,Math.Clamp(x+(w-Len(bold,v,15))/2,midX,midX+midW-Len(bold,v,15)),values[i]>=0?at-9:zero-9,15,ink);
         }
         R(midX,zero,midW,1,sand);
     }
