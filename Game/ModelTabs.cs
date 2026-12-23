@@ -146,7 +146,7 @@ public partial class Main {
                 if(record)Box(x-10,y+11,Len(bold,v,16)+20,30,copper,copper,9);Put(record?bold:sans,v,x,y+32,16,record?white:best<=0?sand:ink);
                 if(best>0)Tip(x-10,y+4,step-6,44,(firm.Nets.Where(n=>n.Power!=null).MaxBy(n=>n.Power[open[k]])?.Name??"")+(record?": рекорд с "+MonthGen(w.Crowns[open[k]].Since):""));
             }
-            R(midX,y+52,midW,1,new Color("e9dfcf"));y+=53;
+            R(midX,y+52,midW,1,rule);y+=53;
         }
         Strip(("Ваши рекорды",w.Records(a)+" из 3",w.Records(a)>=3?cyan:null),("Слава",$"{a.Lab.Fame:F0} из 100",null),("Рекорд даёт","славу и доверие клиентов",null));
         var enemy=w.Foe();bool can=!w.Over&&w.Period<w.Months-1;int lx=LiveX+18,wide=LiveW-36;

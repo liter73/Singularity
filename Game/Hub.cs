@@ -78,7 +78,7 @@ public partial class Main {
     // The count alone does not win, so a full count with a missing condition names that condition.
     (string Name,string About,double Share,string State,string Need) Aim(int id){
         var g=Tally(id);if(g.Share<1||w.Reached(id))return g;
-        g.Share=.99;g.State=id switch{0=>"не первые продажи",1=>"не первая прибыль",_=>w.Me.FounderValue()>w.Firms.Skip(1).Max(f=>f.FounderValue())?"мало прибыли":"есть доля дороже"};return g;
+        g.Share=.99;g.State=id switch{0=>"продажи не первые",1=>"прибыль не первая",_=>w.Me.FounderValue()>w.Firms.Skip(1).Max(f=>f.FounderValue())?"мало прибыли":"есть доля дороже"};return g;
     }
     (string Name,string About,double Share,string State,string Need) Tally(int id){
         var a=w.Me;int clients=a.Products.Sum(p=>p.Accounts.Count);

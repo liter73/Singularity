@@ -79,7 +79,7 @@ public partial class Main {
             int x=midX+i%3*(width+12),top=y+i/3*108;var rect=new Rect2(x,top,width,98);bool hover=fits&&rect.HasPoint(pointer);
             Box(x,top,width,98,on?pick:hover?over:panel,on||hover?copper:edge,12,on?2:1);
             string name=ModelName(model);if(i>2&&w.NetOf(a,model)==null)name="Ваша "+char.ToLower(name[0])+name[1..];Put(bold,Cut(bold,name,width-28,15),x+14,top+25,15,fits?ink:dim);
-            Put(serif,$"{q.Forecast:F0} %",x+14,top+59,28,fits?ink:new Color("a5998b"));
+            Put(serif,$"{q.Forecast:F0} %",x+14,top+59,28,fits?ink:faint);
             string cost=q.Reuse?$"Готова, {Cash(q.Cost)}":$"{Cash(q.Cost)}, {Days(q.Finish-w.Now)}";Put(sans,Cut(sans,fits?cost:Brisk(text),width-24,14),x+14,top+83,14,dim);
             Tip(x,top,width,98,text+$". Точность около {q.Forecast:F1} %.");
             if(fits)Link(rect,name,()=>{spec=model;node=best;});
@@ -119,7 +119,7 @@ public partial class Main {
             bool me=b.Name==w.Me.Name;var tint=b.Name==r.Winner?cyan:(Color?)null;
             Cell(me?"Вы":b.Name,0,y+30,false,null,me,midW*22/100);Cell($"{b.Quality:F1} %",midW*36/100,y+30,true);Cell(Num(b.Bid),midW*52/100,y+30,true);Cell(Num(b.Loss),midW*66/100,y+30,true);Cell(Num(b.Total),midW*80/100,y+30,true,null,true);
             string fate=Fate(r,b);Put(sans,Cut(sans,fate,midW*19/100,14),midX+midW-Math.Min(midW*19/100,Len(sans,fate,14)),y+30,14,tint??dim);Tip(midX+midW*81/100,y+6,midW*19/100,34,Capital(fate)+".");
-            R(midX,y+46,midW,1,new Color("e9dfcf"));y+=47;
+            R(midX,y+46,midW,1,rule);y+=47;
         }
     }
     string Verdict(Result r,Request o){

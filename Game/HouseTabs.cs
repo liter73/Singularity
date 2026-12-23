@@ -154,7 +154,7 @@ public partial class Main {
             foreach(var p in parts){if(p.Part<.004)continue;float wide=(float)(midW*p.Part)-4;Box(x,y+14,wide,74,p.Fill,p.Fill,12);string s=$"{p.Name} {p.Part*100:F0} %";if(Len(bold,s,18)>wide-20)s=$"{p.Part*100:F0} %";if(Len(bold,s,18)<wide)Put(bold,s,x+Math.Min(18,(wide-Len(bold,s,18))/2),y+58,18,p.Fill==sand?ink:white);Tip((int)x,y+14,(int)wide,74,$"{p.Name}: {p.Part*100:F1} %.");x+=wide+4;}
         }
         Shares("Сейчас",Top+140,(a.Ownership,copper,"Вы"),(old,sand,"Прежние инвесторы"));
-        Shares("После сделки",Top+280,(after,copper,"Вы"),(old*(1-q.Share),sand,"Прежние инвесторы"),(q.Share,new Color("4a3d35"),"Новый инвестор"));
+        Shares("После сделки",Top+280,(after,copper,"Вы"),(old*(1-q.Share),sand,"Прежние инвесторы"),(q.Share,Of(Hex(0x4a3d35),Hex(0xd9c7b4)),"Новый инвестор"));
         Strip(("Новый инвестор",$"{q.Share*100:F0} %",null),("Прежние инвесторы",$"{old*(1-q.Share)*100:F0} %",null),("Вы",$"{after*100:F0} %",null),("Раундов осталось",(3-a.Rounds).ToString(),null));
         Live("Живой расчёт");
         Stats(("Получите",Short(q.Amount),cyan),("Ваша доля",$"{after*100:F0} %",null),("Цена студии",Short(q.Valuation),null),("Продажи в месяц",Short(a.MonthlySales()),null));
@@ -173,7 +173,7 @@ public partial class Main {
         int from=Turn(rows.Length,10,midX,Top+High-50),y=Top+105;
         foreach(var l in rows.Skip(from).Take(10)){
             bool wait=l.At>w.Now;Cell(DayOf(l.At),0,y+27,false,dim);Cell(Tales.Entry(l.Text),130,y+27,false,null,false,470);Cell(wait?"ждём оплату":l.Kind=="capex"?"Вложения":l.Kind=="debt"?"Кредит":l.Kind=="capital"?"Капитал":Sort(l),620,y+27,false,dim,false,200);
-            Cell(DeltaCash(l.Sum),midW,y+27,true,Tone(l.Sum));R(midX,y+41,midW,1,new Color("e9dfcf"));y+=42;
+            Cell(DeltaCash(l.Sum),midW,y+27,true,Tone(l.Sum));R(midX,y+41,midW,1,rule);y+=42;
         }
         if(rows.Length==0)Cell("Здесь пока нет операций.",0,y+30,false,dim);
         Live("Скоро");int pending=a.Pending.Sum(p=>p.Amount);

@@ -63,57 +63,17 @@ public partial class Main {
     string Fate_()=>w.Me.Closed?"Студия закрылась":w.Over?w.Sandbox?"Песочница окончена":FateName():"Кто впереди";
     string Ending()=>w.Me.Closed?"Не хватило денег на выплаты. Начните заново из меню.":!w.Over?"Нажмите на студию, чтобы узнать о ней больше.":w.Sandbox?"Спасибо за игру. Начать заново можно из меню.":!w.Victory?FateLine():
         w.CapitalLead?"Ваша доля самая дорогая среди основателей.":w.ModelLead?"Ваши рекорды в гонке моделей никто не побил.":(w.Eras?w.NicheLead:w.ProductLead)?w.Eras?"Вы первые по клиентам сразу в двух нишах.":"Ваши продукты приносят больше, чем у всех соперников.":"Вы лучшие по продажам и выиграли 18 заказов.";
-    int rankBy;
-    void RatingTab(){
-        var a=w.Me;Mid(Fate_(),Ending(),true,w.Over&&w.Victory?cyan:null);
-        Func<Firm,int> value=rankBy==0?f=>f.FounderValue():rankBy==1?f=>f.Revenue:f=>f.Listings.Sum(l=>(l.Bill??l.Last)?.Clients??0)+f.Products.Sum(p=>p.Accounts.Count);
-        string[] kinds=["Цена доли","Продажи","Клиенты"];for(int i=0;i<3;i++){int k=i;Button(kinds[i],midX+i*150,Top+94,140,38,()=>rankBy=k,rankBy==i);}
-        var rows=w.Firms.OrderByDescending(value).ToArray();int y=Top+186,gap=Math.Min(56,322/rows.Length);
-        Bars(rows.Select(f=>(f==a?"Вы":f.Name+(f.Closed?", закрылась":""),(double)Math.Max(0,value(f)),rankBy==2?Num(value(f)):Short(value(f)),f==a)).ToArray(),y,gap,230);
-        for(int i=0;i<rows.Length;i++){int id=w.Firms.IndexOf(rows[i]);if(id>0)Link(new Rect2(midX-6,y-24+i*gap,midW+12,gap-6),rows[i].Name,()=>OpenStudio(id));}
-        int place=Array.IndexOf(rows,a),ahead=place>0?value(rows[place-1])-value(a):0;var aim=Aim(a.Goal);
-        Strip(("Ваше место",$"{place+1}-е из {rows.Length}",place==0?cyan:null),(place>0?"До следующего места":"Отрыв",rankBy==2?Num(place>0?ahead:rows.Length>1?value(a)-value(rows[1]):0):Short(place>0?ahead:rows.Length>1?value(a)-value(rows[1]):0),null),("Главная цель",aim.State,null));
-        Live("Ваш путь");
-        Stats(("Цена доли",Short(a.FounderValue()),null),("Доля",$"{a.Ownership*100:F0} %",null),("Побед",a.Wins.ToString(),null),w.Labs?("Рекордов",w.Records(a).ToString(),null):("Осталось",Often(Math.Max(0,w.Months-w.Period)),null));
-        int money=a.Cash+a.Pending.Sum(i=>i.Amount)-a.Loan,sales=a.NetSales()*24,halls=a.Sites.Sum(s=>s.Invested/2),sum=Math.Max(1,Math.Max(0,money)+sales+halls);
-        Rows("Из чего цена студии",("Продажи",$"{100*sales/sum} %",null),("Деньги на счёте",$"{100*Math.Max(0,money)/sum} %",null),("Дата-центры",$"{100*halls/sum} %",null));
-        Say("Цель: "+char.ToLower(aim.Name[0])+aim.Name[1..]+". Сейчас "+aim.State+".");LiveLink("Выбрать главную цель",()=>{Go(7);homeTab=2;});
-        Foot(w.Over?Fate_():$"Вы на {place+1}-м месте из {rows.Length}",!a.Closed,w.Over?("Новая игра",()=>reset=true,true):default);
-    }
-    void OpenStudio(int id){Go(3);rivalTab=0;compareFirm=Math.Clamp(id,1,Math.Max(1,w.Firms.Count-1));}
     static readonly string[] Sources={"Заказы","Продукты и ниши","Приложение","Дата-центры","Договоры"};
-    void StudiosTab(){
-        var a=w.Me;if(w.Firms.Count<2){Mid("Соперников пока нет","Другие студии появятся позже.",true);NetArt(Top+130,310,0,["Рынок"]);Live("Соперники");Stats(("Студий","0",null));Foot("Вы одни на рынке",true);return;}
-        compareFirm=Math.Clamp(compareFirm,1,w.Firms.Count-1);List("Студии");
-        for(int i=1;i<w.Firms.Count;i++){int k=i;var v=w.Firms[i];Item(v.Name,v.Closed?"закрылась":w.Nemesis==v.Name?"соперник":"",Rivals.Find(v.Name)?.Title??"Студия",compareFirm==i,()=>compareFirm=k,v.Closed?gold:copper);}
-        var open=Enumerable.Range(0,Niches.All.Length).Where(i=>Niches.All[i].Era<=w.Era()&&w.Leader(i)!=null).ToArray();
-        if(open.Length>0&&listY<470)Facts("Первые в нишах",open.OrderByDescending(i=>w.NicheSize(i,w.Period)).Take(3).Select(i=>(Niches.All[i].Name,w.Leader(i)==a?"вы":w.Leader(i).Name)).ToArray());
-        var f=w.Firms[compareFirm];var habit=Rivals.Find(f.Name);
-        Mid(habit!=null?$"{f.Name}: {habit.Title.ToLower()}":f.Name,f.Closed?"Студия закрылась и больше не продаёт модели.":habit?.Habit??"");
-        var mine=f.Listings.Where(l=>(l.Bill??l.Last)?.Clients>0).OrderByDescending(l=>(l.Bill??l.Last).Clients).ToArray();
-        if(mine.Length>0){Put(bold,"Клиенты в нишах",midX,Top+136,16,ink);Bars(mine.Select(l=>(Niches.All[l.Niche].Name,(double)(l.Bill??l.Last).Clients,Num((l.Bill??l.Last).Clients),w.Leader(l.Niche)==f)).ToArray(),Top+178,48,200);}
-        else{
-            var sums=new double[5];foreach(var m in f.Mix.TakeLast(12)){var p=m.Parts();for(int j=0;j<5;j++)sums[j]+=p[j];}
-            Put(bold,"Доходы за последний год",midX,Top+136,16,ink);if(sums.Sum()>0)Bars(Sources.Select((s,i)=>(s,sums[i],Short((int)sums[i]),sums[i]==sums.Max())).ToArray(),Top+178,48,200);else Cell("Доходов пока не было.",0,Top+180,false,dim);
-        }
-        Strip(("Продуктов",f.Products.Count.ToString(),null),("Дата-центров",f.Sites.Count.ToString(),null),("Моделей",f.Nets.Count.ToString(),null),("Договоров",f.Clients.Count.ToString(),null));
-        Live("Что о ней известно");
-        Stats(("Продажи",Short(f.Revenue),null),("Доля хозяев",Short(f.FounderValue()),null),("Ниш",mine.Length.ToString(),null),("Побед",f.Wins.ToString(),null));
-        var news=w.Log.AsEnumerable().Reverse().Where(l=>(l.Text.StartsWith(f.Name+" ")||l.Text.Contains("("+f.Name+")"))&&Story(l).Weight>0).Take(3).ToArray();
-        if(news.Length>0){Put(bold,"Последние новости",LiveX+18,liveY+14,15,ink);liveY+=26;foreach(var n in news){Say(Brief(n.At)+". "+Capital(Story(n).Text.Replace(f.Name+" ","")));liveY+=2;}}
-        if(w.Labs&&!f.Closed&&w.Nemesis!=f.Name&&w.NemesisBlock(f.Name)==""&&liveY<Top+High-60)LiveLink("Сделать главным соперником",()=>w.Challenge(f.Name));
-        Foot(f.Closed?"Студия закрылась":f.Revenue>a.Revenue?"Эта студия продаёт больше вас":"Вы продаёте больше",f.Closed||f.Revenue<=a.Revenue,w.Labs&&OpenAt(3)?("Сравнить модели",ShowRace,true):default);
-    }
     // Clients of every studio in every niche. Darker cells mean a larger share.
     void MapTab(){
         var a=w.Me;var firms=w.Firms.Where(f=>!f.Closed).ToArray();var open=Enumerable.Range(0,Niches.All.Length).Where(i=>Niches.All[i].Era<=w.Era()).ToArray();
         int Clients(Firm f,int i)=>f.Listings.Find(l=>l.Niche==i) is {} l?(l.Bill??l.Last)?.Clients??0:0;
-        Mid("Кто где продаёт","Чем темнее клетка, тем больше доля студии в нише.",true);
+        Mid("Кто где продаёт","Чем гуще цвет клетки, тем больше доля студии в нише.",true);
         int left=250,step=(midW-left)/firms.Length,y=Top+128;Heads(Top+114,firms.Select((f,k)=>(f==a?"Вы":f.Name,left+(k+1)*step-14,true)).Prepend(("Ниша",0,false)).ToArray());
         foreach(int i in open){
             int id=i,all=firms.Sum(f=>Clients(f,i));RowBox(y,56,Niches.All[i].Name,()=>ShowNiches(id));
             Cell(Niches.All[i].Name,0,y+34,false,null,true,left-10);
-            for(int k=0;k<firms.Length;k++){int n=Clients(firms[k],i);if(n==0)continue;Box(midX+left+k*step+3,y+3,step-6,49,new Color("f7efe3").Lerp(new Color("d59f77"),(float)n/all),new Color("f7efe3").Lerp(new Color("d59f77"),(float)n/all),7);Cell(Num(n),left+(k+1)*step-14,y+34,true,null,firms[k]==a);}
+            for(int k=0;k<firms.Length;k++){int n=Clients(firms[k],i);if(n==0)continue;Box(midX+left+k*step+3,y+3,step-6,49,coolest.Lerp(warmest,(float)n/all),coolest.Lerp(warmest,(float)n/all),7);Cell(Num(n),left+(k+1)*step-14,y+34,true,null,firms[k]==a);}
             y+=56;
         }
         Live("Где есть место");
@@ -123,7 +83,7 @@ public partial class Main {
         LiveLink($"Открыть «{Niches.All[free[0].i].Name}»",()=>ShowNiches(free[0].i));Say("Свободные покупатели считают нынешние предложения дорогими или слабыми.");
         Foot("Нажмите на строку, чтобы открыть нишу",true);
     }
-    static readonly Color[] SourceTint={new("a9643a"),new("5f8f6b"),new("6b7f9e"),new("c79a3c"),new("7c6a94")};
+    static Color[] SourceTint=>Series;
     void IncomeTab(){
         var a=w.Me;Mid("Откуда приходят деньги","Продажи без кредитов и инвестиций.",true);
         Button("3 месяца",midX+midW-300,Top+20,140,38,()=>allMonths=false,!allMonths);Button("Всё время",midX+midW-150,Top+20,140,38,()=>allMonths=true,allMonths);
@@ -163,7 +123,7 @@ public partial class Main {
         Mid(archiveIndex==0?"Журнал студии":"Журнал "+firm.Name,whole?"Все решения и движения денег.":"Видны только решения за закрытые месяцы.");int from=Turn(lines.Length,10,midX,Top+High-50),y=Top+88;
         foreach(var l in lines.Skip(from).Take(10)){
             Cell(Brief(l.At)+" "+Origin.AddMinutes(l.At).Year,0,y+27,false,dim);string sum=l.Sum==0?"":DeltaCash(l.Sum);string text=w.Tell(firm,l).Text;Cell(text,124,y+27,false,null,false,midW-134-(sum==""?0:110));if(sum!="")Cell(sum,midW,y+27,true,Tone(l.Sum));
-            R(midX,y+41,midW,1,new Color("e9dfcf"));if(Len(sans,text,16)>midW-134-(sum==""?0:110))Tip(midX,y,midW,42,text);y+=43;
+            R(midX,y+41,midW,1,rule);if(Len(sans,text,16)>midW-134-(sum==""?0:110))Tip(midX,y,midW,42,text);y+=43;
         }
         if(lines.Length==0)Cell("Записи появятся, когда закончится месяц.",0,y+30,false,dim);
         Live(archiveIndex==0?"Ваша студия":firm.Name);

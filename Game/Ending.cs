@@ -44,7 +44,7 @@ public partial class Main {
         var foes=w.Trail.Count>=a.Books.Count?w.Field.ToArray():[];if(mine.Length<2)return;
         double top=Math.Max(1,Math.Max(mine.Max(),foes.DefaultIfEmpty(0).Max())),low=Math.Min(0,mine.Min());int months=Math.Max(mine.Length,2);
         float X(int m)=>midX+58+(midW-74)*m/(float)(months-1);float Y(double v)=>y+h-(float)(h*(v-low)/(top-low));
-        for(int i=0;i<=3;i++){double v=top*i/3;R(midX+58,Y(v),midW-74,1,i==0?sand:new Color("ebe2d2"));string s=i==0?"0":v>=1000000?(v/1000000).ToString("0.0",Ru)+" млн":(int)(v/1000)+" тыс.";Put(sans,s,midX+50-Len(sans,s,13),Y(v)+5,13,dim);}
+        for(int i=0;i<=3;i++){double v=top*i/3;R(midX+58,Y(v),midW-74,1,i==0?sand:rule);string s=i==0?"0":v>=1000000?(v/1000000).ToString("0.0",Ru)+" млн":(int)(v/1000)+" тыс.";Put(sans,s,midX+50-Len(sans,s,13),Y(v)+5,13,dim);}
         for(int m=0;m<months;m++)if(Origin.AddMonths(m).Month==1&&(months>18||m%12==0)){string s=Origin.AddMonths(m).Year.ToString();Put(sans,s,Math.Min(X(m),midX+midW-Len(sans,s,13)),y+h+21,13,dim);}
         if(foes.Length>1)DrawPolyline(foes.Select((v,m)=>new Vector2(X(m),Y(v))).ToArray(),mark,1.6f,true);
         DrawPolyline(mine.Select((v,m)=>new Vector2(X(m),Y(v))).ToArray(),copper,3.2f,true);

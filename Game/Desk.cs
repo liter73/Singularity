@@ -6,9 +6,6 @@ using System.Linq;
 using System.Collections.Generic;
 
 public partial class Main {
-    static readonly Color ink=new("2a2421"),dim=new("6f655c"),cyan=new("2f7a4f"),gold=new("b0472f"),navy=new("f3ecdf"),panel=new("fffdf9"),edge=new("ded5c5"),coal=new("faf5ec"),
-        copper=new("a9643a"),deep=new("8c4f2b"),pick=new("f3e8da"),over=new("f8efe2"),white=new("fffdf9"),paper=new("efe8db"),bar=new("fbf8f1"),mark=new("8d8176"),sand=new("cbb49d"),
-        night=new("2a201c"),glow=new("d08a5c"),mint=new("8fd3a6"),peach=new("ffb08f");
     // Fonts travel inside the assembly, so the game needs no import step for them.
     static Font Face(string name){
         using var from=typeof(Main).Assembly.GetManifestResourceStream("Singularity.Fonts."+name+".ttf");
@@ -31,14 +28,10 @@ public partial class Main {
     readonly List<Rect2> nights=new();
     bool overlay;
     bool Night(float x,float y){
-        if(overlay)return false;
+        if(overlay||dusk)return false;
         foreach(var n in nights)if(n.HasPoint(new Vector2(x,y)+shift))return true;
         return false;
     }
-    static readonly Dictionary<Color,Color> evening=new(){[ink]=new("f3eadf"),[dim]=new("cdbdac"),[cyan]=mint,[gold]=peach,[navy]=new("241a16"),[panel]=new("352a24"),[coal]=new("30261f"),
-        [edge]=new("55463c"),[copper]=glow,[pick]=new("553a28"),[over]=new("40322a"),[mark]=new("a39689")};
-    static Color Evening(Color c)=>evening.TryGetValue(c,out var v)?v:c;
-
     readonly Dictionary<(Color,Color,int,int),StyleBoxFlat> styles=new();
     void Box(float x,float y,float width,float height,Color fill,Color border,int radius=10,int line=1){
         if(Night(x+width/2,y+height/2)){fill=Evening(fill);border=Evening(border);}
@@ -52,6 +45,7 @@ public partial class Main {
     void Panel(int x,int y,int width,int height,bool dark=false){
         if(!dark||overlay){Box(x,y,width,height,panel,edge,16);return;}
         nights.Add(new Rect2(x+shift.X,y+shift.Y,width,height));
+        if(dusk){Box(x,y,width,height,night,edge,16);return;}
         Box(x,y,width,height,night,night,16);Shade(x,y,width,height,new("352a24"),new("201916"),15);
     }
     // A rounded rectangle whose colour runs from top to bottom.
@@ -80,13 +74,13 @@ public partial class Main {
         Hint(box,s);
         int size=h>=45?16:15;var face=on||h>=45?bold:sans;
         while(size>11&&Len(face,s,size)>w-12)size--;
-        Color text=!enabled?new(dark?"8b7c6f":"a5998b"):on?dark&&!hover?new("201612"):white:ink;
+        Color text=!enabled?faint:on?dark&&!hover?Hex(0x201612):white:ink;
         Put(face,s,x+(w-Len(face,s,size))/2,y+h/2+size*.36f,size,text);
         if(enabled)Link(box,s,a);
     }
     // Screens in the new layout draw in window coordinates.
     Action Fresh()=>page switch{7=>Home,0=>Orders,2=>PastOrders,1=>ledger?LedgerTab:moneyTab==1?LoanTab:moneyTab==2?InvestTab:MoneyTab,6=>rack?Shop:compareCompute?RentTab:MyServers,
-        8 when scienceTab<2=>TeamTab,9=>JournalTab,3 when standings=>rivalTab==0?StudiosTab:rivalTab==2?MapTab:RatingTab,3 when !standings=>documents||w.Era()==0?CompaniesTab:comparing?CompareTab:NicheTab,4=>selling?SalesTabs:productMore&&LibraryHere.Length>0?ProductDetail:ProductsTab,
+        8 when scienceTab<2=>TeamTab,9=>JournalTab,3 when standings=>rivalTab switch{0=>StudiosTab,2=>MapTab,3=>ModelsTab,4=>StudiesTab,_=>RatingTab},3 when !standings=>documents||w.Era()==0?CompaniesTab:comparing?CompareTab:NicheTab,4=>selling?SalesTabs:productMore&&LibraryHere.Length>0?ProductDetail:ProductsTab,
         10 when timeline=>HistoryTab,10 when w.Labs=>labTab==1?LabTab:Tree,12 when making&&w.Labs=>Workshop,12 when racing=>RaceDesk,12 when bargains=>LotTab,12 when report>=0=>ReportDesk,12 when !making=>MyModels,
         11 when section==2=>AppTab,11 when section==3=>Contracts,11 when section==4=>IncomeTab,11 when section==1=>Atlas,11=>LoanTab,_=>null};
     Vector2 Old=>Fresh()!=null?Vector2.Zero:new(-42,0);
