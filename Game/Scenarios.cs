@@ -9,32 +9,44 @@ using System.Collections.Generic;
 public partial class Main {
     async void StudioTest(){
         bool ok=true;void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
-        await Press("Модели");await Press("Быстрая модель");await Press("Подсказки при наборе");await Sees("");Expect(aim==1&&plan.Share(Knobs.Books)>.4,"the engineer reads books for a keyboard");
-        await Press("Открыть в конструкторе");Expect(shelf==2,"the maker opens");
-        await Press("Устройство");await Press("Глубина");int deep=plan.Set[Knobs.Depth];await PressLast("›");Expect(plan.Set[Knobs.Depth]==deep+1,"one step deeper");
+        await Press("Релиз");Expect(!await Sees("Данные")&&hall==ReleaseHall,"a step cannot be skipped");
+        await Press("Глубина");int deep=plan.Set[Knobs.Depth];await PressLast("›");Expect(plan.Set[Knobs.Depth]==deep+1,"one step deeper");
         await Press("Закрепить");Expect(held[Knobs.Depth],"a lock");await Press("Запомнить вариант");Expect(versions.Count==1,"a version");
         await Press("Глубина → 6 слоёв");Expect(plan.Set[Knobs.Depth]==0,"a click on the curve");await Press("Вариант Б");Expect(plan.Set[Knobs.Depth]==deep+1,"back to the version");
-        await Press("Цена ответа");Expect(Gauge()==Price,"another figure");await Press("Обучение");await Press("Способ обучения");await Press("Adam");Expect(plan.Set[Knobs.Optimizer]==0,"a technology");
-        await Press("Темп");await Press("Пробный запуск");Expect(Us.Trial.Count==1,"a trial");
-        await Press("Доводка");await Press("Размышления");await Press("Чувства");await Press("Выпуск");await Press("Тексты");
-        await Press("Подобрать за меня");Expect(plan.Set[Knobs.Depth]==deep+1&&plan.Set[Knobs.Optimizer]==1,"the engineer respects the lock");
-        await Press("Начать обучение");Expect(Us.Project!=null,"training");
-        await Press("Быстрая модель");await Press("Мягче");Expect(Us.Rescue==1,"what to do after a setback");
-        for(int i=0;i<12&&Us.Project!=null;i++)await Press("Месяц  ›");Expect(Us.Models.Count==1&&Us.Known[Knobs.Pace]>.3,"a model and a trial are ready");
-        await Press("Мои модели");await Press("Открыть в конструкторе");Expect(plan.Same(Us.Models[0].Design),"a model becomes a plan");
-        await Press("Мои модели");await Press("Сделать потомка");await Press("Сменить форму");await Press("Дообучить");await Press("Дообучить: Общение");Expect(kin==1&&lesson==Talent.Talk,"lessons of talk");await Press("Начать");Expect(Us.Project?.Kind==Origin.Tuned&&kin==0,"extra lessons");
-        await Press("Месяц  ›");Expect(Us.Models.Count==2&&Us.Models[1].Scores[Talent.Talk]>Us.Models[0].Scores[Talent.Talk],"a descendant talks better");
+        await Press("Цена ответа");Expect(Gauge()==Price,"another figure");await Press("Дальше: данные");Expect(shelf==1,"the second step");await Press("Книги");Expect(knob==Knobs.Books,"books");
+        await Press("Подобрать этап");Expect(plan.Set[Knobs.Depth]==deep+1&&shelf==1,"the engineer does one step");await Press("Дальше: обучение");Expect(force,"power first");
+        double force0=g.Force(Us);await Press("Размер на 2 мес.");Expect(months==2,"a term with its size");Us.Plan=.5;await Sees("");Expect(g.Force(Us)<force0,"a smaller part of the pool");Us.Plan=.6;
+        await Press("Темп");await Press("Пробный запуск");Expect(Us.Trial.Count==1,"a trial");await Press("Способ обучения");await Press("Adam");Expect(plan.Set[Knobs.Optimizer]==0,"a technology");
+        await Press("Дальше: доводка");await Press("Размышления");await Press("Архитектура");Expect(shelf==0,"back to an early step");await Press("Доводка");await Press("Дальше: продажа");Expect(shelf==4,"the sale");
+        await Press("Способ: API");Expect(Planned().Price[1]==0&&Planned().Price[0]>0,"no API");await Press("Способ: Подписка");Expect(Planned().Price[0]>0,"one way is always left");await Press("Способ: API");await Press("Способ: Договор");Expect(Planned().Price.Take(3).All(v=>v>0),"all ways at once");
+        await Press("Вы сами");Expect(!planAuto,"own prices");await Press("Инженер");Expect(planAuto,"prices of the engineer");await Press("Инструменты");await Press("Лицензия");await Press("Лицензия: закрытая");
+        await Press("Собрать всё за меня");Expect(shelf==5&&plan.Set[Knobs.Depth]==deep+1&&plan.Set[Knobs.Optimizer]==1,"the engineer respects the lock");
+        await Press("Другое название");foreach(char c in " А")_Input(new InputEventKey{Unicode=c,Pressed=true});await Press("Сохранить");string title=releaseName;Expect(title.EndsWith(" А"),"a name for the model");
+        await Press("Начать обучение");Expect(Us.Project?.Name==title&&Us.Project.Price.Take(3).All(v=>v>0)&&hall==2&&shelf==1,"training");
+        await Press("Мягче");Expect(Us.Rescue==1,"what to do after a setback");
+        for(int i=0;i<12&&Us.Project!=null;i++)await Press("Месяц  ›");Expect(Us.Models.Count==1&&Us.Known[Knobs.Pace]>.3&&launching==Us.Models[0]&&pace==0,"a model is ready and asks for a release");
+        await Press("Позже");Expect(launching==null&&Us.Models[0].Out<0,"the release waits");await Press("Выпустить «");await Press("Изменить цены");Expect(kin==4,"prices before the release");await Press("Выпустить");
+        long cash=Us.Cash;await Press("Громкий релиз");await Press("Показать: "+Talent.Names[star]);await Press("Выпустить громко");Expect(Us.Models[0].Live&&Us.Models[0].Buzz>0&&Us.Cash<cash&&launching==null,"a loud release");
+        await Press("Месяц  ›");await Press("Месяц  ›");Expect(Us.Pages[^1].Income>0&&Us.Offers.Count>0,"the model sells itself");
+        await Press("Модели");await Press("Мои модели");await Press("Цены и продажа");await Press("Вы сами");await Press("Способ: API");Expect(!Us.Models[0].Auto&&Us.Models[0].Price[1]==0,"prices of a model on sale");await Press("Снять с продажи");Expect(!Us.Models[0].Live,"off the shelf");await Press("Вернуть в продажу");await Press("Готово");
+        await Press("Новый релиз на её основе");Expect(plan.Same(Us.Models[0].Design)&&hall==ReleaseHall,"a model becomes a plan");
+        await Press("Модели");await Press("Мои модели");await Press("Сделать потомка");await Press("Сменить форму");await Press("Дообучить");await Press("Дообучить: Общение");Expect(kin==1&&lesson==Talent.Talk,"lessons of talk");await Press("Начать");Expect(Us.Project?.Kind==Origin.Tuned&&kin==0,"extra lessons");
+        halts=false;Run(true);await Press("Месяц  ›");Expect(Us.Models.Count==2&&Us.Models[1].Scores[Talent.Talk]>Us.Models[0].Scores[Talent.Talk]&&launching==null&&pace>0,"with the setting off nothing stops the time");halts=true;pace=0;
+        Present(Us.Models[1]);await Press("Тихий релиз");await Press("Выпустить тихо");Expect(Us.Models[1].Live&&Us.Models[1].Buzz==0,"a quiet release");
         await Press("Наука");await Press("Выпуск");await Press("Обучение");Expect(branch==3,"a branch");var idea=Science.Studies.First(x=>!g.Published(x.Code)&&g.StudyBlock(Us,x)==""&&g.Studios.All(q=>!q.Has(x.Code)));await Press(Knobs.Groups[idea.Branch]);await Press(idea.Name);await Press("Изучать сейчас");Expect(Us.Queue[0]==idea.Code,"the lab has work");
         await Press("Лаборатория");await Slide(.5f);Expect(Math.Abs(Us.Trials()-.3)<.03,"share of the lab "+Us.Trials());await Press("Вы сами");Expect(!Us.Helper,"own choice of studies");await Press("Скрывать");Expect(Us.Hide,"discoveries are kept");await Press("Публиковать");Us.Reached[idea.Code]=.9999;await Press("Месяц  ›");
-        Expect(g.Papers[idea.Code].Studio==Us.Name&&Us.Fame==1,"a publication without a question");await Press("Открытия мира");await Press("Ваша студия");await Press(idea.Name);Expect(study==idea.Code&&shelf==0,"from a publication to the tree");
-        await Press("Рынок");await Press("Подсказки при наборе");await Slide(.4f);await Press("Начать продавать");Expect(Us.Offers.Count==1,"an offer");
-        await Press("Месяц  ›");await Press("Месяц  ›");Expect(Us.Pages[^1].Income>0,"clients pay");
-        await Press("Мощность");await Slide(.5f);await Slide(.4f,1);Expect(Math.Abs(Us.Train-.5)<.03&&Math.Abs(Us.Serve-.4)<.03,"the pool is divided "+Us.Train+" "+Us.Serve);
+        Expect(g.Papers[idea.Code].Studio==Us.Name&&Us.Fame>0,"a publication without a question");await Press("Открытия мира");await Press("Ваша студия");await Press(idea.Name);Expect(study==idea.Code&&shelf==0,"from a publication to the tree");
+        await Press("Рынок");await Press("Подсказки при наборе");await Press("Релиз для этой ниши");Expect(hall==ReleaseHall&&aim==1,"a release for a niche");
+        await Press("2х");Expect(gear==2&&pace==2,"the second speed");await Press("5х");Expect(pace==5,"the fifth speed");await Press("Пауза");Expect(pace==0&&gear==5,"a pause keeps the speed");await Press("1х");await Press("Пауза");
+        await Press("Закрыть окно");Expect(hall==0,"a window closes");await Press("Финансы");await Sees("");var grip=named.First(q=>q.name=="Передвинуть окно").box.GetCenter();
+        _Input(new InputEventMouseButton{Position=grip+Position,ButtonIndex=MouseButton.Left,Pressed=true});_Input(new InputEventMouseMotion{Position=grip+Position+new Vector2(80,60),ButtonMask=MouseButtonMask.Left});_Input(new InputEventMouseButton{Position=grip+Position,ButtonIndex=MouseButton.Left,Pressed=false});
+        Expect(windows[4]==new Vector2(80,60),"a window moves");await Press("Инвесторы");Expect(shelf==1,"its buttons move too");windows.Clear();
+        await Press("Мощность");await Slide(.5f);await Slide(.4f,1);Expect(Math.Abs(Us.Plan-.5)<.03&&Math.Abs(Us.Serve-.4)<.03,"the pool is divided "+Us.Plan+" "+Us.Serve);
         await Press("Серверы");await Press("DGX-1");await Press("Купить");await Press("Подтвердить");Expect(Us.Coming.Count==1,"a server is ordered");
         await Press("Облако");await Slide(.6f);Expect(Us.Rented>0,"rent "+Us.Rented);await Slide(0);Expect(Us.Rented==0,"no rent");
         await Press("Финансы");await Press("Инвесторы");await Press("Продать");await Press("Подтвердить");Expect(Us.Rounds==1,"investors");
         await Press("Мощность");await Press("Места");await Press("Серверный зал");await Press("Построить");await Press("Подтвердить");Expect(Us.Building.Count==1,"building");
-        await Press("Статистика");foreach(string group in Measures.All.Where(g.Shown).Select(m=>m.Group).Distinct()){await PressLast(group);Expect(Measures.Find(statCode).Group==group,group);}
+        await Press("Статистика");foreach(string way in new[]{"Слои","Столбцы","Круг","Места","Линии"}){await Press(way);Expect(kind==way,way);await Sees("");}await Press("Сила моделей");await Press("Код");Expect(task==Talent.Code,"a task");await Press("Лучшие модели");await Press("Все задачи");await Press("Тест: Знания");Expect(task==0&&taskView=="По годам","from all tasks to one");await Press("Ниши");Expect(task>=Talent.Count,"strength in a niche");await Press("Рейтинг");foreach(string group in Measures.All.Where(g.Shown).Select(m=>m.Group).Distinct()){await PressLast(group);Expect(Measures.Find(statCode).Group==group,group);}
         await Press("Студии");await Press("Google");Expect(rivalAt==g.Studios.FindIndex(s=>s.Name=="Google"),"card of a rival");
         await Press("График: Весь пул");Expect(shelf==0&&statCode=="pf"&&litFirm==rivalAt,"from a figure to its chart");await Press("Все модели");await Press("Чувства");await Press("Сортировка: Картинки");Expect(sortBy=="test"+Talent.Sight,"sorted by a test");await Press("Обзор");
         await Press("Модель: "+Us.Models[0].Name);await Press("Сравнить с другой");await Press("Модель: "+g.Studios[1].Models[^1].Name);Expect(pinnedKey==Us.Models[0]&&chosenKey==g.Studios[1].Models[^1],"two models side by side");await Press("Убрать сравнение");
@@ -42,14 +54,11 @@ public partial class Main {
         int month=g.Month;g.Month=60;await Press("Картинки и речь");Expect(shareGroup==1,"another group of niches");await Press("Каталоги магазинов");Expect(hall==1&&shelf==1,"its niche");g.Month=month;await Press("Статистика");await Press("Кто что изучил");await Press("Обучение");await Press("Работа: Числа BF16");Expect(branch==3&&study=="bf16","a row of the studies");await Press("Открыть в «Науке»");Expect(hall==ScienceHall&&study=="bf16","from the table to the tree");await Press("Статистика");await Press("Хроника");await Press("Рынок и техника");Expect(newsOf==-2,"news of the market");await Press("Главная");
         preview=false;SaveStudio();preview=true;string kept=g.Encode();Expect(LoadStudio()&&g.Encode()==kept,"save and load");
         // Tools and open models, in a later year.
-        StudioPreview(["month75"]);await Press("Рынок");await Press("Чат-помощник");await Press("Инструменты модели");var chat=Us.Offers.Find(o=>o.Niche==nicheAt);
-        Expect(kit.Contains("recall")&&!kitHand,"the engineer has chosen tools");await Press("Инструмент: Память о собеседнике");Expect(!kit.Contains("recall")&&kitHand,"a tool is off");await Press("Сохранить предложение");Expect(!chat.Kit.Contains("recall")&&chat.Hand,"the choice is kept");
-        await Press("Подобрать инструменты");await Press("Сохранить предложение");Expect(chat.Kit.Contains("recall")&&!chat.Hand,"back to the engineer");
-        await Press("Модели");await Press("Инструменты");await Press("Память о собеседнике");Expect(Tools.All[toolAt].Code=="recall","card of a tool");await Press("Чат-помощник");Expect(hall==1&&bench,"from a tool to its niche");
+        StudioPreview(["month75"]);
         await Press("Модели");await Press("Открытые модели");await Press("Qwen3");int had=Us.Models.Count;await Press("Взять за основу");Expect(Us.Models.Count==had+1&&Us.Models[^1].Owner=="Alibaba","a base");
         var mine=Us.Models[had-1];await Press(mine.Name);await Press("Открыть миру");await Press("С условиями");await Press("Открыть модель");await Press("Подтвердить");Expect(mine.Open==Licence.Terms&&kin==0,"an open model");
         await Press("Месяц  ›");Expect(mine.Fans>0,"developers");
-        GD.Print("Model, niche, pool, servers, cloud, investors, building and save: "+ok);GetTree().Quit(ok?0:1);
+        GD.Print("Release by steps, sale, windows, speeds, charts, pool, servers, cloud, investors, building and save: "+ok);GetTree().Quit(ok?0:1);
     }
     // The first screen, names, keys, help, a new campaign, saves of a broken disk and the last month.
     async void StartTest(){
@@ -70,7 +79,7 @@ public partial class Main {
     }
     // Walks through every hall and tab at several moments: each must open, have help, stay inside the window and keep its buttons apart.
     async void TabsTest(){
-        bool ok=true;int seen=0;var window=new Rect2(-192,0,1472,768);
+        bool ok=true;int seen=0;var window=Canvas;
         void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
         void Hit(Key key)=>_Input(new InputEventKey{Keycode=key,Pressed=true});
         async System.Threading.Tasks.Task Look(string where){
@@ -84,13 +93,14 @@ public partial class Main {
         async System.Threading.Tasks.Task Walk(string when){
             for(int i=0;i<Rail.Length;i++){
                 OpenHall(0);Hit(Key.Key1+i);Expect(hall==Rail[i],$"{when}: key {i+1}");
-                for(int k=0;k<Halls[hall].Tabs.Length;k++){Expect(shelf==k&&Lessons.ContainsKey(Halls[hall].Tabs[k]),$"{when}: {Halls[hall].Tabs[k]}");await Look($"{when}, {Halls[hall].Tabs[k]}");Hit(Key.Right);}
+                if(hall==ReleaseHall)stepMax=5;int count=hall==ReleaseHall?Reached()+1:Halls[hall].Tabs.Length;for(int k=0;k<count;k++){Expect(shelf==k&&Lessons.ContainsKey(Halls[hall].Tabs[k]),$"{when}: {Halls[hall].Tabs[k]}");await Look($"{when}, {Halls[hall].Tabs[k]}");Hit(Key.Right);}
                 Expect(shelf==0,$"{when}: arrows go round");
             }
         }
         await Walk("2019");
         menu=true;await Look("menu");menu=false;guide=true;await Look("help");guide=false;settings=true;await Look("settings");settings=false;
-        foreach(int month in new[]{30,60,100,Dates.Last}){StudioPreview(["month"+month]);await Walk(Dates.Name(month));}
+        
+        foreach(int month in new[]{30,60,100,Dates.Last}){StudioPreview(["month"+month]);await Walk(Dates.Name(month));if(!g.Over){Us.Models[^1].Out=-1;foreach(bool noise in new[]{true,false}){Present(Us.Models[^1]);loud=noise;await Look(Dates.Name(month)+", the release");}launching=null;for(int page=0;page<3;page++){saleAt=page;ShowModel(Us.Models.Count-1,4);await Look(Dates.Name(month)+", sale "+page);}}}
         Welcome();await Look("the first screen");
         GD.Print($"Halls, tabs, keys and menu, {seen} screens: "+ok);GetTree().Quit(ok?0:1);
     }
@@ -134,6 +144,6 @@ public partial class Main {
         nicheAt=hall==1?Us.Offers.Select(o=>o.Niche).Where(i=>GroupOf(i)==shelf).DefaultIfEmpty(Enumerable.Range(0,Market.Niches.Length).First(i=>GroupOf(i)==shelf)).Last():0;PreviewPlan(args);modelAt=Math.Max(0,Us.Models.Count-1);machineAt=Power.Newest(g.Month);
         foreach(var a in args){if(a.StartsWith("branch")){branch=a[6]-'0';study=OfBranch(branch)[int.Parse(a[7..])].Code;}if(a.StartsWith("kin"))PlanKin(a[3]-'0',Us.Models[modelAt]);}
         if(args.Contains("secret")){Us.Learn("shape");Us.Secrets.Add("shape");}
-        if(args.Contains("train")&&Us.Project==null){g.Start(Us,Us.Models[^1].Design,"Проба");Us.Project.Done=Us.Project.Need*.6;}bench=args.Contains("bench");foreach(var a in args){if(a.StartsWith("tool"))toolAt=int.Parse(a[4..]);if(a.StartsWith("niche")){ShowNiche(int.Parse(a[5..]));}if(a.StartsWith("open"))openAt=int.Parse(a[4..]);}if(args.Contains("tutor")){group=3;tutor=true;}
+        if(args.Contains("train")&&Us.Project==null){g.Start(Us,Us.Models[^1].Design,"Проба");Us.Project.Done=Us.Project.Need*.6;}foreach(var a in args){if(a.StartsWith("tool"))toolAt=int.Parse(a[4..]);if(a.StartsWith("niche")){ShowNiche(int.Parse(a[5..]));}if(a.StartsWith("open"))openAt=int.Parse(a[4..]);}if(args.Contains("tutor")){GoStep(2);force=false;tutor=true;}if(args.Contains("deal")){saleAt=args.Contains("tooled")?1:0;ShowModel(Us.Models.Count-1,4);}if(args.Contains("ready")&&Us.Models.Count>0){Us.Models[^1].Out=-1;Present(Us.Models[^1]);if(args.Contains("quiet"))loud=false;}foreach(var a in args){if(a.StartsWith("kind"))kind=new[]{"Линии","Слои","Столбцы","Круг","Места"}[a[4]-'0'];if(a.StartsWith("task"))task=int.Parse(a[4..]);if(a.StartsWith("chart"))taskView=new[]{"По годам","Лучшие модели","Все задачи"}[a[5]-'0'];if(a.StartsWith("stat"))statCode=a[4..];if(a.StartsWith("sale")){PickForMe();shelf=4;saleAt=a[4]-'0';}}note="";
     }
 }

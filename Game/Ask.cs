@@ -24,7 +24,7 @@ public partial class Main {
     }
     void AskBox(){
         overlay=true;hit.Clear();named.Clear();hint="";
-        R(-192,0,1472,768,veil);Box(332,248,616,250,panel,edge);
+        Veil();Box(332,248,616,250,panel,edge);
         T(askTitle,361,298,25,ink);
         Box(360,318,560,50,navy,cyan);
         T(askText,376,351,22,ink);

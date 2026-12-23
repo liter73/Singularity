@@ -29,7 +29,7 @@ public partial class Main {
         if(!own&&block=="")Say("Взятая модель сразу готова к продаже, но покупатели ценят её на "+Pct(1-World.Borrowed(new(){Owner="x"}))+" ниже, потому что она есть у всех. Каждое дообучение сокращает разницу."+(m.Open==Licence.Terms?$" Если клиентов в нише станет больше {Dates.Short(Commons.Quiet)}, автор возьмёт {Pct(Commons.Fee)} её дохода.":""));
         bool pupil=g.Teaches(Us,m)&&m.Design.Size>1;
         if(pupil&&Us.Has("distil"))LiveLink("Учить по ней свою модель  ›",()=>TeachPupil(m));else if(pupil&&!own)Say("По ней можно учить маленькие модели, когда лаборатория изучит «"+Science.Get("distil").Name+"».");
-        Foot(own?"Это ваша модель.":block==""?"Можно взять за основу бесплатно.":block+".",own||block=="",own?("Дообучить",()=>{modelAt=Us.Models.IndexOf(m);OpenHall(2);PlanKin(1,m);},!g.Over):("Взять за основу",()=>{if(g.Take(Us,x)){modelAt=Us.Models.Count-1;OpenHall(2);note=$"«{m.Name}» теперь среди ваших моделей. Дообучите её, чтобы она отличалась от остальных.";}},block==""));
+        Foot(own?"Это ваша модель.":block==""?"Можно взять за основу бесплатно.":block+".",own||block=="",own?("Дообучить",()=>{modelAt=Us.Models.IndexOf(m);OpenHall(2);PlanKin(1,m);},!g.Over):("Взять за основу",()=>{if(g.Take(Us,x)){modelAt=Us.Models.Count-1;OpenHall(2);note=$"«{m.Name}» теперь среди ваших моделей. Выпустите её как есть или дообучите, чтобы она отличалась от остальных.";}},block==""));
     }
     // What happens when the model of the studio becomes everybody's.
     void StudioRelease(){

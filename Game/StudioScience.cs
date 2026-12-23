@@ -109,10 +109,12 @@ public partial class Main {
     // A niche that this study could wake up before its time.
     string Early(Study x)=>Enumerable.Range(0,Market.Niches.Length).Where(i=>g.Dawn(i)>g.Month+2&&(Engineer.Abilities.Any(a=>Market.Niches[i].Needs[a.Skill]>0&&x.Opens.Any(o=>o.Knob==a.Knob&&o.From<=a.Level&&a.Level<=o.To))||Market.Niches[i].Home>0&&x.Opens.Any(o=>o.Knob==Knobs.Home&&o.From<=Market.Niches[i].Home&&Market.Niches[i].Home<=o.To))).Select(i=>Market.Niches[i].Name).FirstOrDefault();
 
+    // The laboratory takes from the training first, and without one from the clients.
+    void SetLab(int part){double lab=part/100d,serve=Math.Min(Us.Serve,1-lab);if(Us.Project==null)serve=1-lab;g.Divide(Us,Us.Project==null?0:Math.Max(0,1-lab-serve),serve);}
     void StudioLab(){
         var now=Us.Queue.Count>0?Science.Get(Us.Queue[0]):null;var advice=NextStudy();
         List("Очередь");
-        foreach(var t in Us.Trial.Take(3))Slim("Опыт: "+Knobs.All[t.Knob].Name.ToLower(),Pct(t.Done/t.Need),false,()=>{knob=t.Knob;group=Knobs.All[knob].Group;OpenHall(2,2);},cyan,"Опыты идут раньше исследований.");
+        foreach(var t in Us.Trial.Take(3))Slim("Опыт: "+Knobs.All[t.Knob].Name.ToLower(),Pct(t.Done/t.Need),false,()=>ShowKnob(t.Knob),cyan,"Опыты идут раньше исследований.");
         for(int i=0;i<Math.Min(6,Us.Queue.Count);i++){var x=Science.Get(Us.Queue[i]);Item(x.Name,Pct(Us.Reached.GetValueOrDefault(x.Code)),i==0?"Готово "+Wait(g.StudyMonths(Us,x)):Knobs.Groups[x.Branch],i==0,()=>OpenStudy(x.Code),i==0?cyan:null);}
         if(advice!=null&&Us.Queue.Count<5)Item("Совет инженера","добавить",advice.Name,false,()=>{if(g.Pursue(Us,advice.Code,false))note="Работа добавлена в очередь.";},copper,!g.Over);
         Facts("Ваши открытия",("Раньше всех в мире",Us.Firsts.Count.ToString()),("Опубликовано",Us.Fame.ToString()),("Секретов",Us.Secrets.Count.ToString()));
@@ -128,7 +130,7 @@ public partial class Main {
         double have=Us.PF()*Us.Trials();
         Strip(("Мощность лаборатории",Petas(have),null),("Работы даются",Us.Craft.Lab>1?"вдвое быстрее":"как обычно",null),("Изучено",$"{Us.Learned.Count} из {Science.Studies.Length}",null));
         Live("Как она работает");
-        SlideCard("Доля пула",Pct(Us.Trials()),0,60,1,(int)Math.Round(Us.Trials()*100),v=>{double serve=Math.Min(Us.Serve,1-v/100d);g.Divide(Us,Math.Max(0,1-v/100d-serve),serve);});
+        SlideCard("Доля пула",Pct(Us.Trials()),0,60,1,(int)Math.Round(Us.Trials()*100),SetLab);
         Choice("Кто выбирает работы",["Лаборатория","Вы сами"],Us.Helper?0:1,i=>Us.Helper=i==0,!g.Over);
         Say(Us.Helper?"Когда ваша очередь кончается, лаборатория повторяет чужие публикации. Опередить мир можно, если выбирать работы самому.":"Новые работы начнутся, когда вы поставите их в очередь.");liveY+=10;
         Choice("Новые открытия",["Публиковать","Скрывать"],Us.Hide?1:0,i=>Us.Hide=i==1,!g.Over);

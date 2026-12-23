@@ -9,7 +9,7 @@ public partial class Main {
     const string SettingsPath="user://settings.cfg";
     static readonly string[] Tunes={"morning","night","growth"};
     int musicLevel=50,signalLevel=70,tune;
-    bool settings,wide,sounded;
+    bool settings,full,sounded;
     float silence;
     AudioStreamPlayer music,signals;
     readonly Dictionary<string,AudioStreamOggVorbis> sounds=new();
@@ -27,7 +27,7 @@ public partial class Main {
         if(!preview&&file.Load(SettingsPath)==Error.Ok){
             musicLevel=Math.Clamp((int)file.GetValue("sound","music",musicLevel),0,100);
             signalLevel=Math.Clamp((int)file.GetValue("sound","signals",signalLevel),0,100);
-            UseTheme((bool)file.GetValue("window","dark",false));
+            UseTheme((bool)file.GetValue("window","dark",false));halts=(bool)file.GetValue("time","halts",true);
             if((bool)file.GetValue("window","full",false))Widen(true);
         }
         music=new();signals=new(){MaxPolyphony=4};AddChild(music);AddChild(signals);
@@ -47,26 +47,30 @@ public partial class Main {
         signals.Stream=sound;signals.Play();
     }
     void Widen(bool on){
-        wide=on;DisplayServer.WindowSetMode(on?DisplayServer.WindowMode.Fullscreen:DisplayServer.WindowMode.Windowed);
+        full=on;DisplayServer.WindowSetMode(on?DisplayServer.WindowMode.Fullscreen:DisplayServer.WindowMode.Windowed);
     }
     void KeepSettings(){
         if(preview)return;
-        var file=new ConfigFile();file.SetValue("sound","music",musicLevel);file.SetValue("sound","signals",signalLevel);file.SetValue("window","full",wide);file.SetValue("window","dark",dusk);file.Save(SettingsPath);
+        var file=new ConfigFile();file.SetValue("sound","music",musicLevel);file.SetValue("sound","signals",signalLevel);file.SetValue("window","full",full);file.SetValue("window","dark",dusk);file.SetValue("time","halts",halts);file.Save(SettingsPath);
     }
     void SettingsBox(){
         overlay=true;hit.Clear();named.Clear();hint="";
-        DrawRect(new Rect2(-192,0,1472,768),veil);Panel(314,150,444,402);
-        T("Настройки",342,196,26,ink);
+        Veil();Panel(284,120,504,500);const int left=316,wide=440;
+        T("Настройки",left,168,26,ink);
         void Level(string name,int y,int value,Action<int> set){
-            T(name,342,y,17,ink);string now=value==0?"выключено":value+" %";Put(bold,now,730-Len(bold,now,16),y,16,value==0?dim:copper);
-            Slider(352,y+26,368,0,100,5,value,v=>{if(v==value)return;set(v);Levels();});
+            T(name,left,y,17,ink);string now=value==0?"выключено":value+" %";Put(bold,now,left+wide-Len(bold,now,16),y,16,value==0?dim:copper);
+            Slider(left+10,y+26,wide-20,0,100,5,value,v=>{if(v==value)return;set(v);Levels();});
         }
-        Level("Музыка",240,musicLevel,v=>musicLevel=v);
-        Level("Звуки",304,signalLevel,v=>signalLevel=v);
-        void Switch(string name,int y,bool on,Action act){T(name,342,y+29,17,ink);Button(on?"Да":"Нет",630,y,100,42,act,on);}
-        T("Тема",342,393,17,ink);
-        for(int i=0;i<2;i++){bool dark=i==1;Button(dark?"Тёмная":"Светлая",498+i*119,364,113,42,()=>{UseTheme(dark);KeepSettings();},dusk==dark);}
-        Switch("Во весь экран  F11",416,wide,()=>{Widen(!wide);KeepSettings();});
-        Button("Готово",342,482,388,46,()=>{settings=false;KeepSettings();},true);
+        Level("Музыка",212,musicLevel,v=>musicLevel=v);
+        Level("Звуки",276,signalLevel,v=>signalLevel=v);
+        // A row with two answers.
+        void Either(string name,int y,string a,string b,bool second,Action<bool> set,string tip=""){
+            T(name,left,y+29,17,ink);if(tip!="")Tip(left,y,wide-240,42,tip);
+            for(int i=0;i<2;i++){bool other=i==1;Button(other?b:a,left+wide-226+i*116,y,110,42,()=>{set(other);KeepSettings();},second==other);}
+        }
+        Either("Тема",336,"Светлая","Тёмная",dusk,UseTheme);
+        Either("Во весь экран  F11",392,"Нет","Да",full,Widen);
+        Either("Пауза при событиях",448,"Нет","Да",halts,v=>halts=v,"С паузой время останавливается, когда модель готова, открылась ниша или кончаются деньги. Без неё оно идёт дальше, а готовую модель можно выпустить кнопкой наверху.");
+        Button("Готово",left,548,wide,46,()=>{settings=false;KeepSettings();},true);
     }
 }

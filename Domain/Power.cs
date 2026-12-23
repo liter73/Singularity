@@ -60,6 +60,7 @@ public sealed partial class Studio {
 }
 public sealed partial class World {
     static double Density(int month){var m=Power.Machines[Power.Newest(month)];return m.TB/m.PF;}
+    public double CloudTB()=>Density(Month); // video memory that comes with one PF of the cloud
     public double TB(Studio s)=>s.OwnTB()+s.Rented*Density(Month)+s.Leases.Sum(l=>l.TB);
     public double Crowding()=>Math.Clamp(Studios.Where(s=>!s.Closed).Sum(s=>s.Rented+s.Boost)/Power.Supply(Month),0,1);
     // Dollars for one PF a month. Shortage years and crowded clouds make it dearer.
