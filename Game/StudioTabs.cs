@@ -23,12 +23,16 @@ public partial class Main {
         Box(midX,y+9,midW,10,edge,edge,5);float len=(float)(midW*Math.Clamp(share,0,1));if(len>=1)Box(midX,y+9,Math.Max(10,len),10,good?leaf:copper,good?leaf:copper,5);
         if(tip!="")Tip(midX,y-18,midW,40,tip);
     }
+    bool Poor()=>Us.Owes>=0||g.Lasts(Us)<World.Worry;
+    // How long the money lasts, in words.
+    string Purse()=>Us.Owes>=0?"Долг банку надо вернуть за "+Months(g.GraceLeft(Us))+".":g.Lasts(Us) is var v&&double.IsInfinity(v)?"Доходы покрывают расходы.":"Денег хватит на "+Months(v)+", если ничего не менять.";
     double Best(int skill)=>g.Studios.SelectMany(s=>s.Models).Concat(g.Commons).Select(m=>m.Scores[skill]).DefaultIfEmpty(0).Max();
 
     void StudioHome(){
         List("Что сделать");
         void Advice(string title,string sub,Action act,Color? tint=null)=>Item(title,"",sub,false,act,tint);
-        if(g.Forecast(Us)<0)Advice("Не хватит денег","Меньше чем через месяц",()=>OpenHall(4,2));
+        if(Us.Owes>=0)Advice("Вернуть долг банку",$"Осталось {Months(g.GraceLeft(Us))}, долг {Usd(-Us.Cash)}",()=>OpenHall(4),gold);
+        else if(Poor())Advice("Денег хватит ненадолго","Примерно на "+Months(g.Lasts(Us)),()=>OpenHall(4),gold);
         foreach(var m in Us.Models.Where(m=>m.Out<0).Take(2))Advice("Выпустить модель",m.Name,()=>Present(m));
         if(Us.Project==null)Advice("Начать новую модель",Us.Models.Count==0?"С неё всё начинается":"Главная команда свободна",()=>OpenHall(ReleaseHall));
         if(Us.Project?.Now is {Kind:Phase.Read}&&g.Needs(Us,Us.Project.Design,g.Guess(Us)).Memory>g.Room(Us))Advice("Обучение стоит","Модель не помещается в видеопамять",()=>OpenHall(2,2));
@@ -125,15 +129,27 @@ public partial class Main {
     }
 
 
-    static readonly string[] CostNames={"Клиенты","Инвесторы","Серверы","Стройка","Электричество","Залы и облако","Люди и офис","Реклама","Свободные часы"};
+    static readonly string[] CostNames={"Клиенты","Инвесторы","Серверы","Стройка","Электричество","Залы и облако","Люди и офис","Реклама","Свободные часы","Проценты банку"};
+    // Everything that would make the money last longer, with its sum.
+    void Helps(){
+        List(Us.Owes>=0?"Как вернуть долг":"Запас денег");
+        listY=Para(Us.Owes>=0?$"Банк дал в долг до {Usd(Us.Limit)}. {Purse()} Иначе студия закроется. Каждый месяц банк берёт {Pct(World.Interest)} от долга.":Purse(),ListX+18,listY+18,ListW-36,15,Poor()?gold:ink)+6;
+        void Way_(string title,string sub,Action act,bool on=true)=>Item(title,"",sub,false,act,null,on);
+        foreach(var m in Us.Models.Where(m=>m.Out<0).Take(2))Way_("Выпустить «"+m.Name+"»","Пока её никто не покупает",()=>Present(m));
+        string block=g.RoundBlock(Us);long sum=(long)(g.Valuation(Us)*.1/.9);Way_("Позвать инвесторов",block==""?$"{Usd(sum)} за 10 % студии":block,()=>OpenHall(4,2),block=="");
+        if(Us.Rented+Us.Boost>0)Way_("Убавить облако",$"Стоит {Usd((Us.Rented+Us.Boost)*g.RentPrice())} в месяц",()=>OpenHall(3,3));
+        Way_("Проверить команду",$"Зарплаты {Usd(World.Wages(Us,g.Month))} в месяц",()=>OpenHall(4,1));
+        if(Us.Policy.On&&Poor())Way_("Остановить закупки","Правила автоматизации",()=>OpenHall(3,1));
+        if(Us.Project==null)Way_("Начать новую модель","Старые модели со временем покупают хуже",()=>OpenHall(ReleaseHall));
+    }
     void StudioBooks(){
-        Mid("Доходы и расходы","Что осталось после ежемесячных расходов. Покупка серверов и стройка сюда не входят.",true);
+        Helps();Mid("Доходы и расходы","Что осталось после ежемесячных расходов. Покупка серверов и стройка сюда не входят.");
         var pages=Us.Pages.TakeLast(18).ToArray();
         if(pages.Length==0){Para("Первый месяц ещё не закончился.",midX,Top+140,midW,16,dim);}
         else Columns(pages.Select(q=>(double)(q.Income-q.Running)).ToArray(),pages.Select(q=>MonthTick(q.Month)).ToArray(),Top+140,280,Usd);
-        Strip(("Деньги",Usd(Us.Cash),null),("Через месяц",Usd(g.Forecast(Us)),g.Forecast(Us)<0?gold:null),("Люди и офис",Usd(g.Payroll(Us)),null),("Оценка студии",Usd(g.Valuation(Us)),null));
+        Strip(("Деньги",Usd(Us.Cash),null),("Через месяц",Usd(g.Forecast(Us)),Poor()?gold:null),("Люди и офис",Usd(g.Payroll(Us)),null),("Оценка студии",Usd(g.Valuation(Us)),null));
         Live("Прошлый месяц");if(pages.Length>0){
-            Rows("",Enumerable.Range(0,CostNames.Length).Select(i=>(CostNames[i],Usd(pages[^1].Sums[i]),(Color?)(pages[^1].Sums[i]<0?peach:pages[^1].Sums[i]>0?mint:null))).ToArray());
+            Rows("",Enumerable.Range(0,CostNames.Length).Where(i=>i<(int)Costs.Bank||pages[^1].Sums[i]!=0).Select(i=>(CostNames[i],Usd(pages[^1].Sums[i]),(Color?)(pages[^1].Sums[i]<0?peach:pages[^1].Sums[i]>0?mint:null))).ToArray());
             var year=Us.Pages.TakeLast(12).ToArray();Rows("За последний год",("Выручка",Usd(year.Sum(q=>q.Income)),null),("Расходы",Usd(-year.Sum(q=>q.Running)),null),("Вложено",Usd(-year.Sum(q=>q.Sums[(int)Costs.Machines]+q.Sums[(int)Costs.Places])),null));
         }
     }

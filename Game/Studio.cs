@@ -65,7 +65,7 @@ public partial class Main {
     bool halts=true; // news stop the time
     // Which news do it. Servers arrive every month in a large studio, so they do not by default.
     static readonly (string Name,Topic About,string Say)[] Stops=[("Модель",Topic.Model,"Модель доучилась и ждёт выпуска."),("Ниша",Topic.Niche,"На рынке открылась новая ниша."),("Наука",Topic.Science,"Исследователи всё закончили и ждут новой работы."),
-        ("Деньги",Topic.Money,"Через месяц денег может не хватить."),("Серверы",Topic.Servers,"Закончилась стройка или вышло новое поколение серверов.")];
+        ("Деньги",Topic.Money,"Денег осталось на полгода или студия в долгу."),("Серверы",Topic.Servers,"Закончилась стройка или вышло новое поколение серверов.")];
     readonly bool[] stops=[true,true,true,true,false];
     bool Halts(Note n)=>Array.FindIndex(Stops,s=>s.About==n.About) is >=0 and var i&&stops[i]&&(n.About!=Topic.Science||!Us.Helper&&Us.Queue.Count==0&&Us.Trial.Count==0);
     void Run(bool on)=>pace=on&&!g.Over?gear:0;
@@ -83,7 +83,7 @@ public partial class Main {
     void StepStudio(){
         int from=g.Notes.Count,had=Us.Models.Count;day=0;confirm="";g.Step();
         var fresh=g.Notes.Skip(from).Where(n=>!n.Quiet&&(n.Studio==""||n.Studio==Us.Name)).ToArray();
-        if(g.Over||halts&&(fresh.Any(Halts)||stops[3]&&g.Forecast(Us)<0))pace=0;
+        if(g.Over||halts&&fresh.Any(Halts))pace=0;
         Signal(Heard(fresh));
         if(fresh.Length>0)note=fresh[^1].Text;else if(g.Notes.Skip(from).LastOrDefault(n=>n.Studio==Us.Name) is {} quiet)note=quiet.Text;
         if(g.Over){OpenHall(0);KeepPast();}else if(halts&&stops[0]&&Us.Models.Count>had&&Us.Models[^1].Out<0)Present(Us.Models[^1]);
@@ -116,7 +116,7 @@ public partial class Main {
     void Veil()=>DrawRect(Canvas,veil);
     void DrawStudio(){
         DrawRect(Canvas,paper);
-        Stage(new(11,4));footed=false;DrawHeader();if(g.Over)StudioFinale();else StudioHome();if(!footed)Foot(Status(),Us.Cash>=0&&g.Forecast(Us)>=0);Place(Vector2.Zero);
+        Stage(new(11,4));footed=false;DrawHeader();if(g.Over)StudioFinale();else StudioHome();if(!footed)Foot(Status(),!Poor());Place(Vector2.Zero);
         if(hall!=0){hit.Clear();named.Clear();nights.Clear();hint="";DrawRect(Canvas,new Color(veil,.34f));}
         DrawTop();DrawRail();
         if(hall!=0)DrawWindow();
@@ -133,7 +133,7 @@ public partial class Main {
         for(int i=5;i>0;i--){int k=i;Top(i+"х",42,()=>Shift(k),gear==i,!g.Over,i==1?10:4);}
         bool running=pace>0;Top(running?"Пауза":"Пуск",88,()=>Run(!running),running,!g.Over);
         Chip(Dates.Name(g.Month)+", "+(1+(int)day),bold,ink,"Партия идёт до конца 2030 года.");
-        long soon=g.Forecast(Us);Chip(Usd(Us.Cash),mono,Us.Cash<0||soon<0?gold:cyan,"Через месяц останется примерно "+Usd(soon)+".");
+        Chip(Usd(Us.Cash),mono,Poor()?gold:cyan,Purse()+" Через месяц останется примерно "+Usd(g.Forecast(Us))+".");
         var ready=Us.Models.Where(m=>m.Out<0).ToArray();
         if(ready.Length>0&&!g.Over){string text="Выпустить «"+Cut(bold,ready[^1].Name,190,15)+"»";Top(text,(int)Len(bold,text,15)+34,()=>Present(ready[^1]),true);}
         else if(Us.Project is {} p){double part=p.Part();string text=$"{(p.Now is {} s?Project.Names[(int)s.Kind]:"Готовится")} «{Cut(sans,p.Name,130,15)}»: {Pct(part)}";int width=(int)Len(sans,text,15)+30;x-=width;var box=new Rect2(x,y+8,width,38);Box(x,y+8,width,38,panel,box.HasPoint(pointer)?copper:edge,12);
@@ -171,7 +171,7 @@ public partial class Main {
         }
         ((Action)((hall,shelf) switch{(1,_)=>StudioMarket,(2,0)=>StudioModels,(2,1)=>StudioFamilies,(2,2)=>StudioTeaching,(2,3)=>StudioTools,(2,_)=>StudioOpen,(3,0)=>StudioMap,(3,1)=>StudioAuto,(3,2)=>StudioPool,(3,_)=>StudioCloud,(4,0)=>StudioBooks,(4,1)=>StudioCrew,(4,_)=>StudioInvestors,
             (5,0)=>StudioRating,(5,1)=>StudioTalents,(5,2)=>StudioCard,(5,3)=>StudioCatalog,(5,4)=>StudioShares,(5,5)=>StudioStudies,(5,_)=>StudioNews,(6,0)=>StudioScience,(6,1)=>StudioLab,(6,_)=>StudioPapers,_=>StudioMaker}))();
-        if(!footed)Foot(Status(),Us.Cash>=0&&g.Forecast(Us)>=0);
+        if(!footed)Foot(Status(),!Poor());
         Place(Vector2.Zero);
     }
     void CloseCross(int x,int y){
@@ -209,5 +209,5 @@ public partial class Main {
         if(confirm!=code){confirm=code;note="Нажмите ещё раз, чтобы подтвердить.";return;}
         confirm="";note=act()?"Готово.":"Сейчас это невозможно.";},block==""&&!g.Over);
     double Queue()=>Us.Busy/Math.Max(1e-9,Us.PF()*Us.Serve);
-    bool Alarm(int id)=>!g.Over&&id switch{ReleaseHall=>Us.Project==null,2=>Us.Models.Any(m=>m.Out<0),3=>Queue()>1,4=>g.Forecast(Us)<0,6=>!Us.Helper&&Us.Queue.Count==0&&NextStudy()!=null,_=>false};
+    bool Alarm(int id)=>!g.Over&&id switch{ReleaseHall=>Us.Project==null,2=>Us.Models.Any(m=>m.Out<0),3=>Queue()>1,4=>Poor(),6=>!Us.Helper&&Us.Queue.Count==0&&NextStudy()!=null,_=>false};
 }

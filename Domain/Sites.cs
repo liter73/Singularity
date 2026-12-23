@@ -204,10 +204,18 @@ public sealed partial class World {
         if(lack>0&&!s.Sites.Any(x=>x.Work is {Job:not Job.Refit}))Build(s,o,lack,purse,next,Say);
         // The cloud covers what is missing today.
         if(o.Cloud){
-            double miss=Math.Max(0,s.Busy*1.2+(s.Project?.Now?.Kind==Phase.Read?training:training*.25)-s.OwnPF()-s.LeasedPF());
+            // Clients pay for their servers. A training gets no more than it can take, and less when the money runs out.
+            double mine=s.OwnPF()+s.LeasedPF(),serve=Math.Max(0,s.Busy*1.2-mine),study=Math.Max(0,s.Busy*1.2+Useful(s,training)-mine)-serve;
             // A studio that does not build lives in the cloud and pays more for it.
-            double most=Math.Max(0,Math.Max(s.Cash*.05+s.Sales()*.3,o.Found||o.Expand?0:purse*.5))/RentPrice();Rent(s,Math.Min(Math.Min(miss,most),Vacant(s)+s.Rented));
+            double most=Math.Max(0,Math.Max(s.Purse*.05+s.Sales()*.3,o.Found||o.Expand?0:purse*.5))/RentPrice(),part=Math.Clamp((Runway(s)-Tight)/(Calm-Tight),0,1);
+            Rent(s,Math.Min(Math.Min(serve+study*part,most),Vacant(s)+s.Rented));
         }
+    }
+    // PF that the work of the next month can take: the reading that goes on or is about to begin.
+    double Useful(Studio s,double training){
+        if(s.Project==null)return training*.25;
+        bool ready=s.Project.Now is {Kind:Phase.Prepare}&&Ahead(s,s.Project)[0]<=1&&s.Project.Stages.Count>1;
+        return Math.Max(Asked(s),ready&&s.Project.Stages[1] is var next?next.Work/next.Months:0);
     }
     void Build(Studio s,Policy o,double lack,double purse,int next,Action<string> say){
         int cooling=Array.FindLastIndex(Power.Standards,t=>t.From<=Month);

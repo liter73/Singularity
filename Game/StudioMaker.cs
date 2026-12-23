@@ -200,6 +200,8 @@ public partial class Main {
         StageRows(g.Stages(Us,mentor==null?Origin.New:Origin.Student,plan,g.Guess(Us),mentor),pf,Us.Crew.Engineers,y+26,Math.Min(41,(Top+508-y-14)/4));
         var bend=g.Guess(Us);MakerLimits(PlanKey());MakerResult(bend,PlanKey());StepFoot();
     }
+    // What is left in the purse on the day of the release if sales and expenses stay as they are.
+    double Left(double wait,double money)=>Us.Cash-money-Math.Min(99,wait)*Math.Max(0,Us.Cash-g.Forecast(Us))-Us.Boost*g.RentPrice()*Math.Min(99,wait);
     // The last look before the training: the name, the way and what the second team makes afterwards.
     void ReleaseCheck(){
         var m=Planned();var need=g.Needs(Us,plan,g.Guess(Us),mentor);double wait=PlanTerm();string name=FreshName(),family=FamilyName(),block=Block();var kin_=Us.Kin(family);
@@ -221,9 +223,10 @@ public partial class Main {
         }
         Put(bold,"Ожидаемые оценки",midX,y,16,ink);Put(sans,"справа разница с лучшей моделью в мире",midX+Len(bold,"Ожидаемые оценки",16)+14,y,13,dim);int many=(m.Scores.Count(v=>v>0)+1)/2;ScoreGrid(m.Scores,y+26,Math.Clamp((Top+High-14-y-26)/Math.Max(1,many),22,28));
         Live("Что получится");var look=Sales(m,true);
-        Rows("Обучение",("Готова",double.IsInfinity(wait)?"не выйдет":"в "+In(g.Month+(int)Math.Ceiling(wait)),wait>24?peach:null),("Людям и за права",Usd(need.Money),null),("Облако за всё время",Usd(Us.Boost*g.RentPrice()*Math.Ceiling(Math.Min(99,need.Work/Math.Max(1e-9,g.Force(Us))))),null),("Зарплаты за это время",Usd(World.Wages(Us,g.Month)*Math.Min(99,wait)),null),("Риск срыва в месяц",need.Risk.ToString("0.#",Ru)+" %",need.Risk>10?peach:null));
+        Rows("Обучение",("Готова",double.IsInfinity(wait)?"не выйдет":"в "+In(g.Month+(int)Math.Ceiling(wait)),wait>24?peach:null),("Людям и за права",Usd(need.Money),null),("Облако за всё время",Usd(Us.Boost*g.RentPrice()*Math.Ceiling(Math.Min(99,need.Work/Math.Max(1e-9,g.Force(Us))))),null),("Зарплаты за это время",Usd(World.Wages(Us,g.Month)*Math.Min(99,wait)),null),("Риск срыва в месяц",need.Risk.ToString("0.#",Ru)+" %",need.Risk>10?peach:null),("Денег к выпуску",double.IsInfinity(wait)?"—":Usd(Left(wait,need.Money)),Left(wait,need.Money)<0?gold:null));
+        double rest=Left(wait,need.Money);if(rest<0)liveY=Para("Денег не хватит до выпуска. Соберите модель поменьше"+(g.RoundBlock(Us)==""?" или позовите инвесторов.":"."),LiveX+18,liveY+10,LiveW-36,14,gold)+4;
         Rows("Продажа через год",("Ниш, где купят",look.Count(l=>l.Later>0).ToString(),null),("Клиентов",Dates.Short(look.Sum(l=>l.Later)),null),("Выручка в месяц",Usd(look.Sum(l=>l.Later*l.Pick.Pay)),mint));
-        Say("Прогноз верен, пока соперники не выпустили ничего нового. Когда модель будет готова, вы выберете, выпустить её тихо или громко.");
+        Say("Прогноз учитывает новые модели, которые готовят соперники. Когда модель будет готова, вы выберете, выпустить её тихо или громко.");
         Foot(block==""?$"Модель будет готова {Wait(wait)}.":block+".",block=="",("Начать",BeginRelease,block==""&&!g.Over),("Назад",()=>GoStep(4),true));
     }
     Follow[] PlanFollows(){var wanted=Wanted(aim);return [new(Origin.Update,0,0),..Enumerable.Range(0,Places_.Length).Select(h=>new Follow(Origin.Student,h,0)),..wanted.Take(2).Select(i=>new Follow(Origin.Tuned,0,i))];}

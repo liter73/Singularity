@@ -26,8 +26,10 @@ public partial class Main {
     });
     static string SaleKey(Model m)=>$"{m.Name}|{string.Join(",",m.Price)}|{string.Join(",",m.Barred)}|{m.Scores.Sum()}|{m.Home}|{m.Buzz:F2}|{m.Star}|{m.Load:G4}";
     // Niches where the model would sell. Alone means that the other models of the studio are left out.
-    List<World.Look> Sales(Model m,bool alone=false)=>Memo("sales"+alone+(m.Buzz>0),$"{g.Seed}|{g.Month}|{SaleKey(m)}|{(alone?"":string.Join("/",g.OnSale(Us).Select(SaleKey)))}",()=>
-        g.Outlook(Us,alone?[m]:g.OnSale(Us).Where(x=>x!=m).Append(m).ToArray()).Where(l=>l.Pick.Model==m).ToList());
+    // A model that is only a plan meets the market of the month when it is ready.
+    int LeadOf(Model m)=>Us.Models.Contains(m)?0:(int)Math.Ceiling(Math.Min(24,PlanTerm()));
+    List<World.Look> Sales(Model m,bool alone=false)=>Memo("sales"+alone+(m.Buzz>0),$"{g.Seed}|{g.Month}|{LeadOf(m)}|{SaleKey(m)}|{(alone?"":string.Join("/",g.OnSale(Us).Select(SaleKey)))}",()=>
+        g.Outlook(Us,alone?[m]:g.OnSale(Us).Where(x=>x!=m).Append(m).ToArray(),LeadOf(m)).Where(l=>l.Pick.Model==m).ToList());
 
     void SaleDesk(Model m,bool draft){
         void Keep(double[] price,bool auto){
