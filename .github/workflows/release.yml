@@ -1,0 +1,110 @@
+name: Release
+
+# A release is published when a pull request that adds its description,
+# .github/releases/vX.Y.Z.md, is merged. The pull request itself only builds.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/releases/**']
+  pull_request:
+    paths: ['.github/releases/**', '.github/workflows/release.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    name: Windows build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GODOT_VERSION: 4.5.1-stable
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Read the version
+        id: version
+        run: |
+          tag=$(ls .github/releases | sort -V | tail -1)
+          tag=${tag%.md}
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          # The game must carry the same version as the release.
+          grep -q "^config/version=\"${tag#v}\"" Game/project.godot
+          short=${tag#v}
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "NAME=Singularity-${short%.0}-Windows" >> "$GITHUB_ENV"
+      - name: Download Godot .NET and its export templates
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION
+          zip=Godot_v${GODOT_VERSION}_mono_linux_x86_64.zip
+          tpz=Godot_v${GODOT_VERSION}_mono_export_templates.tpz
+          cd "$RUNNER_TEMP"
+          curl -fsSLO --retry 3 "$base/$zip"
+          curl -fsSLO --retry 3 "$base/$tpz"
+          curl -fsSLO --retry 3 "$base/SHA512-SUMS.txt"
+          grep -E " ($zip|$tpz)\$" SHA512-SUMS.txt > sums.txt
+          test "$(wc -l < sums.txt)" = 2
+          sha512sum -c sums.txt
+          unzip -q "$zip"
+          templates=~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}.mono
+          mkdir -p "$templates"
+          unzip -qj "$tpz" 'templates/version.txt' 'templates/windows_release_x86_64*' -d "$templates"
+          rm "$tpz"
+          echo "GODOT=$RUNNER_TEMP/Godot_v${GODOT_VERSION}_mono_linux_x86_64/Godot_v${GODOT_VERSION}_mono_linux.x86_64" >> "$GITHUB_ENV"
+      - run: dotnet build Game/Singularity.csproj
+      - name: Export the game
+        run: |
+          mkdir -p "$RUNNER_TEMP/Singularity" out
+          "$GODOT" --headless --path Game --import
+          "$GODOT" --headless --path Game --export-release Windows "$RUNNER_TEMP/Singularity/Singularity.exe"
+          "$GODOT" --headless --path Game --export-release "Windows one file" "$PWD/out/$NAME-x64.exe"
+          test -s "$RUNNER_TEMP/Singularity/Singularity.pck"
+          test -d "$RUNNER_TEMP/Singularity/data_Singularity_windows_x86_64"
+          (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/out/$NAME.zip" Singularity)
+          ls -l out
+          # An export without the game's code is far smaller than this.
+          test "$(stat -c %s "out/$NAME.zip")" -gt 60000000
+          test "$(stat -c %s "out/$NAME-x64.exe")" -gt 150000000
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: out
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    name: Publish the release
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: out
+      - name: Publish
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG is already published"
+            exit 0
+          fi
+          notes=.github/releases/$TAG.md
+          title=$(head -1 "$notes")
+          tail -n +3 "$notes" > notes.md
+          gh release create "$TAG" --target "$GITHUB_SHA" --latest \
+            --title "${title#\# }" --notes-file notes.md out/*
