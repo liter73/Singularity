@@ -20,7 +20,7 @@ public partial class Main {
     string Freshest()=>Stories(0).FirstOrDefault() is {} l?Story(l).Text.TrimEnd('.'):"Студия работает";
     void Events(){
         var lines=Stories(feedMode).ToArray();const int per=11;
-        Mid("События","",true);
+        Mid("Хроника","",true);
         for(int i=0;i<FeedModes.Length;i++){int k=i;Button(FeedModes[i],midX+midW-4*138+i*138,Top+18,130,38,()=>{feedMode=k;feed=0;},feedMode==i);}
         feed=Math.Clamp(feed,0,Math.Max(0,(lines.Length-1)/per));int y=Top+72,day=-1;
         foreach(var l in lines.Skip(feed*per).Take(per)){
@@ -32,13 +32,13 @@ public partial class Main {
             if(Len(sans,s.Text,16)>midW-156)Tip(midX,y,midW,41,s.Text);
             y+=42;
         }
-        if(lines.Length==0)Cell(feedMode==2?"О соперниках пока ничего не слышно.":"Здесь пока пусто. События появятся, когда пойдёт время.",0,y+27,false,dim);
+        if(lines.Length==0)Cell(feedMode==2?"О соперниках пока ничего не слышно.":"Здесь пока пусто. Записи появятся, когда пойдёт время.",0,y+27,false,dim);
         if(lines.Length>per){Button("‹",midX,Top+High-46,46,34,()=>feed--,false,feed>0);Button("›",midX+54,Top+High-46,46,34,()=>feed++,false,feed*per+per<lines.Length);Put(sans,$"{feed+1} из {(lines.Length+per-1)/per}",midX+112,Top+High-24,14,dim);}
         Live("Что впереди");
         int next=w.Eras?Array.FindIndex(Niches.EraStart,v=>v>w.Now):-1;
         Stats(("Новая эпоха",next<0?"—":MonthOf(PeriodOf(Niches.EraStart[next])),null),("Конец партии","дек. "+w.LastYear,null));
         Rows("Календарь",Ahead().Take(8).Select(e=>(e.Title,Brief(e.At),(Color?)null)).ToArray());
         if(Opened==2)LiveLink("Журнал решений",()=>Go(9));
-        Foot("Нажмите на событие, чтобы открыть подробности",true);
+        Foot("Нажмите на запись, чтобы открыть подробности",true);
     }
 }

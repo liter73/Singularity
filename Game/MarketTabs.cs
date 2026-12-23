@@ -32,13 +32,13 @@ public partial class Main {
             Item(v.Name,mine!=null?Paid(mine)==null?"скоро":DeltaCash(Paid(mine).Profit):$"до {v.Budget:F0}\u00a0$",mine!=null?$"Вы продаёте за {mine.Price} $":fits?"Ваша модель подходит":"",niche==i,()=>{int s=scroll;OpenNiche(k);},Paid(mine)==null?null:Tone(Paid(mine).Profit));
         }
         var live=a.Listings.Find(l=>l.Niche==id);
-        bool able=a.Nets.Any(x=>(x.Plan.Skills&n.Skills)!=0),can=!w.Over&&w.Period<w.Months-1&&!w.Closed(id);
+        bool able=a.Nets.Any(x=>(x.Plan.Skills&n.Skills)!=0),can=!w.Over&&w.Period<w.Months-1;
         if(able){offerNet=Math.Clamp(offerNet,0,a.Nets.Count-1);offerPrice=Math.Max(1,offerPrice);}
         var net=able?a.Nets[offerNet]:null;
         // The next month and the time when most buyers have got used to the offer.
         int later=Math.Clamp(w.Months-w.Period-1,2,6);string far=later==6?"полгода":Often(later);NicheBill Then(int months)=>w.Outlook(a,id,offerNet,offerPrice,months);
         var soon=able?Then(1):null;var calm=able?Then(later):null;int first=able?Enumerable.Range(1,later).FirstOrDefault(m=>Then(m).Profit>=0,later):0;
-        string why=w.Closed(id)?$"Вы обещали не продавать здесь. Вернуться можно {DayOf(Month(w.Shut[id]))}.":able?w.Why(a,id,offerNet,offerPrice):"";
+        string why=able?w.Why(a,id,offerNet,offerPrice):"";
         Mid(n.Name,why!=""?why:able?$"Покупателей всё устраивает. Здесь нужно: {SkillList(n.Skills)}.":$"Нужна модель, которая умеет: {SkillList(n.Skills)}."+(a.Run!=null?" Сейчас учится другая модель.":""),false,why!=""?gold:null);
         Scatter(id,n,net);
         Put(bold,"Что важно клиентам",midX,Top+High-88,15,ink);
@@ -69,7 +69,7 @@ public partial class Main {
         if(offers.Length>0)Rows("Клиенты у студий",offers.Take(able?3:6).Select(v=>($"{(v.f==a?"Вы":v.f.Name)}, {v.l.Price} $",Num((v.l.Bill??v.l.Last)?.Clients??0),(Color?)(v.f==a?glow:null))).ToArray());
         else Say("Здесь пока никто не продаёт. Можно стать первым.");
         if(!able){Foot("Для этой ниши нужна новая модель",false,("Создать такую модель",()=>MakeFor(id),can&&a.Run==null));return;}
-        string result=w.Closed(id)?"Ниша закрыта для вас из-за принятого решения":!can?"До конца партии не осталось месяца для продаж":calm.Clients==0?"При такой цене покупателей не будет":soon.Profit<0&&calm.Profit>0?$"Сначала убыток, прибыль появится {(first>1?"через "+Often(first):"в следующем месяце")}":
+        string result=!can?"До конца партии не осталось месяца для продаж":calm.Clients==0?"При такой цене покупателей не будет":soon.Profit<0&&calm.Profit>0?$"Сначала убыток, прибыль появится {(first>1?"через "+Often(first):"в следующем месяце")}":
             calm.Profit<0?"При этих условиях ниша будет приносить убыток":$"Через {far} ниша будет приносить {Cash(calm.Profit)} в месяц";
         void Enter(){if(w.Offer(a,id,offerNet,offerPrice))note="Продажи начнутся с 1-го числа.";}
         if(live==null){

@@ -88,7 +88,7 @@ public partial class Main {
         // The old five-step maker belongs to old campaigns.
         if(tab==5&&w.Labs){StartMaker(ForDocs);return;}
         racing=false;report=-1;
-        locations=compareCompute=rack=ledger=productMore=orderMore=comparing=bargains=false;homeTab=moneyTab=labTab=0;decided=putOff=false;pastOrder=-1;goalView=-1;ownModel=-1;rivalTab=1;slide=null;if(tab==7)feed=0;if(tab==1)ledgerMode=0;
+        locations=compareCompute=rack=ledger=productMore=orderMore=comparing=bargains=false;homeTab=moneyTab=labTab=0;pastOrder=-1;goalView=-1;ownModel=-1;rivalTab=1;slide=null;if(tab==7)feed=0;if(tab==1)ledgerMode=0;
         if(tab==3)standings=true;
         if(tab==10)timeline=false;
         if(tab==5&&page!=5)step=Selected!=null?4:0;

@@ -6,8 +6,7 @@ if(args.Contains("--next-report")){NextTests.Report();return;}
 if(args.Contains("--progress")){ProgressTests.Run();return;}
 if(args.Contains("--niches")){NicheTests.Run();return;}
 if(args.Contains("--rivals")){RivalTests.Run();return;}
-if(args.Contains("--affairs")){AffairTests.Run();return;}
-if(args.Contains("--choices")){AffairTests.Choices(args);return;}
+if(args.Contains("--results")){ResultsTests.Run();return;}
 if(args.Contains("--stats")){StatsTests.Run();return;}
 if(args.Contains("--tales")){TalesTests.Run();return;}
 if(args.Contains("--labs")){LabTests.Run();return;}
