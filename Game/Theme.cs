@@ -35,22 +35,16 @@ public partial class Main {
     static Color leaf=>Of(Hex(0x3f8d60),Hex(0x5fae82));
     static Color brick=>Of(Hex(0xbd6a57),Hex(0xc97a66));
     static Color blush=>Of(Hex(0xd8a493),Hex(0x9c5f4f));
-    static Color moss=>Of(Hex(0x7fb492),Hex(0x5f9574));
     static Color wheat=>Of(Hex(0xe0bd72),Hex(0xb08f4a));
     static Color meadow=>Of(Hex(0xdfeadd),Hex(0x2b3a2f)); // soft fill for "enough" and "known"
     static Color hedge=>Of(Hex(0xa9c9b0),Hex(0x50775d));
-    static Color rose=>Of(Hex(0xf3ddd3),Hex(0x4a2f27));
     // Charts and drawings.
     static Color mark=>Of(Hex(0x8d8176),Hex(0xa39689));
     static Color sand=>Of(Hex(0xcbb49d),Hex(0x8b7160));
     static Color track=>Of(Hex(0xe6dccb),Hex(0x40342c));
-    static Color wire_=>Of(new(Hex(0xdcb89c),.75f),new(Hex(0x8a6146),.75f));
     static Color coolest=>Of(Hex(0xf7efe3),Hex(0x332a24));
     static Color warmest=>Of(Hex(0xd59f77),Hex(0x9a5d38));
     static Color second=>Of(Hex(0x2f6cb3),Hex(0x4a90d9)); // the other side of a comparison
-    static Color floor=>Of(Hex(0xe4d6bf),Hex(0x1f1814));
-    static Color tileA=>Of(Hex(0xf7efe2),Hex(0x352b25));
-    static Color tileB=>Of(Hex(0xf1e6d5),Hex(0x2f2620));
     // Colours of the dark panel on the right. They do not depend on the theme.
     static readonly Color glow=Hex(0xd08a5c),mint=Hex(0x8fd3a6),peach=Hex(0xffb08f);
     static readonly Color[] SeriesDay={Hex(0xa9643a),Hex(0x2f6cb3),Hex(0x2f8f5b),Hex(0x7b52ab),Hex(0xb8860b),Hex(0xc2456a)},SeriesNight={Hex(0xd08a5c),Hex(0x4a90d9),Hex(0x3f9f6c),Hex(0x9a78d0),Hex(0xb8901f),Hex(0xd8607f)};

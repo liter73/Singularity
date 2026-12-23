@@ -1,165 +1,116 @@
-using static Singularity.Race.Calendar;
-namespace Singularity.Race;
+namespace Singularity;
+
+// Taste is the order of tests a studio cares about. Appetite is the share of money it dares to spend.
+// Lab is the share of the pool for studies, Dare how often they run ahead of the world, Open how often they are published.
+public record Persona(string Name,int From,long Cash,double[] Taste,double Appetite,double Price,double Devices=.15,double Lab=.15,double Dare=.3,double Open=.6);
 public static class Bot {
-    public static void Act(World w,Firm f){
-        w.PlanSales(f);w.PlanTraining(f);
-        Operate(w,f);
+    public static Persona Of(Studio s)=>Array.Find(All,x=>x.Name==s.Name);
+    public static readonly Persona[] All={
+        new("OpenAI",0,3_000_000,[1,1.2,1.5,1,1.2,1,.8,1.6,1.4,1.3,1.3],.8,1,.15,.14,.35,.35),
+        new("Google",0,6_000_000,[1.6,1,.9,1,1.2,1.6,1.4,1.2,1.2,1.8,.8],.6,1,.15,.1,.25,.85),
+        new("AI21",Dates.At(2019,6),1_500_000,[.8,2.2,.7,.4,.6,.3,1.3,.2,.2,.1,.3],.55,.9,.15,.08,.1,.6),
+        new("Cohere",Dates.At(2020,3),4_000_000,[1.4,.8,1.8,.5,.7,.6,1.8,.2,.7,.1,.8],.55,1.1,.15,.1,.15,.6),
+        new("Anthropic",Dates.At(2021,5),60_000_000,[.9,.8,1,2,1.8,.7,1.3,.2,.3,.1,2],.75,1.1,.15,.15,.4,.5),
+        new("Mistral AI",Dates.At(2023,6),200_000_000,[.9,1,1,1.4,.9,.7,1.4,.3,.9,.1,.8],.7,.65,.6,.12,.25,.9),
+        new("DeepSeek",Dates.At(2023,9),350_000_000,[.8,.6,.7,1.7,1.9,.4,.9,.3,.2,.1,1.2],.7,.55,.4,.22,.6,1)};
+    // When a studio opens its models: the licence, the wait after the training and the first month. Devices are easier to share.
+    static (Licence Deal,int Wait,int From) Habit(string name,bool device)=>name switch{
+        "Mistral AI"=>(Licence.Free,device?1:8,Dates.At(2023,9)),"DeepSeek"=>(Licence.Free,device?1:3,Dates.At(2023,11)),
+        "Google" when device=>(Licence.Terms,3,Dates.At(2024,2)),"OpenAI"=>(Licence.Free,device?6:16,Dates.At(2025,8)),
+        "Cohere"=>(Licence.Study,5,Dates.At(2024,3)),_=>(Licence.Closed,0,0)};
+    static void Share(World w,Studio s){
+        var ripe=s.Made.Where(m=>m.Open==Licence.Closed&&m.Done>=1&&Habit(s.Name,m.Home>0) is var h&&h.Deal!=Licence.Closed&&w.Month>=h.From&&w.Month-m.Made>=h.Wait).MaxBy(m=>m.Made);
+        if(ripe==null||s.Made.Any(m=>m.Home==ripe.Home&&m.Open!=Licence.Closed&&(m.Made>=ripe.Made||w.Month-m.Opened<5)))return;
+        w.Release(s,ripe,Habit(s.Name,ripe.Home>0).Deal);
     }
-    // Everything except the niche market.
-    public static void Operate(World w,Firm f){
-        w.PlanService(f);
-        PlanInfrastructure(w,f);
-        w.GrowBot(f);
-        // Some studios outgrow small orders and stop fighting for them on price.
-        bool grown=w.Character(f)?.Floor>0&&w.Now-f.Joined>=730*Day;
-        double eager=grown?Math.Max(f.Ask,w.Character(f).Floor):f.Ask;
-        foreach(var o in w.Market.Where(x=>x.Due>w.Now).OrderByDescending(x=>x.Limit)){
-            Proposal best=null;double value=0;
-            var past=w.Results.Where(r=>r.Winner!="Нет победителя"&&Order(r.Id,w.Seed).Field==o.Field)
-                .TakeLast(6).Select(r=>r.Bids.Single(x=>x.Name==r.Winner).Total/(double)w.Tender(r.Id).Limit).ToArray();
-            var routes=f.Hardware.Routes(w.Now).ToArray();
-            var options=Presets.Concat(o.Pass>=83||o.Context>1024?new[]{new Spec(24,1024,40),new Spec(36,1280,40),new Spec(32,1024,35)}:Array.Empty<Spec>()).Concat(new Spec[]{new(12,768,35),new(20,1024,27),new(24,1024,32),new(32,1280,24)}).Select(s=>s with{Context=o.Context})
-                .Concat(Calendar.Weights.Where(x=>x.Date<=w.Now).Select(x=>x.Model)).Concat(f.Models.Where(x=>x.Field==o.Field).Select(x=>x.Spec))
-                .Where(s=>s.Size<=o.MaxSize&&CellGraph.Span(s)>=o.Context).Distinct();
-            foreach(var spec in options)
-            foreach(int node in routes){
-                var p=new Proposal(o.Id,spec,node,1000);
-                var q=w.Price(f,p);
-                if(q.Block!=""||q.Forecast<o.Pass-1)continue;
-                int cap=o.Limit-(int)Math.Ceiling((100-q.Forecast)*o.ErrorCost);
-                int ask=(int)Math.Floor(cap*eager/500)*500;
-                if(!grown&&past.Length>=2&&w.Results.Count>=12){
-                    int target=(int)Math.Floor((past.Average()*o.Limit-(100-q.Forecast)*o.ErrorCost)/500)*500;
-                    ask=Math.Min(cap,Math.Max(q.Cost+1000,(ask+target)/2-(f.Wins<3?1500:0)));
-                }
-                double chance=Math.Clamp((q.Forecast-o.Pass+2)/4,.05,1);
-                double v=chance*ask-q.Cost;
-                if(q.FreeCash<f.Commitments()&&f.Forecast(w.Period)<q.Cost)continue;
-                if(ask>=1000&&v>value){best=p with{Price=ask};value=v;}
-            }
-            if(best!=null&&w.Submit(f,best))
-                w.Record(f,$"{o.Name} · {best.Spec.Label} · {f.Hardware.Get(best.Node,w.Now).Name} · по итогам {past.Length} торгов");
+    const double Side=.25;
+    static double Lean(World w,Studio s,int salt)=>.85+.3*new Random(unchecked(w.Seed*397+s.Name.Sum(c=>c)*31+salt)).NextDouble();
+    // The price that brings most money while nobody answers it.
+    public static double BestPrice(World w,Studio s,int niche,Model m){
+        var kit=w.BestKit(niche,m);double worth=w.Worth(niche,m,s.Trust,0,kit),budget=Market.Niches[niche].Budget,best=0,price=worth*.5;
+        double cost=m.Load*Market.Niches[niche].Usage/1000*w.RentPrice()*.6*World.KitLoad(kit);
+        var rivals=w.Studios.Where(x=>x!=s&&!x.Closed).SelectMany(x=>x.Offers.Where(o=>o.Niche==niche).Select(o=>w.Worth(niche,x.Models[o.Model],x.Trust,0,o.Kit)-o.Price)).ToArray();
+        for(int i=1;i<20;i++){
+            double p=worth*i/20,heat=.16*budget;
+            double own=Math.Exp((worth-p)/heat),share=own/(own+w.Aside(niche)+rivals.Sum(r=>Math.Exp(r/heat)));
+            if(share*(p-cost)>best){best=share*(p-cost);price=p;}
         }
-        // Compare avoided rentals over the remaining campaign to capital tied up.
-        var h=f.Hardware;
-        if(h.Bays[1]==null&&h.Orders.Count==0&&w.Period>=2&&w.Period<Math.Min(w.Months-6,36)){
-            double projected=h.CloudSpend*(w.Months-1-w.Period)/(double)w.Period;
-            foreach(int id in new[]{3,1,0}){
-                int price=Hardware.Price(id,w.Now);
-                if(f.Cash-price<60000||projected*Math.Min(1,Hardware.Catalog[id].Speed/75)<price*.6)continue;
-                if(w.Buy(f,1,id)){
-                    w.Record(f,$"Оценка аренды до финала {projected:F0} $ · своя очередь за {price} $");
-                    break;
-                }
-            }
-        }
-        Portfolio.Decide(w,f);
-        if(w.Labs){w.PlanLab(f);w.Hire(f);}
-        else if(f.Build==null)PlanScience(w,f);
+        return Math.Max(price,.01);
     }
-    static void PlanInfrastructure(World w,Firm f){
-        int left=w.Months-w.Period;
-        if(left<2||f.Cash<4*(12000+f.Payroll()))return;
-        var h=f.Hardware;
-        var longJob=w.Market.FirstOrDefault(o=>o.Context>1024&&o.Due>w.Now);
-        var local=h.Bays.Where(x=>x!=null).Select(x=>Hardware.Catalog[x.Model]).ToArray();
-        // Compare a new server to historical rental burn and unserved long-document work.
-        if(longJob!=null&&w.Now-f.Joined>=90*Day&&left>=5&&h.Orders.Count==0&&local.All(x=>x.Gpu=="V100")){
-            int target=w.Now>=Hardware.Catalog[4].Release&&h.CloudSpend>200000&&f.Cash>650000?4:2;
-            int price=Hardware.Price(target,w.Now);
-            double avoided=h.CloudSpend/Math.Max(1,(w.Now-f.Joined)/(30d*Day))*left;
-            int missed=w.Results.TakeLast(12).Count(r=>Order(r.Id,w.Seed).Due>=f.Joined&&Order(r.Id,w.Seed).Context>1024&&!r.Bids.Any(b=>b.Name==f.Name));
-            if(f.Cash>price+Hardware.PowerCost+10*(12000+f.Payroll())&&avoided+missed*longJob.Limit*.35*left/4>price*.65){
-                int bay=h.Bays[1]==null?1:h.Bays[0]==null?0:1;
-                if(f.Available(bay*2,w.Now)==w.Now){
-                    if(!h.Power)w.Upgrade(f,true);
-                    if(h.Bays[bay]!=null)w.Sell(f,bay);
-                    if(w.Buy(f,bay,target))w.Record(f,$"Оценка аренды {avoided:F0} $ · пропущено архивных заказов {missed}");
-                }
+    // Puts every model where it earns most and leaves niches that bring nothing.
+    public static void Trade(World w,Studio s,double greed){
+        for(int i=0;i<Market.Niches.Length;i++){
+            if(w.Dawn(i)>w.Month)continue;
+            int best=-1;double profit=0,price=0;
+            for(int m=Math.Max(0,s.Models.Count-8);m<s.Models.Count;m++){
+                double p=BestPrice(w,s,i,s.Models[m])*greed,worth=w.Worth(i,s.Models[m],s.Trust,0,w.BestKit(i,s.Models[m]));
+                double gain=(worth-p)*.5+p-s.Models[m].Load*Market.Niches[i].Usage/1000*w.RentPrice()*.6;
+                if(worth>0&&p<worth&&gain>profit){best=m;profit=gain;price=p;}
             }
+            if(best<0)w.Leave(s,i);else{w.Offer(s,i,best,price);w.Pair(s,i,w.BestMate(s,i,s.Models[best]));}
         }
-        if(f.Active()!=null||f.Build!=null)return;
-        // Score only presently feasible plans. The controller cannot see competing bids.
-        var feasible=from id in Enumerable.Range(0,Methods.All.Length)
-            from n in h.Routes(w.Now)
-            let plan=w.PlanTool(f,id,n)
-            where plan.Block==""&&plan.Job.Cost<f.Cash/6
-            let need=id>=3?id switch{
-                3=>w.Market.Count(),4=>f.Trials.Count+f.Studies.Count,5=>f.Models.Count(m=>m.Spec.Public),
-                6=>f.Models.Select(m=>m.Field).Distinct().Count(),7=>f.Products.Where(p=>p.Key%3==0).Sum(p=>p.Accounts.Count)/20,
-                8=>f.Clients.Count,9=>f.App==null?1:0,10=>f.ServiceHistory.Count/3,11=>f.Products.Count,_=>0}:
-                id==Methods.Lora?f.Models.Count(m=>m.Spec.Public)+w.Market.Count(o=>o.MaxSize>=Calendar.XL.Size&&Calendar.Available(Calendar.XL,w.Now)):
-                id==Methods.Flash?(longJob==null?0:longJob.Context/1024):
-                f.Trials.Count(t=>t.Percent==100)+f.Studies.Count/3
-            let value=(id<3?need*left*320:id switch{3=>need*left*140,4=>need*450,5=>need*450,6=>need*800+f.Products.Count*200,7=>need*40*left,8=>need*36*left,9=>need*2000+f.ServiceHistory.Count*500,10=>need*750,11=>need*18*left,_=>0})-plan.Job.Cost-(plan.Job.End-w.Now)/(double)Day*80
-            orderby value descending select (id,n,value);
-        var first=feasible.FirstOrDefault();
-        if(first.value>0&&w.Implement(f,first.id,first.n))
-            w.Record(f,"Выбор метода · "+Methods.All[first.id].Name+" · оценка выгоды "+(int)first.value+" $");
     }
-    static void PlanScience(World w,Firm f){
-        var last=f.Studies.LastOrDefault(x=>x.Data!=null);
-        bool liquid=f.Cash>5*(12000+f.Payroll());
-        // Seek a team when collaboration can still amortize; release idle contracts.
-        int horizon=w.Months-1-w.Period;
-        int field=Enumerable.Range(0,3).OrderBy(i=>f.Models.Where(x=>x.Field==i)
-            .Select(x=>x.AtMonth(w.Period)).DefaultIfEmpty(72).Max()+f.Studies.Count(p=>p.Field==i)*3).First();
-        int outreach=f.Studies.Count(p=>p.Submitted>0);
-        bool hiring=f.Team.Count==0&&horizon>=5&&f.Cash>150000;
-        if(last!=null&&last.Submitted==0&&liquid&&last.Mean()<=last.Radius()){
-            bool recruit=hiring&&outreach<3;
-            bool replicate=w.Papers().Any(p=>p.Author!=f.Name&&p.Model==last.Model&&p.Field==last.Field);
-            if((recruit||replicate||last.Mean() < -last.Radius()&&outreach<5)&&w.Release(f,last.Id))
-                w.Record(f,replicate?"Открываем повторную проверку":recruit?"Публикуем для привлечения специалистов":"Делимся отрицательным результатом");
+    // Buys power for clients first, then for the next model.
+    public static void Grow(World w,Studio s,double appetite,double lab=.12){
+        int newest=Power.Newest(w.Month);
+        if(s.Machines.Any(b=>b.Machine<newest)&&w.Month-Power.Machines[newest].From>=4)w.Renew(s);
+        long free=(long)(Math.Max(0,s.Cash-6*w.Payroll(s))*appetite);
+        if(s.Draw()>.7*s.Site()&&s.Building.Count==0)
+            for(int p=Power.Places.Length-1;p>0;p--)if(Power.Places[p].Price<=free*.5&&w.Build(s,p)){free-=Power.Places[p].Price;break;}
+        int count=Math.Min(w.Fits(s,newest),(int)(free*.5/Power.Price(newest,w.Month)));
+        if(count>0)w.Buy(s,newest,count);
+        double lack=Math.Max(0,s.Busy*1.2-s.PF()*.45+s.Rented);
+        w.Rent(s,Math.Min(Math.Min(lack,w.RentLimit()),Math.Max(0,s.Cash*.12)/w.RentPrice()));
+        double serve=Math.Clamp(s.Busy*1.15/Math.Max(1e-9,s.PF()),.05,.7);
+        w.Divide(s,(1-serve)*(1-lab),serve);
+    }
+    // Trains for one group of buyers at a time: the clouds pay most, devices need a small model of their own.
+    public static void Learn(World w,Studio s,double[] taste,double months,double devices=.15){
+        if(s.Project!=null)return;
+        int soon=w.Month+4;var dice=new Random(unchecked(w.Seed*53+s.Name.Sum(c=>c)*7+s.Models.Count*101));
+        var homes=Enumerable.Range(1,4).Where(h=>s.Can(Knobs.Home,h)&&Market.Niches.Where((n,i)=>n.Home==h&&w.Dawn(i)<=w.Month).Any()).ToArray();
+        int home=homes.Length>0&&s.Models.Count>3&&dice.NextDouble()<devices?homes[dice.Next(homes.Length)]:0;
+        var aims=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==home&&w.Near(s,k)).
+            Select(k=>(Niche:k,Weight:Market.Niches[k].Needs.Select((v,i)=>v*taste[i]).Sum()*Math.Sqrt(Math.Max(Market.Niches[k].Crowd,w.Size(k,soon))*Market.Niches[k].Budget)*(.6+.8*dice.NextDouble()))).OrderByDescending(a=>a.Weight).Take(3).ToArray();
+        // Now and then a studio trains a model for one kind of buyers it does not serve yet, for example those who need video.
+        if(home==0&&s.Models.Count>3&&dice.NextDouble()<Side){
+            var fresh=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==0&&w.Dawn(k)<=soon&&w.Near(s,k)&&s.Offers.All(o=>o.Niche!=k)).
+                Select(k=>(Niche:k,Weight:Market.Niches[k].Needs.Select((v,i)=>v*taste[i]).Sum()*Math.Pow(Math.Max(Market.Niches[k].Crowd,w.Size(k,soon))*Market.Niches[k].Budget,.25)*(.4+1.2*dice.NextDouble()))).OrderByDescending(a=>a.Weight).Take(1).ToArray();
+            if(fresh.Length>0)aims=fresh;
         }
-        if(f.Active()==null){
-            foreach(var c in f.Team.Where(c=>!c.Leaving).ToArray())
-                if(!liquid||horizon<3||last!=null&&last.Crew.Contains(c.Person.Id))w.Notice(f,c.Person.Id);
+        if(aims.Length==0)return;
+        double all=aims.Sum(a=>a.Weight);
+        var from=s.Models.LastOrDefault(m=>m.Home==home)?.Design??Design.Basic().With(Knobs.Home,home);
+        foreach(var (skill,knob,level) in Engineer.Abilities){
+            bool wanted=aims.Any(a=>Market.Niches[a.Niche].Needs[skill]>0);
+            if(wanted&&from.Set[knob]<level&&s.Can(knob,level))from=from.With(knob,level);
         }
-        if(!liquid||horizon<2)return;
-        var routes=f.Hardware.Routes(w.Now).Where(n=>n is not (1 or 4)).ToArray();
-        if(routes.Length==0)return;
-        int node=routes.OrderBy(n=>f.Available(n,w.Now)+f.Hardware.Get(n,w.Now).Minutes(Presets[1],22)).First();
-        // Spend on a fresh production run only after reading evidence available to this firm.
-        var pick=w.Evidence(f).Where(p=>!f.Models.Any(m=>m.Spec==p.Model&&m.Field==p.Field)
-            &&!f.Trials.Any(t=>t.Model==p.Model&&t.Field==p.Field))
-            .Select(p=>(Study:p,Value:w.Prior(f,p.Model,p.Field).Score-.25*p.Radius()))
-            .OrderByDescending(x=>x.Value).FirstOrDefault();
-        if(pick.Study!=null&&pick.Value>Science.Base(pick.Study.Model,pick.Study.Field)-1
-            &&f.Available(node,w.Now)<w.Now+8*Day&&w.Experiment(f,pick.Study.Model,pick.Study.Field,node,5000,true)){
-            w.Record(f,$"Полный запуск · автор серии {pick.Study.Author} · оценка с учётом риска {pick.Value:F1}%");
-            return;
+        // Small models for devices learn from the strongest model of the studio.
+        var teacher=home>0&&s.Has("distil")?s.Models.Concat(w.Library().Where(x=>x.Model.Open==Licence.Free).Select(x=>x.Model)).Where(m=>m.Home==0&&m.Design.Size>20&&w.Teaches(s,m)).MaxBy(m=>m.Design.Size):null;
+        var design=Engineer.Tune(w,s,from,home>0?Math.Min(months,2):months,(t,n,d)=>aims.Sum(a=>a.Weight/all*Math.Max(-.4,Engineer.Value(w,d,t,n,a.Niche))),null,1,teacher);
+        // A model no better than the last one of its kind is not worth the wait.
+        var last=s.Models.LastOrDefault(m=>m.Home==home);
+        if(last!=null&&w.Month-last.Made<10&&w.Scores(s,design,w.Guess(s),1,null,teacher).Zip(last.Scores).Max(p=>p.First-p.Second)<18)return;
+        w.Start(s,design,$"{s.Name} {s.Models.Count+1}",teacher);
+    }
+    public static void Act(World w,Studio s){
+        var p=Of(s);if(p==null)return;
+        if(s.Owned>.35&&(s.Cash<14*w.Payroll(s)||w.Month-s.LastRound>=12))w.Raise(s,.12);
+        Learn(w,s,p.Taste,3.5*Lean(w,s,w.Month/12),p.Devices);Trade(w,s,p.Price);Grow(w,s,p.Appetite*Lean(w,s,7),p.Lab);
+        w.Suggest(s,p.Taste,p.Dare);Share(w,s);
+    }
+}
+public sealed partial class World {
+    void Arrive(){
+        foreach(var p in Bot.All.Where(p=>p.From==Month)){
+            var s=new Studio{Name=p.Name,Cash=p.Cash};Studios.Add(s);Study(s);
+            // Late studios are born rich and come with servers of their own.
+            if(p.From>24){
+                int place=Array.FindLastIndex(Power.Places,x=>x.From<=Month&&x.Price<=p.Cash*.25);if(place>0){s.Places.Add(place);Pay(s,-Power.Places[place].Price,Costs.Places);}
+                int count=Math.Min(Fits(s,Power.Newest(Month)),(int)(p.Cash*.35/Power.Price(Power.Newest(Month),Month)));
+                if(count>0){s.Machines.Add(new(Power.Newest(Month),count,Month,Power.Price(Power.Newest(Month),Month)));Pay(s,-(long)count*Power.Price(Power.Newest(Month),Month),Costs.Machines);}
+            }
+            Tell(s,p.From==0?$"{p.Name} уже работает рядом.":$"На рынок выходит {p.Name}.");
         }
-        if(f.Active()!=null||horizon<3)return;
-        if(f.Cash<10*(12000+f.Payroll())&&w.Quarter(f)<36000)return;
-        // Don't maintain a staff between projects when sales can't cover payroll.
-        if(f.Team.Count>0&&w.Quarter(f)<-f.Payroll()){
-            foreach(var c in f.Team.Where(c=>!c.Leaving).ToArray())w.Notice(f,c.Person.Id);
-            return;
-        }
-        if(hiring&&f.Bids.Count==0){
-            var person=w.Applicants.OrderByDescending(x=>(x.Interest==field?1:0)+(x.Role==0?2:0)+x.Years*.18-x.Ask/8500d).FirstOrDefault();
-            if(person!=null)w.OfferJob(f,person.Id,person.Ask+100*(1+Math.Min(8,f.Wins/5)));
-        }
-        if(f.Available(node,w.Now)>w.Now+14*Day)return;
-        if(f.Bids.Count>0&&f.Team.Count==0&&w.Period>0)return;
-        // Mutate the cell of a previously measured design. The planner has no access to Truth.
-        var parent=f.Models.Where(x=>x.Field==field&&x.Spec.Graph!=null).OrderByDescending(x=>x.Quality).FirstOrDefault()?.Spec.Graph??CellGraph.Standard;
-        var graphs=new List<string>{CellGraph.Parallel,CellGraph.Hybrid,CellGraph.Local};
-        foreach(char op in "ACL")for(int id=1;id<=2;id++)
-            graphs.Add(CellGraph.Change(parent,id,op));
-        graphs.AddRange(w.Papers().Where(x=>x.Field==field).Select(x=>x.Model.Graph));
-        if(f.Installed[Methods.Gqa]>0)graphs.Add(CellGraph.Grouped);
-        var options=graphs.Where(g=>CellGraph.Check(g)=="").Select(CellGraph.Normal).Where(g=>g!=null).Distinct()
-            .Select(g=>new Spec(20,1024,30,false,g,w.Period>=36&&g==CellGraph.Grouped?4096:1024)).Where(s=>!f.Studies.Any(p=>p.Model==s&&p.Field==field))
-            .Select(s=>(Model:s,Eval:w.Prior(f,s,field),Plan:w.Design(f,s,field,3,node)))
-            .Where(x=>x.Plan.Block=="").OrderByDescending(x=>x.Eval.Score+.1*x.Eval.Width-(x.Plan.End-w.Now)/(double)Day*.08).FirstOrDefault();
-        if(options.Model!=null&&w.Investigate(f,options.Model,field,3,node)){
-            w.Record(f,$"Проверяем {Areas[field]} · оценка {options.Eval.Score:F1} ± {options.Eval.Width:F1} п.п. · свободный бюджет {f.Cash} $");
-            return;
-        }
-        var h=f.Hardware;
-        if(h.Bays[0]?.Model==h.Bays[1]?.Model&&h.Bays[0]!=null&&!h.Fabric&&Hardware.Catalog[h.Bays[0].Model].Cards==8
-            &&h.LocalHours>1000&&horizon>6)w.Upgrade(f,false);
     }
 }

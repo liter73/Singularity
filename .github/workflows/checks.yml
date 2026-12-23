@@ -23,16 +23,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet build Tests -c Release -o out/tests
-      - name: Run every test mode
-        run: |
-          status=0
-          for mode in "" "--benchmarks" "--tree" "--sales" "--strategy" "--release" "--history --season" "--challenge" "--diversified" "--niches" "--rivals" "--labs" "--tales" "--results" "--stats" "--next"; do
-            echo "::group::Tests ${mode:-(default)}"
-            # $mode is unquoted on purpose: one mode takes two arguments.
-            dotnet out/tests/Tests.dll $mode || { status=1; echo "::error::Tests ${mode:-(default)} failed"; }
-            echo "::endgroup::"
-          done
-          exit $status
+      - name: Check the rules
+        run: dotnet out/tests/Tests.dll
 
   ui:
     name: Game build and UI scenarios

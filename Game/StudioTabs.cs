@@ -1,11 +1,11 @@
 using Godot;
-using Singularity.Next;
-using Talent=Singularity.Next.Skills;
+using Singularity;
+using Talent=Singularity.Skills;
 using System;
 using System.Linq;
 using System.Collections.Generic;
 
-// Screens of the campaign without orders.
+// Screens of the campaign.
 public partial class Main {
     // A lower item for long lists.
     int slim=48;

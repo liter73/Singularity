@@ -1,5 +1,4 @@
 using Godot;
-using Singularity.Race;
 using System;
 
 // One small dialog for typing a name. While it is open, all keys go to the text.
@@ -12,11 +11,9 @@ public partial class Main {
     void Ask(string title,string text,int limit,string hint,Func<string,string> wrong,Action<string> done){
         askTitle=title;askText=text;askLimit=limit;askHint=hint;askWrong=wrong;askDone=done;pace=0;
     }
-    void AskCompany()=>Ask("Как назвать компанию?",w.Me.Name=="Ваша студия"?"":w.Me.Name,20,"Имя видно в таблицах, заказах и новостях. Сменить его можно в любой момент.",World.NameBlock,s=>{
-        if(w.Rename(s))note="Теперь ваша компания называется «"+w.Me.Name+"».";});
     void AskAccept(){
         if(askWrong(askText)!="")return;
-        var done=askDone;askDone=null;done(askText);Save();
+        var done=askDone;askDone=null;done(askText);SaveStudio();
     }
     void AskKey(InputEventKey key){
         if(!key.Pressed)return;
