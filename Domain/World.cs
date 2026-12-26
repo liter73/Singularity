@@ -40,6 +40,7 @@ public sealed partial class World {
     public const int NameLimit=20;
     public static World Create(int seed,string name=NoName,long cash=2_500_000,string home="CA"){
         var w=new World{Seed=seed,Edition=Now};
+        w.Bourse=w.Quiet();
         w.Studios.Add(new(){Name=name,Human=true,Cash=cash,Sites=[w.Start(States.Get(home))]});
         w.Tell(w.Me,"Студия открыта. Первая задача: собрать свою модель и выпустить её.");
         w.Arrive();w.Suggest(w.Me,null,0);return w;
@@ -94,20 +95,18 @@ public sealed partial class World {
     }
     // Cash a month from now if nothing changes.
     public long Forecast(Studio s)=>s.Cash+(long)Outlook(s,OnSale(s)).Sum(l=>l.Soon*l.Pick.Pay*(l.Pick.Way==Way.Deal?1-Market.Staff:1))
-        -Payroll(s)-PowerBill(s)-HallBill(s)-WorkBill(s)-(long)((s.Rented+(Lent(s)?s.Boost:0))*RentPrice())-s.Leases.Sum(l=>l.Monthly)+(long)(Idle(s)*RentPrice()*Hourly)+(s.Owes>=0&&s.Cash<0?(long)(s.Cash*Interest):0);
+        -Payroll(s)-PowerBill(s)-HallBill(s)-WorkBill(s)-(long)((s.Rented+(Lent(s)?s.Boost:0))*Quotes(1)[0])-LeaseBill(s)+(long)Aside(s)+(s.Owes>=0&&s.Cash<0?(long)(s.Cash*Interest):0);
     // News of the whole field have no studio.
     void Report(){
         void News(string text,Topic about)=>Notes.Add(new(Month,"",text,false,about));
         for(int i=0;i<Market.Niches.Length;i++)if(Dawns[i]==Month)News($"Открылась ниша «{Market.Niches[i].Name}». {Market.Niches[i].Buyers}.",Topic.Niche);
         foreach(var m in Power.Machines.Where(m=>m.From==Month))News($"В продаже {m.Name}: {Dates.Short(m.PF)} ПФ за {Dates.Short(m.Price)} $.",Topic.Servers);
         foreach(var p in Power.Standards.Where(p=>p.From==Month&&Month>0))News($"Датацентры теперь можно охлаждать по-новому: {p.Name.ToLower()}. {p.About}",Topic.Servers);
-        if(Month==Dates.At(2022,12))News("Чат-помощники нарасхват, серверов не хватает. Аренда мощности подорожала.",Topic.Servers);
-        if(Month==Dates.At(2024,9))News("Дефицит серверов закончился. Аренда мощности подешевела.",Topic.Servers);
     }
     public void Step(){
         if(Over)return;
         Month++;
-        OpenOrders();
+        OpenOrders();RunBourse();
         // The world publishes first, so that a fresh discovery stays with its studio for a month.
         RunScience();
         foreach(var s in Studios.Where(s=>!s.Closed)){RunPower(s);RunCrew(s);RunTraining(s);RunLab(s);}

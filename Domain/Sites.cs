@@ -36,7 +36,9 @@ public sealed class Policy {
     public bool Expand {get;set;}=true;
     public bool Found {get;set;}=true;
     public bool Refit {get;set;}=true;
-    public bool Cloud {get;set;}=true;
+    public bool Cloud {get;set;}=true; // rent by the month
+    public bool Long {get;set;}=true; // contracts when they are cheaper than the rent
+    public bool Sell {get;set;}=true; // spare power goes to strangers
     public int Taste {get;set;} // where to build: balance, cheap electricity, quick connection
     public List<string> Avoid {get;set;}=new(); // states where nothing may be built
 }
@@ -104,7 +106,7 @@ public sealed partial class World {
         x.Work=null;if(x.MW<=0)s.Sites.Remove(x);return true;
     }
     // Buildings sell badly, servers at the price of old ones.
-    public long Worth(Site x)=>(x.Kind==Plot.Own?(long)(x.MW*Cost(Month)*x.Land.Build*.35):0)+x.Racks.Sum(b=>Power.Resale(b,Month));
+    public long Worth(Site x)=>(x.Kind==Plot.Own?(long)(x.MW*Cost(Month)*x.Land.Build*.35):0)+x.Racks.Sum(b=>Resale(b));
     public bool Leave(Studio s,Site x){
         if(!Trading(s)||!s.Sites.Contains(x)||x.Work!=null||s.Sites.Count==1||s.PF()-x.PF()<=0)return false;
         Pay(s,Worth(x),Costs.Places);s.Sites.Remove(x);return true;
@@ -127,7 +129,7 @@ public sealed partial class World {
         foreach(var b in old)for(int k=0;k<b.Count;k++){
             // A few at a time: as many old ones as the new ones need.
             int now=(int)Math.Min(most,kw/m.KW+1e-6);if(now>=1&&(now>=most||(now+1)*(double)Price(id)-back>money))break;
-            kw+=Power.Machines[b.Machine].KW;gone++;back+=Power.Resale(b with{Count=1},Month);
+            kw+=Power.Machines[b.Machine].KW;gone++;back+=Resale(b with{Count=1});
             if(gone>20_000)break;
         }
         int count=(int)Math.Min(Math.Min(most,kw/m.KW+1e-6),(money+back)/Price(id));
@@ -158,10 +160,13 @@ public sealed partial class World {
             x.MW+=w.MW;Tell(s,$"{x.Land.Name}: {(w.Job==Job.Found?x.Kind==Plot.Hall?"зал готов":"датацентр построен":"площадка расширена")}, {Dates.Short(x.MW)} МВт.",x.Kind==Plot.Hall,Topic.Servers);
         }
         Pay(s,-PowerBill(s),Costs.Current);
-        Pay(s,-HallBill(s)-(long)((s.Rented+(Lent(s)?s.Boost:0))*RentPrice())-s.Leases.Sum(l=>l.Monthly),Costs.Rent);
-        Balance(s);Pay(s,(long)(Idle(s)*RentPrice()*Hourly),Costs.Spare);
+        Pay(s,-HallBill(s)-(long)((s.Rented+(Lent(s)?s.Boost:0))*RentPrice())-LeaseBill(s),Costs.Rent);
+        Balance(s);Pay(s,(long)Aside(s),Costs.Spare);
         s.Leases.RemoveAll(l=>l.Until<=Month);
     }
+    // Contracts with the clouds, and what strangers pay for the power of the studio.
+    static long LeaseBill(Studio s)=>s.Leases.Where(l=>!l.Out).Sum(l=>l.Monthly);
+    public double Aside(Studio s)=>s.Leases.Where(l=>l.Out).Sum(l=>l.Monthly)+(s.Policy.Sell?Idle(s)*RentPrice()*Hourly:0);
     // Rented for a training, so it is paid for only while the model reads.
     static bool Lent(Studio s)=>s.Project?.Now?.Kind==Phase.Read;
 
@@ -177,7 +182,7 @@ public sealed partial class World {
     }
     public State Advise(Studio s,double mw,int cooling)=>States.All.Where(t=>!s.Policy.Avoid.Contains(t.Code)&&Vacant(t)>=mw&&s.Sites.All(x=>x.State!=t.Code||x.Kind!=Plot.Own))
         .OrderBy(t=>Rate(t,cooling,s.Policy.Taste)*(s.Human?1:.8+.4*new Random(unchecked(Seed*31+s.Name.Sum(c=>c)*17+t.Code[0]*131+t.Code[1])).NextDouble())).FirstOrDefault();
-    public long Running(Studio s)=>Payroll(s)+PowerBill(s)+HallBill(s)+WorkBill(s)+s.Leases.Sum(l=>l.Monthly)+(long)(s.Rented*RentPrice());
+    public long Running(Studio s)=>Payroll(s)+PowerBill(s)+HallBill(s)+WorkBill(s)+LeaseBill(s)+(long)(s.Rented*RentPrice());
     public double Spendable(Studio s)=>Math.Max(0,s.Cash-s.Policy.Reserve*(double)Math.Max(0,Running(s)-s.Sales()*.7)-Payroll(s))*s.Policy.Spend;
 
     // The same people serve the player and the rivals: they renew, fill, refit and build as the rules say.
@@ -193,7 +198,7 @@ public sealed partial class World {
             long had=s.Cash;int older=o.Renew==1?2:1;if(purse<=0||Month-Power.Machines[Best(x)].From<3||!Swap(s,x,older,purse*.6))continue;
             purse-=Math.Max(0,had-s.Cash);Say($"{x.Land.Name}: старые серверы заменены на {Power.Machines[Best(x)].Name}");
         }
-        double coming=s.Sites.Sum(x=>x.Coming.Sum(c=>c.Count*Power.Machines[c.Machine].PF)),own=s.OwnPF()+coming+s.LeasedPF();
+        double coming=s.Sites.Sum(x=>x.Coming.Sum(c=>c.Count*Power.Machines[c.Machine].PF)),own=s.OwnPF()+coming+s.LeasedPF()-s.Given();
         if(o.Fill)foreach(var x in s.Sites.Where(x=>x.MW>0).OrderByDescending(Best).ThenBy(x=>Current(x.Land,x.Cooling))){
             var m=Power.Machines[Best(x)];int count=Math.Min(Fits(s,x,purse),(int)Math.Ceiling(Math.Max(0,want-own)/m.PF));if(count<1)continue;
             long cost=Price(Best(x))*count;if(!Fill(s,x,count))continue;
@@ -205,11 +210,23 @@ public sealed partial class World {
         // The cloud covers what is missing today.
         if(o.Cloud){
             // Clients pay for their servers. A training gets no more than it can take, and less when the money runs out.
-            double mine=s.OwnPF()+s.LeasedPF(),serve=Math.Max(0,s.Busy*1.2-mine),study=Math.Max(0,s.Busy*1.2+Useful(s,training)-mine)-serve;
+            double mine=s.OwnPF()+s.LeasedPF()-s.Given(),serve=Math.Max(0,s.Busy*1.2-mine),study=Math.Max(0,s.Busy*1.2+Useful(s,training)-mine)-serve;
             // A studio that does not build lives in the cloud and pays more for it.
             double most=Math.Max(0,Math.Max(s.Purse*.05+s.Sales()*.3,o.Found||o.Expand?0:purse*.5))/RentPrice(),part=Math.Clamp((Runway(s)-Tight)/(Calm-Tight),0,1);
-            Rent(s,Math.Min(Math.Min(serve+study*part,most),Vacant(s)+s.Rented));
+            double need=Math.Min(serve+study*part,most);
+            // What the clients will need for long goes into a contract when it is cheaper than the rent of the same months.
+            if(o.Long&&Math.Min(serve,need)*.7 is var steady&&steady>.05*s.PF()&&Term() is >0 and var term){
+                Rent(s,Math.Min(s.Rented,Math.Max(0,need-steady)));double pf=Math.Min(steady,Vacant(s));
+                if(pf>0&&Sign(s,pf,term)){need-=pf;Say($"Договор с облаком: {Dates.Short(pf)} ПФ на {term} мес.");}
+            }
+            Rent(s,Math.Min(Math.Max(0,need),Vacant(s)+s.Rented));
         }
+    }
+    // The contract that saves most against the rent the analysts expect. Nothing when the rent is as good.
+    int Term(){
+        var ahead=Quotes(Bourse.Terms[^1]);int best=0;double most=.07;
+        foreach(int t in Bourse.Terms){double rent=ahead.Take(t).Average(),save=1-Forward(t)/rent;if(save>most+.02*(t/12)){most=save;best=t;}}
+        return best;
     }
     // PF that the work of the next month can take: the reading that goes on or is about to begin.
     double Useful(Studio s,double training){

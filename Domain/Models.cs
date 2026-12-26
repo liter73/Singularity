@@ -361,7 +361,7 @@ public sealed partial class World {
         if(aims.Length==0)aims=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==home).Take(1).ToArray();
         var start=from.Design.With(Knobs.Home,home).With(Knobs.Size,Math.Min(from.Design.Set[Knobs.Size],Below(from)));
         double cap=home==0?from.Design.Size*Tiers.Of(tier).Part:double.PositiveInfinity,months=2.5;
-        var d=Engineer.Tune(this,s,start,months,(t,n,x)=>aims.Average(a=>Math.Max(-.6,Engineer.Value(this,x,t,n,a,Tiers.Of(tier).Mix,6))),null,1,from,cap);
+        var d=Engineer.Tune(this,s,start,months,(t,n,x)=>aims.Average(a=>Math.Max(-.6,Engineer.Value(this,x,t,n,a,Tiers.Of(tier).Mix,6)))-.6*Math.Max(0,n.Load<=0?0:Math.Log(n.Load/(from.Load*Tiers.Of(tier).Load))),null,1,from,cap);
         return Fits(s,d,Needs(s,d,Guess(s),from))&&d.Set[Knobs.Size]<=Below(from)?d:null;
     }
 
