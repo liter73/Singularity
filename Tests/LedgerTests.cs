@@ -86,4 +86,24 @@ static partial class CampaignTests {
         for(int i=0;i<4;i++){v.Step();most=Math.Max(most,m.Sites.Count(x=>x.Work is {Job:Job.Found}));}
         Expect(most is >1 and <=3,$"several buildings at once {most}");
     }
+    // What a generation promises before its training begins, and what the books say afterwards.
+    static void Foresight(){
+        var (w,s)=Rich(Dates.At(2025,1));s.Skilled=400;s.Trust=.6;s.Sites[^1].Racks.Add(new(Power.Newest(w.Month,2),20_000,w.Month,0));
+        var big=Engineer.ForNiche(w,s,Design.Basic(),6,8);string before=w.Encode();
+        List<Follow> line=[new(Tier.Middle),new(Tier.Small),new(Tier.Flagship,Origin.Tuned,Skills.Code),new(Tier.Flagship,Origin.Update)];
+        var all=w.Foresee(s,big,"Север",line);var lone=w.Foresee(s,big,"Север",[]);
+        Expect(w.Encode()==before,"a forecast changes nothing");
+        Expect(all.Berths.Select(b=>b.Name).SequenceEqual(["Север","Север Миди","Север Мини","Север Код","Север 1.5"]),"names of the line "+string.Join(", ",all.Berths.Select(b=>b.Name)));
+        var b=all.Berths;Expect(b.All(x=>x.Cost>0&&double.IsFinite(x.Wait))&&b[0].Cost>b[1].Cost&&b[1].Cost>b[2].Cost,"the larger the dearer "+string.Join(" ",b.Select(x=>Dates.Short(x.Cost))));
+        Expect(b.Skip(1).All(x=>x.Wait>=b[0].Wait-1e-9)&&b[4].Wait>=b[0].Wait+World.Ripe-1,"nobody comes out before the flagship "+string.Join(" ",b.Select(x=>x.Wait.ToString("F1"))));
+        Expect(b.All(x=>x.Income>0&&x.Profit<x.Income&&x.Back>0),"everybody brings something "+string.Join(" ",b.Select(x=>Dates.Short(x.Income))));
+        Expect(all.Income>lone.Income*1.05&&Math.Abs(all.Cost-b.Sum(x=>x.Cost))<1,$"a line-up reaches more buyers {Dates.Short(lone.Income)} {Dates.Short(all.Income)}");
+        // Generations of ordinary campaigns against what was promised at their start.
+        var came=Enumerable.Range(2,4).AsParallel().SelectMany(seed=>{
+            var v=World.Create(seed);var m=v.Me;var seen=new List<(Project P,Preview Was,int At)>();
+            while(v.Month<Dates.At(2026,1)){Bot.Play(v,m);if(m.Project is {} p&&seen.All(x=>x.P!=p))seen.Add((p,v.Foresee(m,p.Design,p.Family,p.Line),v.Month));v.Step();}
+            return seen.Select(x=>(x.Was,x.At,Top:m.Models.Find(y=>y.Name==x.P.Name))).Where(x=>x.Top?.Book.Income.Count>3).Select(x=>(Wait:(x.Top.Made-x.At)/x.Was.Berths[0].Wait,Cost:x.Top.Book.Made/x.Was.Berths[0].Cost,Income:x.Top.Book.Income[3]/Math.Max(1,x.Was.Berths[0].Income))).ToArray();}).ToArray();
+        double Mid(Func<(double Wait,double Cost,double Income),double> f)=>came.Select(f).Order().ElementAt(came.Length/2);string said=$"{came.Length} generations: time {Mid(x=>x.Wait):F2}, cost {Mid(x=>x.Cost):F2}, income {Mid(x=>x.Income):F2} of the forecast";Console.WriteLine("Forecasts, "+said);
+        Expect(came.Length>=12&&Mid(x=>x.Wait) is >.8 and <1.25&&Mid(x=>x.Cost) is >.7 and <1.4&&Mid(x=>x.Income) is >.5 and <2,"forecasts of generations come true: "+said);
+    }
 }

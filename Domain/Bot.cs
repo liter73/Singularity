@@ -54,14 +54,7 @@ public static class Bot {
         var from=s.Made.LastOrDefault(m=>m.Kind==Origin.New)?.Design??Design.Basic();
         foreach(var (skill,knob,level) in Engineer.Abilities)
             if(aims.Any(a=>Market.Niches[a.Niche].Needs[skill]>0)&&from.Set[knob]<level&&s.Can(knob,level))from=from.With(knob,level);
-        return Engineer.Tune(w,s,from,1.35*Rules.Reading(size)*Growth(w,s,size),(t,n,d)=>aims.Sum(a=>a.Weight/all*Math.Max(-.4,Engineer.Value(w,d,t,n,a.Niche,Tiers.Of(Tier.Flagship).Mix,Engineer.Lead(d.Size)))),null,1,null,size);
-    }
-    // The pool of the middle of the reading next to the pool of today: servers on their way and those that the money of the next months will buy.
-    static double Growth(World w,Studio s,double size){
-        if(s.Sales()<=0)return 1;
-        int best=Power.Newest(w.Month,1);double months=1+Rules.Reading(size)*.5,each=w.Price(best)/Power.Machines[best].PF;
-        double soon=s.Sites.Sum(x=>x.Coming.Sum(c=>c.Count*Power.Machines[c.Machine].PF))+Math.Min(w.Output()*Power.Part*months,(w.Spendable(s)+s.Sales()*.4*months)/each);
-        return Math.Clamp(1+soon*.7/Math.Max(1,w.Force(s)),1,7);
+        return Engineer.Tune(w,s,from,1.35*Rules.Reading(size)*w.Growth(s,size),(t,n,d)=>aims.Sum(a=>a.Weight/all*Math.Max(-.4,Engineer.Value(w,d,t,n,a.Niche,Tiers.Of(Tier.Flagship).Mix,Engineer.Lead(d.Size)))),null,1,null,size);
     }
     // What the second team makes of it: small models for the cloud and for devices, a specialist, later an update.
     public static List<Follow> Family(World w,Studio s,double[] taste,double devices){

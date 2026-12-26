@@ -188,6 +188,12 @@ public sealed partial class World {
     public double Affords(Studio s){
         double pf=(s.Policy.Bet*s.Sales()+s.Purse/18d)/(Fair()*Mine);return Math.Clamp(Knobs.SizeOf(Math.Max(0,Largest(i=>Hunger(s,i)<=pf)))/Tried(s),1.6,5);
     }
+    // The power of the middle of the next reading beside the power of today: servers on their way and those that the rules will buy for the money of the next months.
+    public double Growth(Studio s,double size){
+        double coming=s.Sites.Sum(x=>x.Coming.Sum(c=>c.Count*Power.Machines[c.Machine].PF));
+        if(s.Policy.On&&s.Policy.Fill&&s.Sales()>0){int best=Power.Newest(Month,1);double months=1+Rules.Reading(size)*.5;coming+=Math.Min(Output()*Power.Part*months,(Spendable(s)+s.Sales()*.4*months)/(Price(best)/Power.Machines[best].PF));}
+        return Math.Clamp(1+coming*.7/Math.Max(1,Force(s)),1,7);
+    }
     // Where to build. Dollars a year for a megawatt: a tenth of the building and the electricity; waiting costs money too.
     public double Rate(State t,int cooling,int taste){
         double build=Cost(Month)*t.Build*.1,power=Current(t,cooling)*12_000,wait=States.Wait(t,Month)*90_000;
