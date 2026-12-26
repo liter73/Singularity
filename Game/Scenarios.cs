@@ -32,7 +32,7 @@ public partial class Main {
         await Press("Новый релиз на её основе");Expect(plan.Same(Us.Models[0].Design)&&hall==ReleaseHall,"a model becomes a plan");
         Expect(Us.Side?.Kind==Origin.Tuned||Us.Models.Count>1,"the second team follows the plan");halts=false;Run(true);for(int i=0;i<8&&Us.Side!=null;i++)await Press("Месяц  ›");Expect(Us.Models.Count==2&&Us.Models[1].Live&&Us.Models[1].Family=="Север"&&launching==null&&pace>0,"the second team releases by itself and nothing stops the time");halts=true;pace=0;
         await Press("Модели");await Press("Мои модели");modelAt=0;await Sees("");await Press("Сделать потомка");await Press("Сменить форму");await Press("Дообучить");await Press("Дообучить: Общение");Expect(kin==1&&lesson==Talent.Talk,"lessons of talk");await Press("Начать");Expect(Us.Side?.Kind==Origin.Tuned&&kin==0,"extra lessons");
-        await Press("Поколения");await Sees("");Expect(genAt=="Север|1","a generation");await Press("Что добавить");await Press("Дообучить: код");Expect(Us.Line.Count==1,"a queue for the second team");await Press("Дообучить: код");Expect(Us.Line.Count==0,"and out of it");await Press("Ждать меня");Expect(!Us.Ship,"releases wait for the player");await Press("Выпускать");await Press("Что учится");Expect(shownSide,"the second team at work");
+        await Press("Поколения");await Sees("");Expect(genAt=="Север|1","a generation");await Press("Что добавить");await Press("Дообучить: рассуждения");Expect(Us.Line.Count==1,"a queue for the second team");await Press("Дообучить: рассуждения");Expect(Us.Line.Count==0,"and out of it");await Press("Дообучить: код");Expect(shelf==0&&Us.Models[modelAt].Kind==Origin.Tuned,"from its place to the model");await Press("Что улучшить");await Sees("");await Press("Покупатели");await Sees("");await Press("Итог");await Press("По месяцам");Expect(byMonths,"money by months");await Press("Поколения");await Press("Ждать меня");Expect(!Us.Ship,"releases wait for the player");await Press("Выпускать");await Press("Что учится");Expect(shownSide,"the second team at work");
         await Press("Наука");await Press("Выпуск");await Press("Обучение");Expect(branch==3,"a branch");var idea=Science.Studies.First(x=>!g.Published(x.Code)&&g.StudyBlock(Us,x)==""&&g.Studios.All(q=>!q.Has(x.Code)));await Press(Knobs.Groups[idea.Branch]);await Press(idea.Name);await Press("Изучать сейчас");Expect(Us.Queue[0]==idea.Code,"the lab has work");
         await Press("Лаборатория");await Press("Вы сами");Expect(!Us.Helper,"own choice of studies");await Press("Скрывать");Expect(Us.Hide,"discoveries are kept");await Press("Публиковать");Us.Reached[idea.Code]=.9999;await Press("Месяц  ›");
         Expect(g.Papers[idea.Code].Studio==Us.Name&&Us.Fame>0,"a publication without a question");await Press("Открытия мира");await Press("Ваша студия");await Press(idea.Name);Expect(study==idea.Code&&shelf==0,"from a publication to the tree");
@@ -114,12 +114,18 @@ public partial class Main {
                 Expect(shelf==0,$"{when}: arrows go round");
             }
         }
+        // Pages inside the tabs: everything about one model, what a generation lacks, both sides of the exchange, every sort of buyers.
+        async System.Threading.Tasks.Task Pages(string when){
+            OpenHall(2,0);for(int page=0;page<7;page++){modelView=page;await Look($"{when}, page {page} of a model");}modelView=0;byMonths=true;await Look(when+", money by months");byMonths=false;
+            OpenHall(2,1);genView=1;await Look(when+", what a generation lacks");genView=0;OpenHall(3,3);for(int side=0;side<2;side++)foreach(int term in new[]{0,2}){dealSide=side;dealTerm=term;await Look($"{when}, exchange {side} {term}");}dealSide=0;
+            OpenHall(1);for(buyers=2;buyers>=0;buyers--)await Look($"{when}, buyers {buyers}");buyers=-1;if(!g.Over)foreach(int side in new[]{0,1}){OpenHall(ReleaseHall);PickForMe();shelf=4+side*2;await Look($"{when}, the plan {shelf}");}
+        }
         await Walk("2019");
         menu=true;await Look("menu");menu=false;guide=true;await Look("help");guide=false;settings=true;await Look("settings");settings=false;
         
-        foreach(int month in new[]{30,60,100,Dates.Last}){StudioPreview(["month"+month]);await Walk(Dates.Name(month));if(!g.Over){Us.Models[^1].Out=-1;foreach(bool noise in new[]{true,false}){Present(Us.Models[^1]);loud=noise;await Look(Dates.Name(month)+", the release");}launching=null;for(int page=0;page<3;page++){saleAt=page;ShowModel(Us.Models.Count-1,4);await Look(Dates.Name(month)+", sale "+page);}}}
+        foreach(int month in new[]{30,60,100,Dates.Last}){StudioPreview(["month"+month]);await Walk(Dates.Name(month));await Pages(Dates.Name(month));if(!g.Over){Us.Models[^1].Out=-1;foreach(bool noise in new[]{true,false}){Present(Us.Models[^1]);loud=noise;await Look(Dates.Name(month)+", the release");}launching=null;for(int page=0;page<3;page++){saleAt=page;ShowModel(Us.Models.Count-1,4);await Look(Dates.Name(month)+", sale "+page);}}}
         // Large letters and cards beside the window.
-        StudioPreview(["month60","large"]);await Walk("large text");settings=true;await Look("large settings");settings=false;large=false;
+        StudioPreview(["month60","large"]);await Walk("large text");await Pages("large text");settings=true;await Look("large settings");settings=false;large=false;
         Pin(Pinned.Niche,5);Pin(Pinned.Model,0,Us.Models.Count-1);Pin(Pinned.Studio,1);await Walk("with cards");Us.Models[^1].Out=-1;Present(Us.Models[^1]);await Look("the release over cards");launching=null;
         Welcome();await Look("the first screen");fresh=true;await Look("a new campaign");cards[1]=cards[0];cards[2]=new("Другая версия",-1,0,0,0,0,true,false);slotAt=2;fresh=false;await Look("a save of another version");
         GD.Print($"Halls, tabs, keys and menu, {seen} screens: "+ok);GetTree().Quit(ok?0:1);
