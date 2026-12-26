@@ -49,6 +49,6 @@ public partial class Main {
         Say(before<=0?"Эта студия пока ничего не продаёт, поэтому терять нечего.":loss<-.25?"Потеря большая. Обычно открывают прошлую модель, когда уже готова новая.":loss<-.02?"Потеря заметна, но слава и разработчики могут её вернуть.":"Доход почти не изменится.");
         Say("Закрыть открытую модель уже нельзя.",peach);
         string block=g.OpenBlock(Us,m,(Licence)licence);
-        Foot(block==""?"Решение необратимо.":block+".",block=="",Firm("open"+licence,"Открыть модель",()=>{bool ok=g.Release(Us,m,(Licence)licence);if(ok)kin=0;return ok;},block),("Назад",()=>kin=0,true));
+        Foot(block==""?"Решение необратимо.":block+".",block=="",Firm("open"+licence,"Открыть модель",()=>g.Release(Us,m,(Licence)licence),block,()=>kin=0),("Назад",()=>kin=0,true));
     }
 }

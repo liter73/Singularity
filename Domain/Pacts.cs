@@ -160,12 +160,13 @@ public sealed partial class World {
     void RunMatch(){RunPacts();RunStrikes();}
 
     // Terms in words. Mine says whose eyes read them: those who have offered or those who have got the offer.
-    public string Say(Terms give,Terms take,int months,bool peace,bool mine){
+    public string Say(Terms give,Terms take,int months,bool peace,bool mine,bool term=true){
         var parts=new List<string>();
         string Words(Terms h)=>string.Join(", ",new[]{h.Cash>0?Dates.Short(h.Cash)+" $":null,h.Monthly>0?Dates.Short(h.Monthly)+" $ в месяц":null,h.PF>0?Dates.Short(h.PF)+" ПФ":null,h.Studies?.Length>0?string.Join(", ",h.Studies.Select(c=>$"«{Science.Get(c).Name}»")):null,
             h.Model!=null?$"лицензия на «{h.Model}»"+(h.Fee>0?$" за {h.Fee:P0} дохода":""):null,h.Share>0?$"{h.Share:P0} студии":null}.Where(t=>t!=null));
         var (ours,theirs)=mine?(give,take):(take,give);
         if(!ours.Empty)parts.Add("вы даёте "+Words(ours));if(!theirs.Empty)parts.Add("вы получаете "+Words(theirs));if(peace)parts.Add("перемирие");
-        return string.Join(", ",parts)+(give.Lasts||take.Lasts||peace?$" на {months} мес.":"");
+        return string.Join(", ",parts)+(term&&(give.Lasts||take.Lasts||peace)?" на "+Span(months):"");
     }
+    static string Span(int n)=>n+" "+(n%100 is >10 and <15?"месяцев":(n%10) switch{1=>"месяц",2 or 3 or 4=>"месяца",_=>"месяцев"});
 }

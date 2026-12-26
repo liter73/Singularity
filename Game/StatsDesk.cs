@@ -24,7 +24,9 @@ public partial class Main {
         public Action<int> Card;
     }
     // Every studio keeps its colour on every chart. When one is chosen, the others step back.
-    static Color FirmTint(int id)=>Series[id%Series.Length];
+    // The own studio is copper on every computer, so in a match the first colour changes places with the own one.
+    static int ownSeat;
+    static Color FirmTint(int id)=>Series[(id==ownSeat?0:id==0?ownSeat:id)%Series.Length];
     bool Lit(int id)=>litFirm<0||id==0||id==litFirm;
     Color Shown(int id)=>Lit(id)?FirmTint(id):new Color(FirmTint(id),.25f);
     // Buttons in a row that go on to the next line. Returns the first free line.

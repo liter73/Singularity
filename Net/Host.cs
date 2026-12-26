@@ -7,7 +7,7 @@ namespace Singularity;
 // The computer where a match lives. It opens the door, puts the orders of everybody into one sequence and turns the months.
 public sealed class Host:Party {
     // The shortest month when everybody is ready, how long a match waits for somebody who has lost the connection, how long a stranger may stand at the door.
-    public const double Shortest=3,Patience=180,Knocking=15;
+    public const double Shortest=3,Patience=180,Knocking=15,Remembering=60;
     const int Strangers=16,Flood=600;
     sealed class Visitor(Link link){
         public readonly Link Link=link;public readonly string Salt=Convert.ToHexString(RandomNumberGenerator.GetBytes(12));
@@ -93,7 +93,9 @@ public sealed class Host:Party {
             m.Keys=Room.Chairs.Select((c,i)=>i==Room.Host?Person.Print(Me.KeyFor(tag)):visitors.Find(v=>v.Id==c.Id)?.Print??"").ToArray();
         }
         World.Seat=Mine;for(int i=0;i<Room.Chairs.Length;i++)World.Leave(World.Studios[i],!Room.Chairs[i].Here);
-        int n=Room.Chairs.Length;Ready=new bool[n];Budget=Enumerable.Repeat((double)Room.Rules.Pause,n).ToArray();Left=Room.Rules.Seconds;spent=0;Halted=-1;Waiting=false;
+        int n=Room.Chairs.Length;Ready=new bool[n];Budget=Enumerable.Repeat((double)Room.Rules.Pause,n).ToArray();spent=0;
+        // Time to look around: for the first model or for remembering where the match has stopped.
+        Left=Room.Rules.Seconds==0?0:Math.Max(Room.Rules.Seconds,World.Month==0?Room.Rules.Prepare:Remembering);Halted=-1;Waiting=false;
         Stand=Stand.Playing;Show(Room with{Playing=true});var bytes=World.Bytes();var packed=Wire.Squeeze(bytes);
         foreach(var v in visitors)if(v.Id>=0)v.Link.Send(new Whole(packed,Place(v.Id)));
         Beat();Keep(bytes);Tell(Sign.Began);return true;

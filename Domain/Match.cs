@@ -12,6 +12,7 @@ public sealed record Charter {
     public int Seats {get;init;}=4;
     public int Last {get;init;}=Dates.Last; // the month when the match ends
     public int Seconds {get;init;}=40; // the longest month, nothing means that everybody has to be ready
+    public int Prepare {get;init;}=180; // the first month may last longer: everybody puts the first model together
     public int Pause {get;init;}=300; // seconds of pause that every player has for the whole match
     public Absent Absent {get;init;}
     public long Cash {get;init;}=2_500_000;
@@ -29,7 +30,7 @@ public sealed record Charter {
     public bool Open {get;init;}=true; // everybody sees the books of the others
 
     // What the host may choose, one step after another.
-    public static readonly int[] Ends=[Dates.At(2025,1),Dates.At(2027,1),Dates.At(2029,1),Dates.At(2031,1)],Clocks=[20,30,40,60,90,0],Pauses=[0,120,300,600],Truces=[0,6,12,24];
+    public static readonly int[] Ends=[Dates.At(2025,1),Dates.At(2027,1),Dates.At(2029,1),Dates.At(2031,1)],Clocks=[20,30,40,60,90,0],Prepares=[0,120,180,300],Pauses=[0,120,300,600],Truces=[0,6,12,24];
     public static readonly long[] Purses=[1_600_000,2_500_000,6_000_000,15_000_000];
     public static readonly double[] Forces=[.7,1,1.3],Crowds=[.75,1,1.3],Aids=[0,.05,.1,.25,-1],Odds=[.5,1,2,4];
     public static readonly (string Name,string About,Charter Rules)[] Presets=[
@@ -37,9 +38,9 @@ public sealed record Charter {
         ("Дружеская","Помогать можно много, нападать нельзя, время идёт спокойно.",new(){Seconds=60,Aid=.25,Poach=false,Distil=false,Accuse=false,Cash=6_000_000}),
         ("Жёсткая","Мало денег, сильные соперники, мира нет с первого дня.",new(){Cash=1_600_000,Force=1.3,Aid=.05,Peace=0,Second=false,Open=false,Crowd=.75}),
         ("Вместе","Все игроки против соперников. Побеждаете или проигрываете вы тоже вместе.",new(){Goal=Goal.Together,Force=1.3,Aid=-1,Seconds=60}),
-        ("Быстрая","До конца 2026 года, месяц идёт двадцать секунд.",new(){Seconds=20,Last=Ends[1],Cash=6_000_000,Peace=6,Pause=120})];
+        ("Быстрая","До конца 2026 года, месяц идёт двадцать секунд.",new(){Seconds=20,Prepare=120,Last=Ends[1],Cash=6_000_000,Peace=6,Pause=120})];
     // The host may send anything, so the rules are read with care.
-    public string Block()=>Seats is <2 or >4?"В партии от двух до четырёх игроков":Last<12||Last>Dates.Last?"Проверьте последний год":Seconds is <0 or >600||Pause is <0 or >3600||Cash is <100_000 or >1_000_000_000||Peace is <0 or >Dates.Last?"Проверьте правила":
+    public string Block()=>Seats is <2 or >4?"В партии от двух до четырёх игроков":Last<12||Last>Dates.Last?"Проверьте последний год":Seconds is <0 or >600||Prepare is <0 or >3600||Pause is <0 or >3600||Cash is <100_000 or >1_000_000_000||Peace is <0 or >Dates.Last?"Проверьте правила":
         !(Force is >=.3 and <=3)||!(Crowd is >=.3 and <=3)||!(Aid<=10)||Rivals==null||Rivals.Any(r=>Bot.All.All(p=>p.Name!=r))?"Проверьте правила":Goal==Goal.Together&&Rivals.Length==0?"Чтобы победить вместе, нужен хотя бы один соперник":"";
 }
 // A person who takes part: the studio, the state where it starts, the team and how much more money it has at the start.
