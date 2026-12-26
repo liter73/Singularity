@@ -88,7 +88,7 @@ public sealed partial class World {
         return (calm+(RentPrice()-calm)*new[]{.8,.6,.35}[k])*(1-new[]{.04,.1,.2}[k]);
     }
     // What the clouds still sell to this studio, by the month and in contracts together.
-    public double Vacant(Studio s)=>Math.Max(0,Bourse.Clouds*Bourse.Part-Hired(s));
+    public double Vacant(Studio s)=>Math.Max(0,Bourse.Clouds*Bourse.Part*Cut(s)-Hired(s));
     public string SignBlock(Studio s,double pf,int months)=>!Trading(s)?"Партия завершена":!(pf>0)||Array.IndexOf(Bourse.Terms,months)<0?"Выберите мощность и срок":pf>Vacant(s)+1e-6?"Облака столько не продадут одной студии":"";
     // A contract: the price of today for all the months, whatever happens to the market. It is paid for even when the servers stand idle.
     public bool Sign(Studio s,double pf,int months){

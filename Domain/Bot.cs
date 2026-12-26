@@ -88,13 +88,19 @@ public static class Bot {
         if(s.Cash<10*w.Running(s)&&s.Sales()<w.Running(s)||s.Rounds<4&&w.Month-s.LastRound>=12)w.Raise(s,.12);
         s.Policy.Spend=.65;Trade(w,s,1);Learn(w,s,brand,taste??Enumerable.Repeat(1.0,Skills.Count).ToArray());
     }
+    // The studio of a player who has left: it finishes what it has begun, starts the next model and sells a part only to stay alive.
+    public static void Sit(World w,Studio s){
+        if(s.Cash<0&&s.Owned>.35)w.Raise(s,.12);
+        foreach(var m in s.Models.Where(m=>m.Out<0&&!World.Waits(s,m)).ToArray())if(m.Out<0)w.Launch(s,m);
+        var last=s.Families.MaxBy(f=>f.Gen);if(s.Project==null)Learn(w,s,last?.Name??"Атлас",Enumerable.Repeat(1.0,Skills.Count).ToArray());
+    }
     public static void Act(World w,Studio s){
         var p=Of(s);if(p==null)return;
         // A studio sells its parts while it is young, later only when money runs short.
         if(s.Owned>.35&&(s.Cash<10*w.Running(s)&&s.Sales()<w.Running(s)||s.Rounds<4&&w.Month-s.LastRound>=12))w.Raise(s,.12);
         // When somebody runs far ahead, the others spend more, sell cheaper and look for buyers the leader does not hold.
         double alarm=s==w.Leader?0:w.Alarm;var o=s.Policy;
-        o.Spend=Math.Min(.95,p.Appetite*Lean(w,s,7)+.2*alarm);o.Aim=Aim(w,s,p)*Lean(w,s,w.Month/12)*(1+.3*alarm);s.Crew.Part=p.Lab;
+        o.Spend=Math.Min(.95,p.Appetite*Lean(w,s,7)*w.Might+.2*alarm);o.Aim=Aim(w,s,p)*Lean(w,s,w.Month/12)*(1+.3*alarm);s.Crew.Part=p.Lab;
         Trade(w,s,p.Price*(1-.2*alarm));Learn(w,s,p.Brand,p.Taste,p.Devices,alarm);
         w.Suggest(s,p.Taste,p.Dare);Share(w,s);
     }
@@ -106,9 +112,9 @@ public static class Bot {
 }
 public sealed partial class World {
     void Arrive(){
-        foreach(var p in Bot.All.Where(p=>p.From==Month)){
+        foreach(var p in Bot.All.Where(p=>p.From==Month&&Plays(p))){
             // People who found a studio later bring their experience along.
-            var s=new Studio{Name=p.Name,Cash=p.Cash,Skilled=Studios.Where(x=>!x.Closed).Select(Tried).DefaultIfEmpty(1).Average()*(p.From==0?1:.5),Sites=[Start(States.Get(p.Home))]};Studios.Add(s);Study(s);
+            var s=new Studio{Name=p.Name,Cash=(long)(p.Cash*Might),Skilled=Studios.Where(x=>!x.Closed).Select(Tried).DefaultIfEmpty(1).Average()*(p.From==0?1:.5),Sites=[Start(States.Get(p.Home))]};Studios.Add(s);Study(s);
             s.Policy.Taste=s.Name.Length%3;s.Policy.Reserve=4+s.Name.Length%4;
             // Late studios are born rich and come with people, a hall and servers of their own.
             if(p.From>24){

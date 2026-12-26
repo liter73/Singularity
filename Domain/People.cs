@@ -22,7 +22,7 @@ public sealed partial class Studio {
     public Crew Crew {get;set;}=new();
 }
 public sealed partial class World {
-    public static double Wages(Studio s,int month)=>(s.Crew.Engineers+s.Crew.Researchers*People.Senior)*People.Wage(month);
+    public static double Wages(Studio s,int month)=>(s.Crew.Engineers+s.Crew.Researchers*People.Senior)*People.Wage(month)*(s.Loyal?Loyalty:1);
     // Sales, support and accounting grow with the business, people at the sites with the servers.
     public long Payroll(Studio s)=>(long)(Wages(s,Month)+8_000+.12*s.Sales()+s.Draw()*1000*18);
     // Months until the money ends if sales and expenses stay as they are.

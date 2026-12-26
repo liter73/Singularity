@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 namespace Singularity;
 
-public enum Costs{Clients,Investors,Machines,Places,Current,Rent,People,Ads,Spare,Bank}
+public enum Costs{Clients,Investors,Machines,Places,Current,Rent,People,Ads,Spare,Bank,Pacts}
 // What a piece of news is about. The player chooses which of them stop the time.
 public enum Topic{Other,Model,Niche,Science,Money,Servers,Release}
 // Quiet news never stop the time.
@@ -13,7 +13,7 @@ public record Page(int Month,long Cash,long[] Sums){
     [JsonIgnore] public long Running=>-(Sums[(int)Costs.Current]+Sums[(int)Costs.Rent]+Sums[(int)Costs.People]+Sums[(int)Costs.Spare]+Sums[(int)Costs.Bank]);
 }
 public sealed partial class Studio {
-    public const int Kinds=10;
+    public const int Kinds=11;
     public string Name {get;set;}
     public long Cash {get;set;}
     public bool Closed {get;set;}
@@ -32,9 +32,7 @@ public sealed partial class World {
     public int Edition {get;set;} // rules that wrote the save
     public List<Studio> Studios {get;set;}=new();
     public List<Note> Notes {get;set;}=new();
-    [JsonIgnore] public Studio Me=>Studios[0];
-    [JsonIgnore] public bool Over=>Me.Closed||Month>=Dates.Last;
-    public bool Trading(Studio s)=>!s.Closed&&Month<Dates.Last;
+    public bool Trading(Studio s)=>!s.Closed&&Month<Last;
     public const int Now=6; // saves of other rules stay with their version of the game
     public const string NoName="Ваша студия";
     public const int NameLimit=20;
@@ -57,13 +55,14 @@ public sealed partial class World {
     public static string NameBlock(string name)=>string.IsNullOrWhiteSpace(name)?"Введите название":name.Trim().Length>NameLimit?$"Не длиннее {NameLimit} букв":
         Bot.All.Select(p=>p.Name).Concat(Singularity.Commons.Gifts.Select(g=>g.Author)).Any(n=>n.Equals(name.Trim(),StringComparison.OrdinalIgnoreCase))?"Такая студия уже есть":"";
     // News, papers and models keep studios by name, so a new name is written there as well.
-    public bool Rename(string name){
-        if(NameBlock(name)!="")return false;
-        string old=Me.Name;Me.Name=name=name.Trim();
+    public bool Rename(string name)=>Rename(Me,name);
+    public bool Rename(Studio s,string name){
+        if(NameBlock(name)!=""||Studios.Any(x=>x!=s&&x.Name.Equals(name.Trim(),StringComparison.OrdinalIgnoreCase)))return false;
+        string old=s.Name;s.Name=name=name.Trim();
         for(int i=0;i<Notes.Count;i++)if(Notes[i].Studio==old)Notes[i]=Notes[i] with{Studio=name,Text=Notes[i].Text.StartsWith(old)?name+Notes[i].Text[old.Length..]:Notes[i].Text};
         foreach(var (code,paper) in Papers.ToArray())if(paper.Studio==old)Papers[code]=paper with{Studio=name};
         foreach(var m in Studios.SelectMany(s=>s.Models).Where(m=>m.Owner==old))m.Owner=name;
-        foreach(var s in Studios)foreach(var p in new[]{s.Project,s.Side})if(p?.Owner==old)p.Owner=name;
+        foreach(var x in Studios)foreach(var p in new[]{x.Project,x.Side})if(p?.Owner==old)p.Owner=name;
         return true;
     }
     void Tell(Studio s,string text,bool quiet=false,Topic about=Topic.Other)=>Notes.Add(new(Month,s.Name,text,quiet,about));
@@ -72,7 +71,7 @@ public sealed partial class World {
     public long Valuation(Studio s)=>(long)((1+.03*Math.Min(15,s.Fame))*(5_000_000+s.Sales()*12*(s.Rounds<3?14:9)+
         (s.Made.Any()?Math.Pow(Math.Max(0,s.Made.Max(m=>m.Scores.Max())-200),2.6)*3:0)+s.Fans()*30));
     // The part of a studio that belongs to its founders. The campaign is won by the largest average of the last year.
-    public double Stake(Studio s)=>s.Closed?0:Valuation(s)*s.Owned;
+    public double Stake(Studio s)=>s.Closed?0:Valuation(s)*s.Owned+Held(s);
     public const int Final=12;
     public double Standing(Studio s)=>s.Closed?0:s.Track.TryGetValue("share",out var past)&&past.Count>0?past.TakeLast(Final).Average():Stake(s);
     public Studio[] Ranking()=>Studios.OrderBy(s=>s.Closed).ThenByDescending(Standing).ToArray();
@@ -90,7 +89,7 @@ public sealed partial class World {
     public bool Raise(Studio s,double share){
         if(RoundBlock(s)!=""||!(share>0)||share>.2)return false;
         long sum=(long)(Valuation(s)*share/(1-share));
-        s.Owned*=1-share;s.LastRound=Month;s.Rounds++;Pay(s,sum,Costs.Investors);
+        Dilute(s,1-share);s.LastRound=Month;s.Rounds++;Pay(s,sum,Costs.Investors);
         Tell(s,$"Инвесторы вложили {Dates.Short(sum)} $ за {share:P0} студии.",false,Topic.Money);return true;
     }
     // Cash a month from now if nothing changes.
@@ -106,7 +105,7 @@ public sealed partial class World {
     public void Step(){
         if(Over)return;
         Month++;
-        OpenOrders();RunBourse();
+        OpenOrders();RunBourse();if(Match!=null)RunMatch();
         // The world publishes first, so that a fresh discovery stays with its studio for a month.
         RunScience();
         foreach(var s in Studios.Where(s=>!s.Closed)){RunPower(s);RunCrew(s);RunTraining(s);RunLab(s);}
@@ -118,7 +117,7 @@ public sealed partial class World {
         }
         Arrive();Report();
         Watch();
-        if(!Over)foreach(var s in Studios.Where(s=>!s.Closed)){if(!s.Human)Bot.Act(this,s);Manage(s);}
+        if(!Over)foreach(var s in Studios.Where(s=>!s.Closed)){if(!s.Human)Bot.Act(this,s);else if(s.Away)Bot.Sit(this,s);Manage(s);}
         Remember();
     }
 }
