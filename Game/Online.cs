@@ -48,9 +48,9 @@ public partial class Main {
             Seat(h);if(gate&&!preview)router.Open(h.Port);KeepSettings();
         }catch(System.Net.Sockets.SocketException){netTrouble="Не удалось открыть вход: порт занят. Смените порт в настройках сети.";}
     }
-    void Resume(Kept k){
+    void Resume(Kept k,string word=null){
         var w=Archive.Load(MatchFolder,k);if(w==null){netTrouble="Эту копию не открыть: её сделала другая версия игры.";return;}
-        try{var h=new Host(Myself() with{Nick=nick.Trim()==""?k.Nicks[k.Seat]:nick.Trim()},Version,w,door){Password=passDraft.Trim(),Visible=shown};Seat(h);if(gate&&!preview)router.Open(h.Port);KeepSettings();}
+        try{var h=new Host(Myself() with{Nick=nick.Trim()==""?k.Nicks[k.Seat]:nick.Trim()},Version,w,door){Password=word??passDraft.Trim(),Visible=shown};Seat(h);if(gate&&!preview)router.Open(h.Port);KeepSettings();}
         catch(System.Net.Sockets.SocketException){netTrouble="Не удалось открыть вход: порт занят. Смените порт в настройках сети.";}
     }
     void Join(Invite to){
@@ -66,7 +66,7 @@ public partial class Main {
     // From a room or a match to the page of matches.
     void QuitParty(string why=""){LeaveParty();if(g==null)LoadStudio();opening=true;Welcome();ShowPage(Page.Net);netTrouble=why;}
     // The host has gone, but the match lives in the copies.
-    void TakeOver(){var last=party==null?null:Archive.List(MatchFolder).FirstOrDefault(k=>k.Tag==party.World?.Match.Tag&&k.Seat==party.Mine);if(last==null)return;QuitParty();Resume(last);}
+    void TakeOver(){var last=party==null?null:Archive.List(MatchFolder).FirstOrDefault(k=>k.Tag==party.World?.Match.Tag&&k.Seat==party.Mine);if(last==null)return;QuitParty();Resume(last,"");}
 
     string Code()=>party is Host h?new Invite(Addresses.Tell(System.Net.IPAddress.TryParse(outside!=""?outside:router.Outside,out var a)?a:null),h.Port,h.Key).Code():"";
     // What is known about the way for friends.
@@ -92,8 +92,10 @@ public partial class Main {
         if(Online)ListenMatch();
     }
     // Short lines in the bar above. They never ask for anything and go away by themselves.
-    readonly List<(string Who,string Text,int Seat,float Left)> toasts=new();
-    void Toast(string who,string text,int seat=-1,string sound=""){toasts.Add((who,text,seat,4+(who.Length+text.Length)/18f));if(toasts.Count>9)toasts.RemoveAt(0);if(sound!=""&&bells)Signal(sound);}
+    // Tab is the shelf of the hall of players that a click opens.
+    readonly List<(string Who,string Text,int Seat,int Tab,float Left)> toasts=new();
+    void Toast(string who,string text,int seat,int tab,string sound=""){toasts.Add((who,text,seat,tab,4+(who.Length+text.Length)/18f));if(toasts.Count>9)toasts.RemoveAt(0);if(sound!=""&&bells)Signal(sound);}
+    const string Halting="просит паузу";
     void Aside(string text)=>party?.Talk.Add(new Said(-1,Party.Everybody,"",text));
     string NickOf(int chair)=>party?.Room?.Chairs.FirstOrDefault(c=>c.Id==chair)?.Nick??"Игрок";
     Charter heardRules;
@@ -105,16 +107,17 @@ public partial class Main {
             case Sign.Over:MatchOver();break;
             case Sign.Closed:shut=h.Text==""?"Партия закрылась.":h.Text;if(!Online){string why=shut;shut="";QuitParty(why);}break;
             case Sign.Came:Aside(who+" входит в комнату.");if(bells)Signal("money");break;
-            case Sign.Left:if(h.Chair==party.Room?.Chairs.ElementAtOrDefault(party.Mine)?.Id){if(party.Stand==Stand.Returning)Aside("Связь с хозяином пропала, пробуем вернуться.");}else{Aside(who+" выходит.");if(Online)Toast(who,"вышел из партии",party.Place(h.Chair),"bad");}break;
-            case Sign.Back:if(party.Leads){Aside(who+" возвращается.");if(Online)Toast(who,"снова в партии",party.Place(h.Chair),"money");}else if(party.World!=null&&g!=party.World)BeginMatch();break;
-            case Sign.Halted:if(Online&&party.Halted!=party.Mine)Toast(party.Room.Chairs[party.Halted].Nick,party.Waiting?"потерял связь, ждём":"просит паузу",party.Halted,"click");break;
+            case Sign.Left:if(h.Chair==party.Room?.Chairs.ElementAtOrDefault(party.Mine)?.Id){if(party.Stand==Stand.Returning)Aside("Связь с хозяином пропала, пробуем вернуться.");}else{Aside(who+" выходит.");if(Online)Toast(who,"вышел из партии",party.Place(h.Chair),0,"bad");}break;
+            case Sign.Back:if(party.Leads){Aside(who+" возвращается.");if(Online)Toast(who,"снова в партии",party.Place(h.Chair),0,"money");}else if(party.World!=null&&g!=party.World)BeginMatch();break;
+            case Sign.Halted:if(Online&&party.Halted!=party.Mine)Toast(party.Room.Chairs[party.Halted].Nick,party.Waiting?"потерял связь, ждём":Halting,party.Halted,3,"click");break;
+            case Sign.Resumed:toasts.RemoveAll(x=>x.Text==Halting);break;
             case Sign.Told:Spoken(h);break;
             case Sign.Changed:if(party.Stand==Stand.Table&&!opening)BackToRoom();else Mended();break;
         }
     }
     void Spoken(Happening h){
         if(party.Place(h.Chair) is var seat&&seat==party.Mine)return;
-        if(Online&&!(hall==PartyHall&&shelf==3))Toast(NickOf(h.Chair),h.Text,seat,"click");else if(bells)Signal("click");
+        if(Online&&!(hall==PartyHall&&shelf==3))Toast(NickOf(h.Chair),h.Text,seat,3,"click");else if(bells)Signal("click");
     }
 
     // A command of the player. In a match it is an order that every computer carries out.

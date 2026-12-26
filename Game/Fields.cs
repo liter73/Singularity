@@ -22,8 +22,8 @@ public partial class Main {
         if(text==""&&empty!="")Put(sans,Cut(sans,empty,room,size),x+14,line,size,faint);else Put(sans,part,x+14,line,size,enabled?ink:dim);
         if(on&&((int)(t*2)%2==0||preview))R(x+14+(at>from?Len(sans,shown[from..at],size):0),y+h*.22f,2,h*.56f,copper);
         if(!enabled)return;
-        float left=x+14;Link(box,name,()=>{
-            typing=name;caret=from;float near=(mouse.X-shift.X)/zoom-left;
+        float left=x+14,at0=shift.X,zoom0=zoom;Link(box,name,()=>{
+            typing=name;caret=from;float near=(mouse.X-at0)/zoom0-left;
             while(caret<shown.Length&&Len(sans,shown[from..(caret+1)],size)-Len(sans,shown[caret..(caret+1)],size)/2<near)caret++;
         });
     }

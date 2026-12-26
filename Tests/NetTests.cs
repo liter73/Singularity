@@ -155,7 +155,11 @@ static class NetTests {
         using var old=new TcpClient();old.Connect(IPAddress.Loopback,h.Port);using var l=new Link(old,Wire.Large);l.Send(new Knock(Wire.Protocol,"other rules","4.1",-1));Message said=null;
         Expect(Until(()=>l.Inbox.TryDequeue(out said),.01,h)&&said is Refused{Why:var why}&&why.Contains("4.1")&&why.Contains("5.1"),"another version of the game");
         using var many=new CancellationTokenSource();var crowd=Enumerable.Range(0,40).Select(_=>{var t=new TcpClient();t.Connect(IPAddress.Loopback,h.Port);return t;}).ToArray();for(int i=0;i<30;i++){h.Poll(1);g.Poll(0);Thread.Sleep(5);}
-        Expect(g.Stand==Stand.Table&&h.Room.Chairs.Length==2,"silent strangers go away");foreach(var t in crowd)t.Dispose();Close(h,g);
+        Expect(g.Stand==Stand.Table&&h.Room.Chairs.Length==2,"silent strangers go away");foreach(var t in crowd)t.Dispose();
+        var thinker=Join(h,4);Until(()=>thinker.Stand==Stand.Locked,.01,h,thinker);for(int i=0;i<60;i++){h.Poll(1);thinker.Poll(1);Thread.Sleep(2);}thinker.Unlock("тайна");Expect(Until(()=>thinker.Stand==Stand.Table,.01,h,thinker),"a minute to remember the password");thinker.Dispose();
+        // Those who already play come back without the password, strangers do not.
+        Until(()=>h.Room.Chairs.Length==2,.01,h,g);g.Wish("Север","TX",0,true);Until(()=>h.BeginBlock()=="",.01,h,g);h.Begin(4);Until(()=>g.World!=null,.01,h,g);g.Dispose();Until(()=>!h.Room.Chairs[1].Here,.01,h);
+        var back=Join(h,1);var stranger=Join(h,2);Expect(Until(()=>back.Stand==Stand.Playing&&stranger.Stand==Stand.Locked,.01,h,back,stranger)&&back.Mine==1,"back without the password");Close(h,back,stranger);
     }
     // Three guests, one of them far away, and orders all the time: at the end everybody has the same world.
     static void Whole(){
@@ -190,7 +194,7 @@ static class NetTests {
         Expect(Until(()=>Same(h,twin,fresh),0,h,twin,fresh)&&twin.World.Match.Nicks[left]=="Олег","everybody knows the new player");Close(h,twin,fresh,g);
     }
     static void Waiting(){
-        var h=Open(new(){Peace=0,Seconds=20,Absent=Absent.Wait});using var cable=new Cable(h.Port,0);var g=Join(h,1,cable.Port);Until(()=>g.Stand==Stand.Table,.01,h,g);g.Wish("Север","TX",0,true);Until(()=>h.BeginBlock()=="",.01,h,g);h.Begin(3);Until(()=>g.Stand==Stand.Playing,.01,h,g);
+        var h=Open(new(){Peace=0,Seconds=20,Prepare=0,Absent=Absent.Wait});using var cable=new Cable(h.Port,0);var g=Join(h,1,cable.Port);Until(()=>g.Stand==Stand.Table,.01,h,g);g.Wish("Север","TX",0,true);Until(()=>h.BeginBlock()=="",.01,h,g);h.Begin(3);Until(()=>g.Stand==Stand.Playing,.01,h,g);
         cable.Cut();Expect(Until(()=>h.Waiting&&h.Halted==1,.01,h,g),"everybody waits for the one who is gone");int month=h.World.Month;for(int i=0;i<30;i++)h.Poll(1);Expect(h.World.Month==month&&h.Rest<Host.Patience&&!h.World.Studios[1].Away,"time stands still");
         cable.Cut(false);Expect(Until(()=>g.Stand==Stand.Playing&&!h.Waiting&&g.Halted<0,.2,h,g),"he is back, the time goes on");cable.Cut();Until(()=>h.Waiting,.01,h);for(int i=0;i<200;i++)h.Poll(1);Expect(!h.Waiting&&h.World.Studios[1].Away&&h.World.Month>month,"nobody waits forever");Close(h,g);
     }
@@ -233,6 +237,9 @@ static class NetTests {
         Until(()=>all.All(p=>p.World.Month==h.World.Month),0,all);month=h.World.Month;h.SetReady(true);g[0].SetReady(true);double spent=0;while(h.World.Month==month&&spent<100){foreach(var p in all)p.Poll(.5);spent+=.5;Thread.Sleep(1);}Expect(spent>25&&spent<33,"the limit of a month "+spent);
         Until(()=>all.All(p=>p.World.Month==h.World.Month),0,all);month=h.World.Month;foreach(var p in all)p.SetReady(true);spent=0;while(h.World.Month==month&&spent<100){foreach(var p in all)p.Poll(.25);spent+=.25;Thread.Sleep(4);}Expect(spent<6,"everybody is ready "+spent);Close(all);
         var (x,y)=Start(new(){Peace=0,Seconds=0},1);for(int i=0;i<200;i++){x.Poll(1);y[0].Poll(1);}Expect(x.World.Month==0,"without a limit everybody waits");x.SetReady(true);y[0].SetReady(true);Expect(Until(()=>x.World.Month==1&&y[0].World.Month==1,.5,x,y[0]),"until all are ready");Close(x,y[0]);
+        // The first month gives time to put a model together, a match that goes on later gives a minute to remember.
+        var (one,two)=Start(new(){Peace=0,Seconds=30},1);Expect(one.Left>170&&Until(()=>two[0].Left>170,0,one,two[0]),"a longer first month");Until(()=>one.World.Month==1&&two[0].World.Month==1,1,one,two[0]);Expect(one.Left<=30&&two[0].Left<=30,"and then the usual ones");
+        var later=new Host(Man(0),"5.1",World.Read(one.World.Bytes()),Port());later.Begin();Expect(later.Left==Host.Remembering&&later.World.Studios[1].Away,"a minute to remember");Close(one,two[0],later);
     }
     static void Again(){
         var (h,g)=Start(new(){Peace=0,Seconds=20,Last=12},1);Party[] all=[h,..g];Until(()=>h.World.Over&&g[0].World.Over,1,all);Expect(h.World.Month==12&&h.Stand==Stand.Playing,"a short match ends");

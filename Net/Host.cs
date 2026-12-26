@@ -6,8 +6,8 @@ namespace Singularity;
 
 // The computer where a match lives. It opens the door, puts the orders of everybody into one sequence and turns the months.
 public sealed class Host:Party {
-    // The shortest month when everybody is ready, how long a match waits for somebody who has lost the connection, how long a stranger may stand at the door.
-    public const double Shortest=3,Patience=180,Knocking=15,Remembering=60;
+    // The shortest month when everybody is ready, how long a match waits for somebody who has lost the connection, how long a stranger may stand at the door and how long at a locked one.
+    public const double Shortest=3,Patience=180,Knocking=15,Typing=180,Remembering=60;
     const int Strangers=16,Flood=600;
     sealed class Visitor(Link link){
         public readonly Link Link=link;public readonly string Salt=Convert.ToHexString(RandomNumberGenerator.GetBytes(12));
@@ -118,7 +118,7 @@ public sealed class Host:Party {
             while(visitors.Contains(v)&&v.Link.Inbox.TryDequeue(out var m))Take(v,m);
             if(!visitors.Contains(v))continue;
             if(!v.Link.Open)Drop(v,false);
-            else if(v.Id<0&&(v.Age+=delta)>Knocking){v.Link.End(new Refused("Вход занял слишком много времени"));visitors.Remove(v);}
+            else if(v.Id<0&&(v.Age+=delta)>(v.Known&&password!=""?Typing:Knocking)){v.Link.End(new Refused("Вход занял слишком много времени"));visitors.Remove(v);}
         }
         if((beat+=delta)>=2){
             beat=0;bool moved=false;var chairs=Room.Chairs.ToArray();
@@ -160,10 +160,12 @@ public sealed class Host:Party {
     }
     void Away(Visitor v,string why){v.Link.End(new Refused(why));visitors.Remove(v);}
     void Enter(Visitor v,Login l){
-        if(password!=""&&!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(Person.Proof(password,v.Salt)),Encoding.UTF8.GetBytes(l.Proof??""))){
-            if(++v.Tries<5){v.Age=0;v.Link.Send(new Hello(Room.Title,tag,v.Salt,true));}else Away(v,"Пароль не подходит");return;
+        // Those who already play in this match need no password: a guest first asks without one.
+        string print=Person.Print(l.Key);bool plays=World!=null&&World.Match.Keys.Contains(print);
+        if(password!=""&&!plays&&!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(Person.Proof(password,v.Salt)),Encoding.UTF8.GetBytes(l.Proof??""))){
+            if(++v.Tries<=5)v.Link.Send(new Hello(Room.Title,tag,v.Salt,true));else Away(v,"Пароль не подходит");return;
         }
-        string print=Person.Print(l.Key);if(barred.Contains(print)){Away(v,"Хозяин закрыл вам вход в эту партию.");return;}
+        if(barred.Contains(print)){Away(v,"Хозяин закрыл вам вход в эту партию.");return;}
         if(World==null){
             foreach(var old in visitors.Where(o=>o!=v&&o.Id>=0&&o.Print==print).ToArray()){old.Link.End(new Refused("Вы вошли в эту партию ещё раз."));Drop(old,true);}
             if(Room.Chairs.Length>=Room.Rules.Seats){Away(v,"Все места уже заняты.");return;}

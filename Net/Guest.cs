@@ -46,17 +46,17 @@ public sealed class Guest:Party {
     public void Unlock(string word){if(Stand!=Stand.Locked||string.IsNullOrEmpty(word))return;password=word;Stand=Stand.Calling;Trouble="";said=true;Login();}
     // The host greets a second time when the password was wrong.
     void Greet(Hello h){
-        hello=h;if(!h.Locked||password!=""&&!said){Login();return;}
+        hello=h;if(!h.Locked||!said&&(password!=""||!asked)){asked=true;Login();return;}
         Trouble=said?"Пароль не подходит":"";password="";said=false;Stand=Stand.Locked;
     }
-    bool said;
+    bool said,asked; // a password was given, the host was asked without one: those who already play come in at once
     void Shut(string why){Stand=Stand.Closed;Trouble=why;link?.Close();link=null;Tell(Sign.Closed,-1,why);}
 
     public override void Poll(double delta){
         if(Stand==Stand.Closed)return;
         while(reached.TryDequeue(out var r)){
             calling=false;if(Stand==Stand.Closed){r.Link?.Dispose();return;}
-            if(r.Hello!=null){link=r.Link;said=false;Greet(r.Hello);}
+            if(r.Hello!=null){link=r.Link;said=asked=false;Greet(r.Hello);}
             else if(r.Why!="")Shut(r.Why);
             else if(Stand==Stand.Returning&&lost<Hope)again=2;
             else Shut(Stand==Stand.Returning?"Вернуться в партию не получилось: компьютер хозяина не отвечает.":"Компьютер хозяина не отвечает.");

@@ -20,7 +20,7 @@ public partial class Main:Node2D {
         // The program begins with the menu. The last campaign is already behind it: its servers shine on the map.
         if(!preview){ShowWindow();opening=true;LoadStudio();opening=true;Welcome();return;}
         BeginStudio(World.Create(73));
-        foreach(var (name,run) in new (string,Action)[]{("studio-test",StudioTest),("start-test",StartTest),("tabs-test",TabsTest),("sound-test",SoundTest),("theme-test",ThemeTest)})if(args.Contains(name)){
+        foreach(var (name,run) in new (string,Action)[]{("studio-test",StudioTest),("start-test",StartTest),("tabs-test",TabsTest),("sound-test",SoundTest),("theme-test",ThemeTest),("net-test",NetTest)})if(args.Contains(name)){
             if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
             run();return;
         }

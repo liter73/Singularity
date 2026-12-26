@@ -21,17 +21,18 @@ public partial class Main {
         heardCount=g.Notes.Count;lastHeard=g.Notes.LastOrDefault();var fresh=g.Notes.TakeLast(80).Where(n=>heard.Add(n)&&g.Heard(n)&&!n.Quiet).ToArray();if(heard.Count>4000)heard.RemoveWhere(n=>n.Month<g.Month-2);return fresh;
     }
     void ListenMatch(){
-        foreach(var n in Tidings()){note=n.Text;if(n.Studio==Us.Name&&Between(n)){Toast("",n.Text,-1,"ready");}}
+        foreach(var n in Tidings()){note=n.Text;if(n.Studio==Us.Name&&Between(n))Tell(n);}
         if(party.Halted<0&&g.Match.Charter.Seconds>0){monthWhole=Math.Max(monthWhole,party.Left);day=Math.Clamp(30*(1-party.Left/Math.Max(1,monthWhole)),0,29.9);}
         if(launching!=null&&!Us.Models.Contains(launching))launching=Us.Models.Find(m=>m.Name==launching.Name);
     }
     // Words of other players to this one: they come at any moment, not only with a new month.
     bool Between(Note n)=>g.Players.Any(s=>s!=Us&&n.Text.StartsWith(s.Name));
+    void Tell(Note n)=>Toast("",n.Text,g.Id(g.Players.First(s=>s!=Us&&n.Text.StartsWith(s.Name))),n.Text.Contains("сделк")?1:0,"ready");
     void MatchMonth(){
         day=0;monthWhole=1;confirm="";var fresh=Tidings();Signal(Heard(fresh));
-        if(fresh.Length>0)note=fresh[^1].Text;foreach(var n in fresh.Where(n=>n.Studio==Us.Name&&Between(n)))Toast("",n.Text,-1,"ready");
+        if(fresh.Length>0)note=fresh[^1].Text;foreach(var n in fresh.Where(n=>n.Studio==Us.Name&&Between(n)))Tell(n);
         // Whoever has said "until something happens" stops at the same news that stop the time in the game of one player.
-        if(rolling){if(fresh.Any(HaltsAnyway)||offersSeen<Incoming().Length){rolling=false;Toast("","Автоматическая готовность выключена: есть новости.");}else party.SetReady(true);}
+        if(rolling){if(fresh.Any(HaltsAnyway)||offersSeen<Incoming().Length){rolling=false;Toast("","Автоматическая готовность выключена: есть новости.",-1,0);}else party.SetReady(true);}
         offersSeen=Incoming().Length;Mended();
     }
     bool HaltsAnyway(Note n)=>Array.FindIndex(Stops,s=>s.About==n.About) is >=0 and var i&&stops[i]&&(n.About!=Topic.Science||!Us.Helper&&Us.Queue.Count==0&&Us.Trial.Count==0);
@@ -69,7 +70,7 @@ public partial class Main {
     // Words of other players and news about them in the line above, one at a time, so that nothing is ever covered. A click leads to the talk or to the agreements.
     void DrawWords(int right){
         if(toasts.Count==0)return;const int x=-108,y=-29,h=44;int w=Math.Min(480,right-14-x);if(w<160)return;
-        var (who,text,seat,left)=toasts[0];Panel(x,y,w,h,true);if(seat>=0)Box(x,y+6,4,h-12,FirmTint(seat),FirmTint(seat),2);
+        var (who,text,seat,tab,left)=toasts[0];Panel(x,y,w,h,true);if(seat>=0)Box(x,y+6,4,h-12,FirmTint(seat),FirmTint(seat),2);
         int more=toasts.Count-1,room=w-32-(more>0?34:0);var lines=Wrap((who==""?"":who+": ")+text,room,14);if(lines.Count>2)lines[1]=Cut(sans,lines[1]+" "+string.Join(" ",lines.Skip(2)),room,14);
         for(int i=0;i<Math.Min(2,lines.Count);i++){
             float lx=x+16,ly=y+(lines.Count==1?27:19+i*18);string part=lines[i];
@@ -77,7 +78,7 @@ public partial class Main {
             Put(sans,part,lx,ly,14,ink);
         }
         if(more>0)Put(bold,"+"+more,x+w-34,y+27,14,copper);
-        Link(new Rect2(x,y,w,h),"Новое сообщение",()=>{OpenHall(PartyHall,seat>=0?3:1);toasts.Clear();});
+        Link(new Rect2(x,y,w,h),"Новое сообщение",()=>{OpenHall(PartyHall,tab);toasts.RemoveAll(m=>m.Tab==tab);if(tab==1&&Incoming().LastOrDefault(p=>p.From==seat) is {} p)pactAt=p.Id;else if(tab==0&&seat>=0)peopleAt=mateAt=seat;});
     }
     // The line is broken. The host looks for the guests by himself, a guest tries to come back.
     void DrawReturning(){

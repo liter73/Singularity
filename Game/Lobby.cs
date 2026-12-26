@@ -128,7 +128,7 @@ public partial class Main {
         Put(sans,$"ток {Cents(s.Tariff)}, {s.Mean.ToString("0.#",Ru)} °C, свободно {Mega(States.Grid(s,0))}, подключение {Count(States.Wait(s,0),"месяц","месяца","месяцев")}",x+20,line+16,14,dim);
         if(may){string say=near==null?"Щёлкните по штату, чтобы начать там":near==me.Home?"вы начинаете здесь":"начать здесь";Put(sans,say,x+w-20-Len(sans,say,14),line-6,14,near!=null&&near!=me.Home?glow:dim);}
         if(!may)return;foreach(var q in UsaMap.Shapes){var c=q.Label*k+at;named.Add((Seen(new Rect2(c.X-2,c.Y-2,4,4)),"Старт: "+States.Get(q.Code).Name));}
-        hit.Add((sheet,()=>{if(UsaMap.At(((mouse-shift)/zoom-at)/k) is {} code)Sit(party.Room.Chairs[party.Mine] with{Home=code});}));
+        var from=shift;float zoom0=zoom;hit.Add((sheet,()=>{if(UsaMap.At(((mouse-from)/zoom0-at)/k) is {} code)Sit(party.Room.Chairs[party.Mine] with{Home=code});}));
     }
 
     // What people say. The same talk goes on in the match.
