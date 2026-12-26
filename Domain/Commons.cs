@@ -115,7 +115,7 @@ public sealed partial class World {
             for(int i=0;i<Market.Niches.Length;i++)if(Dawns[i]<=Month)foreach(var x in all){
                 var n=Market.Niches[i];if(x.Model.Home!=n.Home)continue;double ease=Market.Ease(n,x.Model.Speed,x.Model.Design.Set[Knobs.Care]);
                 for(int k=0;k<Market.Sorts.Length;k++){
-                    double gain=(n.Home>0?Singularity.Commons.Ready:Singularity.Commons.Handy)*Market.Budget(i,k)*Fit(i,k,x.Model.Scores,Month)*ease-x.Model.Load*Market.Usage(i,k)/1000*rent*.8;
+                    double gain=(n.Home>0?Singularity.Commons.Ready:Singularity.Commons.Handy)*Market.Budget(i,k)*Fit(i,k,x.Model.Scores,Month)*ease-x.Model.Load*Market.Usage(i,k,Month)/1000*rent*.8;
                     if(gain>frees[i*Market.Sorts.Length+k].Gain)frees[i*Market.Sorts.Length+k]=(gain,x);
                 }
             }
@@ -169,11 +169,12 @@ public sealed partial class World {
         m.Fixes=m.Fixes==null?new double[Traits.Count]:(double[])m.Fixes.Clone();m.Fixes[trait]+=points;m.Minds=(double[])m.Minds.Clone();m.Minds[trait]+=points;m.Scores=Rules.Tests(m.Design,m.Minds);
     }
     // The author earns from large companies when the licence says so.
-    public double Royalty(Studio s){
-        double sum=0;for(int i=0;i<Market.Niches.Length;i++)for(int k=0;k<Market.Sorts.Length;k++)
-            if(FreePart[i*Market.Sorts.Length+k] is >0 and var part&&FreeAt(i,k).Who is {} x&&x.Studio==s&&x.Model.Open==Licence.Terms)sum+=part*Size(i,k,Month)*Market.Budget(i,k)*.03;
-        return sum;
+    public Dictionary<Model,double> Royalties(Studio s){
+        var list=new Dictionary<Model,double>();for(int i=0;i<Market.Niches.Length;i++)for(int k=0;k<Market.Sorts.Length;k++)
+            if(FreePart[i*Market.Sorts.Length+k] is >0 and var part&&FreeAt(i,k).Who is {} x&&x.Studio==s&&x.Model.Open==Licence.Terms)list[x.Model]=list.GetValueOrDefault(x.Model)+part*Size(i,k,Month)*Market.Budget(i,k)*.03;
+        return list;
     }
+    public double Royalty(Studio s)=>Royalties(s).Values.Sum();
 
     // A small model on the device answers simple questions, the cloud gets the rest.
     public double Spared(Studio s,Offer o){

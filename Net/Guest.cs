@@ -114,6 +114,7 @@ public sealed class Guest:Party {
         World.Step();ground=World.Bytes();log.Clear();
         // A little difference in the last digits is put right once a year, a real one at once.
         if(World.Month!=t.Month||!World.Alike(World.Pulse(),t.Pulse)||World.Month%12==0&&World.Print(ground)!=t.Print){Slips++;link?.Send(new Lost(World.Month));}
+        if(World.Over)pending.Clear(); // too late, the host takes no more orders
         foreach(var a in pending)Orders.Run(World,Mine,a.Order);
         Keep(ground);Tell(Sign.Month);if(World.Over)Tell(Sign.Over);
     }

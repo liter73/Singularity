@@ -60,7 +60,7 @@ public static class Orders {
 public sealed partial class World {
     public bool Equip(Studio s,Model m,string code,bool on)=>s.Models.Contains(m)&&Equip(m,code,on);
     public bool Direct(Studio s,Policy p){
-        if(!Trading(s)||p==null||!(p.Spend is >=0 and <=1)||!(p.Aim is >=1 and <=100)||p.Reserve is <0 or >60||p.Avoid==null)return false;
+        if(!Trading(s)||p==null||!(p.Spend is >=0 and <=1)||!(p.Aim is 0 or >=1 and <=100)||!(p.Bet is >=0 and <=1)||p.Reserve is <0 or >60||p.Avoid==null)return false;
         s.Policy=p;return true;
     }
     public bool Lab(Studio s,bool helper,bool hide){s.Helper=helper;s.Hide=hide;return true;}

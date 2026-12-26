@@ -12,7 +12,7 @@ static class MatchTests {
     public static int Run(){
         failed=asked=0;
         Action[] all=[Founding,Sharing,Deals,Limits,Poaching,Listening,Advancing,Complaining,Rescue,Leaving,Commands,Repeating,Endings];
-        Parallel.ForEach(all,t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
+        Parallel.ForEach(all,t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+string.Join("",e.StackTrace?.Split('\n').Take(4)??[]));}});
         Console.WriteLine(failed==0?$"A match: founding, agreements, attacks, orders, saves and endings, {asked} checks: True":failed+" checks of a match failed");
         return failed==0?0:1;
     }
@@ -44,7 +44,7 @@ static class MatchTests {
         if(free>.1){Expect(Close(a,b,new(PF:pf),new(Monthly:(long)(pf*w.RentPrice())),6),"a lease between friends");Expect(Math.Abs(b.PF()-hisPF-pf)<1e-6&&Math.Abs(mine-a.PF()-pf)<1e-6,"power works for the other");
             var pact=w.PactsOf(a).Single();Expect(w.Undo(a,pact.Id)&&w.PactsOf(a).Count()==1&&w.Undo(b,pact.Id)&&w.PactsOf(a).Count()==0&&Math.Abs(b.PF()-hisPF)<1e-6,"both have to agree to end it");}
         else Expect(false,"nothing to lend "+free);
-        var x=Science.Studies.First(x=>w.StudyBlock(a,x)==""&&w.StudyBlock(b,x)==""&&!w.Published(x.Code));a.Learn(x.Code);a.Secrets.Add(x.Code);
+        Study Fresh()=>Science.Studies.FirstOrDefault(x=>!a.Has(x.Code)&&w.StudyBlock(b,x)==""&&!w.Published(x.Code));for(int i=0;i<24&&Fresh()==null;i++)w.Step();var x=Fresh();a.Learn(x.Code);a.Secrets.Add(x.Code);
         Expect(Close(a,b,new(Studies:[x.Code]),new(5_000_000)),"a study for money");Expect(b.Reached[x.Code]==World.Told&&!b.Has(x.Code),"the rest has to be learned");
         b.Queue.Clear();b.Queue.Add(x.Code);b.Helper=false;b.Crew.Auto=false;b.Crew.Researchers=b.Crew.WantResearchers=5000;for(int i=0;i<6&&!b.Has(x.Code);i++)w.Step();
         Expect(b.Has(x.Code)&&(w.Papers.TryGetValue(x.Code,out var paper)?paper.Studio!=b.Name:b.Secrets.Contains(x.Code)),"an entrusted secret is not published by itself");

@@ -35,6 +35,17 @@ static class NetTests {
     }
     static void Close(params Party[] all){foreach(var p in all.Reverse())p.Dispose();}
     static bool Same(params Party[] all)=>all.Select(p=>p.World.Encode()).Distinct().Count()==1;
+    // The first places where two worlds differ, for the one who has to find out why.
+    public static string Differ(World a,World b){
+        var list=new List<string>();void Walk(System.Text.Json.Nodes.JsonNode x,System.Text.Json.Nodes.JsonNode y,string at){
+            if(list.Count>4||System.Text.Json.Nodes.JsonNode.DeepEquals(x,y))return;
+            if(x is System.Text.Json.Nodes.JsonObject p&&y is System.Text.Json.Nodes.JsonObject q)foreach(string key in p.Select(e=>e.Key).Union(q.Select(e=>e.Key)))Walk(p[key],q[key],at+"."+key);
+            else if(x is System.Text.Json.Nodes.JsonArray v&&y is System.Text.Json.Nodes.JsonArray w&&v.Count==w.Count)for(int i=0;i<v.Count;i++)Walk(v[i],w[i],at+"["+i+"]");
+            else{string Cut(System.Text.Json.Nodes.JsonNode n){string t=n?.ToJsonString()??"null";return t.Length>90?t[..90]+"…":t;}list.Add($"{at}: {Cut(x)} / {Cut(y)}");}
+        }
+        string one=a.Encode(),two=b.Encode();if(one==two)return "";Walk(System.Text.Json.Nodes.JsonNode.Parse(one),System.Text.Json.Nodes.JsonNode.Parse(two),"");return list.Count==0?"the same things in another order":string.Join("; ",list);
+    }
+    static string Differ(params Party[] all)=>string.Join(" | ",all.Skip(1).Select(p=>Differ(all[0].World,p.World)));
 
     // A cable that is slow and can be cut at any moment.
     sealed class Cable:IDisposable {
@@ -157,7 +168,7 @@ static class NetTests {
             if(h.World.Month!=month){month=h.World.Month;}
         }
         Expect(all.All(p=>p.World.Over&&p.World.Month==72),"the match comes to its end "+string.Join(" ",all.Select(p=>p.World.Month)));Until(()=>Same(all),0,all);
-        Expect(Same(all)&&seats.Distinct().Count()==4&&all.All(p=>p.World.Seat==p.Mine),"one world for all");Expect(g.All(x=>x.Slips==0),"nobody had to ask for the world again: "+string.Join(" ",g.Select(x=>x.Slips)));
+        Expect(Same(all)&&seats.Distinct().Count()==4&&all.All(p=>p.World.Seat==p.Mine),"one world for all: "+Differ(all));Expect(g.All(x=>x.Slips==0),"nobody had to ask for the world again: "+string.Join(" ",g.Select(x=>x.Slips)));
         Expect(robots.All(r=>r.Orders_>40)&&h.World.Players.Count(s=>s.Made.Count(m=>m.Out>=0)>=2)>=2&&h.World.Match.Numbers>3,$"orders {string.Join(" ",robots.Select(r=>r.Orders_))}, agreements {h.World.Match.Numbers}, deeds {h.World.Match.Deeds.Count}");
         Close(all);
     }

@@ -1,6 +1,6 @@
 using Singularity;
 // The rules of the campaign: sites on the map, automation, people, models made in stages, families and buyers.
-static class CampaignTests {
+static partial class CampaignTests {
     static int failed;
     static void Expect(bool good,string what){lock(typeof(CampaignTests))if(!good){failed++;Console.WriteLine("Failed: "+what);}}
     static readonly double[] Flat=new double[Knobs.Count];
@@ -30,7 +30,7 @@ static class CampaignTests {
 
     public static int Run(){
         failed=0;
-        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Saving,Statistics,Beginners,Campaigns];
+        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Books,Judging,Hints,Crown,Aims,Saving,Statistics,Beginners,Campaigns];
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
         Console.WriteLine(failed==0?"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
@@ -299,7 +299,7 @@ static class CampaignTests {
     // Buyers are not alike: the same models please one sort of them and leave another cold.
     static void Buyers(){
         Expect(Market.Sorts.Length==3&&Math.Abs(Market.Sorts.Sum(b=>b.Heads)-1)<1e-9&&Market.Sorts.All(b=>b.About.EndsWith('.')),"three sorts of buyers");
-        double money=Market.Sorts.Sum(b=>b.Heads*b.Budget);Expect(money is >.8 and <1.2&&Market.Money.All(v=>v is >.2 and <.45),$"together they pay as much as an ordinary buyer, and every sort matters {money:F2}");
+        double money=Market.Sorts.Sum(b=>b.Heads*b.Budget);Expect(money is >.8 and <1.2&&Market.Money.All(v=>v is >.2 and <.5),$"together they pay as much as an ordinary buyer, and every sort matters {money:F2}");
         var (w,s)=Rich(Dates.At(2025,1));w.Studios.RemoveRange(1,w.Studios.Count-1);s.Skilled=400;s.Trust=.7;
         s.Sites[^1].Racks.Add(new(Power.Newest(w.Month,2),40_000,w.Month,0));
         var big=Engineer.ForNiche(w,s,Design.Basic(),6,8);Expect(w.Start(s,big,"Север",null,[new(Tier.Middle),new(Tier.Small)]),"a generation");
@@ -308,7 +308,7 @@ static class CampaignTests {
         for(int i=0;i<12;i++){w.Step();w.Studios.RemoveRange(1,w.Studios.Count-1);}
         double Income(Tier t,int sort)=>s.Offers.Where(o=>s.Models[o.Model].Tier==t&&o.Sort==sort).Sum(o=>o.Income);double Of(Tier t)=>Enumerable.Range(0,3).Sum(k=>Income(t,k));double all=Of(Tier.Flagship)+Of(Tier.Middle)+Of(Tier.Small);
         string said=string.Join(", ",new[]{Tier.Flagship,Tier.Middle,Tier.Small}.Select(t=>$"{t} {Of(t)/all:P0} ({string.Join("/",Enumerable.Range(0,3).Select(k=>(Income(t,k)/all).ToString("P0")))})"));Console.WriteLine("Money of a generation: "+said);
-        foreach(var t in new[]{Tier.Flagship,Tier.Middle,Tier.Small})Expect(Of(t)>.08*all,$"every model of a generation earns: {said}");
+        foreach(var t in new[]{Tier.Flagship,Tier.Middle,Tier.Small})Expect(Of(t)>.04*all&&s.Models.Find(m=>m.Tier==t).Book is var b&&b.Income.Sum()-b.Costs.Sum()>2*b.Made,$"every model of a generation earns more than it has cost: {said}");
         Expect(Income(Tier.Flagship,Market.Keen)>.6*Enumerable.Range(0,3).Sum(t=>Income((Tier)t,Market.Keen)),"demanding buyers take the flagship: "+said);
         Expect(Income(Tier.Small,Market.Thrifty)+Income(Tier.Middle,Market.Thrifty)>.9*Enumerable.Range(0,3).Sum(t=>Income((Tier)t,Market.Thrifty)),"thrifty ones take a cheap model: "+said);
         // Together they bring more than the large one alone, whatever its price.

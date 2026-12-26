@@ -172,15 +172,15 @@ public static class Rules {
         int sees=set[Images],hears=set[Knobs.Voice],films=set[Knobs.Video],acts=set[Knobs.Act];
         double memory=size*.015*(set[Digits] switch{0=>1.7,3=>.65,_=>1})*(1+.09*crowd)*(1+.02*talk)*(1+.01*set[Words])*(set[Optimizer]==1?1.1:1)*(1+.05*sees+.04*hears+.15*films)*(set[Draft]==1?1.05:1);
         // Past a few hundred billion parameters every step up costs more and more.
-        double work=2*Math.Pow(size,1.25)*(1+Math.Pow(size/300,.3))*(.15+.85*Knobs.Fed[set[Volume]])*(1.35-.07*pace)*
+        double work=.8*Math.Pow(size,1.25)*(1+Math.Pow(size/200,.6))*Math.Pow(Math.Max(1,size/3),.55)*(.15+.85*Knobs.Fed[set[Volume]])*(1.35-.07*pace)*
             (set[Optimizer] switch{1=>1.05,2=>.8,_=>1})*(set[Digits] switch{0=>1.6,3=>.72,_=>1})*(set[Backups] switch{0=>1,1=>1.02,2=>1.05,_=>1.12})*
             (1+(sees switch{0=>0,1=>.08,2=>.15,_=>.4})+.08*hears+.35*films+.06*acts)*(set[Fusion]==1?1.12:1)*(set[Draft]==1?1.04:1)*Math.Pow(.93,crowd);
         double drill=work*(.03*set[Raters]*(set[Method]==2?.4:1)+.06*set[Tasks]);
         double answer=.022*Math.Pow(size,.62);
         double watch=set[Attention] switch{1=>.45,2=>.18,3=>.6,4=>.48,_=>1},plain=set[Attention] switch{1=>.95,2=>.8,3=>.86,4=>.86,_=>1};
-        double load=answer*plain*(1+.075*talk*watch)*(1-.105*crowd)*Math.Pow(2,.18*Math.Max(-1.5,deep))*(1+.2*set[Thinking])*(set[Squeeze] switch{1=>.64,2=>.45,3=>.36,_=>1})*(set[Draft]==1?1.05:1)*(1+.06*sees+.06*hears+.25*films);
+        double slow=answer*plain*(1+.075*talk*watch)*(1-.105*crowd)*Math.Pow(2,.18*Math.Max(-1.5,deep))*(1+.2*set[Thinking])*(set[Squeeze] switch{1=>.64,2=>.45,3=>.36,_=>1})*(set[Draft]==1?1.05:1)*(1+.06*sees+.06*hears+.25*films),load=slow*1.2*Math.Pow(size,.12);
         double device=size*2*(set[Squeeze] switch{1=>.5,2=>.25,3=>.125,_=>1});
-        double speed=60/(.35+Math.Sqrt(load))*(set[Draft]==1?1.6:1);
+        double speed=60/(.35+Math.Sqrt(slow))*(set[Draft]==1?1.6:1);
         if(set[Home]>0)load=0;
         double steep=Math.Max(0,pace-(set[Optimizer]==2?5.5:4.5)-2*bend[Pace]);
         double risk=.4+.35*rank+.8*Math.Pow(steep,1.5)+5*Math.Max(0,deep-.2)+(set[Digits] switch{1=>2,3=>2.5,_=>0})+(set[Optimizer]==2?2:0)+.4*crowd+(set[Attention]==4?1:0)+(set[Fusion]==1?1.5:0);

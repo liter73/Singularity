@@ -134,7 +134,7 @@ public sealed partial class World {
     }
     // The same model in other hands. People trust it a little less until the studio has taught it something of its own.
     Model Loan(Studio b,Model m,string owner)=>new(){Name=$"{m.Name} · {b.Name}",Family=m.Family,Gen=m.Gen,Minds=(double[])m.Minds.Clone(),Design=m.Design,Made=Month,Done=m.Done,Scores=(double[])m.Scores.Clone(),Load=m.Load,Speed=m.Speed,
-        Kind=Origin.Recast,Tier=m.Tier,Parent=m.Name,Gift=m.Gift,Lift=m.Lift,Scars=m.Scars,Tunes=0,Fixes=m.Fixes,Owner=owner,Price=(double[])m.Price.Clone()};
+        Kind=Origin.Recast,Tier=m.Tier,Trade=m.Trade,Parent=m.Name,Gift=m.Gift,Lift=m.Lift,Scars=m.Scars,Tunes=0,Fixes=m.Fixes,Owner=owner,Price=(double[])m.Price.Clone()};
     // New money makes every part of a studio smaller, also those that other players hold.
     void Dilute(Studio s,double left){s.Owned*=left;if(Match!=null)foreach(var x in Players)if(x.Holdings.TryGetValue(Id(s),out double part))x.Holdings[Id(s)]=part*left;}
     double Held(Studio s)=>Match==null?0:s.Holdings.Sum(h=>Studios[h.Key].Closed?0:Valuation(Studios[h.Key])*h.Value);
