@@ -435,6 +435,11 @@ static partial class CampaignTests {
             Expect(past.Zip(past.Skip(1)).All(p=>p.Second.Month==p.First.Month+1),$"{s.Name}: {m.Code} has a gap");
         }
         foreach(var s in w.Studios)foreach(var m in s.Models)foreach(var f in Measures.Models){double v=f.Read(w,s,m);Expect(!double.IsInfinity(v)&&Measures.Say(f,v)!="",$"{m.Name}: {f.Code} is {v}");}
+        // Money of every model: what it has cost, what it brings and when it has paid for itself.
+        var sold=w.Studios.SelectMany(s=>s.Made.Where(m=>m.Out>=0&&m.Book.Income.Count>0).Select(m=>(s,m))).ToArray();double Of(string code,(Studio s,Model m) x)=>Measures.Of(code).Read(w,x.s,x.m);
+        Expect(sold.Length>10&&sold.All(x=>Of("cost",x)==x.m.Book.Made&&Of("total",x)==x.m.Book.Profit&&(x.m.Off||Of("gain",x)==x.m.Book.Income[^1]-x.m.Book.Costs[^1])&&Of("score",x)==w.Judge(x.s,x.m).Score),"the money of models");
+        Expect(sold.Any(x=>Of("back",x)>0)&&sold.All(x=>x.m.Book.Back>0?Of("back",x)==x.m.Book.Back:double.IsNaN(Of("back",x))),"payback of models");
+        foreach(var code in new[]{"unit","halo","reign","grade"})Expect(w.Studios.Any(s=>Measures.Find(code).Read(w,s)>0),"a figure for "+code);
         Expect(w.Studios.All(s=>s.Models.Sum(m=>Measures.Of("clients").Read(w,s,m))==Measures.Find("clients").Read(w,s)),"clients of models add up to clients of a studio");
         Expect(Math.Abs(w.Studios.Sum(s=>Measures.Find("part").Read(w,s))-100)<1e-6,"shares of the market make a whole");
         string save=w.Encode();var x=World.Decode(save);Expect(x.Me.History(Measures.Find("pf")).SequenceEqual(w.Me.History(Measures.Find("pf"))),"history is saved");Expect(save.Length<3_000_000,"a save takes "+save.Length/1024+" KB");
