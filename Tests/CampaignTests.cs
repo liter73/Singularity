@@ -193,7 +193,7 @@ static partial class CampaignTests {
         }
         string said=string.Join(" ",spans.Select(m=>m.ToString("F1")));
         Expect(spans.Zip(spans.Skip(1)).All(p=>p.Second>p.First+.8),"every generation takes longer: "+said);
-        Expect(spans[0] is >6 and <9&&spans[^1] is >21 and <28,"from half a year to two years: "+said);
+        Expect(spans[0] is >6 and <9&&spans[^1] is >22 and <30,"from eight months to more than two years: "+said);
         Expect(works.Zip(works.Skip(1)).All(p=>p.Second>p.First*3)&&teams.Zip(teams.Skip(1)).All(p=>p.Second>p.First*1.4),"more power and more people every time");
     }
     // One large model of a generation and smaller ones made of it. They come out together and each has its own buyers.

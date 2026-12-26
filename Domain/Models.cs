@@ -143,9 +143,9 @@ public sealed partial class World {
         var set=d.Set;double rank=Rules.Rank(d.Size),team=Rules.Team(d.Size),kin=kind==Origin.New?Likeness(s,d):.8;var n=Needs(s,d,bend,kind==Origin.Student?from:null);var list=new List<Stage>();
         void Add(Phase step,double work,double months,double people)=>list.Add(new(){Kind=step,Work=work,Months=months,Labour=team*people*months});
         // Every sense, every kind of lessons and every rule has to be taught and then checked, so models get slower to make year after year.
-        double lessons=.6+.17*(set[Knobs.Raters]+set[Knobs.Tasks]+set[Knobs.Thinking]),check=.8+.42*rank+.04*rank*set[Knobs.Care]+.2*(set[Knobs.Images]+set[Knobs.Voice]+set[Knobs.Video])+.35*set[Knobs.Act];
+        double lessons=.6+.17*(set[Knobs.Raters]+set[Knobs.Tasks]+set[Knobs.Thinking]),check=.45+.66*rank+.04*rank*set[Knobs.Care]+.2*(set[Knobs.Images]+set[Knobs.Voice]+set[Knobs.Video])+.35*set[Knobs.Act];
         switch(kind){
-            case Origin.New:Add(Phase.Prepare,.02*n.Work,(1.2+.95*rank)*(1-.3*kin)*(1+.5*Leap(s,d.Size)),.7);Add(Phase.Read,n.Work,Rules.Reading(d.Size),.3);Add(Phase.Lessons,n.Drill,lessons,.7);Add(Phase.Check,.01*n.Work,check,.5);break;
+            case Origin.New:Add(Phase.Prepare,.02*n.Work,(.75+1.25*rank)*(1-.3*kin)*(1+.5*Leap(s,d.Size)),.7);Add(Phase.Read,n.Work,Rules.Reading(d.Size),.3);Add(Phase.Lessons,n.Drill,lessons,.7);Add(Phase.Check,.01*n.Work,check,.5);break;
             // A pupil learns from the notes of its teacher.
             case Origin.Student:Add(Phase.Prepare,0,.3,.4);Add(Phase.Read,n.Work,.17*Rules.Reading(d.Size),.3);Add(Phase.Lessons,n.Drill,.25*lessons,.6);Add(Phase.Check,0,.2*check,.5);break;
             case Origin.Update:Add(Phase.Read,.35*n.Work,.3*Rules.Reading(d.Size),.3);Add(Phase.Lessons,n.Drill,.6*lessons,.7);Add(Phase.Check,0,.4*check,.5);break;

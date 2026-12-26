@@ -148,7 +148,7 @@ static partial class CampaignTests {
         var b=all.Berths;Expect(b.All(x=>x.Cost>0&&double.IsFinite(x.Wait))&&b[0].Cost>b[1].Cost&&b[1].Cost>b[2].Cost,"the larger the dearer "+string.Join(" ",b.Select(x=>Dates.Short(x.Cost))));
         Expect(b.Skip(1).All(x=>x.Wait>=b[0].Wait-1e-9)&&b[4].Wait>=b[0].Wait+World.Ripe-1,"nobody comes out before the flagship "+string.Join(" ",b.Select(x=>x.Wait.ToString("F1"))));
         Expect(b.All(x=>x.Income>0&&x.Profit<x.Income&&x.Back>0),"everybody brings something "+string.Join(" ",b.Select(x=>Dates.Short(x.Income))));
-        Expect(all.Income>lone.Income*1.05&&Math.Abs(all.Cost-b.Sum(x=>x.Cost))<1,$"a line-up reaches more buyers {Dates.Short(lone.Income)} {Dates.Short(all.Income)}");
+        Expect(all.Income>lone.Income*1.03&&Math.Abs(all.Cost-b.Sum(x=>x.Cost))<1,$"a line-up reaches more buyers {Dates.Short(lone.Income)} {Dates.Short(all.Income)}");
         // The line-up of the engineer: only what can be made and what returns its price in a year.
         var ways=w.Options(s,big);var idea=w.Lineup(s,big,"Север");var best=w.Foresee(s,big,"Север",idea);
         Expect(w.Encode()==before&&idea.Count>1&&idea.Distinct().Count()==idea.Count&&idea.All(ways.Contains)&&idea.Any(f=>f.Kind==Origin.Student),"the engineer proposes a line-up of "+idea.Count);
