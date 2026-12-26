@@ -30,7 +30,7 @@ static partial class CampaignTests {
 
     public static int Run(){
         failed=0;
-        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Books,Crowds,Shelf,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Beginners,Campaigns];
+        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Books,Crowds,Shelf,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Deadline,Beginners,Campaigns];
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
         Console.WriteLine(failed==0?"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
@@ -193,7 +193,7 @@ static partial class CampaignTests {
         }
         string said=string.Join(" ",spans.Select(m=>m.ToString("F1")));
         Expect(spans.Zip(spans.Skip(1)).All(p=>p.Second>p.First+.8),"every generation takes longer: "+said);
-        Expect(spans[0] is >6 and <9&&spans[^1] is >22 and <30,"from eight months to more than two years: "+said);
+        Expect(spans[0] is >6 and <9&&spans[^1] is >24 and <32,"from eight months to two years and a half: "+said);
         Expect(works.Zip(works.Skip(1)).All(p=>p.Second>p.First*3)&&teams.Zip(teams.Skip(1)).All(p=>p.Second>p.First*1.4),"more power and more people every time");
     }
     // One large model of a generation and smaller ones made of it. They come out together and each has its own buyers.
@@ -427,7 +427,7 @@ static partial class CampaignTests {
         if(s.Project!=null||++rest<2)return;
         rest=0;var plan=Design.Basic();plan=plan.With(Knobs.Size,Math.Max(0,w.LargestSize(s,plan,6)));var marks=w.Scores(s,plan,w.Guess(s));
         int aim=Enumerable.Range(0,Market.Niches.Length).Where(i=>Market.Niches[i].Home==0&&w.Dawn(i)<=w.Month+3&&Engineer.Abilities.All(a=>Market.Niches[i].Needs[a.Skill]<=0||s.Can(a.Knob,a.Level))).MaxBy(i=>w.Size(i,w.Month+18)*Market.Niches[i].Budget*Math.Max(.01,w.Fit(i,marks,w.Month+10)));
-        double size=w.Target(s);var big=Engineer.ForNiche(w,s,plan,aim,1.35*Rules.Reading(size)*w.Growth(s,size),null,null,Engineer.Others,size);w.Start(s,big,"Моя",null,w.Lineup(s,big,"Моя"));
+        if(w.Closing(s))return;double size=w.Target(s);var big=Engineer.ForNiche(w,s,plan,aim,w.Reads(s,size),null,null,Engineer.Others,size);w.Start(s,big,"Моя",null,w.Lineup(s,big,"Моя"));
     }
     static World Person(int seed,long cash,int investors,int months){var w=World.Create(seed,World.NoName,cash);int rest=0;while(w.Month<months&&!w.Over){Press(w,investors,ref rest);w.Step();}return w;}
     static void Beginners(){
@@ -437,8 +437,11 @@ static partial class CampaignTests {
             var alone=Play(cash,0,36);Expect(alone.All(w=>!w.Me.Closed&&w.Me.Models.Count(m=>m.Kind==Origin.New)>=2),$"{cash}: three years without investors, closed {alone.Count(w=>w.Me.Closed)}, models {string.Join(" ",alone.Select(w=>w.Me.Models.Count))}");
             var asks=Play(cash,1,72);Expect(asks.All(w=>!w.Me.Closed),$"{cash}: investors in time save a studio, closed {asks.Count(w=>w.Me.Closed)}");
         }
+        var lost=Play(2_500_000,0,84);int[] Took(World w)=>w.Me.Made.Where(m=>m.Kind==Origin.New).Select(m=>m.Book.Took).ToArray();
+        // The first model is made in a hurry, and every generation is more work than the one before.
+        Expect(lost.All(w=>Took(w) is var a&&a[0]<=11&&a.Zip(a.Skip(1)).All(p=>p.Second>=p.First-1)&&a[^1]>=1.6*a[0]),"generations take longer and longer: "+string.Join(" ",lost.Select(w=>string.Join("/",Took(w)))));
         // Whoever closes has been told long before, and the forecast of a release is worth something.
-        var lost=Play(2_500_000,0,84);foreach(var w in lost.Where(w=>w.Me.Closed))Expect(w.Notes.Any(n=>n.Text.StartsWith("Денег хватит")&&w.Month-n.Month>=9),"months to act before the end");
+        foreach(var w in lost.Where(w=>w.Me.Closed))Expect(w.Notes.Any(n=>n.Text.StartsWith("Денег хватит")&&w.Month-n.Month>=9),"months to act before the end");
         var came=lost.SelectMany(w=>w.Me.Models.Where(m=>m.Came!=null&&m.Hoped[1]>0)).Select(m=>m.Came[1]/m.Hoped[1]).Order().ToArray();double Of(double part)=>came[(int)(came.Length*part)];
         Expect(came.Length>30&&Of(.5) is >.8 and <1.25&&Of(.2)>.6&&Of(.8)<1.8,$"forecasts of releases come true: {Of(.2):P0}, {Of(.5):P0} and {Of(.8):P0}");
     }
@@ -459,6 +462,19 @@ static partial class CampaignTests {
         Expect(Math.Abs(w.Studios.Sum(s=>Measures.Find("part").Read(w,s))-100)<1e-6,"shares of the market make a whole");
         string save=w.Encode();var x=World.Decode(save);Expect(x.Me.History(Measures.Find("pf")).SequenceEqual(w.Me.History(Measures.Find("pf"))),"history is saved");Expect(save.Length<3_000_000,"a save takes "+save.Length/1024+" KB");
     }
+    // The campaign ends with 2030. Nobody begins what would come out later, and the very first model comes sooner than the second one.
+    static void Deadline(){
+        var (w,s)=Rich(Dates.At(2026,1));s.Skilled=300;Expect(!w.Closing(s)&&w.Timely()>10*s.Skilled,"far from the end the time does not limit a model");
+        w.Month=Dates.Last-28;double size=w.Target(s);Expect(!w.Closing(s)&&size<=w.Timely()&&w.Timely()<5*s.Skilled,$"the last generation is as large as it can be finished: {size:F0} of {w.Timely():F0}");
+        var big=Engineer.ForNiche(w,s,Design.Basic(),6,w.Reads(s,size),null,null,Engineer.Others,size);var line=w.Lineup(s,big,"Проба");var all=w.Foresee(s,big,"Проба",line).Berths;
+        Expect(all.All(b=>w.Month+b.Wait<Dates.Last),"the whole generation comes out in time: "+string.Join(" ",all.Select(b=>b.Wait.ToString("F1"))));
+        Expect(w.Start(s,big,"Проба",null,line),"the last flagship "+w.TrainBlock(s,big));Complete(w,s);var top=s.Models.Find(m=>m.Kind==Origin.New);Expect(w.Launch(s,top),"it is sold");
+        w.Month=Dates.Last-10;s.Side=null;Expect(w.Closing(s)&&w.MakeBlock(s,top,new(Tier.Middle))=="","ten months are too few for a generation and enough for a small model: "+w.MakeBlock(s,top,new(Tier.Middle)));
+        w.Month=Dates.Last-2;s.Side=null;Expect(w.MakeBlock(s,top,new(Tier.Middle)).Contains("до конца партии")&&w.TuneBlock(s,top,Skills.Code).Contains("до конца партии"),"two months are too few for anything");
+        // Whoever presses the buttons of the engineer gets the last generation out as well.
+        foreach(var end in Enumerable.Range(1,4).AsParallel().Select(seed=>Person(seed,2_500_000,0,Dates.Last)))
+            Expect(end.Me.Project==null&&end.Me.Models.Where(m=>m.Kind==Origin.New).All(m=>m.Out>=0),$"no flagship is lost at the end: {end.Me.Project?.Name} {end.Me.Project?.Part():P0}, the last one came out in {Dates.Name(end.Me.Made.Where(m=>m.Kind==Origin.New).Max(m=>m.Out))}");
+    }
     // Whole campaigns that play themselves.
     static void Campaigns(){
         const int games=4;var runs=Enumerable.Range(1,games).AsParallel().Select(seed=>{
@@ -467,11 +483,11 @@ static partial class CampaignTests {
                 foreach(var s in w.Studios)Expect(s.Train+s.Serve<=1+1e-9&&s.PF()>=0&&double.IsFinite(s.PF())&&s.Offers.All(o=>double.IsFinite(o.Clients)&&o.Clients>=0)&&s.Sites.All(x=>x.Draw()<=x.MW+1e-6),"numbers stay sound");}
             foreach(var t in States.All)Expect(w.Studios.Where(s=>!s.Closed).Sum(s=>s.Sites.Where(x=>x.State==t.Code).Sum(x=>x.Claim()))<=States.Grid(t,w.Month)+1e-6,"the grid of "+t.Name);
             double grown=sales.Zip(sales.Skip(1)).Count(p=>p.Second>p.First)/(sales.Count-1d);
-            var alive=w.Studios.Where(s=>!s.Closed).ToArray();return (Mine:!w.Me.Closed,Grown:grown,Rivals:alive.Count(s=>s!=w.Me),Large:alive.Average(s=>s.Made.Count(m=>m.Kind==Origin.New)/((w.Month-(Bot.Of(s)?.From??0))/12d)),States:w.Studios.SelectMany(s=>s.Sites.Where(x=>x.Kind==Plot.Own).Select(x=>x.State)).Distinct().Count(),Place:w.Place(w.Me));
+            var alive=w.Studios.Where(s=>!s.Closed).ToArray();return (Mine:!w.Me.Closed,Grown:grown,Rivals:alive.Count(s=>s!=w.Me),Large:alive.Average(s=>s.Made.Count(m=>m.Kind==Origin.New)/((w.Month-(Bot.Of(s)?.From??0))/12d)),States:w.Studios.SelectMany(s=>s.Sites.Where(x=>x.Kind==Plot.Own).Select(x=>x.State)).Distinct().Count(),Place:w.Place(w.Me),Lost:alive.Count(s=>s.Project!=null));
         }).ToArray();
         Console.WriteLine($"Survived {runs.Count(r=>r.Mine)} of {games}, rivals at the end {runs.Average(r=>r.Rivals):F1}, growth in {runs.Average(r=>r.Grown):P0} of two-year steps, {runs.Average(r=>r.Large):F1} large models a year, states with data centers {runs.Average(r=>r.States):F0}, places {string.Join(" ",runs.Select(r=>r.Place))}");
         Expect(runs.All(r=>r.Mine),"a careful player survives");Expect(runs.Average(r=>r.Rivals)>=5,"rivals remain");Expect(runs.Average(r=>r.Grown)>=.75,"the business keeps growing");
-        Expect(runs.Average(r=>r.Large) is >.4 and <.8,"a large model is a work of a year and more");Expect(runs.Average(r=>r.States)>=5,"studios build in different states");
+        Expect(runs.Average(r=>r.Large) is >.4 and <.8,"a large model is a work of a year and more");Expect(runs.Average(r=>r.States)>=5,"studios build in different states");Expect(runs.Average(r=>r.Lost)<=1,$"flagships that never came out {runs.Average(r=>r.Lost):F1}");
     }
 
     // Long reports for balancing.

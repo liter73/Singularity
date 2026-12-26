@@ -181,8 +181,15 @@ public sealed partial class World {
     }
     // The size of the next large model: what the player has asked for, or what a part of the sales and of the purse can pay for.
     public double Target(Studio s){
-        return Tried(s)*(s.Policy.Aim>0?s.Policy.Aim:Affords(s));
+        return Math.Min(Timely(),Tried(s)*(s.Policy.Aim>0?s.Policy.Aim:Affords(s)));
     }
+    // The campaign ends one day: the largest model that still comes out early enough to be sold for some months.
+    public double Timely(){int i=Largest(i=>Engineer.Road(Knobs.SizeOf(i))<=Left-Check);return i<0?0:Knobs.SizeOf(i);}
+    // The end is too near for one more generation. A flagship that is a bit smaller than the last one still wins by what the studio has learned since then, a much smaller one does not.
+    public bool Closing(Studio s)=>Timely()<.4*Tried(s);
+    // Months that the engineer gives to the reading of the next large model, at the power of today. The first one is made in a hurry: until it comes out, there is nothing to sell.
+    public double Haste(Studio s)=>s.Made.Any(m=>m.Kind==Origin.New)?1.35:1;
+    public double Reads(Studio s,double size)=>Haste(s)*Rules.Reading(size)*Growth(s,size);
     // The same next to the largest model of the studio so far. Power of its own costs a studio about half of the rent.
     const double Mine=.5;
     public double Affords(Studio s){

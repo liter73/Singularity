@@ -41,7 +41,7 @@ public partial class Main {
     void ResetPlan(){plan=Design.Basic();aim=0;knob=Knobs.Size;gauge=-1;stepMax=0;aimed=false;releaseFamily="";planLine.Clear();lineAuto=true;foreseen.Clear();byMind=false;planPrice=new double[4];planAuto=true;planDeal=Licence.Closed;planBarred=new();saleAt=0;force=false;held=new bool[Knobs.Count];versions.Clear();memos.Clear();mentor=null;tutor=false;FreshPlan();plan=plan.With(Knobs.Size,Math.Max(0,Math.Min(Knobs.StepOf(g.Target(Us)),g.LargestSize(Us,plan,Reach()))));}
     // A new release: every generation is larger than the last one and reads longer.
     void FreshPlan()=>months=Usual_();
-    int Usual_()=>(int)Math.Ceiling(1.35*Rules.Reading(g.Target(Us)));
+    int Usual_()=>Math.Max(1,(int)Math.Ceiling(g.Haste(Us)*Rules.Reading(g.Target(Us))));
     // Months of the reading at the power of today that the power of the middle of the reading makes of them: servers on their way will help.
     double Reach()=>mentor!=null?months:months*g.Growth(Us,g.Target(Us));
     // A size that the money of the studio carries. Whoever gives more time gets more.
@@ -76,6 +76,10 @@ public partial class Main {
     double Term_(Design d,double[] bend)=>World.Span(g.Stages(Us,mentor==null?Origin.New:Origin.Student,d,bend,mentor),Force_(d.Size),Us.Crew.Engineers).Sum();
     double Force_(double size)=>g.Force(Us)*(mentor==null?g.Growth(Us,size):1);
     double PlanTerm()=>Memo("term",PlanKey(),()=>Term_(plan,g.Guess(Us)));
+    // A model that would be ready after the last month cannot be sold any more.
+    bool Tardy()=>!g.Over&&double.IsFinite(PlanTerm())&&Busy()+PlanTerm()>=g.Left;
+    // What the end of the campaign means for this plan. Empty while there is time enough.
+    string EndSay()=>Tardy()?$"Модели нужно {Months(Busy()+PlanTerm())}, а до конца партии {Months(g.Left)}. Уменьшите размер.":mentor!=null||g.Over?"":g.Closing(Us)?$"До конца партии {Months(g.Left)}: новое поколение уже не успеть. Обновите нынешнее.":"";
     // The study without which nobody can serve a niche.
     Study Lacks(int niche){
         var n=Market.Niches[niche];int gate=Us.Can(Knobs.Home,n.Home)?-1:Science.Gate(Knobs.Home,n.Home);
@@ -88,7 +92,10 @@ public partial class Main {
 
     // The engineer does one step or everything. Locked settings stay as they are.
     void PickForMe(bool all=true){
-        int step=shelf;plan=Engineer.ForNiche(g,Us,plan,aim,Reach(),all?held:held.Select((h,k)=>h||StepOf(k)!=step).ToArray(),mentor,Engineer.Others,Cap());string block=Block();
+        int step=shelf;bool[] locks=all?held:held.Select((h,k)=>h||StepOf(k)!=step).ToArray();double cap=Cap();plan=Engineer.ForNiche(g,Us,plan,aim,Reach(),locks,mentor,Engineer.Others,cap);
+        // Close to the end of the campaign a smaller model is better than one that never comes out.
+        for(int i=0;i<4&&mentor==null&&!locks[Knobs.Size]&&Tardy();i++){cap=Math.Min(cap,plan.Size)*.7;plan=Engineer.ForNiche(g,Us,plan,aim,Reach(),locks,mentor,Engineer.Others,cap);}
+        string block=Block();
         note=block!=""&&!Waiting(block)?"Инженер сделал, что мог: "+block+".":all?"Инженер собрал весь релиз. Проверьте его и начинайте обучение.":"Инженер подобрал настройки этого этапа. Закреплённые он не трогал.";
         if(all&&(block==""||Waiting(block))){string kept=note;planAuto=true;lineAuto=true;LineUp(99);stepMax=6;OpenHall(ReleaseHall,6);note=kept;}
     }
@@ -185,8 +192,8 @@ public partial class Main {
         StepFoot();
     }
     void StepFoot(){
-        string block=StepBlock(shelf);var names=Halls[ReleaseHall].Tabs;
-        Foot(block!=""?block+".":shelf switch{0=>"Архитектура готова. Дальше выберите тексты.",1=>"Тексты выбраны. Дальше дайте релизу мощность.",2=>$"Весь путь займёт {Months(PlanTerm())}.",3=>mentor==null?"Доводка настроена. Дальше решите, какие модели сделать из флагмана.":"Доводка настроена.",4=>mentor!=null?"Дальше выберите, как продавать модель.":planLine.Count==0?"В поколении будет одна модель.":$"В поколении {Count(planLine.Count+1,"модель","модели","моделей")}. Состав можно дополнить и после выпуска флагмана.",_=>"Цены можно менять и после выпуска."},block=="",
+        string block=StepBlock(shelf),end=EndSay();var names=Halls[ReleaseHall].Tabs;
+        Foot(block!=""?block+".":end!=""?end:shelf switch{0=>"Архитектура готова. Дальше выберите тексты.",1=>"Тексты выбраны. Дальше дайте релизу мощность.",2=>$"Весь путь займёт {Months(PlanTerm())}.",3=>mentor==null?"Доводка настроена. Дальше решите, какие модели сделать из флагмана.":"Доводка настроена.",4=>mentor!=null?"Дальше выберите, как продавать модель.":planLine.Count==0?"В поколении будет одна модель.":$"В поколении {Count(planLine.Count+1,"модель","модели","моделей")}. Состав можно дополнить и после выпуска флагмана.",_=>"Цены можно менять и после выпуска."},block==""&&end=="",
             ("Дальше: "+names[shelf+1].ToLower()+"  ›",()=>GoStep(shelf+1),block==""&&!g.Over),("Собрать всё за меня",()=>PickForMe(),!g.Over),(shelf<4?"Подобрать этап":null,()=>PickForMe(false),true));
     }
     // Power of this release: a part of the pool, the cloud for the time of the training, and what holds every stage back.
@@ -233,12 +240,13 @@ public partial class Main {
         Put(bold,"Ожидаемые оценки",midX,y,16,ink);Put(sans,"справа разница с лучшей моделью в мире",midX+Len(bold,"Ожидаемые оценки",16)+14,y,13,dim);int many=(m.Scores.Count(v=>v>0)+1)/2;ScoreGrid(m.Scores,y+26,Math.Clamp((Top+High-12-y-26)/Math.Max(1,many),19,28));
         double rights=all?.Berths.Sum(b=>b.Spent[Book.Rights])??need.Money,rest=Left(wait,rights);
         Live(mentor==null?"Что получится":"Что даст ученик");
-        Rows("Создание",(mentor==null?"Флагман готов":"Готов",double.IsInfinity(wait)?"не выйдет":"в "+In(g.Month+Busy()+(int)Math.Ceiling(wait)),wait>36?peach:null),(mentor==null?"Всё поколение стоит":"Стоит",all!=null?Usd(all.Cost):mentor==null?"считаем":Usd(g.Estimate(Us,g.Stages(Us,Origin.Student,plan,g.Guess(Us),mentor),need.Money).Sum()),null),("Из них сразу",Usd(need.Money),null),("Облако за всё время",Usd(Us.Boost*g.RentPrice()*Math.Ceiling(Math.Min(99,need.Work/Math.Max(1e-9,Force_(plan.Size))))),null),("Риск срыва в месяц",need.Risk.ToString("0.#",Ru)+" %",need.Risk>10?peach:null),("Денег к выпуску",double.IsInfinity(wait)||Busy()>0?"—":Usd(rest),rest<0&&Busy()==0?peach:null));
-        if(rest<0&&Busy()==0)liveY=Para("Денег не хватит до выпуска. Соберите модель поменьше"+(g.RoundBlock(Us)==""?" или позовите инвесторов.":"."),LiveX+18,liveY+10,LiveW-36,14,peach)+4;
+        Rows("Создание",(mentor==null?"Флагман готов":"Готов",double.IsInfinity(wait)?"не выйдет":"в "+In(g.Month+Busy()+(int)Math.Ceiling(wait)),wait>36||Tardy()?peach:null),(mentor==null?"Всё поколение стоит":"Стоит",all!=null?Usd(all.Cost):mentor==null?"считаем":Usd(g.Estimate(Us,g.Stages(Us,Origin.Student,plan,g.Guess(Us),mentor),need.Money).Sum()),null),("Из них сразу",Usd(need.Money),null),("Облако за всё время",Usd(Us.Boost*g.RentPrice()*Math.Ceiling(Math.Min(99,need.Work/Math.Max(1e-9,Force_(plan.Size))))),null),("Риск срыва в месяц",need.Risk.ToString("0.#",Ru)+" %",need.Risk>10?peach:null),("Денег к выпуску",double.IsInfinity(wait)||Busy()>0?"—":Usd(rest),rest<0&&Busy()==0?peach:null));
+        if(Tardy())liveY=Para("Партия закончится раньше, чем выйдет эта модель. Соберите модель поменьше или поручите второй команде обновить нынешнюю.",LiveX+18,liveY+10,LiveW-36,14,peach)+4;
+        else if(rest<0&&Busy()==0)liveY=Para("Денег не хватит до выпуска. Соберите модель поменьше"+(g.RoundBlock(Us)==""?" или позовите инвесторов.":"."),LiveX+18,liveY+10,LiveW-36,14,peach)+4;
         if(all!=null)Rows("Через три месяца продаж",("Клиентов",Dates.Short(all.Berths.Sum(b=>b.Clients)),null),("Доход в месяц",Usd(all.Income),mint),("Прибыль в месяц",Usd(all.Profit),all.Profit<0?peach:null),("Создание окупится за",Returned(all.Back),all.Back>24?peach:null));
         else if(mentor!=null){var look=Sales(m,true);Rows("Через три месяца продаж",("Клиентов",Dates.Short(look.Sum(l=>l.Third)),null),("Доход в месяц",Usd(look.Sum(l=>l.Third*l.Pick.Pay)),mint));}
         Say(Busy()>0?BusySay():"Прогноз учитывает новые модели, которые готовят соперники. Через три месяца после выпуска он сверится с тем, что вышло.");
-        Foot(block==""?$"{(mentor==null?"Флагман будет готов":"Модель будет готова")} {Wait(wait)}.":block+".",block=="",("Начать",BeginRelease,block==""&&!g.Over),("Назад",()=>GoStep(5),true));
+        string end=EndSay();Foot(block!=""?block+".":end!=""?end:$"{(mentor==null?"Флагман будет готов":"Модель будет готова")} {Wait(wait)}.",block==""&&end=="",("Начать",BeginRelease,block==""&&!g.Over),("Назад",()=>GoStep(5),true));
     }
     void MakerList(){
         Panel(ListX,Top,ListW,High);int x=ListX+14,w=ListW-28,y=Top+12;var n=Market.Niches[aim];

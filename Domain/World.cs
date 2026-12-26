@@ -34,6 +34,7 @@ public sealed partial class World {
     public List<Note> Notes {get;set;}=new();
     [JsonIgnore] public Studio Me=>Studios[0];
     [JsonIgnore] public bool Over=>Me.Closed||Month>=Dates.Last;
+    [JsonIgnore] public int Left=>Dates.Last-Month;
     public bool Trading(Studio s)=>!s.Closed&&Month<Dates.Last;
     public const int Now=6; // saves of other rules stay with their version of the game
     public const string NoName="Ваша студия";

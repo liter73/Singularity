@@ -34,7 +34,7 @@ public partial class Main {
         if(Us.Owes>=0)Advice("Вернуть долг банку",$"Осталось {Months(g.GraceLeft(Us))}, долг {Usd(-Us.Cash)}",()=>OpenHall(4),gold);
         else if(Poor())Advice("Денег хватит ненадолго","Примерно на "+Months(g.Lasts(Us)),()=>OpenHall(4),gold);
         foreach(var m in Ready().Take(2))Advice("Выпустить модель",m.Name,()=>Present(m));
-        if(Us.Project==null)Advice("Начать новую модель",Us.Models.Count==0?"С неё всё начинается":"Главная команда свободна",()=>OpenHall(ReleaseHall));
+        if(Us.Project==null){if(!g.Closing(Us))Advice("Начать новую модель",Us.Models.Count==0?"С неё всё начинается":"Главная команда свободна",()=>OpenHall(ReleaseHall));else if(!g.Over)Advice("Последнее поколение вышло",$"До конца партии {Months(g.Left)}",()=>OpenHall(2,1));}
         if(Us.Project?.Now is {Kind:Phase.Read}&&g.Needs(Us,Us.Project.Design,g.Guess(Us)).Memory>g.Room(Us))Advice("Обучение стоит","Модель не помещается в видеопамять",()=>OpenHall(2,2));
         if(Us.Side==null&&Us.Line.Count==0&&Ripest() is {} ripe)Advice("Занять вторую команду","Обновить «"+ripe.Name+"»",()=>ShowGen(ripe.Family,ripe.Gen,1));
         if(!Us.Helper&&Us.Queue.Count==0&&NextStudy() is {} idea)Advice("Занять исследователей",idea.Name,()=>OpenStudy(idea.Code));

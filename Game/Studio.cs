@@ -183,7 +183,7 @@ public partial class Main {
         int x=ListX,w=LiveX+LiveW-ListX;Panel(x,28,w,72);Put(bold,Cut(bold,Us.Name,360,26),x+22,72,26,ink);float at=x+44+Math.Min(360,Len(bold,Us.Name,26));
         string text=$"{g.Place(Us)}-е место за последний год, {Count(Us.Models.Count(m=>m.Live),"модель","модели","моделей")} в продаже";
         if(!Us.Closed){Put(sans,text,at,70,16,dim);Tip((int)at,44,(int)Len(sans,text,16),36,"Место считают по доле основателей, в среднем за последний год. Так же определят победителя в конце 2030 года.");}
-        if(!g.Over)Button("Новая модель",LiveX+LiveW-206,42,190,44,()=>OpenHall(ReleaseHall),Us.Project==null);
+        if(!g.Over)Button("Новая модель",LiveX+LiveW-206,42,190,44,()=>OpenHall(ReleaseHall),Us.Project==null&&!g.Closing(Us));
     }
     // An explanation next to the pointer.
     void Bubble(string text){
@@ -209,5 +209,5 @@ public partial class Main {
         if(confirm!=code){confirm=code;note="Нажмите ещё раз, чтобы подтвердить.";return;}
         confirm="";note=act()?"Готово.":"Сейчас это невозможно.";},block==""&&!g.Over);
     double Queue()=>Us.Busy/Math.Max(1e-9,Us.PF()*Us.Serve);
-    bool Alarm(int id)=>!g.Over&&id switch{ReleaseHall=>Us.Project==null,2=>Ready().Any(),3=>Queue()>1,4=>Poor(),6=>!Us.Helper&&Us.Queue.Count==0&&NextStudy()!=null,_=>false};
+    bool Alarm(int id)=>!g.Over&&id switch{ReleaseHall=>Us.Project==null&&!g.Closing(Us),2=>Ready().Any(),3=>Queue()>1,4=>Poor(),6=>!Us.Helper&&Us.Queue.Count==0&&NextStudy()!=null,_=>false};
 }

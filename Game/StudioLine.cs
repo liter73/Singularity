@@ -25,7 +25,7 @@ public partial class Main {
     // Every model that returns its price in a year. Null while the engineer is still counting.
     List<Follow> Advised(){
         var line=new List<Follow>();var was=Foreseen(line);if(was==null)return null;
-        foreach(var f in LineOptions()){var now=Foreseen(line.Append(f));if(now==null)return null;if(World.Worthy(was,now)){line.Add(f);was=now;}}
+        foreach(var f in LineOptions()){var now=Foreseen(line.Append(f));if(now==null)return null;if(g.Worthy(was,now)){line.Add(f);was=now;}}
         return line;
     }
     void SetLine(IEnumerable<Follow> line){var list=LineOptions().Where(line.Contains).ToArray();if(planLine.SequenceEqual(list))return;planLine.Clear();planLine.AddRange(list);}

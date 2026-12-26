@@ -42,7 +42,9 @@ public partial class Main {
         }else{
             Choice("Модели второй команды",["Выпускать","Ждать меня"],Us.Ship?0:1,i=>Us.Ship=i==0,!g.Over);Say(Us.Side is {} side?$"Сейчас она делает «{side.Name}», осталось {Months(g.Road(Us,side).Sum())}.":PauseSay() is {Length:>0} pause?pause:"Вторая команда свободна.");
         }
-        Foot(Us.Project is {} next?$"Флагман «{next.Name}» будет готов {Wait(g.Road(Us,next).Sum())}.":"Главная команда свободна и может начать новое поколение.",Us.Project!=null,("Новое поколение",()=>{releaseFamily=now.Family;OpenHall(ReleaseHall);},!g.Over),("Что учится",()=>OpenHall(2,2),true));
+        bool last=Us.Project==null&&!g.Over&&g.Closing(Us);
+        Foot(Us.Project is {} next?$"Флагман «{next.Name}» будет готов {Wait(g.Road(Us,next).Sum())}.":last?$"До конца партии {Months(g.Left)}: новое поколение уже не успеть, а это можно дополнить и обновить.":"Главная команда свободна и может начать новое поколение.",Us.Project!=null||last,
+            last?("Что добавить",()=>genView=1,genView!=1):("Новое поколение",()=>{releaseFamily=now.Family;OpenHall(ReleaseHall);},!g.Over),("Что учится",()=>OpenHall(2,2),true));
     }
     // Models of one generation line by line. Returns the first free line.
     int GenTable(Studio s,List<Model> models,int y,int most){
