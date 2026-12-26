@@ -200,7 +200,7 @@ static partial class CampaignTests {
     static void Lineup(){
         Expect(Tiers.All.Length==7&&Tiers.All.All(t=>t.About.EndsWith('.')&&t.Name.Length<=20)&&Tiers.All.Select(t=>t.Suffix).Distinct().Count()==7,"seven places in a generation");
         var (w,s)=Rich(Dates.At(2025,1));w.Studios.RemoveRange(1,w.Studios.Count-1);s.Skilled=400;var big=Engineer.ForNiche(w,s,Design.Basic(),6,8);
-        Expect(w.Start(s,big,"Север",null,[new(Tier.Middle),new(Tier.Small),new(Tier.Phone)]),"a generation "+w.TrainBlock(s,big));var p=s.Project;
+        Expect(w.Start(s,big,"Север",null,[new(Tier.Middle),new(Tier.Small),new(Tier.Phone)]),"a generation "+w.TrainBlock(s,big));var p=s.Project;Expect(w.NextGen(s,"Север")==2&&w.NextGen(s,"Юг")==1,"a plan made meanwhile is about the next generation");
         // The second team begins as soon as the large model has read its texts.
         p.Stages[0].Done=1;w.Step();Expect(s.Side==null&&p.Now.Kind==Phase.Read,"nothing to copy yet");p.Stages[1].Done=1;w.Step();
         Expect(s.Side is {Tier:Tier.Middle}&&s.Side.Family=="Север"&&s.Project==p,"the middle one starts from the base "+s.Side?.Name);

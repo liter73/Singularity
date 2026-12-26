@@ -225,7 +225,7 @@ public sealed partial class World {
     }
     public static string FamilyBlock(string name)=>string.IsNullOrWhiteSpace(name)?"Введите имя семейства":name.Trim().Length>16?"Не длиннее 16 букв":"";
     // Some studios had made models before the campaign began.
-    public int NextGen(Studio s,string family)=>s.Kin(family) is {} k?k.Gen+1:Bot.Of(s) is {} p&&p.Brand==family?p.First:1;
+    public int NextGen(Studio s,string family)=>s.Project is {Kind:Origin.New} now&&now.Family==family?now.Gen+1:s.Kin(family) is {} k?k.Gen+1:Bot.Of(s) is {} p&&p.Brand==family?p.First:1;
     // A large model of its own. It opens the next generation of the family.
     public bool Start(Studio s,Design d,string family,Model teacher=null,List<Follow> line=null){
         if(TrainBlock(s,d,teacher)!=""||FamilyBlock(family)!="")return false;

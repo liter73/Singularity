@@ -55,14 +55,14 @@ public partial class Main {
         Item("Только флагман","","Одна модель на все кошельки",!lineAuto&&planLine.Count==0,()=>{lineAuto=false;SetLine([]);});
         Item("Всё, что возможно","","Займёт вторую команду надолго",!lineAuto&&planLine.Count==LineOptions().Length,()=>{lineAuto=false;SetLine(LineOptions());});
         LineOrder(now);
-        int y=Mid("Линейка","Флагман открывает поколение. Пока команда его доводит, вторая команда делает из него модели для других кошельков и других устройств.")+16;
+        int y=Mid("Линейка",Busy()>0?BusySay():"Флагман открывает поколение. Пока команда его доводит, вторая команда делает из него модели для других кошельков и других устройств.")+16;
         Heads(y,("Модель",32,false),("Размер",258,true),("Выйдет",346,true),("Создание",436,true),("Доход в месяц",552,true),("Окупится",midW-6,true));y+=16;const int h=33;
         void Row(string title,string size,Follow f,Berth b,bool on,string back,Color? tint,string tip,Action act){
             var box=new Rect2(midX-8,y,midW+16,h);bool hover=act!=null&&box.HasPoint(pointer);if(on||hover)Box(midX-8,y+1,midW+16,h-3,on?pick:over,on?copper:over,8);else R(midX,y+h-1,midW,1,rule);
             float at=y+h/2f;Box(midX+4,at-8,15,15,on?copper:panel,on?copper:act!=null?mark:edge,4,2);if(on){DrawLine(new(midX+8,at),new(midX+11,at+3),white,2,true);DrawLine(new(midX+11,at+3),new(midX+16,at-4),white,2,true);}
             int line=y+22;Cell(title,32,line,false,null,on,size==""?230:158);Cell(size,258,line,true,dim);
             if(b==null)Cell("считаем",midW-6,line,true,faint);
-            else{Cell(double.IsFinite(b.Wait)?When(g.Month+(int)Math.Ceiling(b.Wait)):"—",346,line,true,dim);Cell(Usd(b.Cost),436,line,true);Cell(Usd(b.Income),552,line,true);Cell(back,midW-6,line,true,tint,true);}
+            else{Cell(Due(b.Wait),346,line,true,dim);Cell(Usd(b.Cost),436,line,true);Cell(Usd(b.Income),552,line,true);Cell(back,midW-6,line,true,tint,true);}
             if(act!=null)Link(box,"Линейка: "+title,act);Tip(midX-8,y,midW+16,h,tip);y+=h;
         }
         var top=now?.Berths[0];Row("Флагман",Params(plan.Size),null,top,true,top==null?"":Returned(top.Back),top?.Back>24?gold:null,Tiers.Of(Tier.Flagship).About+(top==null?"":$" Через три месяца её будут брать {Dates.Short(top.Clients)} клиентов."),null);
@@ -82,11 +82,15 @@ public partial class Main {
         LineSum(now);StepFoot();
     }
     static string When(int month)=>MonthTick(month)+" "+Dates.Year(month);
+    // Months before the team that would make this model is free, and the day when a plan made today comes true.
+    int Busy(){var p=mentor==null?Us.Project:Us.Side;return p==null?0:Memo("busy",$"{g.Seed}|{g.Month}|{p.Name}|{Us.Crew.Engineers}",()=>g.Road(Us,p).Sum() is var left&&double.IsFinite(left)?(int)Math.Ceiling(left):0);}
+    string Due(double wait)=>double.IsFinite(wait)?When(g.Month+Busy()+(int)Math.Ceiling(wait)):"—";
+    string BusySay()=>Busy() is >0 and var months?$"Работа начнётся через {Months(months)}, когда команда закончит «{(mentor==null?Us.Project:Us.Side).Name}». Все сроки посчитаны с того дня.":"";
     // Releases of the generation one after another.
     void LineOrder(Preview p){
         listY+=6;Put(bold,"Порядок выхода",ListX+18,listY+16,15,ink);listY+=30;if(p==null)return;
         foreach(var b in p.Berths.OrderBy(b=>b.Wait).Take((Top+High-14-listY)/26)){
-            string at=double.IsFinite(b.Wait)?When(g.Month+(int)Math.Ceiling(b.Wait)):"—";bool big=b.What.Kind==Origin.New;Dot(ListX+24,listY+7,big?5.5f:4,big?copper:second);
+            string at=Due(b.Wait);bool big=b.What.Kind==Origin.New;Dot(ListX+24,listY+7,big?5.5f:4,big?copper:second);
             Put(big?bold:sans,Cut(big?bold:sans,b.Name,ListW-56-Len(sans,at,14),14),ListX+38,listY+12,14,ink);Put(sans,at,ListX+ListW-18-Len(sans,at,14),listY+12,14,dim);listY+=26;
         }
     }
@@ -97,8 +101,8 @@ public partial class Main {
         Stats(("Создание",Usd(p.Cost),null),("Доход в месяц",Usd(p.Income),mint),("Прибыль в месяц",Usd(p.Profit),p.Profit<0?peach:null),("Окупится за",Returned(p.Back),p.Back>24?peach:null));
         Tip(LiveX+18,liveY-136,(LiveW-36)/2,60,"Сюда входит доля серверов и зарплат, пока команды заняты этим поколением. Отдельно платить нужно только за оценщиков, права и рекламу.");
         Shares("Кто приносит доход",p.Berths.Where(b=>b.Income>0).OrderByDescending(b=>b.Income).Select(b=>(b.Name,b.Income)).ToArray(),6);
-        Rows("На что уйдут деньги",Enumerable.Range(0,4).Select(i=>(Book.Names[i],Usd(p.Berths.Sum(b=>b.Spent[i])),(Color?)null)).Append(("Денег к выпуску",double.IsFinite(ready)?Usd(left):"—",left<0?peach:null)).ToArray());
-        var last=g.Generations(Us).LastOrDefault();if(last!=null&&last.Made>0&&liveY<Top+High-60)Say($"Прошлое поколение «{World.Label(last.Family,last.Gen)}» стоило {Usd(last.Made)} и принесло {Usd(last.Income)}.");
+        Rows("На что уйдут деньги",[..Enumerable.Range(0,4).Select(i=>(Book.Names[i],Usd(p.Berths.Sum(b=>b.Spent[i])),(Color?)null)),..Busy()>0?[]:new[]{("Денег к выпуску",double.IsFinite(ready)?Usd(left):"—",left<0?peach:(Color?)null)}]);
+        var last=g.Generations(Us).LastOrDefault();if(last!=null&&last.Made>0&&liveY<Top+High-76)Say($"Прошлое поколение «{World.Label(last.Family,last.Gen)}» стоило {Usd(last.Made)} и принесло {Usd(last.Income)}.");
     }
     // Parts of a whole as bars with names, the largest first. The rest goes into the last line.
     void Shares(string title,(string Name,double Value)[] rows,int most){
