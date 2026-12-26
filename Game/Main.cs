@@ -37,7 +37,7 @@ public partial class Main:Node2D {
         else if(what is (int)NotificationApplicationFocusIn or (int)NotificationApplicationFocusOut){away=what==NotificationApplicationFocusOut;if(hush)Levels();}
     }
     public override void _Process(double delta){
-        t+=(float)delta;PlayMusic((float)delta);RunParty((float)delta);if(friends.Count>0)Friendly(delta);
+        t+=(float)delta;PlayMusic((float)delta);SendSlide(false);RunParty((float)delta);if(friends.Count>0)Friendly(delta);
         if(!opening&&!Online)RunStudio((float)delta);
         QueueRedraw();
     }
@@ -49,7 +49,7 @@ public partial class Main:Node2D {
             return;
         }
         if(e is InputEventMouseButton{Pressed:false,ButtonIndex:MouseButton.Left}&&haul!=null){haul=null;return;}
-        if(e is InputEventMouseButton up&&!up.Pressed&&up.ButtonIndex==MouseButton.Left&&slide!=null){slide=null;if(settings||opening){KeepSettings();Signal("click");}else SaveStudio();return;}
+        if(e is InputEventMouseButton up&&!up.Pressed&&up.ButtonIndex==MouseButton.Left&&slide!=null){SendSlide(true);slide=null;if(settings||opening){KeepSettings();Signal("click");}else SaveStudio();return;}
         if(e is InputEventKey key){
             if(binding>=0){if(key.Pressed&&!key.Echo)Bind(key);}
             else if(key.Pressed&&!key.Echo&&Is(Act.Wide,key))Widen();

@@ -126,4 +126,8 @@ public partial class Main {
 
     // A command of the player. In a match it is an order that every computer carries out.
     bool Go(Expression<Func<bool>> call)=>Online?party.Do(Orders.From(g,call)):call.Compile(true)();
+    // One rule of the automation changes, the rest of them stay.
+    void Rule(Action<Policy> change){var next=Us.Policy.Copy();change(next);Go(()=>g.Direct(Us,next));}
+    // Work for the second team: now, and after the training that is going on.
+    void Later(IEnumerable<Follow> line,IEnumerable<Follow> after=null){var now=line.ToList();var then=after?.ToList();Go(()=>g.Queue(Us,then,now));}
 }

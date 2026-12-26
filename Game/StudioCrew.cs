@@ -29,12 +29,12 @@ public partial class Main {
         Level(now==null?Us.Trial.Count>0?"Опыты":"Работы нет":"«"+now.Name+"»",now==null?"":double.IsInfinity(g.StudyMonths(Us,now))?"стоит":Wait(g.StudyMonths(Us,now)),now==null?0:Us.Reached.GetValueOrDefault(now.Code),ry+30);
         Strip(("Обычная лаборатория года",Folk(folk)+" чел.",null),("Ваша",Folk(c.Researchers)+" чел.",c.Researchers<folk*.6?gold:null),("Открытий",Us.Firsts.Count.ToString(),null),("Изучено",$"{Us.Learned.Count} из {Science.Studies.Length}",null));
         Live("Наём");
-        Choice("Кто нанимает",["Студия","Вы сами"],c.Auto?0:1,i=>g.Hire(Us,c.WantResearchers,c.WantEngineers,i==0),!g.Over);
-        if(c.Auto){SlideCard("Выручки на науку",Pct(c.Part),0,50,1,(int)Math.Round(c.Part*100),v=>c.Part=v/100d);Say("Инженеров студия берёт столько, сколько нужно следующей модели, а исследователей на эту долю выручки. Пока студия теряет деньги, она никого не ищет.");}
+        Choice("Кто нанимает",["Студия","Вы сами"],c.Auto?0:1,i=>Go(()=>g.Hire(Us,c.WantResearchers,c.WantEngineers,i==0)),!g.Over);
+        if(c.Auto){SlideCard("Выручки на науку",Pct(c.Part),0,50,1,(int)Math.Round(c.Part*100),v=>Go(()=>g.Fund(Us,v/100d)));Say("Инженеров студия берёт столько, сколько нужно следующей модели, а исследователей на эту долю выручки. Пока студия теряет деньги, она никого не ищет.");}
         else{
-            SlideCard("Инженеры",Folk(c.WantEngineers),0,260,1,Heads_(c.WantEngineers),v=>g.Hire(Us,c.WantResearchers,Crowd_(v),false));
-            SlideCard("Исследователи",Folk(c.WantResearchers),0,260,1,c.WantResearchers<1?0:Heads_(c.WantResearchers),v=>g.Hire(Us,v==0?0:Crowd_(v),c.WantEngineers,false));
-            var (r,e)=g.Advice(Us);LiveLink($"Совет: {Folk(e)} и {Folk(r)}",()=>g.Hire(Us,r,e,false));
+            SlideCard("Инженеры",Folk(c.WantEngineers),0,260,1,Heads_(c.WantEngineers),v=>Go(()=>g.Hire(Us,c.WantResearchers,Crowd_(v),false)));
+            SlideCard("Исследователи",Folk(c.WantResearchers),0,260,1,c.WantResearchers<1?0:Heads_(c.WantResearchers),v=>Go(()=>g.Hire(Us,v==0?0:Crowd_(v),c.WantEngineers,false)));
+            var (r,e)=g.Advice(Us);LiveLink($"Совет: {Folk(e)} и {Folk(r)}",()=>Go(()=>g.Hire(Us,r,e,false)));
         }
         double after=(c.WantEngineers+c.WantResearchers*People.Senior)*wage-World.Wages(Us,g.Month);liveY+=8;
         Rows("После найма",("Расходы вырастут на",Usd(after),after>0?null:mint),("Денег хватит на",Us.Cash-g.Forecast(Us)+after<=0?"сколько угодно":Months(Us.Purse/Math.Max(1d,Us.Cash-g.Forecast(Us)+after)),null));

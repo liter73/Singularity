@@ -18,6 +18,7 @@ public sealed class Book {
     public double Part {get;set;} // the best share of the money of its own buyers that it has had
     public int Reign {get;set;} // months as the strongest model of the world
     public int Podium {get;set;} // months among the three strongest
+    public int Took {get;set;} // months from the first texts to the last check
     [JsonIgnore] public double Made=>Spent.Sum();
     [JsonIgnore] public double Earned=>Income.Sum()-Costs.Sum();
     [JsonIgnore] public double Profit=>Earned-Made;
@@ -144,7 +145,7 @@ public sealed partial class World {
         var b=g.Sum();int from=g.From;double best=0;
         for(int i=0;i<b.Income.Count;i++){double all=Studios.Sum(x=>x.Pages.Find(p=>p.Month==from+i) is {} p?p.Income:0);if(all>0)best=Math.Max(best,b.Income[i]/all);}
         int rivals=Studios.Count(x=>x!=s&&x.Made.Any(m=>m.Out>=0));double[] parts=g.Models.Select(m=>m.Book.Income.Sum()).ToArray();double sum=parts.Sum(),even=sum<=0?0:1/parts.Sum(v=>v/sum*(v/sum));int earn=parts.Count(v=>v>.05*sum);
-        var line=new Bar("Линейка",Cut(sum<=0?0:25+37*(Math.Min(even,3)-1)),sum<=0?"Модели ещё ничего не принесли.":earn<2?"Почти все деньги приносит одна модель.":$"Доход делят моделей: {earn}.");
+        var line=new Bar("Линейка",Cut(sum<=0?0:25+37*(Math.Min(even,3)-1)),sum<=0?"Модели ещё ничего не принесли.":earn<2?"Почти все деньги приносит одна модель.":$"Доход делят {earn switch{2=>"две модели",3=>"три модели",4=>"четыре модели",_=>earn+" моделей"}}.");
         return Total(b.Income.Count<Check,(Judge(s,g.Flagship).Bars[0],.25),(new("Спрос",Cut(50*best*(1+rivals)),best<.005?"Покупателей пока нет.":$"Забирала до {best:P0} всего рынка."),.3),(Money(b),.3),(line,.15));
     }
 
@@ -196,10 +197,10 @@ public sealed partial class World {
         if(s.Trust<.85){double was=s.Trust;s.Trust=Math.Min(1,was+.2);double gain;try{gain=Whole(Changed(_=>{}))-now;}finally{s.Trust=was;}Say(gain,$"Доверие: {s.Trust:P0}","Оно растёт на 1 % в месяц, пока клиенты не ждут ответов. Громкий релиз с рекордом добавляет ещё.");}
         double served=Service(s.PF()*s.Serve,s.Busy);
         if(served<.99)Say(s.Offers.Where(o=>s.Models[o.Model]==m).Sum(o=>o.Income)*(1/Math.Max(.2,served)-1),"Клиенты ждут ответов",$"Не хватает {Dates.Short(s.Busy-s.PF()*s.Serve)} ПФ. Добавьте серверы или возьмите мощность на бирже.");
-        // Buyers that this generation does not reach: a smaller model for them can be made of the large one.
-        if(m.Own&&m.Kind is Origin.New or Origin.Update&&m.Home==0){
+        // Buyers that this generation does not reach: a smaller model for them can be made of the large one, unless the next generation is almost ready.
+        if(m.Own&&m.Kind is Origin.New or Origin.Update&&m.Home==0&&!(s.Project is {Kind:Origin.New} next&&next.Family==m.Family&&Road(s,next).Sum()<Ripe)){
             foreach(var t in Enum.GetValues<Tier>()){
-                if(t==Tier.Flagship||s.Models.Any(x=>x.Family==m.Family&&x.Gen==m.Gen&&x.Tier==t&&!x.Off)||s.Project?.Family==m.Family||s.Side is {} p&&p.Family==m.Family&&p.Gen==m.Gen&&p.Tier==t)continue;
+                if(t==Tier.Flagship||s.Models.Any(x=>x.Family==m.Family&&x.Gen==m.Gen&&x.Tier==t&&!x.Off)||s.Side is {} p&&p.Family==m.Family&&p.Gen==m.Gen&&p.Tier==t)continue;
                 if(!s.Has("distil")||!s.Can(Knobs.Home,Tiers.Of(t).Home)||Small(s,m,t) is not {} d)continue;
                 var x=Sketch(s,d,Origin.Student,t,m);x.Price=Prices(s,x,Usual(s,x.Home));
                 Say(Whole(same,x)-now,$"В поколении нет места «{Tiers.Of(t).Name.ToLower()}»",$"Поручите второй команде: {Tiers.Of(t).About.Split('.')[0].ToLower()}.",y=>y with{Place=t});

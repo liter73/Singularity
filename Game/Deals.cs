@@ -8,7 +8,7 @@ using System.Collections.Generic;
 public partial class Main {
     int mateAt=-1; // the player that the hall is about
     Studio Mate(){if(mateAt<0||mateAt>=g.Match.Players||mateAt==g.Seat)mateAt=Enumerable.Range(0,g.Match.Players).First(i=>i!=g.Seat);return g.Studios[mateAt];}
-    string NickAt(int seat)=>seat>=0&&seat<party.Room.Chairs.Length?party.Room.Chairs[seat].Nick:"Игрок";
+    string NickAt(int seat)=>seat>=0&&seat<(party?.Room?.Chairs.Length??0)?party.Room.Chairs[seat].Nick:seat>=0&&seat<(g?.Match?.Nicks.Length??0)?g.Match.Nicks[seat]:"Игрок";
     // Who is meant when a studio of a player is named.
     string Whose(int seat)=>seat==g.Seat?"вы":NickAt(seat);
     int[] Others()=>Enumerable.Range(0,g.Match.Players).Where(i=>i!=g.Seat).ToArray();
@@ -35,7 +35,7 @@ public partial class Main {
         int a=midW-240,b=midW-20;Heads(y,("",0,false),("Вы",a,true),(Cut(sans,c.Nick,200,14),b,true));
         void Line(string name,double mine,double theirs,Func<double,string> show,bool seen=true){y+=31;bool more=mine>theirs,less=mine<theirs;Cell(name,0,y,false,dim);Cell(show(mine),a,y,true,ink,more&&seen);Cell(seen?show(theirs):"книги закрыты",b,y,true,seen?ink:faint,less&&seen);R(midX,y+9,midW,1,rule);}
         Line("Доля основателей за год",g.Standing(Us),g.Standing(x),Usd);Line("Клиентов",Us.Offers.Sum(o=>o.Clients),x.Offers.Sum(o=>o.Clients),Dates.Short);Line("Моделей в продаже",Us.Models.Count(m=>m.Live),x.Models.Count(m=>m.Live),v=>Num((int)v));Line("Доверие",Us.Trust,x.Trust,Pct);
-        Line("Мощность",Us.PF(),x.PF(),Petas);Line("Выручка за месяц",Us.Sales(1),x.Sales(1),Usd,bare);Line("Деньги",Us.Cash,x.Cash,Usd,bare);Line("Сотрудники",Us.Crew.Engineers+Us.Crew.Researchers,x.Crew.Engineers+x.Crew.Researchers,v=>Num((int)Math.Round(v)),bare);
+        Line("Мощность",Us.PF(),x.PF(),Petas);Line("Выручка за месяц",Us.Sales(1),x.Sales(1),Usd);Line("Деньги",Us.Cash,x.Cash,Usd,bare);Line("Сотрудники",Us.Crew.Engineers+Us.Crew.Researchers,x.Crew.Engineers+x.Crew.Researchers,v=>Num((int)Math.Round(v)),bare);
         y+=48;Put(bold,"Между вами",midX,y,17,ink);y+=10;var news=Between(seat);if(news.Count==0){Put(sans,"Пока ничего: ни договоров, ни ссор.",midX,y+22,15,dim);}
         foreach(var (text,good) in news.Take((Top+High-20-y)/27)){y+=27;Dot(midX+5,y-5,4,good==null?mark:good.Value?cyan:gold);Put(sans,Cut(sans,text,midW-20,15),midX+18,y,15,ink);}
         Live("Что можно сделать");bool alive=!g.Over&&!x.Closed&&!Us.Closed;
@@ -53,8 +53,8 @@ public partial class Main {
         foreach(var p in m.Pacts.Where(p=>p.Between(me,seat)&&p.Signed))all.Add((Capital(Summary(p))+$", до {From(p.Until)}",true));
         foreach(var x in m.Grants.Where(x=>x.From==me&&x.To==seat||x.From==seat&&x.To==me))all.Add((x.From==me?$"{nick} продаёт вашу «{x.Model}», вам {Pct(x.Fee)} дохода":$"Вы продаёте «{x.Model}», {nick} получает {Pct(x.Fee)} дохода",true));
         if(Us.Holdings.GetValueOrDefault(seat) is >0 and var own)all.Add(($"Вам принадлежит {Pct(own)} студии «{g.Studios[seat].Name}»",true));if(g.Studios[seat].Holdings.GetValueOrDefault(me) is >0 and var part)all.Add(($"{nick} владеет {Pct(part)} вашей студии",null));
-        foreach(var d in m.Deeds.Where(d=>d.Known&&(d.From==me&&d.To==seat||d.From==seat&&d.To==me)).OrderByDescending(d=>d.Month)){
-            bool mine=d.From==me;string when=In(d.Month);if(d.Kind==Strike.Distil&&mine==false&&g.Notes.All(n=>n.Studio!=""||!n.Text.Contains("тайно")||n.Month<d.Month))continue;
+        foreach(var d in m.Deeds.Where(d=>d.From==me&&d.To==seat||d.Known&&d.From==seat&&d.To==me).OrderByDescending(d=>d.Month)){
+            bool mine=d.From==me;string when=In(d.Month);
             all.Add((d.Kind switch{Strike.Poach=>mine?$"Вы переманили людей: {d.Count}, {when}":$"{nick} переманивает ваших людей: {d.Count}, {when}",Strike.Distil=>mine?$"Ваша модель училась на «{d.Model}», {when}":$"{nick} тайно учит модель на вашей «{d.Model}», {when}",_=>mine?$"Вы подписали жалобу, {when}":$"{nick} подписывает жалобу на вас, {when}"},mine?null:false));
         }
         return all;
@@ -146,7 +146,7 @@ public partial class Main {
             Panel(sx,y,w,402);Put(bold,head,sx+16,y+30,17,ink);int ty=y+40,wide=w-32,left=sx+16;
             void Bar(string name,string value,double now,double high,Action<double> set){Put(sans,name,left,ty+20,14,dim);Put(bold,value,left+wide-Len(bold,value,15),ty+20,15,now>0?ink:faint);if(high>0)Slider(left+8,ty+38,wide-16,0,40,1,Fall(now,high),v=>set(Rise(v,high)));else R(left,ty+37,wide,2,track);ty+=58;}
             Bar("Деньги сразу",h.Cash>0?Usd(h.Cash):"нет",h.Cash,Depth(a),v=>h.Cash=(long)v);
-            Bar("Деньги каждый месяц",h.Monthly>0?Usd(h.Monthly):"нет",h.Monthly,Math.Max(20_000,Math.Max(Bare(a)?a.Sales(3):0,Depth(a)/12)),v=>h.Monthly=(long)v);
+            Bar("Деньги каждый месяц",h.Monthly>0?Usd(h.Monthly):"нет",h.Monthly,Math.Max(20_000,Math.Max(a.Sales(3),Depth(a)/12)),v=>h.Monthly=(long)v);
             Bar("Мощность на срок",h.PF>0?Petas(h.PF):"нет",h.PF,g.Lendable(a),v=>h.PF=v);
             Bar("Доля в студии",h.Share>0?Pct(h.Share):"нет",h.Share,Math.Clamp(a.Owned-World.Core,0,World.MostShare),v=>h.Share=Math.Round(v,2));
             // A discovery and a model are chosen by turning over what there is.
@@ -211,7 +211,7 @@ public partial class Main {
         Steps(y,("Сколько","Шесть месяцев, каждый стоит часть всей выручки ниши. Сразу можно вести два наступления."),("Ответ","Встречное наступление в той же нише гасит ваше: дальше решают сами модели и цены."),("Видно всем","О наступлении узнают все игроки в тот же месяц."));
         Live("Если начать сейчас");if(pushAt<0){Foot("Нужна модель, которую покупают.",false);return;}
         long cost=g.PushCost(pushAt);int at=pushAt;var run=now.FirstOrDefault(d=>d.Niche==at);var rival=g.Studios.SelectMany(s=>s==Us||g.Match.Deeds.All(d=>d.Kind!=Strike.Push||d.From!=g.Id(s)||d.Niche!=at||d.Until<=g.Month)?[]:new[]{s}).FirstOrDefault();
-        Rows(Market.Niches[at].Name,("Стоит в месяц",Usd(cost),null),("За полгода",Usd(6.0*cost),6*cost>Us.Purse?peach:null),("Ваша выручка",Usd(Us.Income(at)),null));if(rival!=null)Say($"Здесь уже наступает {rival.Name}. Ваше наступление погасит его.",peach);
+        Rows(Market.Niches[at].Name,("Стоит в месяц",Usd(cost),null),("За полгода",Usd(6.0*cost),6*cost>Us.Purse?peach:null),("Ваша выручка",Usd(Us.Income(at)),null));if(rival!=null)Say($"Здесь уже наступает {Called(rival)}. Ваше наступление погасит его.",peach);
         if(run!=null){Say($"Идёт до {From(run.Until)}.");Foot("Наступление идёт.",true,("Остановить",()=>note=Go(()=>g.Halt(Us,at))?"Наступление остановлено.":"Его уже нет.",!g.Over));return;}
         string no=g.PushBlock(Us,at);Foot(no==""?"Начнётся со следующего месяца.":no+".",no=="",Firm("push","Наступать за "+Usd(cost)+" в месяц",()=>g.Push(Us,at),no));
     }

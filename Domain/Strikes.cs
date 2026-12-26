@@ -4,7 +4,8 @@ namespace Singularity;
 // What a player can do against others. Every way costs money, has an answer and leaves a trace.
 public enum Strike{Poach,Distil,Push,Accuse}
 // Until is the month when it ends or becomes known. To is the studio it is aimed at, Niche the field of an advance, Model the pupil that listens.
-public sealed record Deed(Strike Kind,int From,int To,int Month,int Until,int Niche=-1,string Pupil=null,string Model=null,int Count=0,bool Known=false);
+// Known: the other side knows about it. Settled: the secret lessons have had their effect.
+public sealed record Deed(Strike Kind,int From,int To,int Month,int Until,int Niche=-1,string Pupil=null,string Model=null,int Count=0,bool Known=false,bool Settled=false);
 public sealed partial class Match {
     public List<Deed> Deeds {get;set;}=new();
     public int Accused {get;set;}=-1; // the studio that a complaint is being written about
@@ -37,14 +38,14 @@ public sealed partial class World {
         PoachPlan(x,minds).Cost>s.Purse?"Не хватает денег":"";
     public bool Poach(Studio s,Studio x,bool minds){
         if(PoachBlock(s,x,minds)!="")return false;
-        var (count,cost)=PoachPlan(x,minds);Pay(s,-cost,Costs.People);string who=minds?"исследователей":"инженеров";
+        var (count,cost)=PoachPlan(x,minds);Pay(s,-cost,Costs.People);string who=minds?"исследователи":"инженеры";
         if(minds){x.Crew.Researchers-=count;s.Crew.Researchers+=count;s.Crew.WantResearchers+=count;x.Crew.WantResearchers=Math.Max(0,x.Crew.WantResearchers-count);}
         else{x.Crew.Engineers-=count;s.Crew.Engineers+=count;s.Crew.WantEngineers+=count;x.Crew.WantEngineers=Math.Max(1,x.Crew.WantEngineers-count);}
         string told="";
         if(minds&&count>0&&x.Secrets.Where(c=>StudyBlock(s,Science.Get(c))==""&&s.Reached.GetValueOrDefault(c)<.5).OrderByDescending(c=>Science.Get(c).Cost).ThenBy(c=>c,StringComparer.Ordinal).FirstOrDefault() is {} code){s.Reached[code]=.5;told=$" Вместе с ними пришла половина секрета «{Science.Get(code).Name}».";}
         Match.Deeds.Add(new(Strike.Poach,Id(s),Id(x),Month,Month,Count:count,Known:true));
-        Tell(s,count==0?$"Из {x.Name} никто не ушёл: людей там удержали.":$"Из {x.Name} к вам пришли люди: {count} {who}.{told}",false);
-        Tell(x,count==0?$"{s.Name} звала к себе ваших людей, но никто не ушёл.":$"{s.Name} переманила ваших {who}: {count}. Удержание в разделе «Игроки» не даст этому повториться.",false);
+        Tell(s,count==0?$"{x.Name} удерживает своих людей: к вам никто не перешёл.":$"{x.Name} теряет людей, к вам перешли {who}: {count}.{told}",false);
+        Tell(x,count==0?$"{s.Name} зовёт к себе ваших людей, но никто не ушёл.":$"{s.Name} переманивает ваших людей, ушли {who}: {count}. Удержание в разделе «Игроки» не даст этому повториться.",false);
         return true;
     }
 
@@ -62,17 +63,19 @@ public sealed partial class World {
         Match.Deeds.Add(new(Strike.Distil,Id(s),Id(x),Month,Month+1,-1,s.Project.Name,m.Name));
         Tell(s,$"«{s.Project.Name}» задаёт вопросы модели «{m.Name}». Заметили вас или нет, станет ясно через месяц.",true);return true;
     }
-    void Overhear(Deed d){
-        var s=Studios[d.From];var x=Studios[d.To];if(s.Closed||x.Closed)return;
+    // Returns whether the owner of the answers has noticed.
+    bool Overhear(Deed d){
+        var s=Studios[d.From];var x=Studios[d.To];if(s.Closed||x.Closed)return false;
         if(Dice(s,d.Month*13+x.Name.Length)<(x.Guard?Watched:Notice)){
             long fine=2*Math.Max(50_000,(long)(.02*Math.Max(0,s.Cash)));s.Trust=Math.Max(0,s.Trust-.12);Pay(s,-fine,Costs.Pacts);Pay(x,fine,Costs.Pacts);
-            Notes.Add(new(Month,"",$"{s.Name} тайно учила свою модель по ответам «{d.Model}» студии {x.Name}. Доверие к ней упало, штраф {Dates.Short(fine)} $.",false,Topic.Release));return;
+            Notes.Add(new(Month,"",$"{s.Name} тайно учит модель на ответах «{d.Model}», и это заметили. Доверие падает, штраф {Dates.Short(fine)} $.",false,Topic.Release));
+            Tell(x,$"{s.Name} платит вам {Dates.Short(fine)} $ за тайные уроки у вашей «{d.Model}».",false);return true;
         }
         var m=x.Models.Find(m=>m.Name==d.Model);var p=s.Project;
-        if(p?.Name!=d.Pupil||p.Now==null||m==null){Tell(s,"Уроки по чужим ответам опоздали: модель уже выучилась.",true);return;}
+        if(p?.Name!=d.Pupil||p.Now==null||m==null){Tell(s,"Уроки по чужим ответам опоздали: модель уже выучилась.",true);return false;}
         var more=Overheard(p,m);p.Lift=more.Select((v,i)=>v+(p.Lift==null?0:p.Lift[i])).ToArray();
         Tell(s,$"«{p.Name}» узнала из ответов «{m.Name}» много нового, и никто этого не заметил.",false);
-        Tell(x,$"Кто-то необычно много расспрашивает вашу «{m.Name}». Защита ответов поможет это заметить.",false);
+        Tell(x,$"Кто-то необычно много расспрашивает вашу «{m.Name}». Защита ответов поможет это заметить.",false);return false;
     }
 
     // Half a year of advertising and help for the buyers of one niche. An advance of somebody else in the same place cancels it out.
@@ -122,7 +125,7 @@ public sealed partial class World {
         var m=Match;
         for(int i=0;i<m.Deeds.Count;i++){
             var d=m.Deeds[i];
-            if(d.Kind==Strike.Distil&&!d.Known&&d.Until<=Month){m.Deeds[i]=d with{Known=true};Overhear(d);}
+            if(d.Kind==Strike.Distil&&!d.Settled&&d.Until<=Month)m.Deeds[i]=d with{Settled=true,Known=Overhear(d)};
             if(d.Kind==Strike.Push&&d.Until>=Month&&!Studios[d.From].Closed)Pay(Studios[d.From],-PushCost(d.Niche),Costs.Ads);
         }
         m.Deeds.RemoveAll(d=>Month-Math.Max(d.Month,d.Until)>Silence);

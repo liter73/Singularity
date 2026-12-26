@@ -188,6 +188,13 @@ public sealed partial class World {
     public double Affords(Studio s){
         double pf=(s.Policy.Bet*s.Sales()+s.Purse/18d)/(Fair()*Mine);return Math.Clamp(Knobs.SizeOf(Math.Max(0,Largest(i=>Hunger(s,i)<=pf)))/Tried(s),1.6,5);
     }
+    // The power of the middle of the next reading beside the power of today: servers on their way and those that the rules will buy for the money of the next months.
+    public double Growth(Studio s,double size)=>Grown(s,1+Rules.Reading(size)*.5);
+    double Grown(Studio s,double months){
+        double coming=s.Sites.Sum(x=>x.Coming.Sum(c=>c.Count*Power.Machines[c.Machine].PF));
+        if(s.Policy.On&&s.Policy.Fill&&s.Sales()>0){int best=Power.Newest(Month,1);coming+=Math.Min(Output()*Power.Part*months,(Spendable(s)+s.Sales()*.4*months)/(Price(best)/Power.Machines[best].PF));}
+        return Math.Clamp(1+coming*.7/Math.Max(1,Force(s)),1,7);
+    }
     // Where to build. Dollars a year for a megawatt: a tenth of the building and the electricity; waiting costs money too.
     public double Rate(State t,int cooling,int taste){
         double build=Cost(Month)*t.Build*.1,power=Current(t,cooling)*12_000,wait=States.Wait(t,Month)*90_000;
@@ -226,7 +233,7 @@ public sealed partial class World {
             double mine=s.OwnPF()+s.LeasedPF()-s.Given(),serve=Math.Max(0,s.Busy*1.2-mine),study=Math.Max(0,s.Busy*1.2+Useful(s,training)-mine)-serve;
             // A studio that does not build lives in the cloud and pays more for it.
             double most=Math.Max(0,Math.Max(s.Purse*.06+s.Sales()*.4,o.Found||o.Expand?0:purse*.5))/RentPrice(),part=Math.Clamp((Runway(s)-Tight)/(Calm-Tight),0,1);
-            double need=Math.Min(serve+study*part,most);
+            double need=Math.Min(serve+study*part,Pays(s)?Math.Max(serve,most):most);
             // What the clients will need for long goes into a contract when it is cheaper than the rent of the same months.
             if(o.Long&&Math.Min(serve,need)*.7 is var steady&&steady>.05*s.PF()&&Term() is >0 and var term){
                 Rent(s,Math.Min(s.Rented,Math.Max(0,need-steady)));double pf=Math.Min(steady,Vacant(s));
@@ -234,6 +241,13 @@ public sealed partial class World {
             }
             Rent(s,Math.Min(Math.Max(0,need),Vacant(s)+s.Rented));
         }
+    }
+    // Clients who pay more than their servers cost in the cloud are never sent away.
+    bool Pays(Studio s)=>s.Wish>s.Busy*RentPrice()*1.05;
+    // A crowd does not wait for the end of the month: the cloud adds servers at once.
+    void Cover(Studio s){
+        double have=s.PF()*s.Serve,more=Math.Min(s.Busy-have,Vacant(s));if(!s.Policy.On||!s.Policy.Cloud||more<=0||!Pays(s))return;
+        double learn=s.PF()*s.Train;s.Rented+=more;Pay(s,-(long)(more*RentPrice()),Costs.Rent);s.Serve=(have+more)/s.PF();s.Train=learn/s.PF();
     }
     // The contract that saves most against the rent the analysts expect. Nothing when the rent is as good.
     int Term(){

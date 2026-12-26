@@ -108,7 +108,7 @@ public sealed partial class World {
         Hand(p,a,s,p.Give);Hand(p,s,a,p.Take);
         p.Until=Month+(p.Give.Lasts||p.Take.Lasts||p.Peace?p.Months:0);p.Made=Month;
         Tell(a,$"{s.Name} принимает вашу сделку: {Say(p.Give,p.Take,p.Months,p.Peace,true)}.",false);
-        Tell(s,$"Сделка с {a.Name} подписана: {Say(p.Give,p.Take,p.Months,p.Peace,false)}.",true);
+        Tell(s,$"{a.Name} и вы подписали сделку: {Say(p.Give,p.Take,p.Months,p.Peace,false)}.",true);
         Notes.Add(new(Month,"",$"{a.Name} и {s.Name} {(p.Peace&&p.Give.Empty&&p.Take.Empty?"заключили перемирие":"подписали соглашение")}.",true,Topic.Release));
         if(p.Until<=Month)Match.Pacts.Remove(p);return true;
     }
@@ -122,7 +122,7 @@ public sealed partial class World {
         if(Match?.Pacts.Find(p=>p.Id==id&&p.Signed) is not {} p||p.From!=Id(s)&&p.To!=Id(s))return false;
         if(p.Tired.Remove(Id(s)))return true;p.Tired.Add(Id(s));var other=Studios[p.From==Id(s)?p.To:p.From];
         if(p.Tired.Count<2){Tell(other,$"{s.Name} предлагает закончить сделку раньше срока. Она закончится, если вы согласитесь.",false);return true;}
-        End(p);Tell(other,$"Сделка с {s.Name} закончена по согласию обеих сторон.",false);return true;
+        End(p);Tell(other,$"{s.Name} соглашается закончить сделку. Она закрыта раньше срока.",false);return true;
     }
     void End(Pact p){foreach(int i in new[]{p.From,p.To})Studios[i].Leases.RemoveAll(l=>l.Pact==p.Id);Match.Pacts.Remove(p);}
     void Hand(Pact p,Studio a,Studio b,Terms h){

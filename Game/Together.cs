@@ -21,16 +21,16 @@ public partial class Main {
         heardCount=g.Notes.Count;lastHeard=g.Notes.LastOrDefault();var fresh=g.Notes.TakeLast(80).Where(n=>heard.Add(n)&&g.Heard(n)&&!n.Quiet).ToArray();if(heard.Count>4000)heard.RemoveWhere(n=>n.Month<g.Month-2);return fresh;
     }
     void ListenMatch(){
-        foreach(var n in Tidings()){note=n.Text;if(n.Studio==Us.Name&&Between(n))Tell(n);}
+        foreach(var n in Tidings()){note=Told(n.Text);if(n.Studio==Us.Name&&Between(n))Tell(n);}
         if(party.Halted<0&&g.Match.Charter.Seconds>0){monthWhole=Math.Max(monthWhole,party.Left);day=Math.Clamp(30*(1-party.Left/Math.Max(1,monthWhole)),0,29.9);}
         if(launching!=null&&!Us.Models.Contains(launching))launching=Us.Models.Find(m=>m.Name==launching.Name);
     }
     // Words of other players to this one: they come at any moment, not only with a new month.
     bool Between(Note n)=>g.Players.Any(s=>s!=Us&&n.Text.StartsWith(s.Name));
-    void Tell(Note n)=>Toast("",n.Text,g.Id(g.Players.First(s=>s!=Us&&n.Text.StartsWith(s.Name))),n.Text.Contains("сделк")?1:0,"ready");
+    void Tell(Note n)=>Toast("",Told(n.Text),g.Id(g.Players.First(s=>s!=Us&&n.Text.StartsWith(s.Name))),n.Text.Contains("сделк")?1:0,"ready");
     void MatchMonth(){
         day=0;monthWhole=1;confirm="";var fresh=Tidings();Signal(Heard(fresh));
-        if(fresh.Length>0)note=fresh[^1].Text;foreach(var n in fresh.Where(n=>n.Studio==Us.Name&&Between(n)))Tell(n);
+        if(fresh.Length>0)note=Told(fresh[^1].Text);foreach(var n in fresh.Where(n=>n.Studio==Us.Name&&Between(n)))Tell(n);
         // Whoever has said "until something happens" stops at the same news that stop the time in the game of one player.
         if(rolling){if(fresh.Any(HaltsAnyway)||offersSeen<Incoming().Length){rolling=false;Toast("","Автоматическая готовность выключена: есть новости.",-1,0);}else party.SetReady(true);}
         offersSeen=Incoming().Length;Mended();
@@ -42,7 +42,7 @@ public partial class Main {
     void BackToRoom(){g=null;opening=true;page=Page.Net;menu=guide=settings=false;launching=null;typing="";ownSeat=party.Mine;Aside("Те же игроки, новая партия.");}
     // The world has been counted again or has come from the host: everything that points into it is checked.
     void Mended(){
-        if(!Online)return;modelAt=Math.Clamp(modelAt,0,Math.Max(0,Us.Models.Count-1));rivalAt=Math.Clamp(rivalAt,0,g.Studios.Count-1);
+        if(!Online)return;memos.Clear();modelAt=Math.Clamp(modelAt,0,Math.Max(0,Us.Models.Count-1));rivalAt=Math.Clamp(rivalAt,0,g.Studios.Count-1);
         pins.RemoveAll(p=>p.What==Pinned.Model&&(p.A>=g.Studios.Count||p.B>=g.Studios[p.A].Models.Count));if(launching!=null&&!Us.Models.Contains(launching))launching=Us.Models.Find(m=>m.Name==launching.Name);
     }
     void SetReadyMatch(bool on){rolling=false;party.SetReady(on);}

@@ -54,12 +54,19 @@ public partial class Main {
 
     Action<float> slide;
     float slideAt,slideZoom=1; // where the window with the slider stands
+    // In a match every step of a slider is an order for all computers. While it moves only some of them are sent, and always the last one.
+    const ulong SlidePause=80;
+    (int,int,int,int) slideKey;int slideNow;ulong slideNext;Action slideRest;
+    void SendSlide(bool now){if(slideRest is not {} rest||!now&&Time.GetTicksMsec()<slideNext)return;slideRest=null;slideNext=Time.GetTicksMsec()+SlidePause;rest();}
     void Slider(int x,int y,int width,int min,int max,int each,int value,Action<int> set){
-        float at=width*Math.Clamp((value-min)/(float)Math.Max(1,max-min),0,1);
+        var key=(x,y,min,max);if(slide!=null&&Online&&slideKey==key)value=slideNow;float at=width*Math.Clamp((value-min)/(float)Math.Max(1,max-min),0,1);
         Box(x,y-3,width,6,edge,edge,3);Box(x,y-3,Math.Max(6,at),6,copper,copper,3);
         Dot(x+at,y,slide!=null?11:9,copper);
-        float at0=shift.X,zoom0=zoom;void To(float px)=>set(Math.Clamp(min+(int)Math.Round((px-x)/width*(max-min)/each)*each,min,max));
-        hit.Add((new Rect2(x-14,y-18,width+28,36),()=>{slide=To;slideAt=at0;slideZoom=zoom0;To((mouse.X-at0)/zoom0);}));
+        float at0=shift.X,zoom0=zoom;void To(float px){
+            int v=Math.Clamp(min+(int)Math.Round((px-x)/width*(max-min)/each)*each,min,max);if(v==slideNow)return;slideNow=v;
+            if(Online&&Time.GetTicksMsec()<slideNext)slideRest=()=>set(v);else{slideRest=null;slideNext=Time.GetTicksMsec()+SlidePause;set(v);}
+        }
+        hit.Add((new Rect2(x-14,y-18,width+28,36),()=>{slide=To;slideAt=at0;slideZoom=zoom0;slideKey=key;slideNow=int.MinValue;slideNext=0;To((mouse.X-at0)/zoom0);}));
     }
 
     // Names of clickable areas, so that UI scenarios press what a player reads instead of fixed coordinates.

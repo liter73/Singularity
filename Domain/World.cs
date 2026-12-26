@@ -84,7 +84,7 @@ public sealed partial class World {
         Leader=top.Length>0?top[0].Studio:null;Alarm=top.Length<2||top[1].Stake<=0?0:Math.Clamp((top[0].Stake/top[1].Stake-1.25)/.75,0,1);
     }
     public string RoundBlock(Studio s)=>!Trading(s)?"Партия завершена":s.Models.Count==0?"Инвесторы ждут первую модель":
-        Month-s.LastRound<9?$"Следующий раунд через {9-Month+s.LastRound} мес.":s.Owned<.2?"У основателей осталось слишком мало доли":"";
+        Month-s.LastRound<9?$"Следующий раунд через {Span(9-Month+s.LastRound)}":s.Owned<.2?"У основателей осталось слишком мало доли":"";
     // Investors take a fifth of the studio at most.
     public bool Raise(Studio s,double share){
         if(RoundBlock(s)!=""||!(share>0)||share>.2)return false;

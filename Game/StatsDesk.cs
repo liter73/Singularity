@@ -10,7 +10,7 @@ public partial class Main {
     bool sortUp;
     int litFirm=-1,modelFilter;
     object chosenKey,pinnedKey;
-    // A figure and the studios as the screens see them. Studio 0 is the player.
+    // A figure and the studios as the screens see them. The place of the player is ownSeat: the first one, in a match any of the first four.
     sealed record Metric(string Code,string Group,string Name,string Unit,string About,bool Plain);
     sealed class Board {
         public string[] Groups,Names;
@@ -26,8 +26,19 @@ public partial class Main {
     // Every studio keeps its colour on every chart. When one is chosen, the others step back.
     // The own studio is copper on every computer, so in a match the first colour changes places with the own one.
     static int ownSeat;
-    static Color FirmTint(int id)=>Series[(id==ownSeat?0:id==0?ownSeat:id)%Series.Length];
-    bool Lit(int id)=>litFirm<0||id==0||id==litFirm;
+    // Eight colours are enough for a campaign. A match may have eleven studios: the last ones share a colour with another rival, never with a player, and are told apart by a ring and a broken line.
+    static Color FirmTint(int id)=>Series[id==ownSeat?0:id==0?ownSeat:Twin_(id)?4+id%4:id];
+    static bool Twin_(int id)=>id>=Series.Length;
+    void FirmDot(float x,float y,float r,int id,Color? tint=null){Dot(x,y,r,tint??FirmTint(id));if(Twin_(id))Dot(x,y,r*.5f,panel);}
+    void FirmLine(Vector2[] path,int id,Color tint,float width){
+        if(!Twin_(id)){DrawPolyline(path,tint,width,true);return;}
+        const float dash=8,gap=5;float gone=0;
+        for(int i=1;i<path.Length;i++){
+            float all=path[i-1].DistanceTo(path[i]),at=0;
+            while(at<all){float place=gone%(dash+gap),step=Math.Min(all-at,place<dash?dash-place:dash+gap-place);if(place<dash)DrawLine(path[i-1].Lerp(path[i],at/all),path[i-1].Lerp(path[i],(at+step)/all),tint,width,true);at+=Math.Max(step,.01f);gone+=Math.Max(step,.01f);}
+        }
+    }
+    bool Lit(int id)=>litFirm<0||id==ownSeat||id==litFirm;
     Color Shown(int id)=>Lit(id)?FirmTint(id):new Color(FirmTint(id),.25f);
     // Buttons in a row that go on to the next line. Returns the first free line.
     int Chips(IEnumerable<(string Name,bool On,Action Act)> chips,int x0,int y,int right){
@@ -47,7 +58,7 @@ public partial class Main {
         List("Показатели");int groups=b.All.Select(v=>v.Group).Distinct().Count();slim=Math.Min(48,(High-66)/Math.Max(1,groups));
         foreach(string group in b.Groups){
             var here=b.All.Where(v=>v.Group==group).ToArray();int judged=here.Count(v=>!v.Plain);if(here.Length==0)continue;
-            int first=here.Count(v=>!v.Plain&&Ranks(b,v)[0] is var top&&top.Id==0&&top.Value>0);
+            int first=here.Count(v=>!v.Plain&&Ranks(b,v)[0] is var top&&top.Id==ownSeat&&top.Value>0);
             if(groups>7){Slim(group,first>0?$"{first} из {judged}":"",g.Group==group,()=>{statCode=here[0].Code;},cyan,first>0?$"Вы первые в {first} из {judged}":"");continue;}
             Item(group,"",first>0?$"Вы первые в {first} из {judged}":Count(here.Length,"показатель","показателя","показателей"),g.Group==group,()=>{statCode=here[0].Code;});
         }
@@ -56,7 +67,7 @@ public partial class Main {
         (string Name,int Months)[] spans=b.Last>40?[("Год",12),("3 года",36),("Всё время",0)]:[("Год",12),("Всё время",0)];if(spans.All(v=>v.Months!=span))span=0;
         int right=midX+midW;foreach(var (name,months) in spans.Reverse()){int width=(int)Len(sans,name,15)+36;right-=width;Button(name,right,Top+18,width,34,()=>span=months,span==months);right-=6;}
         var lines=Enumerable.Range(0,firms).Select(i=>(Id:i,Points:b.Past(i,g).Where(p=>span==0||p.Month>=b.Last-span).ToArray())).Where(l=>l.Points.Length>1).ToArray();
-        int bottom=Top+High-76;double now=b.Now(0,g);
+        int bottom=Top+High-76;double now=b.Now(ownSeat,g);
         bool whole=Whole(g)&&ranks.All(r=>r.Value>=0);string[] kinds=whole?["Линии","Слои","Столбцы","Круг","Места"]:["Линии","Столбцы","Места"];string shape=kinds.Contains(kind)?kind:"Линии";
         Put(sans,"Вид графика",midX,y+20,14,dim);y=Chips(kinds.Select(v=>(v,v==shape,(Action)(()=>kind=v))),midX+(int)Len(sans,"Вид графика",14)+14,y-2,midX+midW)+2;
         bool some=lines.Any(l=>l.Points.Any(p=>p.Value!=0));var alive=ranks.Where(r=>!b.Closed[r.Id]).ToArray();
@@ -64,18 +75,18 @@ public partial class Main {
         else if(alive.Any(r=>r.Value>0)&&shape=="Круг")Circle(b,g,alive.Where(r=>r.Value>0).ToArray(),y,bottom);
         else if(alive.Any(r=>r.Value!=0)){FirmBars(b,g,alive,y+30,Math.Min(48,(bottom-y-40)/alive.Length));if(!some)Put(sans,"График по месяцам появится через два месяца.",midX,bottom-6,14,dim);}
         else Put(sans,"Здесь пока у всех ноль.",midX,y+36,16,dim);
-        int place=1+ranks.Count(r=>r.Value>now);var mine=b.Past(0,g);var past=mine.Where(p=>p.Month<=b.Last-12).ToArray();
-        Strip(("Сейчас у вас",b.Say(g.Unit,now),null),("Место",b.Closed[0]||g.Plain?"—":$"{place}-е из {firms}",place==1&&now>0&&!g.Plain?cyan:(Color?)null),("Год назад",past.Length>0?b.Say(g.Unit,past[^1].Value):"—",null),(g.Plain?"Самый большой месяц":"Лучший месяц",mine.Length>0?Dates.Name(mine.MaxBy(p=>p.Value).Month):"—",null));
+        int place=1+ranks.Count(r=>r.Value>now);var mine=b.Past(ownSeat,g);var past=mine.Where(p=>p.Month<=b.Last-12).ToArray();
+        Strip(("Сейчас у вас",b.Say(g.Unit,now),null),("Место",b.Closed[ownSeat]||g.Plain?"—":$"{place}-е из {firms}",place==1&&now>0&&!g.Plain?cyan:(Color?)null),("Год назад",past.Length>0?b.Say(g.Unit,past[^1].Value):"—",null),(g.Plain?"Самый большой месяц":"Лучший месяц",mine.Length>0?Dates.Name(mine.MaxBy(p=>p.Value).Month):"—",null));
         Live("Все студии");int lx=LiveX+14;
         foreach(var (id,value) in ranks){
-            var box=new Rect2(lx,liveY,LiveW-28,38);bool on=id>0&&litFirm==id,hover=box.HasPoint(pointer),shut=b.Closed[id];
+            var box=new Rect2(lx,liveY,LiveW-28,38);bool on=id!=ownSeat&&litFirm==id,hover=box.HasPoint(pointer),shut=b.Closed[id];
             if(on||hover)Box(lx,liveY,LiveW-28,38,on?pick:over,on?copper:over,9);
-            Dot(lx+14,liveY+19,6,FirmTint(id));string text=shut?"закрылась":b.Say(g.Unit,value);
-            Put(id==0?bold:sans,b.Names[id],lx+28,liveY+25,16,shut?faint:ink);Put(mono,text,LiveX+LiveW-26-Len(mono,text,15),liveY+25,15,shut?faint:ink);
-            Link(box,"Линия: "+b.Names[id],()=>litFirm=id==0||litFirm==id?-1:id);liveY+=42;
+            FirmDot(lx+14,liveY+19,6,id);string text=shut?"закрылась":b.Say(g.Unit,value);
+            Put(id==ownSeat?bold:sans,b.Names[id],lx+28,liveY+25,16,shut?faint:ink);Put(mono,text,LiveX+LiveW-26-Len(mono,text,15),liveY+25,15,shut?faint:ink);
+            Link(box,"Линия: "+b.Names[id],()=>litFirm=id==ownSeat||litFirm==id?-1:id);liveY+=42;
         }
-        liveY+=6;if(litFirm>0){int lit=litFirm;LiveLink("Всё о студии "+b.Names[lit],()=>b.Card(lit));}else Say("Нажмите на студию, чтобы выделить её на графике.");
-        Foot(b.Closed[0]?"Студия закрылась":g.Plain?$"{g.Name}: {b.Say(g.Unit,now)}":$"{g.Name}: вы на {place}-м месте из {firms}",!b.Closed[0],("Всё о вашей студии",()=>b.Card(0),true));
+        liveY+=6;if(litFirm>=0){int lit=litFirm;LiveLink("Всё о студии "+b.Names[lit],()=>b.Card(lit));}else Say("Нажмите на студию, чтобы выделить её на графике.");
+        Foot(b.Closed[ownSeat]?"Студия закрылась":g.Plain?$"{g.Name}: {b.Say(g.Unit,now)}":$"{g.Name}: вы на {place}-м месте из {firms}",!b.Closed[ownSeat],("Всё о вашей студии",()=>b.Card(ownSeat),true));
     }
     // One line for every studio, names at the right end. The pointer shows the figures of a month.
     void Lines(Board b,Metric g,(int Id,(int Month,double Value)[] Points)[] lines,int y,int bottom){
@@ -91,9 +102,9 @@ public partial class Main {
             if(years?m%12!=0||m/12%skip!=0:(m-first)%2!=0)continue;
             string s=years?Dates.Year(m).ToString():MonthTick(m);if(X(m)+Len(sans,s,13)>left+width+20)continue;Put(sans,s,X(m),bottom+20,13,dim);
         }
-        foreach(var (id,points) in lines.OrderBy(l=>l.Id==0?2:l.Id==litFirm?1:0)){
-            var tint=Shown(id);bool strong=id==0||id==litFirm;var path=points.Where(p=>g.Unit!="б"||p.Value>0).Select(p=>new Vector2(X(p.Month),Y(p.Value))).ToArray();
-            if(path.Length>1)DrawPolyline(path,tint,strong?3.4f:2,true);if(path.Length>0)Dot(path[^1].X,path[^1].Y,strong?5:3.5f,tint);
+        foreach(var (id,points) in lines.OrderBy(l=>l.Id==ownSeat?2:l.Id==litFirm?1:0)){
+            var tint=Shown(id);bool strong=id==ownSeat||id==litFirm;var path=points.Where(p=>g.Unit!="б"||p.Value>0).Select(p=>new Vector2(X(p.Month),Y(p.Value))).ToArray();
+            if(path.Length>1)FirmLine(path,id,tint,strong?3.4f:2);if(path.Length>0)FirmDot(path[^1].X,path[^1].Y,strong?5:3.5f,id,tint);
         }
         Tags(b,lines.Where(l=>l.Points[^1].Month>=last-1).Select(l=>(l.Id,Y(l.Points[^1].Value))),left+width+12,y,bottom,names);
         if(!new Rect2(left-6,y-6,width+12,h+12).HasPoint(pointer))return;
@@ -101,14 +112,14 @@ public partial class Main {
         var rows=lines.Select(l=>(l.Id,Value:l.Points.Where(p=>p.Month==month).Select(p=>(double?)p.Value).FirstOrDefault())).Where(r=>r.Value!=null).OrderByDescending(r=>r.Value).ToArray();
         int bw=208,bh=38+rows.Length*22;float bx=X(month)+14+bw>left+width+names?X(month)-14-bw:X(month)+14,by=y+4;Box(bx,by,bw,bh,panel,edge,10);
         Put(bold,Capital(Dates.Name(month)),bx+12,by+22,14,ink);float line=by+44;
-        foreach(var r in rows){Dot(bx+17,line-5,4,FirmTint(r.Id));Put(sans,b.Names[r.Id],bx+28,line,14,ink);string s=b.Say(g.Unit,r.Value.Value);Put(bold,s,bx+bw-12-Len(bold,s,14),line,14,ink);line+=22;}
+        foreach(var r in rows){FirmDot(bx+17,line-5,4,r.Id);Put(sans,b.Names[r.Id],bx+28,line,14,ink);string s=b.Say(g.Unit,r.Value.Value);Put(bold,s,bx+bw-12-Len(bold,s,14),line,14,ink);line+=22;}
     }
     // Names at the right end move apart when lines end close to each other.
     void Tags(Board b,IEnumerable<(int Id,float At)> ends,float x,int y,int bottom,int names){
         var tags=ends.OrderBy(t=>t.At).ToArray();float free=y-10;var spots=new float[tags.Length];
         for(int i=0;i<tags.Length;i++){spots[i]=Math.Max(tags[i].At,free);free=spots[i]+17;}
         for(int i=tags.Length-1,limit=bottom+4;i>=0;i--){spots[i]=Math.Min(spots[i],limit);limit=(int)spots[i]-17;}
-        for(int i=0;i<tags.Length;i++){int id=tags[i].Id;bool strong=id==0||id==litFirm;Put(strong?bold:sans,Cut(sans,b.Names[id],names-14,14),x,spots[i]+5,14,strong?ink:dim);}
+        for(int i=0;i<tags.Length;i++){int id=tags[i].Id;bool strong=id==ownSeat||id==litFirm;Put(strong?bold:sans,Cut(sans,b.Names[id],names-14,14),x,spots[i]+5,14,strong?ink:dim);}
     }
     void Ticks(int first,int last,Func<int,float> x,float right,int y){
         bool years=last-first>18;int skip=last-first>84?2:1;
@@ -137,9 +148,9 @@ public partial class Main {
         for(int i=1;i<=most;i++){R(left,Y(i),width,1,rule);string s=i+"-е";Put(sans,s,left-10-Len(sans,s,13),Y(i)+5,13,dim);}
         var tables=lines.ToDictionary(l=>l.Id,l=>l.Points.ToDictionary(p=>p.Month,p=>p.Value));var ends=new List<(int,float)>();
         var order=Enumerable.Range(first,last-first+1).ToDictionary(m=>m,m=>tables.Where(t=>t.Value.ContainsKey(m)).OrderByDescending(t=>t.Value[m]).ThenBy(t=>t.Key).Select(t=>t.Key).ToList());
-        foreach(var l in lines.OrderBy(l=>l.Id==0?2:l.Id==litFirm?1:0)){
+        foreach(var l in lines.OrderBy(l=>l.Id==ownSeat?2:l.Id==litFirm?1:0)){
             var path=l.Points.Where(p=>order[p.Month].Contains(l.Id)).Select(p=>new Vector2(X(p.Month),Y(order[p.Month].IndexOf(l.Id)+1))).ToArray();if(path.Length==0)continue;
-            bool strong=l.Id==0||l.Id==litFirm;if(path.Length>1)DrawPolyline(path,Shown(l.Id),strong?5:3,true);Dot(path[^1].X,path[^1].Y,strong?7:5.5f,Shown(l.Id));if(l.Points[^1].Month>=last-1)ends.Add((l.Id,path[^1].Y));
+            bool strong=l.Id==ownSeat||l.Id==litFirm;if(path.Length>1)FirmLine(path,l.Id,Shown(l.Id),strong?5:3);FirmDot(path[^1].X,path[^1].Y,strong?7:5.5f,l.Id,Shown(l.Id));if(l.Points[^1].Month>=last-1)ends.Add((l.Id,path[^1].Y));
         }
         Tags(b,ends,left+width+14,y,bottom,names);Ticks(first,last,X,left+width,bottom+20);
         if(!new Rect2(left-6,y-6,width+12,bottom-y+12).HasPoint(pointer))return;int now=Math.Clamp(first+(int)Math.Round((pointer.X-left)/width*(last-first)),first,last);Reading_(b,g,lines,now,X(now),y,left+width+names,double.NaN);
@@ -149,7 +160,7 @@ public partial class Main {
         R(x,y,1,Top+High-104-y,copper);var rows=lines.Select(l=>(l.Id,Value:l.Points.Where(p=>p.Month==month).Select(p=>(double?)p.Value).FirstOrDefault())).Where(r=>r.Value!=null).OrderByDescending(r=>r.Value).ToArray();
         int bw=208,bh=38+rows.Length*22+(double.IsNaN(sum)?0:24);float bx=x+14+bw>right?x-14-bw:x+14,by=y+4;Box(bx,by,bw,bh,panel,edge,10);Put(bold,Capital(Dates.Name(month)),bx+12,by+22,14,ink);float line=by+44;
         void Row(string name,string s,Font face){Put(face,name,bx+28,line,14,ink);Put(bold,s,bx+bw-12-Len(bold,s,14),line,14,ink);line+=22;}
-        foreach(var r in rows){Dot(bx+17,line-5,4,FirmTint(r.Id));Row(b.Names[r.Id],b.Say(g.Unit,r.Value.Value),sans);}if(!double.IsNaN(sum))Row("Все вместе",b.Say(g.Unit,sum),bold);
+        foreach(var r in rows){FirmDot(bx+17,line-5,4,r.Id);Row(b.Names[r.Id],b.Say(g.Unit,r.Value.Value),sans);}if(!double.IsNaN(sum))Row("Все вместе",b.Say(g.Unit,sum),bold);
     }
     // Who holds what part now.
     void Circle(Board b,Metric g,(int Id,double Value)[] rows,int y,int bottom){
@@ -157,7 +168,7 @@ public partial class Main {
         foreach(var (id,value) in rows){
             float turn=(float)(value/all*Mathf.Tau),gap=rows.Length>1?Math.Min(.02f,turn*.2f):0;DrawArc(new(cx,cy),r,at+gap/2,at+turn-gap/2,Math.Max(3,(int)(turn*30)),Shown(id),46,true);
             float mid=at+turn/2,dx=Mathf.Cos(mid),dy=Mathf.Sin(mid);
-            if(value/all>=.035){string s=b.Names[id]+" "+Pct(value/all);float len=Len(id==0?bold:sans,s,15),px=cx+dx*(r+40);Put(id==0?bold:sans,s,dx<0?px-len:px,cy+dy*(r+40)+5,15,ink);}
+            if(value/all>=.035){string s=b.Names[id]+" "+Pct(value/all);float len=Len(id==ownSeat?bold:sans,s,15),px=cx+dx*(r+40);Put(id==ownSeat?bold:sans,s,dx<0?px-len:px,cy+dy*(r+40)+5,15,ink);}
             var to=pointer-new Vector2(cx,cy);float angle=Mathf.PosMod(to.Angle()-at,Mathf.Tau);if(Math.Abs(to.Length()-r)<26&&angle<turn)hint=$"{b.Names[id]}: {b.Say(g.Unit,value)}, это {Pct(value/all)}.";at+=turn;
         }
         string total=b.Say(g.Unit,all);Put(bold,total,cx-Len(bold,total,30)/2,cy+6,30,ink);Put(sans,"у всех вместе",cx-Len(sans,"у всех вместе",14)/2,cy+28,14,dim);
@@ -165,7 +176,7 @@ public partial class Main {
     void FirmBars(Board b,Metric g,(int Id,double Value)[] rows,int y,int gap){
         double most=Math.Max(1e-9,rows.Max(r=>Math.Abs(r.Value)));float left=midX+130,room=midW-250;
         foreach(var (id,value) in rows){
-            float len=(float)(room*Math.Abs(value)/most);Put(id==0?bold:sans,Cut(sans,b.Names[id],120,16),midX,y+5,16,ink);if(len>0)Box(left,y-gap*.32f,Math.Max(3,len),gap*.64f,Shown(id),Shown(id),(int)Math.Min(5,len/2));
+            float len=(float)(room*Math.Abs(value)/most);Put(id==ownSeat?bold:sans,Cut(sans,b.Names[id],120,16),midX,y+5,16,ink);if(len>0)Box(left,y-gap*.32f,Math.Max(3,len),gap*.64f,Shown(id),Shown(id),(int)Math.Min(5,len/2));
             Put(bold,b.Say(g.Unit,value),left+Math.Max(3,len)+10,y+5,15,value<0?gold:ink);y+=gap;
         }
     }
@@ -205,7 +216,7 @@ public partial class Main {
     }
     // The table of all models. Heads sort, a row opens the card, a second model can be put beside it.
     void Catalog(Album c){
-        var all=c.All;if(modelFilter==3&&c.Firm==0)modelFilter=1;var list=all.Where(m=>modelFilter switch{1=>m.Firm==0,2=>m.Sold,3=>m.Firm==c.Firm,_=>true}).ToArray();
+        var all=c.All;if(modelFilter==3&&c.Firm==ownSeat)modelFilter=1;var list=all.Where(m=>modelFilter switch{1=>m.Firm==ownSeat,2=>m.Sold,3=>m.Firm==c.Firm,_=>true}).ToArray();
         Mid("Все модели",all.Length==0?"Модели появятся после первого обучения.":$"{Count(all.Length,"модель","модели","моделей")} в мире. Нажмите на заголовок для сортировки.",true);
         string[] views=["Обзор",..c.Columns.Skip(1).Select(t=>t.Group).Distinct()];if(!views.Contains(traitView))traitView="Обзор";
         int[] columns=[0,..traitView=="Обзор"?c.Overview.Select(o=>Array.FindIndex(c.Columns,t=>t.Code==o)).Where(t=>t>0):Enumerable.Range(1,c.Columns.Length-1).Where(t=>c.Columns[t].Group==traitView).Take(8)];
@@ -229,7 +240,7 @@ public partial class Main {
         var best=columns.Select(t=>c.Columns[t].Good?all.Select(m=>m.Values[t]).Where(v=>!double.IsNaN(v)).DefaultIfEmpty(0).Max():double.NaN).ToArray();
         if(all.All(m=>m.Key!=chosenKey))chosenKey=rows.FirstOrDefault()?.Key;if(all.All(m=>m.Key!=pinnedKey))pinnedKey=null;
         foreach(var m in rows.Skip(from).Take(per)){
-            var box=new Rect2(midX-10,y,midW+20,h);bool on=m.Key==chosenKey,mine=m.Firm==0;
+            var box=new Rect2(midX-10,y,midW+20,h);bool on=m.Key==chosenKey,mine=m.Firm==ownSeat;
             if(on||box.HasPoint(pointer))Box(midX-10,y+1,midW+20,h-2,on?pick:over,on?copper:over,8);else R(midX,y+h-1,midW,1,rule);
             Put(bold,Cut(bold,m.Title,nameW-12,15),midX,y+25,15,mine?copper:ink);Put(sans,Cut(sans,c.Firms[m.Firm],firmW-8,15),midX+nameW,y+25,15,mine?copper:dim);
             for(int i=0;i<columns.Length;i++){double v=m.Values[columns[i]];string full=c.Say(columns[i],v),s=Cut(sans,full,step-8,15);bool top=v>0&&v==best[i];Put(top?bold:sans,s,midX+nameW+firmW+(i+1)*step-Len(top?bold:sans,s,15),y+25,15,top?cyan:double.IsNaN(v)?faint:ink);if(s!=full)Tip(midX+nameW+firmW+i*step,y,step,h,full);}
@@ -248,7 +259,7 @@ public partial class Main {
             Versus(card.Title,pinned.Title,both.Select(t=>(c.Columns[t].Name,c.Say(t,card.Values[t]),c.Say(t,pinned.Values[t]),!c.Columns[t].Good?0:card.Values[t]>pinned.Values[t]||double.IsNaN(pinned.Values[t])?1:card.Values[t]<pinned.Values[t]||double.IsNaN(card.Values[t])?2:0)).ToArray());
         }
         var compare=pinnedKey==null?("Сравнить с другой",(Action)(()=>{pinnedKey=chosenKey;note="Теперь выберите вторую модель в таблице.";}),rows.Length>1):("Убрать сравнение",()=>pinnedKey=null,true);
-        Foot(pinned!=null?"Сильная сторона отмечена зелёным":pinnedKey!=null?"Выберите вторую модель":Count(rows.Length,"модель","модели","моделей")+" в таблице",true,compare,card.Firm==0?(c.OpenName,()=>c.Open(card),true):("Всё о студии",()=>c.Card(card.Firm),true));
+        Foot(pinned!=null?"Сильная сторона отмечена зелёным":pinnedKey!=null?"Выберите вторую модель":Count(rows.Length,"модель","модели","моделей")+" в таблице",true,compare,card.Firm==ownSeat?(c.OpenName,()=>c.Open(card),true):("Всё о студии",()=>c.Card(card.Firm),true));
     }
     // Two models line by line. Side says which one is better: 1, 2 or 0 for neither.
     void Versus(string first,string second,(string Name,string A,string B,int Side)[] rows){

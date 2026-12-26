@@ -26,12 +26,12 @@ public partial class Main {
     // A match that has already come to some month: everybody was a careful player until then.
     void MatchWith(int people,Charter rules,int month,bool guest=false){
         nick="Лев";studioDraft="Первый свет";homeDraft="CA";charter=rules;const string tag="0123456789ABCDEF01234567";
-        var all=Enumerable.Range(0,people).Select(Friend).Prepend(Myself()).ToArray();var w=World.Gather(73,rules,all.Select((p,i)=>new Singularity.Entry(p.Studio,p.Home,i%2)).ToArray());
+        var all=Enumerable.Range(0,people).Select(Friend).Prepend(Myself()).ToArray();if(guest)(all[0],all[1])=(all[1],all[0]);int own=guest?1:0;var w=World.Gather(73,rules,all.Select((p,i)=>new Singularity.Entry(p.Studio,p.Home,i%2)).ToArray());
         w.Match.Tag=tag;w.Match.Title="Вечер пятницы";w.Match.Nicks=all.Select(p=>p.Nick).ToArray();w.Match.Keys=all.Select(p=>Person.Print(p.KeyFor(tag))).ToArray();
         while(w.Month<month&&!w.Over){foreach(var s in w.Players)if(!s.Closed)Bot.Play(w,s,Enumerable.Range(0,Skills.Count).Select(k=>.7+.6*new Random(w.Id(s)*31+k).NextDouble()).ToArray());w.Step();}
-        w.Seat=guest?1:0;var host=new Host(guest?all[1]:all[0],Version,w,48300){Visible=false};
+        w.Seat=0;var host=new Host(all[0],Version,w,48300){Visible=false};
         if(guest){friends.Add(host);Join(WayTo(host));}else Seat(host);
-        for(int i=guest?2:1;i<all.Length;i++)friends.Add(new Guest(all[i],Version,WayTo(host)));
+        for(int i=1;i<all.Length;i++)if(i!=own)friends.Add(new Guest(all[i],Version,WayTo(host)));
         if(!Settled(()=>host.Room.Chairs.All(c=>c.Here)))GD.PrintErr("Not everybody has come");
         host.Begin();if(!Settled(()=>Online&&friends.All(f=>f.World!=null)))GD.PrintErr("The match does not begin: "+host.BeginBlock());
     }
@@ -46,8 +46,8 @@ public partial class Main {
             Settled(()=>party.Room.Chairs[^1].Ready);foreach(var a in args)if(a.StartsWith("rules"))ruleShelf=a[5]-'0';return;
         }
         MatchWith(people,rules,month,guest);
-        var one=friends[0].World;var s=one.Studios[guest?0:1];
-        if(args.Contains("offer")){friends[0].Do(Orders.From(one,()=>one.Offer(s,one.Studios[guest?1:0],new Terms(0,0,0,s.Reached.Where(r=>r.Value>=1).Select(r=>r.Key).Take(1).ToArray()),new Terms(s.Cash/40),6,true)));Settled(()=>Incoming().Length>0);}
+        var one=friends[0].World;var s=one.Studios[friends[0].Mine];
+        if(args.Contains("offer")){friends[0].Do(Orders.From(one,()=>one.Offer(s,one.Studios[g.Seat],new Terms(0,0,0,s.Reached.Where(r=>r.Value>=1).Select(r=>r.Key).Take(1).ToArray()),new Terms(s.Cash/40),6,true)));Settled(()=>Incoming().Length>0);}
         if(args.Contains("said")){friends[^1].Say("Кто строит в Техасе? Там осталось мало сети.");Settled(()=>party.Talk.Count(x=>x.From>=0)>0);party.Say("Я. Могу сдать вам мощность до лета.");}
         if(args.Contains("halt")){friends[^1].Halt(true);Settled(()=>party.Halted>=0);}
         if(args.Contains("over")){foreach(var f in friends)f.SetReady(true);party.SetReady(true);Settled(()=>g.Over);}
@@ -98,7 +98,7 @@ public partial class Main {
         await Press("Начать партию");await Until(()=>Online&&friends.All(f=>f.World!=null),"the match begins");Expect(!opening&&Us.Name=="Рассвет"&&Us.Sites[0].State=="OR"&&g.Studios.Count>=3&&Rail.Length==9,"the own studio");await Until(Same,"the same world everywhere");
 
         // Orders of the screens go to everybody.
-        var taste=Enumerable.Repeat(1.0,Skills.Count).ToArray();var first_=Bot.Plan(g,Us,taste);var line=Bot.Family(g,Us,taste,.4);Go(()=>g.Start(Us,first_,"Атлас",null,line));await Until(()=>Us.Project!=null&&Of(0).Studios[0].Project!=null,"the training starts everywhere");
+        var taste=Enumerable.Repeat(1.0,Skills.Count).ToArray();var first_=Bot.Plan(g,Us,taste);var line=Bot.Family(g,Us,taste,.4);string brand=g.Brand(Us);Go(()=>g.Start(Us,first_,brand,null,line));await Until(()=>Us.Project!=null&&Of(0).Studios[0].Project!=null,"the training starts everywhere");
         await Month();Expect(g.Month==1&&Same(),"the first month is the same everywhere");
         // A pause belongs to everybody.
         await Press("Пауза ");await Until(()=>anna.Halted==0,"a pause for all");await Press("Продолжить");await Until(()=>anna.Halted<0,"the time goes on");

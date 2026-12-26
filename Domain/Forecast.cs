@@ -1,0 +1,109 @@
+namespace Singularity;
+
+// What one model of a generation promises before anybody has trained it. Wait counts the months until its release, clients and money are those of the third month on sale.
+public sealed record Berth(Follow What,string Name,Design Design,double[] Scores,double[] Spent,double Wait,double Clients,double Income,double Profit){
+    public Tier Tier=>What.Tier;
+    public double Cost=>Spent.Sum();
+    // Months of such sales that return what the model has cost.
+    public double Back=>Profit<=0?double.PositiveInfinity:Cost/Profit;
+}
+// The large model comes first, the others in the order of their release.
+public sealed record Preview(List<Berth> Berths){
+    public double Cost=>Berths.Sum(b=>b.Cost);
+    public double Income=>Berths.Sum(b=>b.Income);
+    public double Profit=>Berths.Sum(b=>b.Profit);
+    public double Back=>Profit<=0?double.PositiveInfinity:Cost/Profit;
+}
+// What a release would bring: people and money of the first and of the third month, what is left after the answers, the power they take, and the money of every model that comes out.
+public sealed record Debut(double Clients,double First,double Third,double Profit,double Power,double[] Parts);
+public sealed partial class World {
+    // Finished smaller models that come out on the same day.
+    public Model[] Crew(Studio s,Model m)=>m.Kind==Origin.New&&s.Ship?s.Models.Where(x=>x!=m&&x.Out<0&&x.Family==m.Family&&x.Gen==m.Gen).ToArray():[];
+    // Prices of all that comes out together: the engineer sets them again for the day of the release, those of the player stay.
+    public double[][] Tags(Studio s,Model m){
+        Model[] fresh=[m,..Crew(s,m)];var was=fresh.Select(x=>x.Price).ToArray();
+        try{
+            for(int pass=0;pass<2;pass++)foreach(var x in fresh.Where(x=>x.Auto))x.Price=Prices(s,x,x.Price.Select(v=>v>0).ToArray(),null,[..OnSale(s),..fresh.Where(y=>y!=x)]);
+            return fresh.Select(x=>x.Price).ToArray();
+        }finally{for(int i=0;i<fresh.Length;i++)fresh[i].Price=was[i];}
+    }
+    public Debut Debut(Studio s,Model m,double buzz,int star,double[][] tags=null){
+        tags??=Tags(s,m);Model[] fresh=[m,..Crew(s,m)];var was=fresh.Select(x=>x.Price).ToArray();double noise=m.Buzz,unit=UnitCost(s);int old=m.Star;
+        for(int i=0;i<fresh.Length;i++)fresh[i].Price=tags[i];m.Buzz=buzz;m.Star=star;
+        try{
+            double clients=0,first=0,profit=0,power=0;var parts=new double[fresh.Length];
+            foreach(var l in Outlook(s,[..OnSale(s).Except(fresh),..fresh])){
+                int at=Array.IndexOf(fresh,l.Pick.Model);if(at<0)continue;
+                clients+=l.Third;first+=l.Soon*l.Pick.Pay;parts[at]+=l.Third*l.Pick.Pay;profit+=l.Third*(Earn(l.Niche,l.Sort,l.Pick,unit)-l.Pick.Pay*Support);power+=l.Third*Weight(l.Niche,l.Sort,l.Pick)/1000;
+            }
+            return new(clients,first,parts.Sum(),profit,power,parts);
+        }finally{for(int i=0;i<fresh.Length;i++)fresh[i].Price=was[i];m.Buzz=noise;m.Star=old;}
+    }
+    // How much people talk about a large model when a studio spends on it what everybody spends.
+    public const double Loud=.45;
+    // Trades that buyers ask for by name.
+    public static readonly int[] Trades=[Skills.Code,Skills.Talk,Skills.Reason];
+    // Everything the second team could make of a large model that exists only on paper: smaller ones, lessons of one trade and an update.
+    public List<Follow> Options(Studio s,Design big){
+        var list=new List<Follow>();var top=Sketch(s,big,Origin.New,Tier.Flagship);int ready=Month+(int)(2*Rules.Reading(big.Size));
+        if(top.Home==0&&s.Has("distil"))foreach(var t in Enum.GetValues<Tier>()){
+            int home=Tiers.Of(t).Home;if(t==Tier.Flagship||!s.Can(Knobs.Home,home)||!Market.Niches.Where((n,i)=>n.Home==home&&Dawns[i]<=ready).Any())continue;
+            if(Small(s,top,t)!=null)list.Add(new(t));
+        }
+        list.AddRange(Trades.Where(i=>top.Scores[i]>0).Select(i=>new Follow(Tier.Flagship,Origin.Tuned,i)));list.Add(new(Tier.Flagship,Origin.Update));return list;
+    }
+    // One more model is worth the work when it returns its price in a year and comes out while the generation is still young.
+    public static bool Worthy(Preview was,Preview now)=>now.Berths.Count>was.Berths.Count&&now.Cost-was.Cost<=12*(now.Profit-was.Profit)&&now.Berths.All(b=>b.Wait<=now.Berths[0].Wait+12);
+    // The line-up of the engineer: one model after another joins it as long as it is worth the work.
+    public List<Follow> Lineup(Studio s,Design big,string family){
+        var line=new List<Follow>();var was=Foresee(s,big,family,line);
+        foreach(var f in Options(s,big)){var now=Foresee(s,big,family,[..line,f]);if(Worthy(was,now)){line.Add(f);was=now;}}
+        return line;
+    }
+    // A generation on paper: the studio knows its own power, prices and rivals and guesses the rest. Nothing in the world changes.
+    public Preview Foresee(Studio s,Design big,string family,IReadOnlyList<Follow> line){
+        var bend=Guess(s);int gen=NextGen(s,family);double unit=UnitCost(s),force=Force(s)*Growth(s,big.Size),hands=s.Crew.Engineers;var live=OnSale(s);double repute=s.Kin(family)?.Repute??0;
+        Model Ghost(Design d,Origin kind,Tier tier,Model teacher,double[] scores=null){
+            var m=Sketch(s,d,kind,tier,teacher);m.Name=Label(family,gen,Tiers.Word(s.Name,tier));m.Family=family;m.Gen=gen;m.Repute=repute;if(scores!=null)m.Scores=scores;return m;
+        }
+        double[] Costs(List<Stage> way,Design d,Model teacher,bool rights)=>Estimate(s,way,rights?Needs(s,d,bend,teacher).Money:0);
+        var top=Ghost(big,Origin.New,Tier.Flagship,null);var road=Stages(s,Origin.New,big,bend);double[] span=Span(road,force,hands);double ready=span.Sum(),next=Math.Max(span[0]+span[1],s.Side==null?0:Ahead(s,s.Side).Sum());
+        // The large model comes out with the usual advertising.
+        top.Star=Enumerable.Range(0,Skills.Count).Where(i=>top.Scores[i]>0).MaxBy(i=>top.Scores[i]-Record(i,s));top.Buzz=Loud;var first=Costs(road,big,null,true);first[Book.Ads]=AdScale(s);
+        var rows=new List<(Follow What,Model Model,double[] Spent,double Wait)>{(new(Tier.Flagship,Origin.New),top,first,ready)};
+        // The second team begins after the reading and makes one model after another. The update needs fresh texts, so it waits.
+        foreach(var f in line.OrderBy(f=>f.Kind switch{Origin.Student=>0,Origin.Update=>2,_=>1})){
+            Model m;List<Stage> way;
+            if(f.Kind==Origin.Student){
+                if(!s.Has("distil")||!s.Can(Knobs.Home,Tiers.Of(f.Tier).Home)||Small(s,top,f.Tier) is not {} d)continue;
+                m=Ghost(d,Origin.Student,f.Tier,top);way=Stages(s,Origin.Student,d,bend,top);
+            }else if(f.Kind==Origin.Update){
+                var d=Refreshed(s,top);m=Ghost(d,Origin.Update,Tier.Flagship,null,Rules.Tests(d,Sum(d,bend,1,s.Craft.Points,Fresh,Origin.Update,0,null,null)));m.Name=Label(family,gen,Tiers.Word(s.Name,Tier.Flagship),Origin.Update);way=Stages(s,Origin.Update,d,bend,top);next=Math.Max(next,ready+Ripe);
+            }else{
+                if(top.Scores[f.Skill]<=0)continue;
+                m=Ghost(big,Origin.Tuned,Tier.Flagship,null,Rules.Tests(big,Sum(big,bend,1,s.Craft.Points,Lessons(top,f.Skill),Origin.Tuned,0,null,null)));m.Name=Label(family,gen,"",Origin.Tuned,f.Skill);m.Trade=f.Skill;way=Stages(s,Origin.Tuned,big,bend,top);next=Math.Max(next,ready);
+            }
+            next+=Span(way,force*.5,hands*.5).Sum();rows.Add((f,m,Costs(way,m.Design,f.Kind==Origin.Student?top:null,f.Kind==Origin.Student),Math.Max(ready,next)));
+        }
+        // Every model gets the price that is best next to the others.
+        var shelf=rows.Where(r=>r.What.Kind!=Origin.Update).Select(r=>r.Model).ToArray();
+        for(int pass=0;pass<2;pass++)foreach(var m in shelf)m.Price=Prices(s,m,Usual(s,m.Home),null,[..live,..pass==0?shelf.TakeWhile(x=>x!=m):shelf.Where(x=>x!=m)],Lead(ready));
+        (double Clients,double Income,double Profit) Sum3(IEnumerable<Look> looks){
+            double clients=0,income=0,profit=0;foreach(var l in looks){clients+=l.Third;income+=l.Third*l.Pick.Pay;profit+=l.Third*(Earn(l.Niche,l.Sort,l.Pick,unit)-l.Pick.Pay*Support);}
+            return (clients,income,profit);
+        }
+        int Lead(double wait)=>double.IsFinite(wait)?(int)Math.Round(wait):0;
+        var sold=Outlook(s,[..live,..shelf],Lead(ready));var list=new List<Berth>();
+        foreach(var (what,m,spent,wait) in rows){
+            var (clients,income,profit)=what.Kind==Origin.Update?Fresher(m,wait):Sum3(sold.Where(l=>l.Pick.Model==m));
+            list.Add(new(what,m.Name,m.Design,m.Scores,spent,wait,clients,income,profit));
+        }
+        return new(list);
+        // An update takes the buyers of the large model over, so only what it adds is counted.
+        (double,double,double) Fresher(Model m,double wait){
+            int lead=Lead(wait);m.Price=Prices(s,m,Usual(s,0),null,[..live,..shelf.Where(x=>x!=top)],lead);
+            var with_=Sum3(Outlook(s,[..live,..shelf,m],lead));var without=Sum3(Outlook(s,[..live,..shelf],lead));
+            return (Math.Max(0,with_.Clients-without.Clients),Math.Max(0,with_.Income-without.Income),with_.Profit-without.Profit);
+        }
+    }
+}

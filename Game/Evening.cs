@@ -25,7 +25,7 @@ public partial class Main {
             var s=Us;if(g.Over||s.Closed)return;
             if(s.Cash<10*g.Running(s)&&s.Sales()<g.Running(s))Go(()=>g.Raise(s,.12));
             foreach(var m in s.Models.Where(m=>m.Out<0&&!World.Waits(s,m)).ToArray())Go(()=>g.Launch(s,m,0L,0));
-            if(s.Project==null&&s.Models.All(m=>m.Out>=0)&&Bot.Plan(g,s,taste) is {} plan){var line=Bot.Family(g,s,taste,.4);Go(()=>g.Start(s,plan,"Атлас",null,line));}
+            if(s.Project==null&&s.Models.All(m=>m.Out>=0)&&Bot.Plan(g,s,taste) is {} plan){var line=Bot.Family(g,s,taste,.4);string brand=g.Brand(s);Go(()=>g.Start(s,plan,brand,null,line));}
             var x=g.Studios[(seat+1+dice.Next(people-1))%people];long sum=Math.Max(1000,s.Purse/50);double minds=s.Crew.WantResearchers+dice.Next(-1,3),hands=s.Crew.WantEngineers+dice.Next(-1,3);bool on=dice.Next(2)==0;
             Go(()=>g.Hire(s,minds,hands,true));if(x!=s){Go(()=>g.Offer(s,x,new Terms(sum,0,0,null,null,0,0),new Terms(sum,0,0,null,null,0,0),3,on));Go(()=>g.Poach(s,x,on));}
             foreach(var o in Incoming()){int id=o.Id;Go(()=>g.Agree(s,id));}

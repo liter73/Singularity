@@ -7,7 +7,7 @@ static class MatchTests {
     public static Entry[] People(int count,Goal goal=Goal.Alone)=>Enumerable.Range(0,count).Select(i=>new Entry(titles[i],new[]{"CA","TX","WA","NY"}[i],i%2)).ToArray();
     static double[] Taste(int i)=>Enumerable.Range(0,Skills.Count).Select(k=>.7+.6*new Random(i*31+k).NextDouble()).ToArray();
     public static void Play(World w,int month=int.MaxValue,Action<World> more=null){
-        while(!w.Over&&w.Month<month){foreach(var s in w.Players)if(!s.Closed)Bot.Play(w,s,Taste(w.Id(s)),"Атлас");more?.Invoke(w);w.Step();}
+        while(!w.Over&&w.Month<month){foreach(var s in w.Players)if(!s.Closed)Bot.Play(w,s,Taste(w.Id(s)));more?.Invoke(w);w.Step();}
     }
     public static int Run(){
         failed=asked=0;
@@ -46,7 +46,7 @@ static class MatchTests {
         else Expect(false,"nothing to lend "+free);
         Study Fresh()=>Science.Studies.FirstOrDefault(x=>!a.Has(x.Code)&&w.StudyBlock(b,x)==""&&!w.Published(x.Code));for(int i=0;i<24&&Fresh()==null;i++)w.Step();var x=Fresh();a.Learn(x.Code);a.Secrets.Add(x.Code);
         Expect(Close(a,b,new(Studies:[x.Code]),new(5_000_000)),"a study for money");Expect(b.Reached[x.Code]==World.Told&&!b.Has(x.Code),"the rest has to be learned");
-        b.Queue.Clear();b.Queue.Add(x.Code);b.Helper=false;b.Crew.Auto=false;b.Crew.Researchers=b.Crew.WantResearchers=5000;for(int i=0;i<6&&!b.Has(x.Code);i++)w.Step();
+        b.Queue.Clear();b.Queue.Add(x.Code);b.Helper=false;b.Crew.Auto=false;b.Crew.Researchers=b.Crew.WantResearchers=5000;for(int i=0;i<6&&!b.Has(x.Code);i++)w.Step();b.Crew.Researchers=b.Crew.WantResearchers=5;
         Expect(b.Has(x.Code)&&(w.Papers.TryGetValue(x.Code,out var paper)?paper.Studio!=b.Name:b.Secrets.Contains(x.Code)),"an entrusted secret is not published by itself");
         var m=a.Made.Where(m=>m.Live&&m.Home==0).MaxBy(m=>m.Scores.Max());b.Cash=Math.Max(b.Cash,50_000_000);
         Expect(Close(a,b,new(Model:m.Name,Fee:.3),new(2_000_000)),"a licence");var copy=b.Models[^1];Expect(!copy.Own&&copy.Owner==a.Name&&w.LicenceOf(b,copy)?.Fee==.3,"the model of a friend");

@@ -88,6 +88,9 @@ public sealed partial class World {
     // Rivals that the host has left out never appear.
     bool Plays(Persona p)=>Match==null||Match.Charter.Rivals.Contains(p.Name);
     public double Might=>Match?.Charter.Force??1;
+    // Until a player thinks of a name for the models, every seat has its own, or four studios would sell four different "Атлас 1".
+    static readonly string[] Brands=["Атлас","Орион","Вега","Сириус"];
+    public string Brand(Studio s)=>Match==null?Brands[0]:Brands[Id(s)%Brands.Length];
     // People of one team never fight each other and may give as much as they like.
     public bool Mates(Studio a,Studio b)=>Match!=null&&a!=b&&a.Human&&b.Human&&Match.Teams[Id(a)]==Match.Teams[Id(b)];
     public int Id(Studio s)=>Studios.IndexOf(s);

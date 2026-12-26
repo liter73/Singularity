@@ -50,7 +50,7 @@ public static class Engineer {
         var rest=Enumerable.Range(0,Market.Niches.Length).Where(k=>k!=niche&&Market.Niches[k].Home==n.Home&&w.Dawn(k)<=w.Month+8&&Abilities.All(a=>Market.Niches[k].Needs[a.Skill]<=0||n.Needs[a.Skill]>0)).OrderByDescending(Money).Take(3).ToArray();
         double all=rest.Sum(Money);return all<=0?[(niche,1)]:[(niche,1-others),..rest.Select(k=>(k,others*Money(k)/all))];
     }
-    public static Design ForNiche(World w,Studio s,Design d,int niche,double months,bool[] locked=null,Model teacher=null,double others=Others){
+    public static Design ForNiche(World w,Studio s,Design d,int niche,double months,bool[] locked=null,Model teacher=null,double others=Others,double cap=double.PositiveInfinity){
         if(locked?[Knobs.Home]!=true)d=d.With(Knobs.Home,Market.Niches[niche].Home);
         // The ability a niche needs is switched on first, otherwise a single step never pays.
         foreach(var (skill,knob,level) in Abilities)
@@ -58,6 +58,6 @@ public static class Engineer {
         var crowd=Crowd(w,s,niche,others);
         return Tune(w,s,d,months,(t,n,x)=>{
             var mix=Tiers.Of(teacher==null?Tier.Flagship:World.TierOf(x,teacher)).Mix;int lead=teacher==null?Lead(x.Size):6;double sum=0;
-            foreach(var c in crowd)sum+=c.Weight*Math.Max(-1,Value(w,x,t,n,c.Niche,mix,lead));return sum;},locked,2,teacher);
+            foreach(var c in crowd)sum+=c.Weight*Math.Max(-1,Value(w,x,t,n,c.Niche,mix,lead));return sum;},locked,2,teacher,cap);
     }
 }

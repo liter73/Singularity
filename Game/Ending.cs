@@ -36,11 +36,11 @@ public partial class Main {
         // Rivals take places only when everybody plays against them, otherwise they are in the panel on the right.
         foreach(var r in all.Where(r=>r.People||goal==Goal.Together).Take(6)){
             y+=36;rank++;bool own=r.Studios.Contains(Us);if(own)Box(midX-8,y-24,midW+16,32,pick,pick,6);Put(bold,rank.ToString(),midX+4,y,18,r.Won?copper:ink);
-            string who=!r.People?r.Name:r.Studios.Length==1?$"{NickAt(g.Id(r.Studios[0]))}, {r.Name}":r.Name+": "+string.Join(", ",r.Studios.Select(s=>NickAt(g.Id(s))));if(r.People)for(int i=0;i<r.Studios.Length;i++)Dot(midX+46-i*9,y-5,5,FirmTint(g.Id(r.Studios[i])));Cell(who,70,y,false,r.People?ink:dim,own,midW-250);Cell(r.Studios.Length==1&&r.Studios[0].Closed?"закрылась":Usd(r.Sum),midW,y,true,null,own);
+            string who=!r.People?r.Name:r.Studios.Length==1?$"{NickAt(g.Id(r.Studios[0]))}, {r.Name}":r.Name+": "+string.Join(", ",r.Studios.Select(s=>NickAt(g.Id(s))));if(r.People)for(int i=0;i<r.Studios.Length;i++)Dot(midX+52-i*(r.Studios.Length>3?8:9),y-5,5,FirmTint(g.Id(r.Studios[i])));Cell(who,70,y,false,r.People?ink:dim,own,midW-250);Cell(r.Studios.Length==1&&r.Studios[0].Closed?"закрылась":Usd(r.Sum),midW,y,true,null,own);
         }
         var board=StudioBoard();var share=board.All.First(m=>m.Code=="share");var lines=Enumerable.Range(0,g.Match.Players).Select(i=>(Id:i,Points:board.Past(i,share))).Where(l=>l.Points.Length>1).ToArray();
         y+=40;Put(bold,"Доля основателей игроков по месяцам",midX,y,16,ink);if(lines.Length>0&&y<Top+High-150){litFirm=-1;Lines(board,share,lines,y+20,Top+High-30);}
-        Live("Все студии");var order=g.Ranking();Rows("Доля основателей за год",order.Take(12).Select((s,i)=>(s.Closed?s.Name:$"{i+1}. {s.Name}",s.Closed?"закрылась":Usd(g.Standing(s)),s==Us?glow:(Color?)null)).ToArray());LiveLink("Все показатели  ›",()=>OpenHall(5));
+        Live("Все студии");var order=g.Ranking();Rows("Доля основателей за год",order.Take(12).Select((s,i)=>(s.Closed?Called(s):$"{i+1}. {Called(s)}",s.Closed?"закрылась":Usd(g.Standing(s)),s==Us?glow:(Color?)null)).ToArray());LiveLink("Все показатели  ›",()=>OpenHall(5));
         Foot(party is Host?"Можно начать новую партию с теми же игроками и правилами.":"Хозяин может начать новую партию с теми же игроками.",true,(party is Host?"Сыграть ещё раз":null,()=>{(party as Host)?.Again();BackToRoom();},true),("Выйти",()=>QuitParty(),true));
     }
 }

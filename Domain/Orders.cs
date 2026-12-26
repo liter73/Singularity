@@ -13,7 +13,7 @@ public static class Orders {
         nameof(World.Pursue),nameof(World.Drop),nameof(World.Publish),nameof(World.Raise),nameof(World.Rename),
         nameof(World.Found),nameof(World.Expand),nameof(World.Refit),nameof(World.Abandon),nameof(World.Leave),nameof(World.Fill),nameof(World.Swap),nameof(World.Rent),nameof(World.Lend),nameof(World.Sign),nameof(World.Give),nameof(World.Divide),
         nameof(World.Offer),nameof(World.Agree),nameof(World.Decline),nameof(World.Undo),nameof(World.Shield),nameof(World.Poach),nameof(World.Distil),nameof(World.Push),nameof(World.Halt),nameof(World.Accuse),
-        nameof(World.Equip),nameof(World.Direct),nameof(World.Lab),nameof(World.Second),nameof(World.Queue),nameof(World.Wish),nameof(World.Sell)];
+        nameof(World.Equip),nameof(World.Direct),nameof(World.Fund),nameof(World.Lab),nameof(World.Second),nameof(World.Queue),nameof(World.Wish),nameof(World.Sell)];
     static readonly Dictionary<string,MethodInfo> all=typeof(World).GetMethods(BindingFlags.Public|BindingFlags.Instance).
         Where(m=>names.Contains(m.Name)&&m.ReturnType==typeof(bool)&&m.GetParameters() is {Length:>0} p&&p[0].ParameterType==typeof(Studio)&&(m.Name!=nameof(World.Leave)||p[1].ParameterType==typeof(Site))).ToDictionary(m=>m.Name);
     public static IEnumerable<string> Names=>names;
@@ -56,13 +56,18 @@ public static class Orders {
     static World.Shared Find(World w,JsonElement e){string author=e[0].GetString(),name=e[1].GetString();return w.Library().FirstOrDefault(x=>x.Author==author&&x.Model.Name==name);}
     static Model Mine(World w,Studio near,Studio s,string name)=>near.Models.Find(m=>m.Name==name)??(near==s&&s.Project?.Name==name?w.Draft(s,s.Project):null);
 }
+public static class Rulebook {
+    public static Policy Copy(this Policy p)=>JsonSerializer.Deserialize<Policy>(JsonSerializer.Serialize(p));
+}
 // Settings that the screens used to change directly. In a match every change has to be an order.
 public sealed partial class World {
     public bool Equip(Studio s,Model m,string code,bool on)=>s.Models.Contains(m)&&Equip(m,code,on);
     public bool Direct(Studio s,Policy p){
-        if(!Trading(s)||p==null||!(p.Spend is >=0 and <=1)||!(p.Aim is 0 or >=1 and <=100)||!(p.Bet is >=0 and <=1)||p.Reserve is <0 or >60||p.Avoid==null)return false;
+        if(!Trading(s)||p==null||!(p.Spend is >=0 and <=1)||!(p.Aim is 0 or >=1 and <=100)||!(p.Bet is >=0 and <=1)||p.Reserve is <0 or >60||p.Renew is <0 or >2||p.Taste is <0 or >2||p.Avoid==null||p.Avoid.Count>60)return false;
         s.Policy=p;return true;
     }
+    // The part of the sales that goes to science while the studio hires by itself.
+    public bool Fund(Studio s,double part){if(!Trading(s)||!(part is >=0 and <=1))return false;s.Crew.Part=part;return true;}
     public bool Lab(Studio s,bool helper,bool hide){s.Helper=helper;s.Hide=hide;return true;}
     public bool Second(Studio s,int rescue,bool ship){if(rescue is <0 or >2)return false;s.Rescue=rescue;s.Ship=ship;return true;}
     public bool Queue(Studio s,List<Follow> main,List<Follow> line){
