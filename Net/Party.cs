@@ -65,10 +65,12 @@ public abstract class Party:IDisposable {
         _=>false};
     static bool Reseat(Match m,Given v){if(v.Seat<0||v.Seat>=m.Keys.Length)return false;m.Keys=m.Keys.Select((k,i)=>i==v.Seat?v.Key:k).ToArray();m.Nicks=m.Nicks.Select((n,i)=>i==v.Seat?v.Nick:n).ToArray();return true;}
 
+    public virtual string Way=>""; // to the host, when he is somebody else
     // Every player keeps a copy after every month, so the match survives even its host.
     Task saving=Task.CompletedTask;
+    public byte[] Copy {get;private set;} // the world at the beginning of this month
     protected void Keep(byte[] world){
-        if(Folder==null||World==null)return;
-        var head=Archive.HeadOf(World,Mine);string folder=Folder;saving=saving.ContinueWith(_=>Archive.Save(folder,head,world),TaskScheduler.Default);
+        Copy=world;if(Folder==null||World==null)return;
+        var head=Archive.HeadOf(World,Mine,Way);string folder=Folder;saving=saving.ContinueWith(_=>Archive.Save(folder,head,world),TaskScheduler.Default);
     }
 }

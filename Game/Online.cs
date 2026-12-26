@@ -90,7 +90,11 @@ public partial class Main {
         while(party!=null&&party.Next(out var h))Meet(h);
         if(toasts.Count>0&&(toasts[0]=toasts[0] with{Left=toasts[0].Left-delta*(toasts.Count>1?1.6f:1)}).Left<=0)toasts.RemoveAt(0);
         if(Online)ListenMatch();
+        // While the host is gone, the own network may already have somebody who goes on with the same match.
+        if(party?.Stand==Stand.Returning||shut!="")scout??=preview?null:new Scout();else if(!opening)StopScout();
     }
+    Nearby Heir()=>party?.World?.Match is {} m?scout?.Rooms.FirstOrDefault(r=>r.Tag==m.Tag&&r.Rules==Wire.Rules):null;
+    void Follow(Nearby r)=>Join(new Invite([r.Address],r.Port,r.Room));
     // Short lines in the bar above. They never ask for anything and go away by themselves.
     // Tab is the shelf of the hall of players that a click opens.
     readonly List<(string Who,string Text,int Seat,int Tab,float Left)> toasts=new();

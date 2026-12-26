@@ -36,15 +36,18 @@ public partial class Main {
         }
         // Matches that were not finished.
         x=c+pad;Put(bold,"Продолжить партию",x,y+38,20,ink);var all=Copies().Where(k=>!k.Over).ToArray();
-        ty=Para(all.Length==0?"Незаконченных партий нет. Копия партии остаётся у каждого игрока после каждого месяца, и собрать всех снова может любой.":"Копия есть у каждого игрока. Откройте партию и пришлите остальным новый код: каждый получит свою студию обратно.",x,y+68,wide,14,dim)+6;
+        ty=Para(all.Length==0?"Незаконченных партий нет. Копия партии остаётся у каждого игрока после каждого месяца, и собрать всех снова может любой.":"Копия есть у каждого игрока. Вернитесь к хозяину, а если его нет, откройте партию сами и пришлите остальным новый код.",x,y+68,wide,14,dim)+6;
         // With nothing to go on with there is room for the three steps that bring friends together.
         if(all.Length<3){int sy=y+h-250;R(x,sy,wide,1,edge);Put(bold,"Как собраться",x,sy+38,18,ink);sy+=66;foreach(var (step,text) in new[]{("1","Один игрок открывает комнату и копирует из неё код."),("2","Остальные получают код в любом мессенджере и вводят его здесь."),("3","Когда все нажмут «Готов», хозяин начинает партию.")}){Put(bold,step,x,sy,17,copper);sy=Para(text,x+26,sy,wide-26,15,dim)+10;}}
-        int per=all.Length<3?2:Math.Max(1,(y+h-60-ty)/100),first=Turn(all.Length,per,x,y+h-52);
+        int per=all.Length<3?2:Math.Max(1,(y+h-60-ty)/130),first=Turn(all.Length,per,x,y+h-52);
         foreach(var k in all.Skip(first).Take(per)){
-            var box=new Rect2(x,ty,wide,92);bool hover=box.HasPoint(pointer);Box(x,ty,wide,92,hover?over:panel,hover?copper:edge,8);string title=k.Title==""?"Партия":k.Title;
-            Put(bold,Cut(bold,title,wide-28,16),x+14,ty+28,16,ink);Put(sans,Cut(sans,string.Join(", ",k.Nicks),wide-28,15),x+14,ty+50,15,dim);
-            Put(sans,Capital(Dates.Name(k.Month)),x+14,ty+74,15,copper);string day=k.When.ToString("dd.MM.yyyy");Put(sans,day,x+wide-14-Len(sans,day,14),ty+74,14,dim);
-            var one=k;Link(box,"Продолжить: "+title,()=>Resume(one));ty+=100;
+            Box(x,ty,wide,122,panel,edge,8);string title=k.Title==""?"Партия":k.Title;var one=k;
+            Put(bold,Cut(bold,title,wide-28,16),x+14,ty+26,16,ink);Put(sans,Cut(sans,string.Join(", ",k.Nicks),wide-28,15),x+14,ty+47,15,dim);
+            Put(sans,Capital(Dates.Name(k.Month)),x+14,ty+69,15,copper);string day=k.When.ToString("dd.MM.yyyy");Put(sans,day,x+wide-14-Len(sans,day,14),ty+69,14,dim);
+            // The own match is opened again, to somebody else's a guest may also return while its host is there.
+            if(k.Way=="")Button("Открыть",x+14,ty+80,wide-28,32,()=>Resume(one),true,true,"Открыть: "+title);
+            else{Button("Вернуться",x+14,ty+80,128,32,()=>Join(Invite.Read(one.Way)),true,true,"Вернуться: "+title);Button("Открыть самому",x+150,ty+80,wide-164,32,()=>Resume(one),false,true,"Открыть: "+title);}
+            ty+=130;
         }
     }
     Nearby[] previewRooms=[];

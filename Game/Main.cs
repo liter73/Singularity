@@ -24,6 +24,7 @@ public partial class Main:Node2D {
             if(OS.GetEnvironment("SINGULARITY_SANDBOX")!="isolated"){GetTree().Quit(1);return;}
             run();return;
         }
+        if(Array.IndexOf(args,"evening") is >0 and var evening&&OS.GetEnvironment("SINGULARITY_SANDBOX")=="isolated"){Evening(args[(evening+1)..]);return;}
         if(args.Contains("studio"))StudioPreview(args);if(args.Contains("room")||args.Contains("match"))MatchPreview(args);
         Preview();
     }

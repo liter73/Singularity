@@ -5,9 +5,9 @@ namespace Singularity;
 
 // The computer of a guest. It keeps the same world as the host: own orders work at once, and when the host has put them after somebody else's the world is counted again.
 public sealed class Guest:Party {
-    public const double Hope=180; // seconds of trying to come back
+    public const double Hope=600; // seconds of trying to come back: the host may need them to start the game again
     const int Reaching=6_000;
-    public override bool Leads=>false;
+    public override bool Leads=>false;public override string Way=>where.Text;
     readonly string version;readonly Invite where;string password="";Link link;Hello hello;int id=-1,number;double again=-1,lost;bool calling;
     readonly ConcurrentQueue<(Link Link,Hello Hello,string Why)> reached=new();
     // The world after the last month, everything that has happened since then and orders that the host has not repeated yet.

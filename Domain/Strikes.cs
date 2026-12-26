@@ -52,7 +52,7 @@ public sealed partial class World {
     public const double Notice=.35,Watched=.8,Echo=.25;
     public long DistilCost(Studio s)=>s.Project?.Stages.Find(t=>t.Kind==Phase.Read) is {} t?Math.Max(50_000,(long)(.12*t.Work*RentPrice())):0;
     // Points for every ability: a quarter of what separates the two models.
-    double[] Overheard(Project p,Model m){var own=Minds(p,Bends,1);return m.Minds.Select((v,i)=>Math.Round(Echo*Math.Max(0,v-own[i]))).ToArray();}
+    public double[] Overheard(Project p,Model m,double[] bend=null){var own=Minds(p,bend??Bends,1);return m.Minds.Select((v,i)=>Math.Round(Echo*Math.Max(0,v-own[i]))).ToArray();}
     public string DistilBlock(Studio s,Studio x,Model m)=>Hostile(s,x,Match?.Charter.Distil==true) is {Length:>0} no?no:!x.Human?"Соперники сразу узнают чужих учеников":m==null||!x.Models.Contains(m)||!m.Live||m.Home!=0||!m.Own?"Нужна облачная модель, которая сейчас продаётся":
         m.Open!=Licence.Closed?"Модель открыта, по ней можно учить и так":s.Project is not {Now:{} t} p||t.Kind>Phase.Lessons?"Нужна большая модель, которая ещё учится":Match.Deeds.Any(d=>d.Kind==Strike.Distil&&d.From==Id(s)&&d.Pupil==p.Name)?"Эта модель уже слушала чужие ответы":
         Lately(Strike.Distil,Rested).Any(d=>d.To==Id(x))?"Недавно их модель уже пробовали слушать, создатели настороже":Overheard(p,m).Sum()<=0?"Ваша модель уже знает всё, что знает эта":DistilCost(s)>s.Purse?"Не хватает денег":"";

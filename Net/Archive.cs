@@ -3,11 +3,11 @@ using System.Text.Json;
 namespace Singularity;
 
 // A copy of a match on this computer: a line about it and the packed world.
-public sealed record Kept(string Tag,string Title,int Month,int Last,string[] Nicks,string[] Studios,int Seat,bool Over,DateTime When){
+public sealed record Kept(string Tag,string Title,int Month,int Last,string[] Nicks,string[] Studios,int Seat,bool Over,DateTime When,string Way=""){ // Way leads a guest back to the host
     public string File=>$"{Tag}-{Seat}.match";
 }
 public static class Archive {
-    public static Kept HeadOf(World w,int seat)=>new(w.Match.Tag,w.Match.Title,w.Month,w.Last,w.Match.Nicks,w.Players.Select(s=>s.Name).ToArray(),seat,w.Over,DateTime.Now);
+    public static Kept HeadOf(World w,int seat,string way="")=>new(w.Match.Tag,w.Match.Title,w.Month,w.Last,w.Match.Nicks,w.Players.Select(s=>s.Name).ToArray(),seat,w.Over,DateTime.Now,way);
     static bool Fine(string tag)=>tag is {Length:>0 and <=64}&&tag.All(char.IsAsciiLetterOrDigit);
     public static void Save(string folder,Kept head,byte[] world){
         if(!Fine(head.Tag))return;

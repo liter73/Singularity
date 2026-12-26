@@ -23,7 +23,9 @@ public partial class Main {
             string state=!c.Here?"не в сети":s.Closed?"":i<party.Ready.Length&&party.Ready[i]?"готов":"";Put(sans,Cut(sans,s.Name,w-40-Len(sans,state,14),15),x+16,listY+50,15,dim);Put(sans,state,x+w-14-Len(sans,state,14),listY+50,14,!c.Here?gold:cyan);
             Link(box,"Игрок: "+c.Nick,()=>{peopleAt=k;if(k!=g.Seat)mateAt=k;confirm="";});listY+=74;
         }
-        var ch=g.Match.Charter;Facts("Партия",("Победа",ch.Goal switch{Goal.Teams=>"команды",Goal.Together=>"вместе",_=>"каждый сам"}),("Последний год",Dates.Year(ch.Last-1).ToString()),("Нападать",g.Month<ch.Peace?"с "+From(ch.Peace):"можно"));
+        var ch=g.Match.Charter;
+        if(ch.Goal==Goal.Together){var all=g.Results();Facts("Вместе против соперников",("В среднем у вас",Usd(all.First(r=>r.People).Sum)),("Сильнейший соперник",Usd(all.Where(r=>!r.People).Select(r=>r.Sum).DefaultIfEmpty(0).Max())),("Последний год",Dates.Year(ch.Last-1).ToString()));}
+        else Facts("Партия",("Победа",ch.Goal==Goal.Teams?"команды":"каждый сам"),("Последний год",Dates.Year(ch.Last-1).ToString()),("Нападать",!(ch.Poach||ch.Distil||ch.Push||ch.Accuse)?"нельзя":g.Month<ch.Peace?"с "+From(ch.Peace):"можно"));
         if(peopleAt==g.Seat)OwnCard();else MateCard(g.Studios[peopleAt],peopleAt);
     }
     void MateCard(Studio x,int seat){
@@ -88,9 +90,10 @@ public partial class Main {
     }
     void DealCard(Pact p){
         bool mine=p.From==g.Seat;int other=mine?p.To:p.From;var x=g.Studios[other];var (ours,theirs)=mine?(p.Give,p.Take):(p.Take,p.Give);
-        int y=Mid(p.Signed?$"Договор: {NickAt(other)}":mine?$"Предложение для {NickAt(other)}":$"Предложение от {NickAt(other)}",p.Signed?$"Подписан в {In(p.Made)}, действует до {From(p.Until)}.":$"Сделано в {In(p.Made)}. Если не ответить, исчезнет через {Count(Math.Max(1,World.Waiting-(g.Month-p.Made)),"месяц","месяца","месяцев")}.")+14;
-        int w=(midW-20)/2;void Side(int sx,string head,Terms h){Panel(sx,y,w,250);Put(bold,head,sx+18,y+34,18,ink);int ty=y+64;var parts=TermLines(h,p.Months);if(parts.Count==0)Put(sans,"Ничего",sx+18,ty,16,dim);foreach(string s in parts){ty=Para(s,sx+18,ty,w-36,16,ink)+6;}}
-        Side(midX,"Вы даёте",ours);Side(midX+w+20,"Вы получаете",theirs);y+=282;
+        int y=Mid(p.Signed?$"Договор: {NickAt(other)}":mine?$"Ваше предложение: {NickAt(other)}":$"{NickAt(other)} предлагает сделку",p.Signed?$"Подписан в {In(p.Made)}, действует до {From(p.Until)}.":$"Сделано в {In(p.Made)}. Если не ответить, исчезнет через {Count(Math.Max(1,World.Waiting-(g.Month-p.Made)),"месяц","месяца","месяцев")}.")+14;
+        int w=(midW-20)/2,tall=Math.Max(116,70+34*Math.Max(TermLines(ours,p.Months).Count,TermLines(theirs,p.Months).Count));
+        void Side(int sx,string head,Terms h){Panel(sx,y,w,tall);Put(bold,head,sx+18,y+34,18,ink);int ty=y+68;var parts=TermLines(h,p.Months);if(parts.Count==0)Put(sans,"Ничего",sx+18,ty,16,dim);foreach(string s in parts)ty=Para(s,sx+18,ty,w-36,16,ink)+10;}
+        Side(midX,"Вы даёте",ours);Side(midX+w+20,"Вы получаете",theirs);y+=tall+36;
         if(p.Peace)Put(bold,p.Signed?$"Перемирие до {From(p.Until)}: нападать друг на друга нельзя.":$"Перемирие на {Count(p.Months,"месяц","месяца","месяцев")}: нападать друг на друга нельзя.",midX,y,16,cyan);y+=34;
         if(p.Tired.Count>0)Para(p.Tired.Contains(g.Seat)?"Вы предложили закончить раньше срока. Договор закончится, если согласится и второй игрок.":$"{NickAt(other)} предлагает закончить раньше срока.",midX,y,midW,16,gold);
         Live("Во что это оценить");Worth(p.Signed?null:x,ours,theirs,p.Months);
@@ -136,7 +139,7 @@ public partial class Main {
         }
         Side(midX,"Вы даёте",giving,Us,to,"");Side(midX+w+20,"Вы получаете",taking,to,Us,"");y+=428;
         Put(sans,"Срок",midX,y+8,15,dim);Slider(midX+70,y+3,midW-450,1,World.LongestPact,1,termMonths,v=>termMonths=v);string term=Count(termMonths,"месяц","месяца","месяцев");Put(bold,term,midX+midW-366,y+8,15,ink);
-        Put(sans,"Перемирие",midX+midW-222,y+8,15,dim);Answers("Перемирие",midX+midW-130,y-16,130,36,YesNo,peaceDraft?1:0,i=>peaceDraft=i==1);
+        Put(sans,"Перемирие",midX+midW-142-Len(sans,"Перемирие",15),y+8,15,dim);Answers("Перемирие",midX+midW-130,y-16,130,36,YesNo,peaceDraft?1:0,i=>peaceDraft=i==1);
         var (give,take)=(giving.Terms,taking.Terms);string no=g.OfferBlock(Us,to,give,take,termMonths,peaceDraft);Live("Во что это оценить");Worth(to,give,take,termMonths);if(answerTo>0&&g.Match.Pacts.Any(p=>p.Id==answerTo))Say("Это ваш ответ: прежнее предложение исчезнет, когда вы отправите своё.");
         LiveLink("Начать заново  ›",()=>{giving=new();taking=new();peaceDraft=false;termMonths=12;});
         Foot(no==""?$"{NickAt(mateAt)} увидит предложение сразу и сможет ответить в течение трёх месяцев.":no+".",no=="",("Предложить",()=>{int months=termMonths;bool peace=peaceDraft;if(Go(()=>g.Offer(Us,to,give,take,months,peace))){int old=answerTo;answerTo=0;if(old>0)Go(()=>g.Decline(Us,old));note="Предложение отправлено.";giving=new();taking=new();peaceDraft=false;}else note="Сейчас это невозможно.";},no==""));
@@ -166,14 +169,18 @@ public partial class Main {
     void DistilDesk(){
         var prey=Others().Select(i=>g.Studios[i]).Where(s=>!g.Mates(s,Us)).ToArray();int y=Mid("Учиться на чужих ответах","Ваша новая модель задаёт чужой много вопросов и перенимает четверть того, в чём та сильнее.")+14;if(prey.Length==0){Live("Нельзя");Foot("Все игроки в вашей команде.",false);return;}
         var x=prey.Contains(Mate())?Mate():prey[0];y=Prey(y,"У кого",prey,x,s=>{mateAt=g.Id(s);preyModel=null;});
-        var models=x.Models.Where(m=>m.Live&&m.Home==0&&m.Own&&m.Open==Licence.Closed).OrderByDescending(m=>m.Out).ToArray();var target=models.FirstOrDefault(m=>m.Name==preyModel)??models.FirstOrDefault();
+        var models=x.Models.Where(m=>m.Live&&m.Home==0&&m.Own&&m.Open==Licence.Closed).OrderByDescending(m=>m.Scores.Average()).ToArray();var target=models.FirstOrDefault(m=>m.Name==preyModel)??models.FirstOrDefault();
         Put(sans,"Модель",midX,y+10,15,dim);if(models.Length==0)Put(sans,"Облачных закрытых моделей в продаже нет.",midX+100,y+10,15,dim);else{var shown_=models.Take(4).ToArray();Answers("Чья модель",midX+100,y-14,midW-100,38,shown_.Select(m=>m.Name).ToArray(),Array.IndexOf(shown_,target),i=>{preyModel=shown_[i].Name;confirm="";});}y+=66;
         Steps(y,("Нужна","Большая модель, которая ещё учится: "+(Us.Project is {} p?$"сейчас это «{p.Name}».":"сейчас её нет.")),("Риск","Через месяц станет ясно, заметили вас или нет. Обычно замечают каждый третий раз."),("Если заметят","Штраф, доверие покупателей падает, а новость прочтут все."),("Ответ","Защита ответов замечает четыре случая из пяти. Деньги за вопросы в любом случае получает хозяин модели."));
         long cost=g.DistilCost(Us);string no=g.DistilBlock(Us,x,target);Live("Если начать сейчас");Rows("",("Стоит",Usd(cost),cost>Us.Purse?peach:null),("Заметят","35 %",null),("Если есть защита","80 %",peach),("Станет ясно","в "+In(g.Month+1),null));
+        if(target!=null&&Us.Project is {} pupil){
+            var more=Memo("heard",$"{g.Seed}|{g.Month}|{pupil.Name}|{target.Name}|{mateAt}",()=>g.Overheard(pupil,target,g.Guess(Us)));
+            Rows($"Перенимет «{pupil.Name}»",more.Sum()<=0?[("Ничего нового","",null)]:more.Select((v,i)=>(Gain:v,Trait:i)).Where(t=>t.Gain>0).OrderByDescending(t=>t.Gain).Take(6).Select(t=>(Traits.Names[t.Trait],"+"+t.Gain.ToString("0"),(Color?)mint)).ToArray());
+        }
         Foot(no==""?"Вторая сторона узнает, только если заметит.":no+".",no=="",Firm("distil","Задать вопросы за "+Usd(cost),()=>g.Distil(Us,x,target),no));
     }
     void PushDesk(){
-        int y=Mid("Наступление в нише","Полгода рекламы и помощи покупателям: ваша модель кажется им выгоднее, чем она есть.")+14;var mine=Us.Offers.Select(o=>o.Niche).Distinct().OrderByDescending(n=>Us.Income(n)).ToArray();
+        int y=Mid("Наступление в нише",$"Полгода рекламы и помощи покупателям: для них ваша модель выгоднее на {Pct(World.Drive)} их бюджета.")+14;var mine=Us.Offers.Select(o=>o.Niche).Distinct().OrderByDescending(n=>Us.Income(n)).ToArray();
         if(pushAt<0||!mine.Contains(pushAt))pushAt=mine.Length>0?mine[0]:-1;var now=g.Advances(Us).ToArray();
         if(mine.Length==0)y=Para("Наступать можно там, где вы уже продаёте. Пока у вас нет покупателей.",midX,y+10,midW,16,gold)+10;
         else{
@@ -184,7 +191,7 @@ public partial class Main {
         Steps(y,("Сколько","Шесть месяцев, каждый стоит часть всей выручки ниши. Сразу можно вести два наступления."),("Ответ","Встречное наступление в той же нише гасит ваше: дальше решают сами модели и цены."),("Видно всем","О наступлении узнают все игроки в тот же месяц."));
         Live("Если начать сейчас");if(pushAt<0){Foot("Нужна модель, которую покупают.",false);return;}
         long cost=g.PushCost(pushAt);int at=pushAt;var run=now.FirstOrDefault(d=>d.Niche==at);var rival=g.Studios.SelectMany(s=>s==Us||g.Match.Deeds.All(d=>d.Kind!=Strike.Push||d.From!=g.Id(s)||d.Niche!=at||d.Until<=g.Month)?[]:new[]{s}).FirstOrDefault();
-        Rows(Market.Niches[at].Name,("Стоит в месяц",Usd(cost),null),("За полгода",Usd(6.0*cost),6*cost>Us.Purse?peach:null),("Ваша выручка тут",Usd(Us.Income(at)),null));if(rival!=null)Say($"Здесь уже наступает {rival.Name}. Ваше наступление погасит его.",peach);
+        Rows(Market.Niches[at].Name,("Стоит в месяц",Usd(cost),null),("За полгода",Usd(6.0*cost),6*cost>Us.Purse?peach:null),("Ваша выручка",Usd(Us.Income(at)),null));if(rival!=null)Say($"Здесь уже наступает {rival.Name}. Ваше наступление погасит его.",peach);
         if(run!=null){Say($"Идёт до {From(run.Until)}.");Foot("Наступление идёт.",true,("Остановить",()=>note=Go(()=>g.Halt(Us,at))?"Наступление остановлено.":"Его уже нет.",!g.Over));return;}
         string no=g.PushBlock(Us,at);Foot(no==""?"Начнётся со следующего месяца.":no+".",no=="",Firm("push","Наступать за "+Usd(cost)+" в месяц",()=>g.Push(Us,at),no));
     }
@@ -193,7 +200,11 @@ public partial class Main {
         if(giant==null)Para("Сейчас жаловаться не на кого: никто не обошёл второго хотя бы в полтора раза.",midX,y+8,midW,17,ink);
         else{Panel(midX,y-6,midW,86);Box(midX,y+4,4,66,FirmTint(g.Id(giant)),FirmTint(g.Id(giant)),2);Put(bold,giant==Us?"Вы ушли далеко вперёд":giant.Name+(giant.Human?", "+NickAt(g.Id(giant)):""),midX+20,y+26,20,ink);var top=g.Studios.Where(s=>!s.Closed&&s!=giant).Select(g.Stake).DefaultIfEmpty(1).Max();Put(sans,$"Доля основателей больше, чем у второго, в {(g.Stake(giant)/Math.Max(1,top)).ToString("0.0",Ru)} раза.",midX+20,y+54,16,dim);}
         y+=116;Steps(y,("Подписи","Нужно большинство игроков, которые не в команде с обвиняемым. На сбор есть три месяца."),("Проверка","Год он получает половину новых серверов и облака, не может нападать, его наступления прекращаются."),("Цена","Каждая подпись стоит юристам половину месячной выручки, даже если большинства не наберётся."),("Повтор","На одного и того же жалуются не чаще раза в два года."));
-        Live("Подписи");if(giant!=null){int need=g.Votes(giant),have=m.Accused==g.Id(giant)?m.Signed.Count:0;Rows("",("Собрано",$"{have} из {need}",have>0?mint:null),("Ваша подпись",Usd(g.AccuseCost(Us)),null));foreach(int s in m.Accused==g.Id(giant)?m.Signed:[])Say(NickAt(s)+" уже подписывает.");if(m.Accused==g.Id(giant))Say("Подписи собирают до "+From(m.Drawn+World.Ink)+".");}
+        Live("Подписи");
+        if(giant==null){var top=g.Studios.Where(s=>!s.Closed).OrderByDescending(g.Stake).Take(2).ToArray();
+            if(top.Length==2)Rows("Кто впереди",(top[0].Human?NickAt(g.Id(top[0])):top[0].Name,Usd(g.Stake(top[0])),null),(top[1].Human?NickAt(g.Id(top[1])):top[1].Name,Usd(g.Stake(top[1])),null),("Отрыв","в "+(g.Stake(top[0])/Math.Max(1,g.Stake(top[1]))).ToString("0.0#",Ru)+" раза",null),("Жалуются с отрыва","в "+World.Runaway.ToString("0.0#",Ru)+" раза",null));
+            Say(g.Month<12?"Первый год партии жаловаться нельзя.":"Жалоба не даёт одному уйти так далеко, что остальным уже не догнать.");}
+        if(giant!=null){int need=g.Votes(giant),have=m.Accused==g.Id(giant)?m.Signed.Count:0;Rows("",("Собрано",$"{have} из {need}",have>0?mint:null),("Ваша подпись",Usd(g.AccuseCost(Us)),null));foreach(int s in m.Accused==g.Id(giant)?m.Signed:[])Say(NickAt(s)+" уже подписывает.");if(m.Accused==g.Id(giant))Say("Подписи собирают до "+From(m.Drawn+World.Ink)+".");}
         string no=giant==null?"Жаловаться не на кого":giant==Us?"На себя не жалуются":g.AccuseBlock(Us,giant);Foot(no==""?"Подпись увидят все.":no+".",no=="",Firm("accuse","Подписать жалобу",()=>g.Accuse(Us,giant),no));
     }
 

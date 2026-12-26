@@ -30,7 +30,7 @@ public sealed class Host:Party {
     }
     // A saved match goes on: the studios are given, their people come back to them.
     public Host(Person me,string version,World saved,int port=Wire.Door):base(me){
-        this.version=version;door=Open(port);Port=((System.Net.IPEndPoint)door.LocalEndpoint).Port;World=saved;var m=saved.Match;tag=m.Tag;Mine=saved.Seat;
+        this.version=version;door=Open(port);Port=((System.Net.IPEndPoint)door.LocalEndpoint).Port;World=saved;var m=saved.Match;tag=m.Tag;Mine=saved.Seat;if(m.Room>0)Key=m.Room;else m.Room=Key;
         if(m.Keys.Length!=m.Players)m.Keys=Enumerable.Repeat("",m.Players).ToArray();if(m.Nicks.Length!=m.Players)m.Nicks=Enumerable.Repeat("Игрок",m.Players).ToArray();
         Apply(saved,new Given(Mine,Me.Nick,Person.Print(Me.KeyFor(tag))));
         Room=new(m.Title,m.Charter,saved.Players.Select((s,i)=>new Chair(++ids,m.Nicks[i],s.Name,s.Sites.FirstOrDefault()?.State??"CA",m.Teams[i],1,i==Mine,i==Mine)).ToArray(),Mine,false,true);
@@ -89,7 +89,7 @@ public sealed class Host:Party {
     public bool Begin(int seed=0){
         if(BeginBlock()!="")return false;
         if(!Room.Fixed){
-            World=World.Gather(seed>0?seed:RandomNumberGenerator.GetInt32(1,1_000_000),Room.Rules,Entries());var m=World.Match;m.Tag=tag;m.Title=Room.Title;m.Nicks=Room.Chairs.Select(c=>c.Nick).ToArray();
+            World=World.Gather(seed>0?seed:RandomNumberGenerator.GetInt32(1,1_000_000),Room.Rules,Entries());var m=World.Match;m.Tag=tag;m.Room=Key;m.Title=Room.Title;m.Nicks=Room.Chairs.Select(c=>c.Nick).ToArray();
             m.Keys=Room.Chairs.Select((c,i)=>i==Room.Host?Person.Print(Me.KeyFor(tag)):visitors.Find(v=>v.Id==c.Id)?.Print??"").ToArray();
         }
         World.Seat=Mine;for(int i=0;i<Room.Chairs.Length;i++)World.Leave(World.Studios[i],!Room.Chairs[i].Here);

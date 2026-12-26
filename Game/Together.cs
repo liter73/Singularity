@@ -83,13 +83,13 @@ public partial class Main {
     // The line is broken. The host looks for the guests by himself, a guest tries to come back.
     void DrawReturning(){
         if(party.Stand!=Stand.Returning)return;Place(Vector2.Zero);const int x=-84,y=26,w=1364,h=56;overlay=false;Box(x,y,w,h,panel,gold,10,2);DrawCircle(new(x+28,y+28),6,gold,true,-1,true);
-        Put(bold,"Связь с хозяином пропала",x+48,y+34,17,ink);Put(sans,"Пробуем вернуться. Ваша студия пока работает сама.",x+290,y+34,16,dim);var own=new List<(Rect2,Action)>();int from=hit.Count;
-        Button("Продолжить как хозяин",x+w-222-128,y+9,212,38,TakeOver);Button("Выйти",x+w-128,y+9,116,38,()=>QuitParty());own=hit.GetRange(from,hit.Count-from);hit.RemoveRange(from,own.Count);hit.InsertRange(0,own);
+        Put(bold,"Связь с хозяином пропала",x+48,y+34,17,ink);var heir=Heir();Put(sans,heir!=null?$"Партию продолжает {heir.Host}.":"Пробуем вернуться. Ваша студия пока работает сама.",x+290,y+34,16,dim);var own=new List<(Rect2,Action)>();int from=hit.Count;
+        if(heir!=null)Button("Войти",x+w-222-128,y+9,212,38,()=>Follow(heir),true);else Button("Продолжить как хозяин",x+w-222-128,y+9,212,38,TakeOver);Button("Выйти",x+w-128,y+9,116,38,()=>QuitParty());own=hit.GetRange(from,hit.Count-from);hit.RemoveRange(from,own.Count);hit.InsertRange(0,own);
     }
     void ShutBox(){
         overlay=true;hit.Clear();named.Clear();hint="";Veil();const int x=300,y=230,w=560;Panel(x,y,w,250);Put(bold,"Партия прервалась",x+32,y+54,24,ink);
-        bool copy=party?.World!=null;int ty=Para(shut,x+32,y+90,w-64,16,ink);if(copy)Para("У вас есть копия с начала этого месяца. Продолжите сами и позовите остальных новым кодом, каждый получит свою студию.",x+32,ty+4,w-64,15,dim);
-        Button("В меню",x+32,y+180,130,46,()=>{shut="";QuitParty();});if(copy)Button("Продолжить как хозяин",x+w-32-250,y+180,250,46,()=>{shut="";TakeOver();},true);
+        bool copy=party?.World!=null;var heir=Heir();int ty=Para(heir!=null?$"{shut} Партию продолжает {heir.Host}.":shut,x+32,y+90,w-64,16,ink);if(copy)Para("У вас есть копия с начала этого месяца. Продолжите сами и позовите остальных новым кодом, каждый получит свою студию.",x+32,ty+4,w-64,15,dim);
+        Button("В меню",x+32,y+180,130,46,()=>{shut="";QuitParty();});if(heir!=null)Button("Войти",x+w-32-250,y+180,250,46,()=>{shut="";Follow(heir);},true);else if(copy)Button("Продолжить как хозяин",x+w-32-250,y+180,250,46,()=>{shut="";TakeOver();},true);
     }
     // The menu of a match.
     void MatchMenu(){

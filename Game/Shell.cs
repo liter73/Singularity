@@ -65,18 +65,23 @@ public partial class Main {
     // Names of clickable areas, so that UI scenarios press what a player reads instead of fixed coordinates.
     readonly List<(Rect2 box,string name)> named=new();
     void Link(Rect2 box,string name,Action act){named.Add((Seen(box),name));hit.Add((box,act));}
+    // Waits until everything that has changed is drawn again. Robots that nobody watches switch the pictures off, then only the names of the buttons are laid out.
+    async System.Threading.Tasks.Task Drawn(){
+        if(RenderingServer.RenderLoopEnabled){await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);return;}
+        for(int i=0;i<3;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+    }
     async System.Threading.Tasks.Task Press(string name){
-        await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        await Drawn();
         int at=named.FindIndex(b=>b.name==name);
         if(at<0)at=named.FindIndex(b=>b.name.Contains(name));
         if(at<0){GD.PrintErr($"No button «{name}» in hall {hall}, tab {shelf}: "+string.Join(" | ",named.Select(b=>b.name)));GetTree().Quit(1);throw new InvalidOperationException(name);}
         ClickAt(named[at].box.GetCenter());
     }
     // For a name that a category on the left has too: the category is drawn first.
-    async System.Threading.Tasks.Task PressLast(string name){await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);ClickAt(named.Last(b=>b.name==name).box.GetCenter());}
+    async System.Threading.Tasks.Task PressLast(string name){await Drawn();ClickAt(named.Last(b=>b.name==name).box.GetCenter());}
     // Presses the slider in the panel on the right at a share of its length.
     async System.Threading.Tasks.Task Slide(float part,int which=0){
-        await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        await Drawn();
         float k=pins.Count>0?Tight:1;var bars=hit.Where(h=>Math.Abs(h.box.Size.Y-36*k)<.1&&h.box.Size.X>200*k&&h.box.Position.X>LiveX*k-(pins.Count>0?32:0)).ToArray();var box=bars[which].box;
         ClickAt(new Vector2(box.Position.X+(14+(box.Size.X/k-28)*part)*k,box.GetCenter().Y));
     }
@@ -85,7 +90,7 @@ public partial class Main {
         _Input(new InputEventMouseButton{Position=at+Position,ButtonIndex=MouseButton.Left,Pressed=false});
     }
     async System.Threading.Tasks.Task<bool> Sees(string name){
-        await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        await Drawn();
         return named.Any(b=>b.name==name);
     }
 }

@@ -7,6 +7,7 @@ namespace Singularity;
 // The same world on several computers: who sits where, how two copies are compared and how one copy takes the state of another.
 public sealed partial class Match {
     public string Tag {get;set;}="";   // the same for the whole life of a match, so that a saved copy finds its people
+    public int Room {get;set;}         // the number in the invitation: an old code leads to a match that is opened again
     public string Title {get;set;}="";
     public string[] Nicks {get;set;}=[]; // people by their seats
     public string[] Keys {get;set;}=[];  // prints of their secrets: anybody may open the table again and recognise the others

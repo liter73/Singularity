@@ -31,6 +31,8 @@ public sealed record Invite(IPAddress[] At,int Port=Wire.Door,int Room=-1,string
         var body=new StringBuilder();for(int i=bits.Count/5;i>0;i--)body.Append(Letters[(int)bits.Take(5)]);
         string all=body+Sum(body.ToString());return string.Join("-",all.Chunk(4).Select(c=>new string(c)));
     }
+    // What brings a guest back to the same room: a code, or the address that was typed instead of one.
+    public string Text=>Room>=0?Code():Name!=""?$"{Name}:{Port}":At.Length>0?new IPEndPoint(At[0],Port).ToString():"";
     // Reads a code, an address or a name of a computer. Nothing means that it is none of them.
     public static Invite Read(string text){
         text=(text??"").Trim();if(text=="")return null;

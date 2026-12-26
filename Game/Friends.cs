@@ -54,9 +54,22 @@ public partial class Main {
         if(args.Contains("lost")){friends[0].Dispose();Settled(()=>shut!="");}
         if(args.Contains("cut")){((Link)typeof(Guest).GetField("link",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(party)).Close();friends[0].Dispose();Settled(()=>party.Stand==Stand.Returning);}
         foreach(var a in args)if(a.StartsWith("hall"))OpenHall(a[4]-'0',a.Length>5?a[5]-'0':0);if(args.Contains("menu"))menu=true;if(args.Contains("settings"))settings=true;if(args.Contains("help"))guide=true;if(args.Contains("me"))peopleAt=g.Seat;
+        foreach(var a in args)if(a.StartsWith("desk"))strikeAt=a[4]-'0';if(args.Contains("pact")&&Incoming().Length>0)pactAt=Incoming()[0].Id;
         note="";
     }
 
+    // A picture of the menu: menu:2 is the third page, menu:43 its fourth shelf, pasts and copies fill the lists.
+    void MenuPreview(string[] args){
+        if(args.Contains("welcome"))Welcome();if(args.Contains("fresh"))fresh=true;foreach(var a in args)if(a.StartsWith("menu:")){Welcome((Page)(a[5]-'0'));if(a.Length>6)settingsAt=guideAt=a[6]-'0';}
+        if(args.Contains("pasts"))for(int i=0;i<6;i++)pasts.Add(new("Студия "+(i+1),1+i*3%8,8,3.2e11/(i+1),Dates.Last,i==4,20+i,1200/(i+1),"23.12.2026",i%2==1?"Аня, Пётр":"",i==1));
+        if(args.Contains("copies")){
+            string[] nicks=["Аня","Лев","Пётр"],studios=["Северный ветер","Первый свет","Нейроцех"];var day=new DateTime(2026,12,26);
+            copies=[new("A","Вечер пятницы",61,Dates.Last,nicks,studios,1,false,day,"K7M2-9QXW-4T"),new("B","Семья",26,Dates.Last,["Лев","Мира"],["Первый свет","Орбита"],0,false,day.AddDays(-6))];
+            previewRooms=[new("Партия Мира","Мира",2,4,true,-1,Wire.Door,5,Wire.Rules,"C"),new("Долгая зима","Олег",3,3,false,48,Wire.Door,6,Wire.Rules,"D"),new("Старая версия","Вера",1,4,false,-1,Wire.Door,7,"?","E")];
+        }
+    }
+    void Hit(Key key,char letter='\0')=>_Input(new InputEventKey{Keycode=key,Pressed=true,Unicode=letter});
+    async System.Threading.Tasks.Task Write(string field,string text){await Press(field);Hit(Key.End);for(int i=0;i<90;i++)Hit(Key.Backspace);foreach(char c in text)Hit(Key.None,c);await Drawn();}
     // Two evenings from the first click to the last: in the first one this program is the host, in the second one a guest whose host goes away.
     async void NetTest(){
         bool ok=true;void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
@@ -64,11 +77,9 @@ public partial class Main {
             for(double end=Time.GetTicksMsec()+8000;Time.GetTicksMsec()<end&&!done();)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             if(!done())Expect(false,"waiting: "+what);return done();
         }
-        void Hit(Key key,char letter='\0')=>_Input(new InputEventKey{Keycode=key,Pressed=true,Unicode=letter});
-        async System.Threading.Tasks.Task Write(string field,string text){await Press(field);Hit(Key.End);for(int i=0;i<90;i++)Hit(Key.Backspace);foreach(char c in text)Hit(Key.None,c);await Sees("");}
         World Of(int friend)=>friends[friend].World;bool Same()=>friends.All(f=>f.World!=null&&f.World.Encode()==g.Encode());
         async System.Threading.Tasks.Task Month(){int now=g.Month;foreach(var f in friends)f.SetReady(true);await Press("Готов?");await Until(()=>g.Month>now&&friends.All(f=>f.World?.Month==g.Month),"month "+(now+1));}
-        preview=false;gate=false;Engine.MaxFps=0;
+        preview=false;gate=false;Engine.MaxFps=0;RenderingServer.RenderLoopEnabled=false; // nobody looks at these pictures
 
         // The page and a room with a password.
         Welcome();await Press("Сетевая игра");Expect(page==Page.Net,"the page of matches");
@@ -115,14 +126,17 @@ public partial class Main {
 
         // The second evening: a friend is the host, this program is a guest with a code.
         copiesRead=0;foreach(var k in Copies())Archive.Delete(MatchFolder,k);copiesRead=0;
-        var other=new Host(Friend(0),Version,"Суббота",new Charter{Seconds=0,Seats=2},48400){Visible=false};friends.Add(other);
+        var other=new Host(Friend(0),Version,"Суббота",new Charter{Seconds=0,Seats=3},48400){Visible=false};friends.Add(other);var second=new Guest(Friend(1),Version,WayTo(other));friends.Add(second);await Until(()=>second.Stand==Stand.Table,"a friend of a friend");second.Wish("Нейроцех","WA",0,true);
         await Write("Код приглашения",new Invite([System.Net.IPAddress.Loopback],other.Port,other.Key).Code());await Press("Войти");await Until(()=>party?.Stand==Stand.Table,"in by a code");
-        Expect(!named.Any(b=>b.name.StartsWith("Мест: ")),"a guest only reads the rules");await Press("Старт: Невада");await Until(()=>other.Room.Chairs[1].Home=="NV","the start of a guest");await Press("Готов");await Until(()=>other.BeginBlock()=="","ready");
-        other.Begin(5);await Until(()=>Online&&!opening,"the match of a friend begins");Expect(ownSeat==1&&Us==g.Studios[1]&&FirmTint(1)==Series[0],"the own colour");await Month();await Month();Expect(g.Month==2,"two months");
+        Expect(!named.Any(b=>b.name.StartsWith("Мест: ")),"a guest only reads the rules");await Press("Старт: Невада");await Until(()=>other.Room.Chairs[2].Home=="NV","the start of a guest");await Press("Готов");await Until(()=>other.BeginBlock()=="","ready");
+        other.Begin(5);await Until(()=>Online&&!opening,"the match of a friend begins");Expect(ownSeat==2&&Us==g.Studios[2]&&FirmTint(2)==Series[0],"the own colour");await Month();await Month();Expect(g.Month==2,"two months");
         await Until(()=>{copiesRead=0;return Copies().Any(k=>k.Month==2);},"the copy of a guest");other.Dispose();friends.Clear();await Until(()=>shut!="","the host has gone");
-        await Press("Продолжить как хозяин");Expect(party is Host{Room.Fixed:true},"a guest takes the match over");friends.Add(new Guest(Friend(0),Version,WayTo((Host)party)));await Until(()=>party.Room.Chairs.All(c=>c.Here),"the old host comes as a guest");
-        await Press("Продолжить партию");await Until(()=>Online&&friends[0].World!=null,"it goes on");Expect(g.Month==2&&Us==g.Studios[1]&&friends[0].World.Seat==0,"everybody has the own studio");await Month();Expect(g.Month==3&&Same(),"and one more month");
-        await Press("Меню");await Press("Выйти из партии");await Press("Нажмите ещё раз");Expect(party==null&&opening&&page==Page.Net,"back in the menu");Expect(await Sees("Продолжить: Суббота"),"the match waits on the page");
+        // The friend is quicker and opens the match for everybody. The own network shows where.
+        var heir=new Host(Friend(1),Version,World.Read(second.Copy),48600);second.Dispose();friends.Add(heir);await Until(()=>Heir()!=null,"somebody goes on");await Press("Войти");await Until(()=>party.Stand==Stand.Table&&heir.Room.Chairs[2].Here,"in the room of the heir");
+        heir.Begin();await Until(()=>Online&&party.Stand==Stand.Playing&&g.Month==2&&ownSeat==2,"the match goes on at the heir");heir.Dispose();friends.Clear();await Until(()=>shut!="","the heir has gone as well");
+        await Press("Продолжить как хозяин");Expect(party is Host{Room.Fixed:true},"a guest takes the match over");friends.Add(new Guest(Friend(0),Version,WayTo((Host)party)));friends.Add(new Guest(Friend(1),Version,WayTo((Host)party)));await Until(()=>party.Room.Chairs.All(c=>c.Here),"the old host comes as a guest");
+        await Press("Продолжить партию");await Until(()=>Online&&friends[0].World!=null,"it goes on");Expect(g.Month==2&&Us==g.Studios[2]&&friends[0].World.Seat==0,"everybody has the own studio");await Month();Expect(g.Month==3&&Same(),"and one more month");
+        await Press("Меню");await Press("Выйти из партии");await Press("Нажмите ещё раз");Expect(party==null&&opening&&page==Page.Net,"back in the menu");Expect(await Sees("Открыть: Суббота"),"the match waits on the page");
         foreach(var f in friends)f.Dispose();preview=true;GD.Print("Two evenings with friends, from the first click to the last: "+ok);GetTree().Quit(ok?0:1);
     }
 }
