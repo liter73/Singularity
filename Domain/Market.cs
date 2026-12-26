@@ -165,11 +165,14 @@ public sealed partial class World {
             double shy=Shy(fit)*Heat(niche,sort);var kit=BestKit(niche,sort,m);double all=Worth(niche,sort,m,trust,later,kit);if(all<=0)continue;
             foreach(var way in every){
                 double price=m.Price[(int)way],suit=price>0?Market.Suit(niche,sort,way,trust,Month):0;if(suit<=0)continue;
-                double worth=all*suit,pay=Market.Pay(niche,sort,way,price,worth,Month),gain=worth-pay+shy;if(best==null||gain>best.Gain)best=new(m,way,pay,worth,gain,kit);
+                double worth=all*suit,pay=Market.Pay(niche,sort,way,price,worth,Month),gain=worth-pay+shy;if(best==null||gain>best.Gain-Edge(niche,sort,m,best.Model))best=new(m,way,pay,worth,gain,kit);
             }
         }
         return best;
     }
+    // Of two models of a studio that are about equal people take the newer one.
+    const double Newer=.01;
+    static double Edge(int niche,int sort,Model m,Model than)=>Math.Sign(m.Made-than.Made)*Newer*Market.Budget(niche,sort);
     // An answer that is almost useless is hardly bought by anybody, however cheap it is.
     static double Shy(double fit)=>fit>=.3?0:Math.Log(Math.Max(.001,fit/.3));
     // How many of the buyers look around this month: more of them when everybody talks about the model and all of them when it is not worth its price.
@@ -264,7 +267,7 @@ public sealed partial class World {
                 if(Fit(i,b,m.Scores,Month+3+lead)<=0)continue;
                 var kit=BestKit(i,b,m);double worth=Worth(i,b,m,s.Trust,3+lead,kit);if(worth<=0)continue;var mate=mates.Length==0?null:Choose(s,i,b,mates,3+lead);
                 rows.Add(new(){Niche=i,Sort=b,Worth=[..every.Select(w=>worth*Market.Suit(i,b,w,s.Trust,Month))],Others=Rest(s,i,b,3+lead,field,field==null?0:Math.Exp(Kept*worth/Heat(i,b))),Take=m.Load*Market.Usage(i,b,Month)*KitLoad(kit)/1000,Size=Size(i,b,Math.Max(Month+lead,Dawns[i])+6),Heat=Heat(i,b),Shy=Shy(Fit(i,b,m.Scores,Month+3+lead))*Heat(i,b),
-                    Gain=mate?.Gain??double.NegativeInfinity,Paid=mate==null?0:Earn(i,b,mate,0),Took=mate==null?0:Weight(i,b,mate)/1000});
+                    Gain=mate==null?double.NegativeInfinity:mate.Gain-Edge(i,b,m,mate.Model),Paid=mate==null?0:Earn(i,b,mate,0),Took=mate==null?0:Weight(i,b,mate)/1000});
             }
         }
         double[] price=[12,18,.4,rows.Count==0?1:.45*rows.Max(r=>r.Worth[3])];for(int k=0;k<4;k++)if(!open[k]||(k==(int)Way.Copy)!=(m.Home>0))price[k]=0;

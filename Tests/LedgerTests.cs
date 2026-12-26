@@ -54,6 +54,15 @@ static partial class CampaignTests {
         var old=s.Models.FirstOrDefault(m=>m.Off)??s.Models[0];Expect(w.Notes.Any(n=>n.Text.Contains($"«{old.Name}» снята с продажи")&&n.Quiet),"the player is told quietly");
         Expect(w.Withdraw(s,old,false),"back on sale");Pass(w,4);Expect(old.Live,"what the player has put back stays");
     }
+    // Of two models that are equally good people take the newer one: a new generation takes the buyers of the old one over.
+    static void Newer(){
+        var (w,s)=Rich(Dates.At(2024,6));var old=Sell(w,s,Design.Basic(90),"Старая",0,4,0,0);w.Month+=6;var fresh=old.Copy();fresh.Name="Новая";fresh.Made=fresh.Out=w.Month;fresh.Load=old.Load*.6;s.Models.Add(fresh);
+        var picks=Enumerable.Range(0,Market.Niches.Length).SelectMany(i=>Enumerable.Range(0,Market.Sorts.Length).SelectMany(k=>new[]{w.Choose(s,i,k,[old,fresh]),w.Choose(s,i,k,[fresh,old])})).Where(p=>p!=null).ToArray();
+        Expect(picks.Length>10&&picks.All(p=>p.Model==fresh),$"the newer of two equal models: {picks.Count(p=>p.Model==fresh)} of {picks.Length}");
+        // It does not have to be cheaper for that, and the engineer knows it: a lower price would only lose money.
+        old.Price=w.Prices(s,old,[false,true,false,false],null,[old]);var price=w.Prices(s,fresh,[false,true,false,false]);fresh.Price=price;var with_=w.Outlook(s,[old,fresh]);
+        Expect(price[1]>=old.Price[1]*.8&&with_.Count(l=>l.Pick.Model==fresh)>with_.Count*.6,$"the price of the new one {price[1]} beside {old.Price[1]}, it takes {with_.Count(l=>l.Pick.Model==fresh)} of {with_.Count}");
+    }
     // One number and four reasons: strength, demand, money and what was hoped for.
     static void Judging(){
         World Field(double more){
