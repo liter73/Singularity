@@ -60,7 +60,7 @@ public partial class Main {
         void Row(string title,string size,Follow f,Berth b,bool on,string back,Color? tint,string tip,Action act){
             var box=new Rect2(midX-8,y,midW+16,h);bool hover=act!=null&&box.HasPoint(pointer);if(on||hover)Box(midX-8,y+1,midW+16,h-3,on?pick:over,on?copper:over,8);else R(midX,y+h-1,midW,1,rule);
             float at=y+h/2f;Box(midX+4,at-8,15,15,on?copper:panel,on?copper:act!=null?mark:edge,4,2);if(on){DrawLine(new(midX+8,at),new(midX+11,at+3),white,2,true);DrawLine(new(midX+11,at+3),new(midX+16,at-4),white,2,true);}
-            int line=y+22;Cell(title,32,line,false,null,on,158);Cell(size,258,line,true,dim);
+            int line=y+22;Cell(title,32,line,false,null,on,size==""?230:158);Cell(size,258,line,true,dim);
             if(b==null)Cell("считаем",midW-6,line,true,faint);
             else{Cell(double.IsFinite(b.Wait)?When(g.Month+(int)Math.Ceiling(b.Wait)):"—",346,line,true,dim);Cell(Usd(b.Cost),436,line,true);Cell(Usd(b.Income),552,line,true);Cell(back,midW-6,line,true,tint,true);}
             if(act!=null)Link(box,"Линейка: "+title,act);Tip(midX-8,y,midW+16,h,tip);y+=h;

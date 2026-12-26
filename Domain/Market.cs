@@ -355,7 +355,7 @@ public sealed partial class World {
         if(m.Wish!=Licence.Closed)Release(s,m,m.Wish);
         Awaken(s,m);
         // The smaller ones of the generation that are ready come out with it.
-        if(m.Kind==Origin.New&&s.Ship)foreach(var x in s.Models.Where(x=>x.Out<0&&x.Family==m.Family&&x.Gen==m.Gen).ToArray())Launch(s,x);
+        foreach(var x in Crew(s,m))Launch(s,x);
         // What the studio expects is counted when the whole generation stands on the shelf.
         if(s.Human){Reprice(s);Reprice(s);var look=Outlook(s,OnSale(s)).ToLookup(l=>l.Pick.Model);foreach(var x in s.Models.Where(x=>x.Out==Month))x.Hoped=[look[x].Sum(l=>l.Third),look[x].Sum(l=>l.Third*l.Pick.Pay)];}
         Display(s);return true;

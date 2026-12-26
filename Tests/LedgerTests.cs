@@ -86,10 +86,29 @@ static partial class CampaignTests {
         Expect(tips.Count>2&&tips.All(t=>t.Gain>0&&t.What.Length>0&&t.How.EndsWith('.'))&&tips.Zip(tips.Skip(1)).All(p=>p.First.Gain>=p.Second.Gain)&&w.Improve(s,m,3).Count==3,"the most useful comes first");
         Expect(tips.First(t=>t.Skill>=0).Skill==Skills.Talk,"a weak side is found: "+string.Join("; ",tips.Select(t=>$"{t.What} {t.Gain:F0}")));
         Expect(tips.Any(t=>t.Place==Tier.Small||t.Place==Tier.Middle),"a generation of one model lacks the others");
+        // The next large model takes a year and a half, so the empty places are still worth the work. Shortly before its release they are not.
+        var next=Engineer.ForNiche(w,s,Design.Basic(),6,16);Expect(w.Start(s,next,"Проба"),"the next generation "+w.TrainBlock(s,next));Expect(w.Improve(s,m,99).Any(t=>t.Place!=null),$"{w.Road(s,s.Project).Sum():F0} months are long enough for a small model");
+        foreach(var x in s.Project.Stages)x.Done=.97;Expect(!w.Improve(s,m,99).Any(t=>t.Place!=null),"a last month is not");s.Project=null;
         // A price that nobody pays is found at once.
         double[] fair=m.Price;Expect(!tips.Any(t=>t.Price),"the engineer keeps good prices");w.Charge(s,m,fair.Select(v=>v>0?(v<1?.9:v*5):0).ToArray());Expect(w.Improve(s,m,99).Any(t=>t.Price),"a mad price");w.Charge(s,m,fair,true);
         // Tools that the player has switched off.
         var kit=Enumerable.Range(0,Market.Niches.Length).SelectMany(i=>w.BestKit(i,Market.Keen,m)).Distinct().ToArray();Expect(kit.Length>0,"tools");foreach(var c in kit)w.Equip(m,c,false);Expect(w.Improve(s,m,99).Any(t=>t.Tool!=null),"tools that stand idle");
+    }
+    // The window of a release tells what the whole generation that is ready will bring.
+    static void Premiere(){
+        (World,Studio,Model,Model) Eve(){
+            var (w,s)=Rich(Dates.At(2025,1));w.Studios.RemoveRange(1,w.Studios.Count-1);s.Helper=false;s.Trust=.6;s.Sites[^1].MW=s.Sites[^1].Draw();
+            var big=Ready(Late(),"Север");big.Tier=Tier.Flagship;big.Kind=Origin.New;big.Gen=1;big.Family="Север";s.Models.Add(big);
+            var small=Ready(Design.Basic(130),"Север Мини");small.Tier=Tier.Small;small.Kind=Origin.Student;small.Gen=1;small.Family="Север";s.Models.Add(small);
+            foreach(var m in s.Models)m.Price=w.Prices(s,m,World.Usual(s,0));return (w,s,big,small);
+        }
+        var (w,s,big,small)=Eve();Expect(w.Crew(s,big).SequenceEqual([small])&&w.Crew(s,small).Length==0,"the small one comes out with its flagship");s.Ship=false;Expect(w.Crew(s,big).Length==0,"unless the player releases everything alone");s.Ship=true;
+        string was=w.Encode();var quiet=w.Debut(s,big,0,Skills.Code);var loud=w.Debut(s,big,.5,Skills.Code);Expect(w.Encode()==was,"a forecast of a release changes nothing");
+        Expect(loud.First>quiet.First&&quiet.Third>0&&quiet.Clients>0&&quiet.Power>0,$"advertising brings people sooner {Dates.Short(quiet.First)} {Dates.Short(loud.First)}");
+        Expect(quiet.Profit<quiet.Third&&quiet.Profit>quiet.Third*.2,$"answers cost money {Dates.Short(quiet.Third)} {Dates.Short(quiet.Profit)}");
+        Expect(quiet.Parts.Length==2&&quiet.Parts.All(v=>v>0)&&Near(quiet.Parts.Sum(),quiet.Third,.001),"what each of them brings "+string.Join(" ",quiet.Parts.Select(v=>Dates.Short(v))));
+        s.Models.Remove(small);double lone=w.Debut(s,big,0,Skills.Code).Third;s.Models.Add(small);Expect(quiet.Third>lone,$"two models bring more than one {Dates.Short(lone)} {Dates.Short(quiet.Third)}");
+        Expect(w.Launch(s,big)&&small.Out==w.Month&&Near(quiet.Third,big.Hoped[1]+small.Hoped[1],.2),$"the window promised {Dates.Short(quiet.Third)}, the books expect {Dates.Short(big.Hoped[1]+small.Hoped[1])}");
     }
     // The strongest model of the world makes a name for all models of its studio.
     static void Crown(){
@@ -137,11 +156,17 @@ static partial class CampaignTests {
         Expect(ways.Any(f=>f.Kind==Origin.Update)&&ways.Any(f=>f.Kind==Origin.Tuned)&&ways.Where(f=>f.Kind==Origin.Student).All(f=>w.Small(s,new Model{Design=big,Family="Север",Load=1,Minds=w.Minds(s,big,w.Guess(s)),Scores=w.Scores(s,big,w.Guess(s))},f.Tier)!=null),"all of it can be made");
         var young=World.Create(7);Expect(young.Options(young.Me,Design.Basic()).All(f=>f.Kind!=Origin.Student),"no pupils before the study of teaching");
         // Generations of ordinary campaigns against what was promised at their start.
+        var marks=new List<(bool First,double Part)>();
         var came=Enumerable.Range(2,4).AsParallel().SelectMany(seed=>{
-            var v=World.Create(seed);var m=v.Me;var seen=new List<(Project P,Preview Was,int At)>();
-            while(v.Month<Dates.At(2026,1)){Bot.Play(v,m);if(m.Project is {} p&&seen.All(x=>x.P!=p))seen.Add((p,v.Foresee(m,p.Design,p.Family,p.Line),v.Month));v.Step();}
+            var v=World.Create(seed);var m=v.Me;var seen=new List<(Project P,Preview Was,int At)>();var said=new List<(Project P,int At,double Left)>();
+            while(v.Month<Dates.At(2026,1)){Bot.Play(v,m);if(m.Project is {} p){if(seen.All(x=>x.P!=p))seen.Add((p,v.Foresee(m,p.Design,p.Family,p.Line),v.Month));said.Add((p,v.Month,v.Road(m,p).Sum()));}v.Step();}
+            lock(marks)foreach(var x in said)if(m.Models.Find(y=>y.Name==x.P.Name) is {} y&&y.Made-x.At>=3)marks.Add((x.At==seen.Find(z=>z.P==x.P).At,x.Left/(y.Made-x.At)));
             return seen.Select(x=>(x.Was,x.At,Top:m.Models.Find(y=>y.Name==x.P.Name))).Where(x=>x.Top?.Book.Income.Count>3).Select(x=>(Wait:(x.Top.Made-x.At)/x.Was.Berths[0].Wait,Cost:x.Top.Book.Made/x.Was.Berths[0].Cost,Income:x.Top.Book.Income[3]/Math.Max(1,x.Was.Berths[0].Income))).ToArray();}).ToArray();
         double Mid(Func<(double Wait,double Cost,double Income),double> f)=>came.Select(f).Order().ElementAt(came.Length/2);string said=$"{came.Length} generations: time {Mid(x=>x.Wait):F2}, cost {Mid(x=>x.Cost):F2}, income {Mid(x=>x.Income):F2} of the forecast";Console.WriteLine("Forecasts, "+said);
         Expect(came.Length>=12&&Mid(x=>x.Wait) is >.8 and <1.25&&Mid(x=>x.Cost) is >.7 and <1.4&&Mid(x=>x.Income) is >.5 and <2,"forecasts of generations come true: "+said);
+        // The months left that the player reads every month count the servers that are still to come.
+        double At_(IEnumerable<double> all,double part)=>all.Order().ElementAt((int)(part*(all.Count()-1)));var first=marks.Where(x=>x.First).Select(x=>x.Part).ToArray();var any=marks.Select(x=>x.Part).ToArray();
+        string left=$"at the start {At_(first,.5):F2}, later {At_(any,.25):F2} {At_(any,.5):F2} {At_(any,.75):F2} of the real time";Console.WriteLine("Months left, "+left);
+        Expect(At_(first,.5) is >.75 and <1.35&&At_(any,.25)>.75&&At_(any,.75)<1.35,"the months left are honest: "+left);
     }
 }

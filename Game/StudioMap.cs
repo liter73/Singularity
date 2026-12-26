@@ -155,7 +155,7 @@ public partial class Main {
         int ly=listY+14;foreach(var n in Enumerable.Reverse(Us.Done)){int need=Lines(n.Text,ListW-36,14)*21+24;if(ly+need>Top+High-8)break;Put(sans,Dates.Name(n.Month),ListX+18,ly,13,faint);ly=Para(n.Text,ListX+18,ly+19,ListW-36,14,ink)+6;}
         Mid("Автоматизация","Инженеры каждый месяц закупают серверы, строят и торгуют мощностью по этим правилам. Любую площадку можно вести и вручную.");
         Put(bold,o.On?"Включена":"Выключена",midX+midW-56-Len(bold,o.On?"Включена":"Выключена",15),Top+42,15,o.On?cyan:dim);Switch(midX+midW-46,Top+25,o.On,"Автоматизация",()=>o.On=!o.On);
-        int y=Top+120;const int col=270;bool on=o.On;
+        int y=Top+130;const int col=270;bool on=o.On;
         void Head(string title,string say){Put(bold,title,midX,y,15,on?ink:faint);Put(sans,Cut(sans,say,col-10,13),midX,y+18,13,on?dim:faint);}
         void Line(string title,string say,string value,int min,int max,int now,Action<int> set){
             Head(title,say);Put(mono,value,midX+midW-Len(mono,value,16),y+9,16,on?ink:faint);int sx=midX+col+10,sw=midW-col-120;if(on)Slider(sx,y+3,sw,min,max,1,now,set);else Box(sx,y,sw,6,edge,edge,3);y+=43;}

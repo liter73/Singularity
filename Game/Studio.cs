@@ -203,7 +203,7 @@ public partial class Main {
         Row("Сохранить и выйти",()=>{SaveStudio();KeepSettings();GetTree().Quit();});
     }
     string Status()=>g.Over?Us.Closed?"Студия закрыта. Итоги на Главной.":"2030 год закончился. Итоги на Главной."
-        :Us.Project is {} p?$"«{p.Name}»: {(p.Now is {} s?Project.Names[(int)s.Kind].ToLower():"последний шаг")}, осталось {Months(g.Ahead(Us,p).Sum())}.":Us.Side is {} q?$"Вторая команда делает «{q.Name}». Главная свободна.":"Обе команды свободны.";
+        :Us.Project is {} p?$"«{p.Name}»: {(p.Now is {} s?Project.Names[(int)s.Kind].ToLower():"последний шаг")}, осталось {Months(g.Road(Us,p).Sum())}.":Us.Side is {} q?$"Вторая команда делает «{q.Name}». Главная свободна.":"Обе команды свободны.";
     // One step that costs money asks to be pressed twice.
     (string,Action,bool) Firm(string code,string text,Func<bool> act,string block)=>(confirm==code?"Подтвердить: "+text:text,()=>{
         if(confirm!=code){confirm=code;note="Нажмите ещё раз, чтобы подтвердить.";return;}

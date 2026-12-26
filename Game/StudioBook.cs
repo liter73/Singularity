@@ -116,10 +116,10 @@ public partial class Main {
     void ModelMoney(Model m){
         var b=m.Book;var old=Forerunner(m);Live(m.Out<0?"Создание":"Деньги модели");
         var parts=Enumerable.Range(0,4).Select(i=>(Name:new[]{"Мощность","Инженеры","Права","Реклама"}[i],Now:b.Spent[i],Was:old?.Book.Spent[i]??0)).ToArray();
-        if(old!=null){string was=old.Family==m.Family&&old.Gen!=m.Gen?World.Label(old.Family,old.Gen):old.Name;Twin(was,"эта",[..parts.Select(p=>(p.Name,Usd(p.Was),Usd(p.Now),(Color?)null,(Color?)null)),("Всего",Usd(old.Book.Made),Usd(b.Made),null,null),("Месяцев",old.Book.Took==0?"—":old.Book.Took.ToString(),b.Took==0?"—":b.Took.ToString(),null,null)]);}
+        if(old!=null){string was=old.Family==m.Family&&old.Gen!=m.Gen?World.Label(old.Family,old.Gen):old.Name;Pair("доллары",78,was,"эта",[..parts.Select(p=>(p.Name,Dates.Short(p.Was),Dates.Short(p.Now),(Color?)null,(Color?)null)),("Всего",Dates.Short(old.Book.Made),Dates.Short(b.Made),null,null),("Месяцев",old.Book.Took==0?"—":old.Book.Took.ToString(),b.Took==0?"—":b.Took.ToString(),null,null)]);}
         else Rows("Создание",[..parts.Select(p=>(p.Name,Usd(p.Now),(Color?)null)),("Всего",Usd(b.Made),null),("Месяцев",b.Took==0?"—":b.Took.ToString(),null)]);
         if(m.Out<0){Say("Модель готова. Выпустите её, и она сама выйдет на все рынки, где подходит.");return;}
         Rows("",("Доход за всё время",Usd(b.Income.Sum()),null),("Ответы и поддержка",Usd(b.Costs.Sum()),null),("Итог",Usd(b.Profit),b.Profit<0?peach:mint),("Окупилась",BackSay(b),b.Back>0?mint:null),("Место в день выхода",b.Place==0?"—":$"{b.Place}-е из {b.Rivals+1}",null),(m.Home==0&&m.Tier==Tier.Flagship?"Сильнейшая в мире":"Клиентов сейчас",m.Home==0&&m.Tier==Tier.Flagship?b.Reign==0?"не была":b.Reign+" мес.":Dates.Short(b.Clients.LastOrDefault()),null));
-        string say=m.Verdict??(m.Off?"Вы сняли её с продажи.":m.Hoped!=null?$"Прогноз обещал {Usd(m.Hoped[1])} в месяц. Итог будет в {In(m.Out+World.Check)}.":"");if(say!=""&&Top+High-10-liveY>=Lines(say,LiveW-36,14)*21)Say(say);
+        string say=m.Verdict??(m.Off?"Вы сняли её с продажи.":m.Hoped!=null?m.Hoped[1]<1?$"Прогноз не ждал от неё своих покупателей. Итог будет в {In(m.Out+World.Check)}.":$"Прогноз обещал {Usd(m.Hoped[1])} в месяц. Итог будет в {In(m.Out+World.Check)}.":"");if(say!=""&&Top+High-10-liveY>=Lines(say,LiveW-36,14)*21)Say(say);
     }
 }

@@ -27,7 +27,7 @@ public partial class Main {
             Live("С чего начать");LiveLink("Новая модель  ›",()=>OpenHall(ReleaseHall));return;
         }
         string Key(Generation x)=>x.Family+"|"+x.Gen;if(all.All(x=>Key(x.Gen)!=genAt))genAt=Key(all[^1].Gen);const int per=6;int from=Turn(all.Length,per,ListX+16,Top+High-50);
-        foreach(var (one,mark_) in all.Reverse().Skip(from).Take(per))Item(GenName(one),mark_.Score.ToString(),$"{When(one.From)}, {Count(one.Models.Count,"модель","модели","моделей")}, итог {Usd(one.Profit)}",Key(one)==genAt,()=>genAt=Key(one),GradeTint(mark_.Score));
+        foreach(var (one,mark_) in all.Reverse().Skip(from).Take(per))Item(GenName(one),mark_.Score.ToString(),$"{When(one.From)}, {Count(one.Models.Count,"модель","модели","моделей")}, {(one.Profit>0?"+":"")}{Usd(one.Profit)}",Key(one)==genAt,()=>genAt=Key(one),GradeTint(mark_.Score));
         var (now,grade)=all.First(x=>Key(x.Gen)==genAt);var kin_=Us.Kin(now.Family);var top=now.Flagship;int live=now.Models.Count(m=>m.Live);
         Mid("Поколение «"+GenName(now)+"»",$"Вышло в {In(now.From)}, в продаже {live} из {now.Models.Count}. Известность имени «{now.Family}»: {(kin_?.Repute??0).ToString("+0 %;−0 %;0 %",Ru)}.");
         int right=midX+midW;for(int i=GenViews.Length-1;i>=0;i--){int k=i,w=(int)Len(sans,GenViews[i],14)+26;right-=w;Button(GenViews[i],right,Top+18,w,32,()=>genView=k,k==genView);right-=6;}
@@ -40,17 +40,17 @@ public partial class Main {
             Rows("Деньги поколения",("Создание",Usd(now.Made),null),("Доход",Usd(now.Income),null),("Ответы и поддержка",Usd(now.Costs),null),("Итог",Usd(now.Profit),now.Profit<0?peach:mint));
             if(liveY<Top+High-40)LiveLink("Сравнить с соперниками  ›",()=>{raceAt="0|"+Key(now);OpenHall(StatsHall,RaceTab);});
         }else{
-            Choice("Модели второй команды",["Выпускать","Ждать меня"],Us.Ship?0:1,i=>Us.Ship=i==0,!g.Over);Say(Us.Side is {} side?$"Сейчас она делает «{side.Name}», осталось {Months(g.Ahead(Us,side).Sum())}.":Us.Line.Count>0?"Она возьмётся за очередь в конце месяца.":"Вторая команда свободна.");
+            Choice("Модели второй команды",["Выпускать","Ждать меня"],Us.Ship?0:1,i=>Us.Ship=i==0,!g.Over);Say(Us.Side is {} side?$"Сейчас она делает «{side.Name}», осталось {Months(g.Road(Us,side).Sum())}.":PauseSay() is {Length:>0} pause?pause:"Вторая команда свободна.");
         }
-        Foot(Us.Project is {} next?$"Флагман «{next.Name}» будет готов {Wait(g.Ahead(Us,next).Sum())}.":"Главная команда свободна и может начать новое поколение.",Us.Project!=null,("Новое поколение",()=>{releaseFamily=now.Family;OpenHall(ReleaseHall);},!g.Over),("Что учится",()=>OpenHall(2,2),true));
+        Foot(Us.Project is {} next?$"Флагман «{next.Name}» будет готов {Wait(g.Road(Us,next).Sum())}.":"Главная команда свободна и может начать новое поколение.",Us.Project!=null,("Новое поколение",()=>{releaseFamily=now.Family;OpenHall(ReleaseHall);},!g.Over),("Что учится",()=>OpenHall(2,2),true));
     }
     // Models of one generation line by line. Returns the first free line.
     int GenTable(Studio s,List<Model> models,int y,int most){
-        Heads(y,("Модель",0,false),("Размер",midW-392,true),("Вышла",midW-304,true),("Создание",midW-206,true),("В месяц",midW-108,true),("Окупилась",midW,true));y+=14;
+        Heads(y,("Модель",0,false),("Размер",midW-404,true),("Вышла",midW-318,true),("Создание",midW-218,true),("В месяц",midW-120,true),("Окупилась",midW,true));y+=14;
         foreach(var m in models.OrderBy(m=>m.Kind==Origin.New?0:1).ThenByDescending(m=>m.Live).ThenByDescending(m=>m.Book.Income.LastOrDefault()).Take(most)){
             int id=s.Models.IndexOf(m);RowBox(y,29,"Модель: "+m.Name,id<0?null:s==Us?()=>ShowModel(id):()=>{OpenHall(StatsHall,CatalogTab);modelFilter=0;chosenKey=m;});bool big=m.Kind==Origin.New;string name=Cut(big?bold:sans,m.Name,140,16),role=RoleOf(m);
-            Cell(name,0,y+20,false,m.Live?null:dim,big,146);float after=Len(big?bold:sans,name,16)+10;Put(sans,Cut(sans,role,midW-392-70-after,13),midX+after,y+20,13,dim);
-            Cell(Params(m.Design.Size),midW-392,y+20,true,dim);Cell(When(m.Out),midW-304,y+20,true,dim);Cell(Usd(m.Book.Made),midW-206,y+20,true);Cell(m.Live?Usd(m.Book.Income.LastOrDefault()):"снята",midW-108,y+20,true,m.Live?null:dim);Cell(BackSay(m.Book),midW,y+20,true,m.Book.Back>0?cyan:m.Book.Payback()>99&&m.Book.Income.Count>0?gold:dim);y+=29;
+            Cell(name,0,y+20,false,m.Live?null:dim,big,146);float after=Len(big?bold:sans,name,16)+10;Put(sans,Cut(sans,role,midW-404-70-after,13),midX+after,y+20,13,dim);
+            Cell(Params(m.Design.Size),midW-404,y+20,true,dim);Cell(When(m.Out),midW-318,y+20,true,dim);Cell(Usd(m.Book.Made),midW-218,y+20,true);Cell(m.Live?Usd(m.Book.Income.LastOrDefault()):"снята",midW-120,y+20,true,m.Live?null:dim);Cell(BackSay(m.Book),midW,y+20,true,m.Book.Back>0?cyan:m.Book.Payback()>99&&m.Book.Income.Count>0?gold:dim);y+=29;
         }
         if(models.Count>most){Put(sans,$"и ещё {models.Count-most}",midX,y+18,14,dim);y+=24;}
         return y;

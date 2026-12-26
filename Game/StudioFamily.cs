@@ -53,19 +53,22 @@ public partial class Main {
         }
         return y;
     }
+    // Why the second team has not begun with its line.
+    string PauseSay()=>Memo("pause",$"{g.Seed}|{g.Month}|{Us.Line.Count}|{Us.Project?.Line.Count}|{Us.Cash>0}|{Us.Side?.Name}|{Us.Project?.Name}",()=>g.Pause(Us));
     void StudioTeaching(){
         List("Две команды");
-        void Team(string title,Project p){Item(title,p==null?"свободна":Pct(p.Part()),p?.Name??"Ждёт работы",p!=null&&p==shownProject,()=>shownSide=p==Us.Side,p==null?dim:copper,p!=null);}
+        void Team(string title,Project p){Item(title,p==null?"свободна":Pct(p.Part()),p?.Name??"Нет работы",p!=null&&p==shownProject,()=>shownSide=p==Us.Side,p==null?dim:copper,p!=null);}
         shownSide=Us.Side!=null&&(shownSide||Us.Project==null);var now=shownSide?Us.Side:Us.Project;shownProject=now;Team("Главная команда",Us.Project);Team("Вторая команда",Us.Side);
         Put(bold,"Очередь второй команды",ListX+18,listY+18,15,ink);listY+=30;var after=Us.Project?.Line??[];
+        if(PauseSay() is {Length:>0} pause)listY=Para(pause,ListX+18,listY+8,ListW-36,14,pause.StartsWith("Ждёт денег")?gold:dim)+2;
         if(Us.Line.Count+after.Count==0)listY=Para("Пусто. Добавьте работу во вкладке «Поколения».",ListX+18,listY+12,ListW-36,14,dim);
         foreach(var (f,planned) in Us.Line.Select(f=>(f,false)).Concat(after.Select(f=>(f,true))).Take(8)){var one=f;Slim(LineName(f),"убрать",false,()=>{if(planned)after.Remove(one);else Us.Line.Remove(one);},dim,LineSay(f)+$" Основа: «{f.Base??Us.Project.Name}».");}
         if(now==null){Mid("Сейчас ничего не учится","Главная команда делает флагманы. Вторая делает из них модели поменьше, дообучает их и обновляет.");Live("С чего начать");LiveLink("Новая модель  ›",()=>OpenHall(ReleaseHall));LiveLink("Поколения  ›",()=>OpenHall(2,1));Foot(Status(),false,("Новая модель",()=>OpenHall(ReleaseHall),!g.Over));return;}
-        var (power,hands)=g.Team(Us,now);var span=g.Ahead(Us,now);double left=span.Sum();var need=g.Needs(Us,now.Design,g.Guess(Us));
+        var (power,hands)=g.Team(Us,now);double left=g.Road(Us,now).Sum();var need=g.Needs(Us,now.Design,g.Guess(Us));
         Mid("«"+now.Name+"»",$"{Params(now.Design.Size)} параметров, начата в {In(now.Started)}. "+(double.IsInfinity(left)?"Работа стоит.":"Осталось "+Months(left)+"."));
         int y=StageRows(now.Stages,power,hands,Top+130,46)+4;
         if(need.Memory>g.Room(Us))y=Para($"Модели нужно {Dates.Short(need.Memory)} ТБ видеопамяти, а есть {Dates.Short(g.Room(Us))}. Пока памяти не хватит, обучение стоит.",midX,y,midW,15,gold)+8;
-        var full=g.Scores(now,g.Guess(Us),now.Read);Put(bold,"Каких оценок ждём",midX,y+8,16,ink);int rows_=(full.Count(v=>v>0)+1)/2;ScoreGrid(full,y+36,Math.Clamp((Top+High-88-y-36)/Math.Max(1,rows_),19,28));
+        var full=g.Scores(now,g.Guess(Us),now.Read);Put(bold,"Каких оценок ждём",midX,y+8,16,ink);string beside="рядом разница с лучшей моделью мира";Put(sans,beside,midX+midW-Len(sans,beside,13),y+8,13,dim);int rows_=(full.Count(v=>v>0)+1)/2;ScoreGrid(full,y+36,Math.Clamp((Top+High-88-y-36)/Math.Max(1,rows_),19,28));
         // Money that the work has taken so far, next to the whole way and to the last model of this kind.
         double whole=Math.Max(now.Book.Made,g.Estimate(Us,now.Stages,now.Book.Spent[Book.Rights]).Sum());var old=Us.Models.Where(x=>x.Own&&x.Kind==now.Kind&&x.Tier==now.Tier&&x.Book.Made>0).MaxBy(x=>x.Made);
         Strip(("Уже потрачено",Usd(now.Book.Made),null),("Весь путь",Usd(whole),null),(old==null?"Прошлых ещё нет":"Прошлая стоила",old==null?"—":Usd(old.Book.Made),null),(old==null||old.Book.Took==0?"Идёт месяцев":"Прошлая шла",old==null||old.Book.Took==0?(g.Month-now.Started).ToString():Months(old.Book.Took),null));

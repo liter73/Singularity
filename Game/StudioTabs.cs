@@ -73,7 +73,7 @@ public partial class Main {
         const int h=104;var grade=GradeOf(m);var tip=TipsOf(m).FirstOrDefault();int at=Us.Models.IndexOf(m);var box=new Rect2(midX,y,midW,62);bool hover=box.HasPoint(pointer);Box(midX,y,midW,h,panel,hover?copper:edge,13);
         float cx=midX+44,cy=y+h/2f,r=29;var tint=GradeTint(grade.Score);DrawArc(new(cx,cy),r,0,Mathf.Tau,48,track,8,true);DrawArc(new(cx,cy),r,-Mathf.Pi/2,-Mathf.Pi/2+Mathf.Tau*grade.Score/100f,48,tint==ink?copper:tint,8,true);string score=grade.Score.ToString();Put(bold,score,cx-Len(bold,score,20)/2,cy+7,20,ink);
         int x=midX+90,w=midW-104;var b=m.Book;string word=grade.Early?grade.Word+", пока предварительно":grade.Word;Put(bold,Cut(bold,"«"+m.Name+"»",w-Len(bold,word,15)-20,17),x,y+27,17,ink);Put(bold,word,x+w-Len(bold,word,15),y+27,15,tint);
-        Put(sans,Cut(sans,$"Создание {Usd(b.Made)}, за {Months(Math.Max(1,b.Income.Count))} заработала {Usd(b.Income.Sum()-b.Costs.Sum())}. {(b.Back>0?"Окупилась "+BackSay(b)+".":b.Income.Count==0?"":b.Payback()>99?"Пока не окупается.":"Окупится "+BackSay(b)+".")}",w,14),x,y+50,14,dim);
+        Put(sans,Cut(sans,$"Создание {Usd(b.Made)}, за {Months(Math.Max(1,b.Income.Count))} заработала {Usd(b.Income.Sum()-b.Costs.Sum())}. {(b.Back>0?"Окупилась "+BackSay(b):b.Income.Count==0?"":b.Payback()>99?"Пока не окупается.":"Окупится "+BackSay(b))}",w,14),x,y+50,14,dim);
         Link(box,"Последний флагман",()=>{modelView=0;ShowModel(at);});R(x,y+62,w,1,edge);
         if(tip==null){Put(sans,m.Live?"Заметных улучшений инженер не видит.":"Модель снята с продажи.",x,y+86,14,dim);return;}
         string gain=$"+{Usd(tip.Gain)} в месяц  ›";var way=new Rect2(x-6,y+66,w+12,32);bool on=way.HasPoint(pointer);Put(sans,"Лучше всего поможет:",x,y+86,14,dim);float tx=x+Len(sans,"Лучше всего поможет:",14)+8,side=Len(bold,gain,14);
@@ -102,12 +102,12 @@ public partial class Main {
         }
         if(!dawned)Para("Ниша откроется в "+In(g.Dawn(id))+".",midX,y,midW,16,dim);
         else if(buyers<0){
-            int[] at=[312,398,522];double[] most=Enumerable.Range(0,3).Select(k=>g.Studios.Max(s=>s.At(id,k)?.Share??0)).ToArray();
-            Heads(y,[("Студия и модель",20,false),..Enumerable.Range(0,3).Select(k=>(Market.Sorts[k].Name,at[k],true)),("Доля",582,true),("Доход",midW,true)]);
+            int[] at=[312,394,510];double[] most=Enumerable.Range(0,3).Select(k=>g.Studios.Max(s=>s.At(id,k)?.Share??0)).ToArray();
+            Heads(y,[("Студия и модель",20,false),..Enumerable.Range(0,3).Select(k=>(Market.Sorts[k].Name,at[k],true)),("Доля",570,true),("Доход",midW,true)]);
             foreach(var r in firms){
                 y+=step;var main=r.Studio.Offers.Where(o=>o.Niche==id).MaxBy(o=>o.Income);Who(r.Studio,r.Id,y,r.Studio.Models[main.Model].Name,232);
                 for(int k=0;k<3;k++){double part=r.Studio.At(id,k)?.Share??0;bool top=part>0&&part>=most[k]-1e-9;Cell(part<.005?"—":Pct(part),at[k],y,true,part<.005?faint:top?cyan:null,top);}
-                Cell(Pct(r.Clients/all),582,y,true,dim);Cell(Usd(r.Income),midW,y,true);
+                Cell(Pct(r.Clients/all),570,y,true,dim);Cell(Usd(r.Income),midW,y,true);
                 Tip(midX,y-20,midW,step-2,string.Join(" ",Enumerable.Range(0,3).Where(k=>r.Studio.At(id,k)?.Clients>0).Select(k=>{var o=r.Studio.At(id,k);return $"{Market.Sorts[k].Name}: «{r.Studio.Models[o.Model].Name}», {Paid[(int)o.Way]}, {Tag(o.Price)} в месяц.";})));
             }
         }else{
@@ -157,7 +157,7 @@ public partial class Main {
         foreach(int i in shown.Skip(first).Take(9)){int k=i;var q=Us.Models[i];int mark_=q.Out<0?0:GradeOf(q).Score;Slim(q.Name,q.Out<0?"готова":q.Off?"снята":mark_.ToString(),i==modelAt,()=>modelAt=k,q.Out<0?copper:q.Off?dim:GradeTint(mark_),q.Out<0?World.Waits(Us,q)?"Выйдет вместе с флагманом":"Ждёт выпуска":$"{Params(q.Design.Size)}, вышла в {In(q.Out)}. Доход за последний месяц {Usd(q.Live?q.Book.Income.LastOrDefault():0)}.");}
         var m=Us.Models[modelAt];Mid(m.Name,$"{(m.Out<0?"Готова, но ещё не выпущена":"Вышла в "+In(m.Out))}. {Params(m.Design.Size)} параметров."+(m.Kind==Origin.New?"":!m.Own?$" Взята у {m.Owner}.":m.Kind==Origin.Student?$" Её учила «{m.Parent}».":$" Сделана из «{m.Parent}»."));
         PinButton(Pinned.Model,0,modelAt);ModelPages(m,Memo("own",modelAt+"/"+Us.Models.Count,()=>{var list=new List<Part>();g.Truth(m,list);return list;}));
-        ModelMoney(m);
+        ModelMoney(m);if(m.Kind==Origin.New&&!g.Over&&Us.Project==null)LiveLink("Новый релиз на её основе  ›",()=>{plan=m.Design;mentor=null;GoStep(0);});
         Foot(m.Open!=Licence.Closed&&m.Own?$"Модель открыта, ею пользуются {Dates.Short(m.Fans)} разработчиков.":m.Out<0&&World.Waits(Us,m)?"Модель выйдет вместе со своим флагманом.":Status(),true,m.Out<0?("Выпустить",()=>Present(m),!g.Over&&!World.Waits(Us,m)):("Цены и продажа",()=>{saleAt=0;kin=4;},!g.Over),("Сделать потомка",()=>PlanKin(1,m),!g.Over),(m.Out<0?"Цены и продажа":m.Own&&m.Open==Licence.Closed?"Открыть миру":null,()=>{if(m.Out<0){saleAt=0;kin=4;}else kin=3;confirm="";},!g.Over));
     }
     bool every; // the list shows models that are no longer on sale

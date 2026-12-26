@@ -165,6 +165,10 @@ public sealed partial class World {
         return p==s.Side?(power-first,hands-crew):(Math.Max(power*.75,power-b.Work/b.Months),Math.Max(hands*.7,hands-b.Labour/b.Months));
     }
     public double[] Ahead(Studio s,Project p){var (power,hands)=Team(s,p);return Span(p.Stages,power,hands);}
+    // The same when the power grows the way the rules of the studio plan it.
+    public double[] Road(Studio s,Project p){
+        var (power,hands)=Team(s,p);double read=p.Stages.Find(x=>x.Kind==Phase.Read)?.Done??1;return Span(p.Stages,power*Grown(s,1+(1-Math.Min(1,read))*Rules.Reading(p.Design.Size)*.5),hands);
+    }
     // Power and memory of the next training: a part of the pool and the cloud rented for it.
     public double Force(Studio s)=>s.PF()*Share(s)+s.Boost;
     public double Room(Studio s)=>TB(s)+s.Boost*Density(Month);
@@ -341,16 +345,32 @@ public sealed partial class World {
     public static bool Waits(Studio s,Model m)=>m.Kind!=Origin.New&&m.Own&&(s.Project is {Kind:Origin.New} p&&p.Family==m.Family&&p.Gen==m.Gen||s.Models.Any(x=>x.Kind==Origin.New&&x.Out<0&&x.Family==m.Family&&x.Gen==m.Gen));
     // The second team takes the next model of the line. A small model gets its design from the engineer.
     void Continue(Studio s){
+        if(!Trading(s))return;
         // As soon as the large model has read its texts, the smaller ones can be made of it.
-        if(Trading(s)&&s.Project is {Kind:Origin.New,Now.Kind:>Phase.Read} p&&p.Design.Set[Knobs.Home]==0){
+        if(Copied(s) is {} p){
             var draft=Draft(s,p);
-            while(p.Line.Find(f=>f.Kind==Origin.Student) is {} next){p.Line.Remove(next);if(Make(s,draft,next))return;}
+            foreach(var next in p.Line.Where(f=>f.Kind==Origin.Student).ToArray())if(Make(s,draft,next)){p.Line.Remove(next);return;}
         }
-        while(s.Line.Count>0&&Trading(s)){
-            var f=s.Line[0];var from=s.Models.Find(m=>m.Name==f.Base);
-            if(from!=null&&f.Kind==Origin.Update&&Month-from.Made<Ripe){if(s.Line.All(x=>x.Kind==Origin.Update))return;s.Line.RemoveAt(0);s.Line.Add(f);continue;}
-            s.Line.RemoveAt(0);if(from!=null&&Make(s,from,f))return;
+        foreach(var next in s.Line.ToArray()){
+            var from=s.Models.Find(m=>m.Name==next.Base);
+            // Everything else goes before an update, which waits for new texts.
+            if(from!=null&&Early(from,next))continue;
+            if(from!=null&&Make(s,from,next)){s.Line.Remove(next);return;}
+            if(from==null||Lacks(s,from,next)<=s.Purse)s.Line.Remove(next);
         }
+    }
+    static Project Copied(Studio s)=>s.Project is {Kind:Origin.New,Now.Kind:>Phase.Read} p&&p.Design.Set[Knobs.Home]==0?p:null;
+    bool Early(Model from,Follow f)=>f.Kind==Origin.Update&&Month-from.Made<Ripe;
+    // Money for the start of a smaller model, zero when it cannot be made at all. A shortage of money passes, so such a model stays in the line.
+    double Lacks(Studio s,Model from,Follow f)=>f.Kind==Origin.Student&&MakeBlock(s,from,f)==""&&Small(s,from,f.Tier) is {} d?Needs(s,d,Guess(s),from).Money:0;
+    // What the second team is waiting for while there is something in its line.
+    public string Pause(Studio s){
+        if(s.Side!=null||!Trading(s)||s.Line.Count+(s.Project?.Line.Count??0)==0)return "";
+        if(Copied(s) is {} p&&p.Line.Find(f=>f.Kind==Origin.Student) is {} next)return Short(Draft(s,p),next);
+        foreach(var f in s.Line)if(s.Models.Find(m=>m.Name==f.Base) is {} from&&!Early(from,f))return Short(from,f);
+        if(s.Line.Count>0)return $"Ждёт свежие тексты для обновления, ещё {Math.Max(1,s.Line.Min(f=>s.Models.Find(m=>m.Name==f.Base)?.Made??Month)+Ripe-Month)} мес.";
+        return s.Project.Line.Any(f=>f.Kind==Origin.Student)&&Copied(s)==null?$"Начнёт, когда «{s.Project.Name}» прочитает тексты.":$"Начнёт после выпуска «{s.Project.Name}».";
+        string Short(Model from,Follow f)=>Lacks(s,from,f) is var need&&need>s.Purse?$"Ждёт денег: на людей и права нужно {Dates.Short(need)} $.":"Возьмётся за очередь в конце месяца.";
     }
     public string MakeBlock(Studio s,Model from,Follow f)=>f.Kind switch{
         Origin.Update=>UpdateBlock(s,from),Origin.Tuned=>TuneBlock(s,from,f.Skill),

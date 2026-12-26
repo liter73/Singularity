@@ -30,7 +30,7 @@ static partial class CampaignTests {
 
     public static int Run(){
         failed=0;
-        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Books,Crowds,Shelf,Judging,Hints,Crown,Aims,Foresight,Saving,Statistics,Beginners,Campaigns];
+        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Books,Crowds,Shelf,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Beginners,Campaigns];
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
         Console.WriteLine(failed==0?"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
@@ -214,6 +214,20 @@ static partial class CampaignTests {
         Expect(flagship.Design.Size/middle.Design.Size is >4 and <9&&flagship.Design.Size/small.Design.Size is >25 and <60,$"sizes {flagship.Design.Size:F0} {middle.Design.Size:F0} {small.Design.Size:F1}");
         double Mark(Model m)=>m.Scores.Take(5).Average();Expect(Mark(flagship)>Mark(middle)+25&&Mark(middle)>Mark(small)+25&&flagship.Load>middle.Load*2&&middle.Load>small.Load*2,$"weaker and cheaper: {Mark(flagship):F0} {Mark(middle):F0} {Mark(small):F0}, {flagship.Load:F2} {middle.Load:F2} {small.Load:F2}");
         Expect(small.Design.Size>0&&s.Models.All(m=>m.Gen==1&&m.Family=="Север"),"one number for all of them");
+    }
+    // A month without money does not cancel the smaller models of a generation: they wait for their turn.
+    static void Patience(){
+        var (w,s)=Rich(Dates.At(2025,1));w.Studios.RemoveRange(1,w.Studios.Count-1);s.Skilled=400;s.Helper=s.Policy.Sell=false;var big=Engineer.ForNiche(w,s,Design.Basic(),6,8);
+        Expect(w.Pause(s)=="","an empty line waits for nothing");Expect(w.Start(s,big,"Север",null,[new(Tier.Middle),new(Tier.Small),new(Tier.Flagship,Origin.Update)]),"a generation");var p=s.Project;
+        Expect(w.Pause(s).Contains("прочитает"),"the second team waits for the base: "+w.Pause(s));p.Stages[0].Done=p.Stages[1].Done=1;long purse=s.Cash;s.Cash=-1_000_000;w.Step();
+        Expect(s.Side==null&&p.Line.Count==3&&w.Pause(s).Contains("денег"),$"no money, the line of {p.Line.Count} stays: "+w.Pause(s));
+        while(s.Project!=null){foreach(var t in p.Stages)t.Done=1;s.Cash=-1_000_000;w.Step();}
+        Expect(s.Side==null&&s.Line.Count(f=>f.Kind==Origin.Student)==2,"it stays after the release too: "+string.Join(", ",s.Line.Select(f=>f.Kind+" "+f.Tier)));
+        s.Cash=purse;w.Step();Expect(s.Side is {Tier:Tier.Middle}&&s.Line.Count==2&&w.Pause(s)=="","with money the work goes on "+s.Side?.Name);
+        Complete(w,s,true);Expect(s.Side is {Tier:Tier.Small},"and the next one follows");Complete(w,s,true);
+        Expect(s.Side==null&&s.Line.Count==1&&w.Pause(s).Contains("свежие тексты"),"an update waits for new texts: "+w.Pause(s));
+        // What can never be made leaves the line.
+        s.Line.Insert(0,new(Tier.Middle,Origin.Student,0,"Нет такой"));w.Step();Expect(s.Line.Count(f=>f.Base=="Нет такой")==0,"no teacher, no pupil");
     }
     // Every setting has to matter, and buyers have to want different models.
     static void Making(){

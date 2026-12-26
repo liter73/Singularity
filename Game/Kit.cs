@@ -83,9 +83,10 @@ public partial class Main {
         liveY+=rows*62+12;
     }
     // The same figures at two moments, side by side: soon and later, or now and after a change.
-    void Twin(string first,string second,params (string Name,string A,string B,Color? TintA,Color? TintB)[] rows){
-        int x=LiveX+18,w=LiveW-36,h=38+rows.Length*31;const int side=66;float half=(w-side)/2f;
-        Box(x,liveY,w,h,coal,edge,12);
+    void Twin(string first,string second,params (string Name,string A,string B,Color? TintA,Color? TintB)[] rows)=>Pair("",66,first,second,rows);
+    void Pair(string unit,int side,string first,string second,(string Name,string A,string B,Color? TintA,Color? TintB)[] rows){
+        int x=LiveX+18,w=LiveW-36,h=38+rows.Length*31;float half=(w-side)/2f;
+        Box(x,liveY,w,h,coal,edge,12);if(unit!="")Put(sans,unit,x+10,liveY+25,13,dim);
         for(int k=0;k<2;k++){string head=k==0?first:second;float right=x+side+half*(k+1)-10;int size=14;while(size>11&&Len(sans,head,size)>half-8)size--;Put(sans,head,right-Len(sans,head,size),liveY+25,size,dim);}
         int y=liveY+38;
         foreach(var r in rows){

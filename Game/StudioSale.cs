@@ -55,7 +55,7 @@ public partial class Main {
         Twin("через месяц","через год",("Ниши",Niches_(look.Where(l=>l.Soon>0)).Length.ToString(),Niches_(look.Where(l=>l.Later>0)).Length.ToString(),null,null),("Клиенты",Dates.Short(soon),Dates.Short(later),null,null),("Выручка",Usd(look.Sum(l=>l.Soon*l.Pick.Pay)),Usd(look.Sum(l=>l.Later*l.Pick.Pay)),null,null),("Займёт",m.Home>0?"0":Petas(now),m.Home>0?"0":Petas(need),now>have?peach:null,need>have?peach:null));
         if(m.Home>0)Say("Модель работает на устройствах покупателей и ваш пул не занимает.");
         else if(need>have)Say($"Клиентам сейчас отдано {Petas(have)}. Через год этого не хватит: добавьте мощность или поднимите цены.",peach);else Say($"Клиентам сейчас отдано {Petas(have)}, этого хватит.");
-        double cost=need*g.RentPrice()*.6,money=look.Sum(l=>l.Later*l.Pick.Pay);if(cost>money&&money>0)Say("Ответы обойдутся дороже выручки. Поднимите цены или возьмите модель меньше.",peach);
+        double cost=need*g.UnitCost(Us)*World.Fair(g.Month+LeadOf(m)+6)/g.Fair(),money=look.Sum(l=>l.Later*l.Pick.Pay);if(cost>money&&money>0)Say("Ответы обойдутся дороже выручки. Поднимите цены или возьмите модель меньше.",peach);
         liveY+=8;Choice("Кто ставит цены",["Инженер","Вы сами"],auto?0:1,i=>Keep((double[])m.Price.Clone(),i==0),!g.Over);
         Say(auto?"Инженер ищет самые выгодные цены и обновляет их каждые три месяца.":"Цены останутся такими, пока вы их не измените.");
         if(draft)StepFoot();
@@ -84,11 +84,11 @@ public partial class Main {
             Tip(x,y,w,40,Market.Ways[k].About);
         }
         y+=190;Put(bold,"Кто купит",midX,y,17,ink);BuyerChips(midX+midW,y-22);
-        Heads(y+28,("Ниша",0,false),("Как платят",midW-350,true),("В месяц",midW-250,true),("Через месяц",midW-160,true),("Через год",midW-84,true),("Доход",midW,true));y+=40;
+        Heads(y+28,("Ниша",0,false),("Как платят",midW-372,true),("В месяц",midW-284,true),("Через месяц",midW-186,true),("Через год",midW-100,true),("Доход",midW,true));y+=40;
         var rows=look.Where(l=>buyers<0||l.Sort==buyers).GroupBy(l=>l.Niche).Select(q=>(Id:q.Key,Soon:q.Sum(l=>l.Soon),Later:q.Sum(l=>l.Later),Money:q.Sum(l=>l.Later*l.Pick.Pay),Main:q.MaxBy(l=>l.Later*l.Pick.Pay).Pick,All:q.ToArray())).OrderByDescending(r=>r.Money).ToArray();const int per=7,h=29;int from=Turn(rows.Length,per,midX,Top+High-44);
         foreach(var r in rows.Skip(from).Take(per)){
-            int id=r.Id;RowBox(y,h,Market.Niches[id].Name,()=>ShowNiche(id));Cell(Market.Niches[id].Name,0,y+20,false,null,false,midW-450);Cell(Paid[(int)r.Main.Way],midW-350,y+20,true,dim);Cell(Tag(r.Later>0?r.Money/r.Later:r.Main.Pay),midW-250,y+20,true);
-            Cell(Dates.Short(r.Soon),midW-160,y+20,true,dim);Cell(Dates.Short(r.Later),midW-84,y+20,true);Cell(Usd(r.Money),midW,y+20,true,null,true);
+            int id=r.Id;RowBox(y,h,Market.Niches[id].Name,()=>ShowNiche(id));Cell(Market.Niches[id].Name,0,y+20,false,null,false,midW-462);Cell(Paid[(int)r.Main.Way],midW-372,y+20,true,dim);Cell(Tag(r.Later>0?r.Money/r.Later:r.Main.Pay),midW-284,y+20,true);
+            Cell(Dates.Short(r.Soon),midW-186,y+20,true,dim);Cell(Dates.Short(r.Later),midW-100,y+20,true);Cell(Usd(r.Money),midW,y+20,true,null,true);
             Tip(midX,y,midW,h,string.Join(" ",r.All.OrderBy(l=>l.Sort).Select(l=>$"{Market.Sorts[l.Sort].Name}: {Paid[(int)l.Pick.Way]}, {Tag(l.Pick.Pay)}, через год {Dates.Short(l.Later)}.")));y+=h;
         }
         if(rows.Length==0)Para("Пока никто: модель слабее, чем нужно покупателям, или у вас уже есть модель лучше.",midX,y+22,midW,16,gold);
