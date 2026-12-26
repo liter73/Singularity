@@ -1,6 +1,6 @@
 using Singularity;
 // The rules of the campaign: sites on the map, automation, people, models made in stages, families and buyers.
-static class CampaignTests {
+static partial class CampaignTests {
     static int failed;
     static void Expect(bool good,string what){lock(typeof(CampaignTests))if(!good){failed++;Console.WriteLine("Failed: "+what);}}
     static readonly double[] Flat=new double[Knobs.Count];
@@ -30,7 +30,7 @@ static class CampaignTests {
 
     public static int Run(){
         failed=0;
-        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Saving,Statistics,Beginners,Campaigns];
+        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Books,Judging,Hints,Crown,Saving,Statistics,Beginners,Campaigns];
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
         Console.WriteLine(failed==0?"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;

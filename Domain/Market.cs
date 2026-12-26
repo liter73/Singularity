@@ -148,7 +148,7 @@ public sealed partial class World {
     // What a model is worth to a buyer in a month.
     public double Worth(int niche,int sort,Model m,double trust,int later=0,List<string> kit=null){
         var n=Market.Niches[niche];if(m.Home!=n.Home)return 0;double fit=Fit(niche,sort,m.Scores,Month+later);if(fit<=0)return 0;
-        return Market.Budget(niche,sort)*fit*Market.Ease(n,m.Speed*Tools.Drag(kit?.Count??0),m.Design.Set[Knobs.Care])*(.8+.4*trust)*(1+Name*m.Repute)*Borrowed(m)*(kit==null?1:KitWorth(niche,m,kit));
+        return Market.Budget(niche,sort)*fit*Market.Ease(n,m.Speed*Tools.Drag(kit?.Count??0),m.Design.Set[Knobs.Care])*(.8+.4*trust)*(1+Name*m.Repute+m.Glow)*Borrowed(m)*(kit==null?1:KitWorth(niche,m,kit));
     }
     public double Worth(int niche,Model m,double trust)=>Enumerable.Range(0,Market.Sorts.Length).Max(k=>Worth(niche,k,m,trust));
     // The best thing a studio can offer to one sort of buyers: a model, the way to pay and what the buyer gets.
@@ -209,16 +209,17 @@ public sealed partial class World {
     // Some months after a release the forecast meets the books, and the player reads what made the difference.
     public const int Check=3;
     void Compare(){
-        var s=Me;
-        for(int at=0;at<s.Models.Count;at++){
-            var m=s.Models[at];if(m.Hoped==null||m.Came!=null||Month<m.Out+Check)continue;
+        foreach(var s in Studios.Where(s=>s.Human&&!s.Closed))for(int at=0;at<s.Models.Count;at++){
+            var m=s.Models[at];if(m.Own&&m.Kind==Origin.New&&m.Out>=0&&Month==m.Out+12)
+                Tell(s,$"Год «{m.Name}» на рынке: доход {Dates.Short(m.Book.Income.Sum())} $, затраты {Dates.Short(m.Book.Made+m.Book.Costs.Sum())} $. {(m.Book.Back>0?$"Модель окупилась за {m.Book.Back} мес.":"Модель ещё не окупилась.")}",true,Topic.Release);
+            if(m.Hoped==null||m.Came!=null||Month<m.Out+Check)continue;
             var sold=s.Offers.Where(o=>o.Model==at).ToArray();m.Came=[sold.Sum(o=>o.Clients),sold.Sum(o=>o.Income)];
             double part=m.Hoped[1]<=0?1:m.Came[1]/m.Hoped[1];var heir=s.Offers.Where(o=>o.Model!=at&&s.Models[o.Model].Out>m.Out).Select(o=>s.Models[o.Model]).FirstOrDefault();
             var fresh=Studios.Where(x=>x!=s).SelectMany(x=>x.Models).Where(x=>x.Out>m.Out&&x.Home==m.Home).ToArray();
             m.Verdict=m.Off?"Вы сняли модель с продажи.":part>=1.15?"Вышло лучше прогноза: соперники оказались слабее, чем ожидалось.":part>=.85?"Прогноз сбылся.":
                 s.Late>=m.Out?"Не хватило мощности: клиенты ждали ответов, и часть из них ушла.":heir!=null?$"Часть её покупателей забрала ваша «{heir.Name}».":
                 fresh.Length>0?$"За это время вышли новые модели соперников ({fresh.Length}), и часть покупателей ушла к ним.":"Соперники снизили цены или рынок рос медленнее.";
-            Tell(s,part<.5&&!m.Off&&s.Late<m.Out&&heir!=null?$"Итог релиза «{m.Name}»: почти всех её покупателей забрала ваша «{heir.Name}».":$"Итог релиза «{m.Name}»: {Dates.Short(m.Came[1])} $ в месяц вместо {Dates.Short(m.Hoped[1])} $ по прогнозу.",true,Topic.Release);
+            var g=Judge(s,m);Tell(s,$"Итог релиза «{m.Name}»: {g.Word.ToLower()}, {g.Score} из 100. Приносит {Dates.Short(m.Came[1])} $ в месяц. {m.Verdict}",true,Topic.Release);
         }
     }
     public Model[] OnSale(Studio s)=>s.Models.Where(m=>m.Live).ToArray();
@@ -229,8 +230,8 @@ public sealed partial class World {
     sealed class Row{public int Niche,Sort;public double[] Worth;public double Others,Cost,Size,Heat,Shy,Gain,Earn;}
     // Prices that bring the studio the most money while nobody answers them. Closed ways stay closed.
     // The other models of the studio keep their prices: buyers who like them more stay there.
-    public double[] Prices(Studio s,Model m,bool[] open){
-        var rows=new List<Row>();double rent=RentPrice()*.6;var mates=s.Models.Where(x=>x.Live&&x!=m&&x.Home==m.Home).ToArray();
+    public double[] Prices(Studio s,Model m,bool[] open,Model but=null){
+        var rows=new List<Row>();double rent=RentPrice()*.6;var mates=s.Models.Where(x=>x.Live&&x!=m&&x!=but&&x.Home==m.Home).ToArray();
         for(int i=0;i<Market.Niches.Length;i++){
             if(Dawns[i]>Month+2||m.Home!=Market.Niches[i].Home)continue;
             for(int b=0;b<Market.Sorts.Length;b++){
@@ -292,7 +293,7 @@ public sealed partial class World {
     public bool Launch(Studio s,Model m,long spend=0,int star=0){
         if(m.Scores[star]<=0)star=Array.IndexOf(m.Scores,m.Scores.Max());
         if(LaunchBlock(s,m,spend,star)!="")return false;
-        var (buzz,trust,gap)=Promise(s,m,spend,star);m.Out=Month;m.Buzz=buzz;m.Star=star;s.Trust=Math.Clamp(s.Trust+trust,0,1);if(spend>0)Pay(s,-spend,Costs.Ads);
+        var (buzz,trust,gap)=Promise(s,m,spend,star);m.Out=Month;m.Buzz=buzz;m.Star=star;s.Trust=Math.Clamp(s.Trust+trust,0,1);if(spend>0)Pay(s,-spend,Costs.Ads);m.Book.Spent[Book.Ads]+=spend;Enroll(s,m);foreach(var x in Studios)Shine(x);
         Tell(s,$"{s.Name} выпускает модель «{m.Name}»."+(spend<=0?"":gap>=0?$" На показе она побила рекорд в тесте «{Skills.Names[star]}».":gap>-40?" О ней много говорят.":$" Показ разочаровал: в тесте «{Skills.Names[star]}» есть модели сильнее."),s.Human,Topic.Release);
         if(m.Wish!=Licence.Closed)Release(s,m,m.Wish);
         Awaken(s,m);
@@ -319,9 +320,10 @@ public sealed partial class World {
     void RunMarket(){
         var live=Studios.Where(s=>!s.Closed).ToArray();
         foreach(var s in live){
-            if(Month%3==0)foreach(var m in s.Models.Where(m=>m.Live&&m.Auto))m.Price=Prices(s,m,m.Price.Select(v=>v>0).ToArray());
+            Shine(s);if(Month%3==0)foreach(var m in s.Models.Where(m=>m.Live&&m.Auto))m.Price=Prices(s,m,m.Price.Select(v=>v>0).ToArray());
             Display(s);
         }
+        var fees=live.ToDictionary(s=>s,Royalties);
         for(int i=0;i<Market.Niches.Length;i++)if(Dawns[i]<=Month)for(int b=0;b<Market.Sorts.Length;b++){
             double crowd=Size(i,b,Month),aside=Aside(i,b),heat=Heat(i,b),none=Nothing(b);
             var offers=live.Select(s=>(Studio:s,Offer:s.At(i,b))).Where(x=>x.Offer!=null).ToArray();
@@ -339,7 +341,7 @@ public sealed partial class World {
                 o.Income=o.Clients*o.Price;income+=(long)o.Income;
             }
             foreach(var o in s.Offers)income-=(long)FeeOf(s,o);
-            income+=(long)Royalty(s);
+            income+=(long)fees[s].Values.Sum();
             Pay(s,income,Costs.Clients);Pay(s,-(long)Clerks(s),Costs.People);foreach(var m in s.Models)m.Buzz=m.Buzz<.02?0:m.Buzz*.82;
             if(service<.97)s.Late=Month;
             s.Trust=Math.Clamp(s.Trust+(s.Offers.Count==0?0:service<.9?-.04:.01),0,1);
@@ -349,5 +351,6 @@ public sealed partial class World {
                 foreach(var m in s.Models)if(m.Family==f.Name)m.Repute=f.Repute;
             }
         }
+        foreach(var s in live)Enter(s,fees[s]);Rule();
     }
 }

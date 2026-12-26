@@ -1,0 +1,71 @@
+using Singularity;
+// What a model has cost and brought, how good a release was and what would make it better.
+static partial class CampaignTests {
+    static void Books(){
+        // A model pays for the power, the people and the raters it has really taken.
+        var w=Alone();var s=w.Me;s.Cash=90_000_000;s.Helper=false;w.Rent(s,20);var d=Design.Basic().With(Knobs.Raters,0);
+        Expect(w.Start(s,d,"Север"),"a training "+w.TrainBlock(s,d));var p=s.Project;double work=p.Stages.Sum(t=>t.Work),hands=p.Stages.Sum(t=>t.Labour),rights=p.Book.Spent[Book.Rights],unit=w.UnitCost(s);
+        Expect(Math.Abs(rights-w.Needs(s,d,w.Guess(s)).Money)<1,$"rights are paid at once {rights}");Pass(w,2);Expect(p.Book.Spent[Book.People]>0,"people cost money from the first month");
+        while(s.Project!=null)Pass(w);var m=s.Models[^1];
+        Expect(Near(m.Book.Spent[Book.Power],work*unit,.4)&&m.Book.Spent[Book.Power]>0,$"power of the training {m.Book.Spent[Book.Power]:F0} and about {work*unit:F0}");
+        Expect(Near(m.Book.Spent[Book.People],hands*People.Wage(w.Month),.25),$"people of the training {m.Book.Spent[Book.People]:F0} and about {hands*People.Wage(w.Month):F0}");
+        // Rented power costs its rent. Own servers cost their electricity, their price and their building, spread over the years.
+        var rent=Alone();rent.Me.Sites[0].Racks.Clear();rent.Rent(rent.Me,10);Expect(Near(rent.UnitCost(rent.Me),rent.RentPrice(),.01),"a studio in the cloud pays the rent");
+        var (big,own)=Rich(Dates.At(2025,1));own.Sites[^1].Racks=[..own.Sites[^1].Racks.Select(b=>b with{Paid=Power.Price(b.Machine,big.Month)*b.Count})];own.Sites[^1].MW=own.Sites[^1].Draw();Expect(big.UnitCost(own)>.3*big.Fair()&&big.UnitCost(own)<1.1*big.Fair(),$"own servers {big.UnitCost(own):F0} against {big.Fair():F0}");
+        // Every dollar of the clients is in the books of some model.
+        m.Price=w.Prices(s,m,World.Usual(s,0));Expect(w.Launch(s,m,200_000,0)&&m.Book.Spent[Book.Ads]==200_000&&m.Book.Income.Count==0,"advertising is a part of the price of a model");
+        var second=Sell(w,s,Design.Basic(20),"Мини");long before=s.Pages.Sum(x=>x.Income);Pass(w,9);
+        double sold=s.Models.Sum(x=>x.Book.Income.Sum());long paid=s.Pages.Sum(x=>x.Income)-before;Expect(Near(sold,paid,.01)&&paid>0,$"books of the models {sold:F0} and of the studio {paid}");
+        Expect(m.Book.Income.Count==9&&m.Book.Costs.Count==9&&m.Book.Clients.Count==9&&m.Book.Costs.All(v=>v>=0)&&m.Book.Costs.Sum()>0,"every month is written down");
+        w.Withdraw(s,second,true);Pass(w,3);Expect(second.Book.Income.Count==9&&m.Book.Income.Count==12,"a model off the shelf has no more months");
+        // The month when a model has returned what was spent on it.
+        var b=new Book{Spent=[70,20,10,0],Income=[60,60,60],Costs=[10,10,10]};Expect(b.Made==100&&b.Profit==50&&b.Back==2,$"paid back in the second month {b.Back}");
+        Expect(new Book{Spent=[1000,0,0,0],Income=[60],Costs=[10]}.Back==0&&new Book{Spent=[100,0,0,0],Income=[10,10],Costs=[20,20]}.Back==0,"not yet, and never");
+    }
+    // One number and four reasons: strength, demand, money and what was hoped for.
+    static void Judging(){
+        World Field(double more){
+            var w=World.Create(4);while(w.Month<Dates.At(2022,1)){Bot.Play(w,w.Me);w.Step();}
+            var s=w.Me;var top=w.Studios.SelectMany(x=>x.Models).Where(m=>m.Live&&m.Tier==Tier.Flagship&&m.Home==0).MaxBy(World.Mark);
+            foreach(var x in s.Models)x.Off=true;s.Project=s.Side=null;s.Line.Clear();s.Helper=false;
+            var m=top.Copy();m.Name=m.Family="Проба";m.Owner=null;m.Out=-1;m.Off=false;m.Kind=Origin.New;m.Tier=Tier.Flagship;m.Scores=m.Scores.Select(v=>v>0?v+more:0).ToArray();m.Book=new(){Spent=[2_000_000,500_000,0,0]};s.Models.Add(m);
+            m.Price=w.Prices(s,m,World.Usual(s,0));Expect(w.Launch(s,m),"a release "+w.LaunchBlock(s,m,0,0));return w;
+        }
+        var strong=Field(60);var weak=Field(-90);Model Mine(World w)=>w.Me.Models[^1];
+        Expect(Mine(strong).Book.Place==1&&Mine(strong).Book.Edge is >30 and <=61&&Mine(weak).Book.Place>1&&Mine(weak).Book.Edge<0,$"the place on the day of the release {Mine(strong).Book.Place} {Mine(weak).Book.Place} {Mine(strong).Book.Edge:F0}");
+        Expect(strong.Judge(strong.Me,Mine(strong)).Bars.Length==4&&strong.Judge(strong.Me,Mine(strong)).Early,"it is too early to say");
+        foreach(var w in new[]{strong,weak})for(int i=0;i<World.Check;i++)w.Step();
+        var a=strong.Judge(strong.Me,Mine(strong));var z=weak.Judge(weak.Me,Mine(weak));
+        Expect(!a.Early&&a.Score>z.Score+20&&a.Bars.All(b=>b.Value is >=0 and <=100&&b.Why.EndsWith('.')),$"a strong release {a.Score} {a.Word}, a weak one {z.Score} {z.Word}: "+string.Join(", ",a.Bars.Select(b=>b.Value))+" and "+string.Join(", ",z.Bars.Select(b=>b.Value)));
+        Expect(Mine(strong).Book.Part>Mine(weak).Book.Part,"a strong model has more of its buyers");
+        Expect(strong.Notes.Any(n=>n.About==Topic.Release&&n.Text.StartsWith("Итог релиза «Проба»")&&n.Text.Contains(a.Word.ToLower())),"the result is told: "+strong.Notes.LastOrDefault(n=>n.Text.StartsWith("Итог"))?.Text);
+        // The same for a whole generation and for the rivals.
+        var gen=strong.Generations(strong.Me)[^1];Expect(gen.Models.Contains(Mine(strong))&&gen.Models.All(m=>m.Gen==gen.Gen&&m.Family==gen.Family)&&Near(gen.Income,gen.Models.Sum(m=>m.Book.Income.Sum()),.001),"a generation is the sum of its models");
+        foreach(var x in strong.Studios.Skip(1).Where(x=>x.Made.Any(m=>m.Out>=0)))Expect(strong.Generations(x) is {Count:>0} l&&l.All(g=>g.Models.Count>0&&g.Made>0),"generations of "+x.Name);
+    }
+    // What a studio could do better, in dollars.
+    static void Hints(){
+        // A real field of rivals, and a flagship that is as good as the best of them everywhere but in talks.
+        var w=World.Create(4);while(w.Month<Dates.At(2025,2)){Bot.Play(w,w.Me);w.Step();}
+        var s=w.Me;foreach(var x in s.Models)x.Off=true;s.Project=s.Side=null;s.Line.Clear();s.Helper=false;
+        var m=w.Studios.Skip(1).SelectMany(x=>x.Models).Where(x=>x.Live&&x.Kind==Origin.New&&x.Home==0).MaxBy(World.Mark).Copy();m.Name=m.Family="Проба";m.Gen=1;m.Out=-1;m.Tier=Tier.Flagship;m.Scores=m.Scores.Select((v,i)=>i==Skills.Talk?v-150:v).ToArray();s.Models.Add(m);
+        m.Price=w.Prices(s,m,World.Usual(s,0));Expect(w.Launch(s,m),"a release");
+        string was=w.Encode();var tips=w.Improve(s,m,99);Expect(w.Encode()==was,"advice changes nothing");
+        Expect(tips.Count>2&&tips.All(t=>t.Gain>0&&t.What.Length>0&&t.How.EndsWith('.'))&&tips.Zip(tips.Skip(1)).All(p=>p.First.Gain>=p.Second.Gain)&&w.Improve(s,m,3).Count==3,"the most useful comes first");
+        Expect(tips.First(t=>t.Skill>=0).Skill==Skills.Talk,"a weak side is found: "+string.Join("; ",tips.Select(t=>$"{t.What} {t.Gain:F0}")));
+        Expect(tips.Any(t=>t.Place==Tier.Small||t.Place==Tier.Middle),"a generation of one model lacks the others");
+        // A price that nobody pays is found at once.
+        double[] fair=m.Price;Expect(!tips.Any(t=>t.Price),"the engineer keeps good prices");w.Charge(s,m,fair.Select(v=>v>0?(v<1?.9:v*5):0).ToArray());Expect(w.Improve(s,m,99).Any(t=>t.Price),"a mad price");w.Charge(s,m,fair,true);
+        // Tools that the player has switched off.
+        var kit=Enumerable.Range(0,Market.Niches.Length).SelectMany(i=>w.BestKit(i,Market.Keen,m)).Distinct().ToArray();Expect(kit.Length>0,"tools");foreach(var c in kit)w.Equip(m,c,false);Expect(w.Improve(s,m,99).Any(t=>t.Tool!=null),"tools that stand idle");
+    }
+    // The strongest model of the world makes a name for all models of its studio.
+    static void Crown(){
+        var (w,s)=Rich(Dates.At(2025,1));w.Studios.RemoveRange(1,w.Studios.Count-1);s.Helper=false;w.Commons.Clear();
+        var big=Sell(w,s,Late(),"Север");big.Tier=Tier.Flagship;var small=Sell(w,s,Design.Basic(130),"Север Мини");small.Family="Север";small.Tier=Tier.Small;
+        Expect(w.Halo(s)>.05,$"all records belong to it {w.Halo(s):F2}");double Best()=>Enumerable.Range(0,Market.Niches.Length).Max(i=>w.Worth(i,Market.Thrifty,small,.5,0,[]));double with=Best();small.Glow=0;Expect(with>0&&with>1.04*Best(),"and the small one is worth more with it");
+        var rival=new Studio{Name="Соперник"};w.Studios.Add(rival);var better=big.Copy();better.Scores=big.Scores.Select(v=>v>0?v+40:0).ToArray();rival.Models.Add(better);better.Out=w.Month;w.Step();
+        Expect(w.Halo(s)<.02&&w.Halo(rival)>.05,$"the crown goes to the stronger one {w.Halo(s):F2} {w.Halo(rival):F2}");w.Studios.Remove(rival);
+        Expect(big.Book.Reign==0&&better.Book.Reign==1&&big.Book.Podium==1,$"months at the top {big.Book.Reign} {better.Book.Reign}");
+    }
+}

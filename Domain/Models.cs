@@ -55,6 +55,8 @@ public sealed class Project {
     public double[] Price {get;set;} // how the finished model will be sold
     public bool Auto {get;set;}=true;
     public Licence Open {get;set;}
+    public int Trade {get;set;}=-1;
+    public Book Book {get;set;}=new(); // what the work has cost so far
     public List<string> Barred {get;set;}=new();
     public List<Follow> Line {get;set;}=new(); // models that the second team makes of this one
     [System.Text.Json.Serialization.JsonIgnore] public bool Long=>Kind is Origin.New or Origin.Student or Origin.Update;
@@ -200,7 +202,8 @@ public sealed partial class World {
         return n.Memory>Room(s)?"Не помещается в видеопамять":n.Texts>Library(s)?"В мире не хватит текстов":n.Device>Rules.DeviceRoom(d.Set[Knobs.Home],Month)?"Не помещается в устройство":
             Force(s)<=0?"Нет мощности для обучения":(long)n.Money>s.Purse?"Не хватает денег на людей и права":"";
     }
-    void Begin(Studio s,Project p,bool side){
+    void Begin(Studio s,Project p,bool side,double rights=0){
+        p.Book.Spent[Book.Rights]+=rights;
         if(side)s.Side=p;else s.Project=p;
         p.Price??=Usual(s,p.Design.Set[Knobs.Home]).Select(on=>on?1.0:0).ToArray();
     }
@@ -225,10 +228,10 @@ public sealed partial class World {
         family=family.Trim();var n=Needs(s,d,Guess(s),teacher);Pay(s,-(long)n.Money,Costs.People);
         if(teacher!=null){
             string kinship=teacher.Own?teacher.Family:family;int age=teacher.Own?teacher.Gen:Math.Max(1,s.Kin(family)?.Gen??1);var tier=TierOf(d,teacher);
-            Begin(s,new(){Design=d,Family=kinship,Gen=age,Tier=tier,Name=Free(s,Label(kinship,age,Tiers.Word(s.Name,tier))),Stages=Stages(s,Origin.Student,d,Bends,teacher),Started=Month,Kind=Origin.Student,Parent=teacher.Name,Gift=(double[])s.Craft.Points.Clone(),Lift=Lesson(teacher,d)},true);return true;
+            Begin(s,new(){Design=d,Family=kinship,Gen=age,Tier=tier,Name=Free(s,Label(kinship,age,Tiers.Word(s.Name,tier))),Stages=Stages(s,Origin.Student,d,Bends,teacher),Started=Month,Kind=Origin.Student,Parent=teacher.Name,Gift=(double[])s.Craft.Points.Clone(),Lift=Lesson(teacher,d)},true,n.Money);return true;
         }
         int gen=NextGen(s,family);
-        Begin(s,new(){Design=d,Family=family,Gen=gen,Name=Free(s,Label(family,gen,Tiers.Word(s.Name,Tier.Flagship))),Stages=Stages(s,Origin.New,d,Bends),Started=Month,Kind=Origin.New,Gift=(double[])s.Craft.Points.Clone(),Line=line??new()},false);return true;
+        Begin(s,new(){Design=d,Family=family,Gen=gen,Name=Free(s,Label(family,gen,Tiers.Word(s.Name,Tier.Flagship))),Stages=Stages(s,Origin.New,d,Bends),Started=Month,Kind=Origin.New,Gift=(double[])s.Craft.Points.Clone(),Line=line??new()},false,n.Money);return true;
     }
     // The place in the generation follows from the size and from the place of work.
     public static Tier TierOf(Design d,Model teacher)=>d.Set[Knobs.Home]>0?Tiers.At(d.Set[Knobs.Home]):d.Size<teacher.Design.Size/15?Tier.Small:Tier.Middle;
@@ -241,10 +244,10 @@ public sealed partial class World {
     public double TuneWork(Studio s,Model m)=>.02+.12*Rules.Needs(m.Design,Bends).Work*s.Craft.Work*s.Craft.Tune;
     public string TuneBlock(Studio s,Model m,int skill)=>!Trading(s)?"Партия завершена":m.Scores[skill]<=0?"Модель этого не умеет":m.Tunes>=3?"Эту модель уже не дообучить":s.Side!=null?"Вторая команда занята":"";
     Project From(Studio s,Model m,Origin kind,Design d,string name)=>new(){Price=m.Price.Any(v=>v>0)&&m.Home==d.Set[Knobs.Home]?(double[])m.Price.Clone():null,Barred=m.Barred.ToList(),Design=d,Family=m.Family,Gen=m.Gen,Name=Free(s,name),Stages=Stages(s,kind,d,Bends,m),Started=Month,Kind=kind,Tier=m.Tier,
-        Parent=m.Own?m.Name:m.Parent,Owner=m.Owner,Fixes=m.Fixes,Read=m.Done,Scars=m.Scars,Tunes=m.Tunes,Gift=m.Gift,Lift=m.Lift};
+        Parent=m.Own?m.Name:m.Parent,Owner=m.Owner,Fixes=m.Fixes,Read=m.Done,Scars=m.Scars,Tunes=m.Tunes,Trade=m.Trade,Gift=m.Gift,Lift=m.Lift};
     public bool Tune(Studio s,Model m,int skill){
         if(TuneBlock(s,m,skill)!="")return false;
-        var p=From(s,m,Origin.Tuned,m.Design,Label(m.Family,m.Gen,"",Origin.Tuned,skill));p.Tunes++;p.Lift=Lessons(m,skill);Begin(s,p,true);return true;
+        var p=From(s,m,Origin.Tuned,m.Design,Label(m.Family,m.Gen,"",Origin.Tuned,skill));p.Tunes++;p.Trade=skill;p.Lift=Lessons(m,skill);Begin(s,p,true);return true;
     }
     // The same model in another form: compression, a helper for speed, another place of work.
     public Design Recut(Model m,int squeeze,int draft,int home)=>m.Design.With(Knobs.Squeeze,squeeze).With(Knobs.Draft,draft).With(Knobs.Home,home);
@@ -283,7 +286,7 @@ public sealed partial class World {
     // The model as it would be if the work ended today. The second team learns from it before the last check.
     public Model Draft(Studio s,Project p){
         var n=Needs(s,p.Design,Bends);var minds=Minds(p,Bends,p.Read).Select(v=>Math.Round(v)).ToArray();
-        return new(){Name=p.Name,Family=p.Family,Gen=p.Gen,Design=p.Design,Made=Month,Done=p.Read,Minds=minds,Scores=Rules.Tests(p.Design,minds),Load=n.Load,Speed=Rules.SpeedOf(p.Design,n,Month),Kind=p.Kind,Tier=p.Tier,Parent=p.Parent,Gift=p.Gift,Lift=p.Lift,Tunes=p.Tunes,Scars=p.Scars,Owner=p.Owner,Fixes=p.Fixes,Price=p.Price,Auto=p.Auto,Wish=p.Open,Barred=p.Barred,Repute=s.Kin(p.Family)?.Repute??0};
+        return new(){Name=p.Name,Family=p.Family,Gen=p.Gen,Design=p.Design,Made=Month,Done=p.Read,Minds=minds,Scores=Rules.Tests(p.Design,minds),Load=n.Load,Speed=Rules.SpeedOf(p.Design,n,Month),Kind=p.Kind,Tier=p.Tier,Parent=p.Parent,Gift=p.Gift,Lift=p.Lift,Tunes=p.Tunes,Scars=p.Scars,Owner=p.Owner,Fixes=p.Fixes,Price=p.Price,Auto=p.Auto,Wish=p.Open,Barred=p.Barred,Repute=s.Kin(p.Family)?.Repute??0,Book=p.Book,Trade=p.Trade};
     }
     // A finished model teaches a little about every setting.
     void Finish(Studio s,Project p){
@@ -310,12 +313,13 @@ public sealed partial class World {
     }
     // One month of work. A stage that ends early leaves the rest of the month to the next one.
     double Advance(Studio s,Project p,double power,double hands){
-        double left=1,used=0;
+        double left=1,used=0,unit=UnitCost(s);
         while(left>1e-6&&p.Now is {} t){
             // Without enough memory the reading waits.
             if(t.Kind==Phase.Read&&Needs(s,p.Design,Bends).Memory>Room(s))return used;
             double rate=t.Rate(power,hands);if(rate<=0)return used;
             double time=Math.Min(left,(1-t.Done)/rate);t.Done=Math.Min(1,t.Done+rate*time);used+=rate*time*t.Work;left-=time;
+            p.Book.Spent[Book.Power]+=Math.Round(rate*time*t.Work*unit);p.Book.Spent[Book.People]+=Math.Round(rate*time*t.Labour*People.Wage(Month));
             if(t.Kind==Phase.Read&&t.Done<1-1e-9&&p.Long&&new Random(unchecked(Seed*31+Month*1009+s.Name.Sum(c=>c)*17+(int)p.Kind)).NextDouble()*100<Needs(s,p.Design,Bends).Risk*(p.Kind==Origin.Student?.6:1)){
                 p.Failures++;Recover(s,p,s.Rescue);
                 if(s.Human)Tell(s,$"Обучение «{p.Name}» сорвалось. "+(s.Rescue switch{0=>"Оно продолжается с запасной копии.",1=>"Оно продолжается с копии в более спокойном темпе.",_=>"Модель учится дальше, но станет слабее во всём."}),true,Topic.Model);

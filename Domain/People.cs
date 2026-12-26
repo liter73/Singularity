@@ -24,7 +24,8 @@ public sealed partial class Studio {
 public sealed partial class World {
     public static double Wages(Studio s,int month)=>(s.Crew.Engineers+s.Crew.Researchers*People.Senior)*People.Wage(month);
     // Sales, support and accounting grow with the business, people at the sites with the servers.
-    public long Payroll(Studio s)=>(long)(Wages(s,Month)+8_000+.12*s.Sales()+s.Draw()*1000*18);
+    public const double Support=.12;
+    public long Payroll(Studio s)=>(long)(Wages(s,Month)+8_000+Support*s.Sales()+s.Draw()*1000*18);
     // Months until the money ends if sales and expenses stay as they are.
     public const double Calm=15,Tight=6;
     public double Runway(Studio s){double burn=Running(s)-s.Sales();return burn<=0?double.PositiveInfinity:s.Purse/burn;}
