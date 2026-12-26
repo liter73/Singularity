@@ -30,7 +30,8 @@ public sealed class Policy {
     public bool On {get;set;}=true;
     public double Spend {get;set;}=.5; // the part of free money that may be spent in a month
     public int Reserve {get;set;}=6; // months of expenses that stay untouched
-    public double Aim {get;set;}=4.2; // how much larger the next model will be
+    public double Aim {get;set;} // how much larger the next model will be, nothing when the money of the studio decides it
+    public double Bet {get;set;}=.4; // the part of the sales that goes into the next large model
     public int Renew {get;set;}=1; // old servers: never, two generations later, at once
     public bool Fill {get;set;}=true;
     public bool Expand {get;set;}=true;
@@ -172,8 +173,20 @@ public sealed partial class World {
 
     // PF a studio needs soon: for its clients and for the next model of the wanted size.
     public (double Clients,double Training) Wanted(Studio s){
-        double size=Tried(s)*s.Policy.Aim;var plan=Design.Basic(Knobs.StepOf(size)).With(Knobs.Digits,s.Can(Knobs.Digits,2)?2:1);
-        return (s.Busy*1.25,Math.Max(Asked(s),Rules.Needs(plan,Bends).Work*s.Craft.Work/Rules.Reading(size)));
+        double size=Target(s);return (s.Busy*1.25,Math.Max(Asked(s),Hunger(s,Knobs.StepOf(size))));
+    }
+    // PF that the reading of an ordinary model of this size takes.
+    double Hunger(Studio s,int step){
+        var plan=Design.Basic(step).With(Knobs.Digits,s.Can(Knobs.Digits,2)?2:1);return Rules.Needs(plan,Bends).Work*s.Craft.Work/Rules.Reading(plan.Size);
+    }
+    // The size of the next large model: what the player has asked for, or what a part of the sales and of the purse can pay for.
+    public double Target(Studio s){
+        return Tried(s)*(s.Policy.Aim>0?s.Policy.Aim:Affords(s));
+    }
+    // The same next to the largest model of the studio so far. Power of its own costs a studio about half of the rent.
+    const double Mine=.5;
+    public double Affords(Studio s){
+        double pf=(s.Policy.Bet*s.Sales()+s.Purse/18d)/(Fair()*Mine);return Math.Clamp(Knobs.SizeOf(Math.Max(0,Largest(i=>Hunger(s,i)<=pf)))/Tried(s),1.6,5);
     }
     // Where to build. Dollars a year for a megawatt: a tenth of the building and the electricity; waiting costs money too.
     public double Rate(State t,int cooling,int taste){
@@ -205,14 +218,14 @@ public sealed partial class World {
             purse-=cost;own+=count*m.PF;Say($"{x.Land.Name}: заказано {count} × {m.Name}");
         }
         // Room for the servers of the coming years.
-        var best=Power.Machines[newest];double each=best.KW/1000/best.PF,room=s.Sites.Sum(x=>x.Free()+(x.Work is {Job:not Job.Refit} w?w.MW:0)),lack=Math.Max(0,want*2.2-own)*each-room;
-        if(lack>0&&!s.Sites.Any(x=>x.Work is {Job:not Job.Refit}))Build(s,o,lack,purse,next,Say);
+        var best=Power.Machines[newest];double each=best.KW/1000/best.PF,room=s.Sites.Sum(x=>x.Free()+(x.Work is {Job:not Job.Refit} w?w.MW:0)),lack=Math.Max(0,want*3-own)*each-room;
+        if(lack>0&&s.Sites.Count(x=>x.Work is {Job:not Job.Refit})<(lack>=OwnLeast?3:1))Build(s,o,lack,purse,next,Say);
         // The cloud covers what is missing today.
         if(o.Cloud){
             // Clients pay for their servers. A training gets no more than it can take, and less when the money runs out.
             double mine=s.OwnPF()+s.LeasedPF()-s.Given(),serve=Math.Max(0,s.Busy*1.2-mine),study=Math.Max(0,s.Busy*1.2+Useful(s,training)-mine)-serve;
             // A studio that does not build lives in the cloud and pays more for it.
-            double most=Math.Max(0,Math.Max(s.Purse*.05+s.Sales()*.3,o.Found||o.Expand?0:purse*.5))/RentPrice(),part=Math.Clamp((Runway(s)-Tight)/(Calm-Tight),0,1);
+            double most=Math.Max(0,Math.Max(s.Purse*.06+s.Sales()*.4,o.Found||o.Expand?0:purse*.5))/RentPrice(),part=Math.Clamp((Runway(s)-Tight)/(Calm-Tight),0,1);
             double need=Math.Min(serve+study*part,most);
             // What the clients will need for long goes into a contract when it is cheaper than the rent of the same months.
             if(o.Long&&Math.Min(serve,need)*.7 is var steady&&steady>.05*s.PF()&&Term() is >0 and var term){

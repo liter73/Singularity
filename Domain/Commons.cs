@@ -115,7 +115,7 @@ public sealed partial class World {
             for(int i=0;i<Market.Niches.Length;i++)if(Dawns[i]<=Month)foreach(var x in all){
                 var n=Market.Niches[i];if(x.Model.Home!=n.Home)continue;double ease=Market.Ease(n,x.Model.Speed,x.Model.Design.Set[Knobs.Care]);
                 for(int k=0;k<Market.Sorts.Length;k++){
-                    double gain=(n.Home>0?Singularity.Commons.Ready:Singularity.Commons.Handy)*Market.Budget(i,k)*Fit(i,k,x.Model.Scores,Month)*ease-x.Model.Load*Market.Usage(i,k)/1000*rent*.8;
+                    double gain=(n.Home>0?Singularity.Commons.Ready:Singularity.Commons.Handy)*Market.Budget(i,k)*Fit(i,k,x.Model.Scores,Month)*ease-x.Model.Load*Market.Usage(i,k,Month)/1000*rent*.8;
                     if(gain>frees[i*Market.Sorts.Length+k].Gain)frees[i*Market.Sorts.Length+k]=(gain,x);
                 }
             }

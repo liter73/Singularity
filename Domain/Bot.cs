@@ -50,11 +50,18 @@ public static class Bot {
             if(fresh.Length>0)aims=[..aims.Take(2),(fresh[0].Niche,aims.Length>0?aims[0].Weight:1)];
         }
         if(aims.Length==0)return null;
-        double all=aims.Sum(a=>a.Weight),size=w.Tried(s)*s.Policy.Aim;
+        double all=aims.Sum(a=>a.Weight),size=w.Target(s);
         var from=s.Made.LastOrDefault(m=>m.Kind==Origin.New)?.Design??Design.Basic();
         foreach(var (skill,knob,level) in Engineer.Abilities)
             if(aims.Any(a=>Market.Niches[a.Niche].Needs[skill]>0)&&from.Set[knob]<level&&s.Can(knob,level))from=from.With(knob,level);
-        return Engineer.Tune(w,s,from,1.35*Rules.Reading(size),(t,n,d)=>aims.Sum(a=>a.Weight/all*Math.Max(-.4,Engineer.Value(w,d,t,n,a.Niche,Tiers.Of(Tier.Flagship).Mix,Engineer.Lead(d.Size)))),null,1,null,size);
+        return Engineer.Tune(w,s,from,1.35*Rules.Reading(size)*Growth(w,s,size),(t,n,d)=>aims.Sum(a=>a.Weight/all*Math.Max(-.4,Engineer.Value(w,d,t,n,a.Niche,Tiers.Of(Tier.Flagship).Mix,Engineer.Lead(d.Size)))),null,1,null,size);
+    }
+    // The pool of the middle of the reading next to the pool of today: servers on their way and those that the money of the next months will buy.
+    static double Growth(World w,Studio s,double size){
+        if(s.Sales()<=0)return 1;
+        int best=Power.Newest(w.Month,1);double months=1+Rules.Reading(size)*.5,each=w.Price(best)/Power.Machines[best].PF;
+        double soon=s.Sites.Sum(x=>x.Coming.Sum(c=>c.Count*Power.Machines[c.Machine].PF))+Math.Min(w.Output()*Power.Part*months,(w.Spendable(s)+s.Sales()*.4*months)/each);
+        return Math.Clamp(1+soon*.7/Math.Max(1,w.Force(s)),1,7);
     }
     // What the second team makes of it: small models for the cloud and for devices, a specialist, later an update.
     public static List<Follow> Family(World w,Studio s,double[] taste,double devices){
@@ -71,7 +78,7 @@ public static class Bot {
     // Servers of its own are better, but the reading does not wait for them: a part of the free money goes to the cloud for one training.
     static void Borrow(World w,Studio s){
         w.Lend(s,0);double lack=w.Wanted(s).Training-w.Force(s);if(!s.Policy.Cloud||lack<=0)return;
-        double months=Rules.Reading(w.Tried(s)*s.Policy.Aim),purse=w.Spendable(s)*(s.Policy.Found||s.Policy.Expand?.15:.5);
+        double months=Rules.Reading(w.Target(s)),purse=w.Spendable(s)*(s.Policy.Found||s.Policy.Expand?.15:.5);
         w.Lend(s,Math.Min(Math.Min(lack,w.Vacant(s)),purse/(months*w.RentPrice())));
     }
     public static void Learn(World w,Studio s,string brand,double[] taste,double devices=.4,double alarm=0){
@@ -85,24 +92,27 @@ public static class Bot {
     }
     // A careful player for the tests and the pictures: trains one model after another and leaves the rest to the rules of its studio.
     public static void Play(World w,Studio s,double[] taste=null,string brand="Атлас"){
-        if(s.Cash<10*w.Running(s)&&s.Sales()<w.Running(s)||s.Rounds<4&&w.Month-s.LastRound>=12)w.Raise(s,.12);
+        if(Short(w,s))w.Raise(s,.12);
         s.Policy.Spend=.65;Trade(w,s,1);Learn(w,s,brand,taste??Enumerable.Repeat(1.0,Skills.Count).ToArray());
+    }
+    // Money ends soon, or a young studio needs more power for its next model than it can buy.
+    static bool Short(World w,Studio s){
+        if(s.Cash<10*w.Running(s)&&s.Sales()<w.Running(s))return true;if(s.Rounds>=4||w.Month-s.LastRound<12)return false;
+        int best=Power.Newest(w.Month,1);var (clients,training)=w.Wanted(s);return s.Cash<.6*(clients+training-s.PF())*w.Price(best)/Power.Machines[best].PF;
     }
     public static void Act(World w,Studio s){
         var p=Of(s);if(p==null)return;
         // A studio sells its parts while it is young, later only when money runs short.
-        if(s.Owned>.35&&(s.Cash<10*w.Running(s)&&s.Sales()<w.Running(s)||s.Rounds<4&&w.Month-s.LastRound>=12))w.Raise(s,.12);
+        if(s.Owned>.35&&Short(w,s))w.Raise(s,.12);
         // When somebody runs far ahead, the others spend more, sell cheaper and look for buyers the leader does not hold.
         double alarm=s==w.Leader?0:w.Alarm;var o=s.Policy;
-        o.Spend=Math.Min(.95,p.Appetite*Lean(w,s,7)+.2*alarm);o.Aim=Aim(w,s,p)*Lean(w,s,w.Month/12)*(1+.3*alarm);s.Crew.Part=p.Lab;
+        o.Spend=Math.Min(.95,p.Appetite*Lean(w,s,7)+.2*alarm);o.Bet=(.25+.25*p.Appetite)*Lean(w,s,w.Month/12)*(1+.5*alarm);o.Aim=Aim(w,s,p);s.Crew.Part=p.Lab;
         Trade(w,s,p.Price*(1-.2*alarm));Learn(w,s,p.Brand,p.Taste,p.Devices,alarm);
         w.Suggest(s,p.Taste,p.Dare);Share(w,s);
     }
     // How much larger the next model is. A studio that sells cheap answers keeps its distance from the largest models of the world.
-    public const double Step=4.2;
-    static double Aim(World w,Studio s,Persona p){
-        double top=w.Studios.Where(x=>!x.Closed).Max(w.Tried);return p.Reach>=1?Step:Math.Clamp(top*Step*p.Reach/w.Tried(s),1.6,Step*1.5);
-    }
+    public const double Step=3;
+    static double Aim(World w,Studio s,Persona p)=>p.Reach>=1?0:Math.Clamp(w.Studios.Where(x=>!x.Closed).Max(w.Tried)*Step*p.Reach/w.Tried(s),1.6,Math.Max(1.6,w.Affords(s)));
 }
 public sealed partial class World {
     void Arrive(){

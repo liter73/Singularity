@@ -54,7 +54,7 @@ public static class Tools {
 }
 public sealed partial class World {
     // Part of the budget that one more unit of load would eat.
-    double LoadCost(int niche,int sort,Model m)=>m.Load*Market.Usage(niche,sort)/1000*RentPrice()*.6/Market.Budget(niche,sort);
+    double LoadCost(int niche,int sort,Model m)=>m.Load*Market.Usage(niche,sort,Month)/1000*RentPrice()*.6/Market.Budget(niche,sort);
     // The choice does not change within a month, and the market asks for it all the time.
     readonly Dictionary<(Model,int),List<string>> kits=new();int kitted=-1;
     public List<string> BestKit(int niche,int sort,Model m){

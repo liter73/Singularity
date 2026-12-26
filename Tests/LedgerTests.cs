@@ -68,4 +68,22 @@ static partial class CampaignTests {
         Expect(w.Halo(s)<.02&&w.Halo(rival)>.05,$"the crown goes to the stronger one {w.Halo(s):F2} {w.Halo(rival):F2}");w.Studios.Remove(rival);
         Expect(big.Book.Reign==0&&better.Book.Reign==1&&big.Book.Podium==1,$"months at the top {big.Book.Reign} {better.Book.Reign}");
     }
+    // The next model is as large as the money allows, or as large as the player says.
+    static void Aims(){
+        var (w,s)=Rich(Dates.At(2025,1));s.Skilled=100;s.Policy.Aim=2.5;Expect(Math.Abs(w.Target(s)-250)<1e-6,"the player decides the size");
+        s.Policy.Aim=0;double At(long cash,double bet){s.Cash=cash;s.Policy.Bet=bet;return w.Target(s);}
+        double poor=At(1_000_000,.4),fair=At(60_000_000,.4),rich=At(3_000_000_000_000,.4);
+        Expect(Math.Abs(poor-160)<1&&poor<fair&&fair<rich&&rich<=500+1e-6,$"money decides the size, one step after another {poor:F0} {fair:F0} {rich:F0}");
+        // A part of the sales goes into it.
+        var sums=new long[Studio.Kinds];sums[(int)Costs.Clients]=8_000_000;s.Pages.Add(new(w.Month-1,s.Cash,sums));double low=At(1_000_000,.1),high=At(1_000_000,.6);Expect(low<high,$"a bolder studio builds a larger model {low:F0} {high:F0}");s.Pages.Clear();
+        // The pool that people want follows the size.
+        At(60_000_000,.4);double want=w.Wanted(s).Training;At(1_000_000,.4);Expect(w.Wanted(s).Training<want,"the pool follows the money");
+        // Every year clients ask for more words.
+        int early=Dates.At(2022,6),late=Dates.At(2028,1);Expect(Market.Usage(0,1,early)==Market.Usage(0,1)&&Market.Usage(0,1,late)>2.5*Market.Usage(0,1),"people get used to models");
+        Expect(Market.Pay(0,1,Way.Api,2,10,late)>Market.Pay(0,1,Way.Api,2,10,early)&&Market.Pay(0,1,Way.Plan,2,10,late)==2,"words cost more, a subscription does not");
+        // A studio with much money lays several foundations at once.
+        var (v,m)=Rich(Dates.At(2026,1));v.Studios.RemoveRange(1,v.Studios.Count-1);m.Policy.On=true;m.Policy.Aim=0;m.Skilled=2_000;m.Cash=60_000_000_000;m.Sites.RemoveAll(x=>x.Kind==Plot.Own);int most=0;
+        for(int i=0;i<4;i++){v.Step();most=Math.Max(most,m.Sites.Count(x=>x.Work is {Job:Job.Found}));}
+        Expect(most is >1 and <=3,$"several buildings at once {most}");
+    }
 }

@@ -48,7 +48,7 @@ public static class Market {
         new("Реклама и статьи","Маркетинг и редакции",Dates.At(2020,8),Need(text:1),340,190,32,30_000,6_000_000,.8,36),
         new("Поддержка клиентов","Банки, связь и магазины",Dates.At(2021,3),Need(talk:.6,facts:.4),360,190,60,20_000,4_000_000,1.4,35),
         new("Помощник программиста","Разработчики",Dates.At(2021,7),Need(code:1),420,200,42,30_000,30_000_000,1.8,38),
-        new("Чат-помощник","Все, у кого есть телефон",Dates.At(2022,12),Need(facts:.3,text:.2,talk:.3,reason:.2),487,190,14,4_000_000,1_500_000_000,.5,30),
+        new("Чат-помощник","Все, у кого есть телефон",Dates.At(2022,12),Need(facts:.3,text:.2,talk:.3,reason:.2),487,190,11,4_000_000,1_500_000_000,.5,30),
         new("Учёба","Школьники, студенты и учителя",Dates.At(2023,3),Need(reason:.5,talk:.3,facts:.2),494,190,12,1_000_000,300_000_000,.6,31),
         new("Агенты в разработке","Команды, которые отдают задачи целиком",Dates.At(2024,10),Need(code:.45,act:.3,reason:.25),701,200,260,150_000,40_000_000,14,25),
         new("Наука и медицина","Лаборатории и клиники",Dates.At(2025,3),Need(reason:.7,facts:.3),708,200,500,60_000,6_000_000,18,22),
@@ -76,12 +76,14 @@ public static class Market {
         new("Управление городом","Города: транспорт, свет и вода",Dates.At(2029,8),Need(act:.4,reason:.35,sight:.25),916,200,60_000,1_500,60_000,900,16)};
     public const int Thrifty=0,Plain=1,Keen=2;
     public static readonly Sort[] Sorts={
-        new("Экономные","Им хватает простых ответов, и они ищут, где дешевле.",.55,.45,.6,-.5,.5,1,.25,.25),
-        new("Обычные","Смотрят и на качество, и на цену.",.35,1,1,-.05,.9,1.25,.28,.16),
-        new("Требовательные","Платят в несколько раз больше за лучший ответ и неохотно меняют то, к чему привыкли.",.1,3.2,2,.35,1,1.6,.2,.1)};
+        new("Экономные","Им хватает простых ответов, и они ищут, где дешевле.",.53,.41,.6,-.5,.5,1,.25,.25),
+        new("Обычные","Смотрят и на качество, и на цену.",.35,.92,1,-.05,.9,1.25,.28,.16),
+        new("Требовательные","Платят в несколько раз больше за лучший ответ и неохотно меняют то, к чему привыкли.",.12,3.85,2.2,.05,1.2,1.6,.2,.1)};
     // Money of one sort next to the whole niche.
     public static readonly double[] Money=Sorts.Select(b=>b.Heads*b.Budget/Sorts.Sum(x=>x.Heads*x.Budget)).ToArray();
-    public static double Usage(int niche,int sort)=>Niches[niche].Usage*Sorts[sort].Usage;
+    // People get used to models and ask more of them every year: longer texts, more steps, whole projects.
+    public static double Habit(int month)=>Math.Pow(1+.25,Math.Max(0,month-Dates.At(2023,1))/12d);
+    public static double Usage(int niche,int sort,int month=0)=>Niches[niche].Usage*Sorts[sort].Usage*Habit(month);
     public static double Budget(int niche,int sort)=>Niches[niche].Budget*Sorts[sort].Budget;
     public static readonly string[] Where={"в облаке","на сервере компании","на рабочей станции","на ноутбуке","на телефоне"};
     // Slow answers scare people away, care brings a little trust.
@@ -97,12 +99,12 @@ public static class Market {
     // How well every way suits the buyers: subscription, API, contract. Devices have only their copy.
     static readonly double[][] taste=[[.5,1,.9],[.7,1,.3],[.8,1,.6],[1,.8,.5],[.3,1,1],[1,.9,.5],[1,.25,0],[1,.4,.4],[.8,1,.9],[.5,.9,1],[.3,.9,1],[.4,1,.8],[1,.8,.4],[.6,1,.7],[.3,.8,1],[.3,.8,1],[1,.5,.2],[.9,1,.6],
         [],[],[],[],[.5,1,.8],[1,.5,.1],[1,.6,.2],[1,.3,0],[],[],[.2,.8,1],[.8,1,.7],[0,.6,1]];
-    public static double Suit(int niche,int sort,Way way,double trust){
+    public static double Suit(int niche,int sort,Way way,double trust,int month=0){
         var n=Niches[niche];if(n.Home>0||way==Way.Copy)return n.Home>0&&way==Way.Copy?1:0;
-        double t=taste[niche][(int)way];return way switch{Way.Plan=>t*Math.Min(1,Included/Usage(niche,sort)),Way.Deal=>t*Math.Clamp(.5+.7*trust,0,1.1),_=>t};
+        double t=taste[niche][(int)way];return way switch{Way.Plan=>t*Math.Min(1,Included/Usage(niche,sort,month)),Way.Deal=>t*Math.Clamp(.5+.7*trust,0,1.1),_=>t};
     }
     // What a client pays in a month. Worth is what the model is worth to this client.
-    public static double Pay(int niche,int sort,Way way,double price,double worth)=>way switch{Way.Api=>price*Usage(niche,sort),Way.Deal=>price*worth,_=>price};
+    public static double Pay(int niche,int sort,Way way,double price,double worth,int month=0)=>way switch{Way.Api=>price*Usage(niche,sort,month),Way.Deal=>price*worth,_=>price};
     // Niches that wait for an ability or a device open earlier when somebody builds the right model.
     public static bool Waits(int niche)=>Niches[niche].Home>0||Niches[niche].Needs.Skip(Skills.Written).Any(v=>v>0);
 }
@@ -160,8 +162,8 @@ public sealed partial class World {
             double fit=m.Home!=n.Home?0:Fit(niche,sort,m.Scores,Month+later);if(fit<=0)continue;
             double shy=Shy(fit)*Heat(niche,sort);var kit=BestKit(niche,sort,m);double all=Worth(niche,sort,m,trust,later,kit);if(all<=0)continue;
             foreach(var way in every){
-                double price=m.Price[(int)way],suit=price>0?Market.Suit(niche,sort,way,trust):0;if(suit<=0)continue;
-                double worth=all*suit,pay=Market.Pay(niche,sort,way,price,worth),gain=worth-pay+shy;if(best==null||gain>best.Gain)best=new(m,way,pay,worth,gain,kit);
+                double price=m.Price[(int)way],suit=price>0?Market.Suit(niche,sort,way,trust,Month):0;if(suit<=0)continue;
+                double worth=all*suit,pay=Market.Pay(niche,sort,way,price,worth,Month),gain=worth-pay+shy;if(best==null||gain>best.Gain)best=new(m,way,pay,worth,gain,kit);
             }
         }
         return best;
@@ -224,7 +226,7 @@ public sealed partial class World {
     }
     public Model[] OnSale(Studio s)=>s.Models.Where(m=>m.Live).ToArray();
     // Power that a thousand clients of a niche take, tools and heavy users included.
-    public double Weight(int niche,int sort,Pick p)=>p.Model.Load*Market.Usage(niche,sort)*KitLoad(p.Kit)*(p.Way==Way.Plan?Market.Eager:1);
+    public double Weight(int niche,int sort,Pick p)=>p.Model.Load*Market.Usage(niche,sort,Month)*KitLoad(p.Kit)*(p.Way==Way.Plan?Market.Eager:1);
     // What is left of a payment after the power for the answers and the people who look after contracts.
     double Earn(int niche,int sort,Pick p,double rent)=>p.Pay*(p.Way==Way.Deal?1-Market.Staff:1)-Weight(niche,sort,p)/1000*rent;
     sealed class Row{public int Niche,Sort;public double[] Worth;public double Others,Cost,Size,Heat,Shy,Gain,Earn;}
@@ -237,13 +239,13 @@ public sealed partial class World {
             for(int b=0;b<Market.Sorts.Length;b++){
                 if(Fit(i,b,m.Scores,Month+3)<=0)continue;
                 var kit=BestKit(i,b,m);double worth=Worth(i,b,m,s.Trust,3,kit);if(worth<=0)continue;var mate=mates.Length==0?null:Choose(s,i,b,mates,3);
-                rows.Add(new(){Niche=i,Sort=b,Worth=[..every.Select(w=>worth*Market.Suit(i,b,w,s.Trust))],Others=Rest(s,i,b,3),Cost=m.Load*Market.Usage(i,b)*KitLoad(kit)/1000*rent,Size=Size(i,b,Math.Max(Month,Dawns[i])+6),Heat=Heat(i,b),Shy=Shy(Fit(i,b,m.Scores,Month+3))*Heat(i,b),
+                rows.Add(new(){Niche=i,Sort=b,Worth=[..every.Select(w=>worth*Market.Suit(i,b,w,s.Trust,Month))],Others=Rest(s,i,b,3),Cost=m.Load*Market.Usage(i,b,Month)*KitLoad(kit)/1000*rent,Size=Size(i,b,Math.Max(Month,Dawns[i])+6),Heat=Heat(i,b),Shy=Shy(Fit(i,b,m.Scores,Month+3))*Heat(i,b),
                     Gain=mate?.Gain??double.NegativeInfinity,Earn=mate==null?0:Earn(i,b,mate,rent)});
             }
         }
         double[] price=[12,18,.4,rows.Count==0?1:.45*rows.Max(r=>r.Worth[3])];for(int k=0;k<4;k++)if(!open[k]||(k==(int)Way.Copy)!=(m.Home>0))price[k]=0;
         if(rows.Count==0)return price;
-        (double Gain,double Earn) Sale(Row r,int k,double v){double worth=r.Worth[k],pay=Market.Pay(r.Niche,r.Sort,(Way)k,v,worth);return (worth-pay+r.Shy,pay*(k==(int)Way.Deal?1-Market.Staff:1)-r.Cost*(k==(int)Way.Plan?Market.Eager:1));}
+        (double Gain,double Earn) Sale(Row r,int k,double v){double worth=r.Worth[k],pay=Market.Pay(r.Niche,r.Sort,(Way)k,v,worth,Month);return (worth-pay+r.Shy,pay*(k==(int)Way.Deal?1-Market.Staff:1)-r.Cost*(k==(int)Way.Plan?Market.Eager:1));}
         var held=new (double Gain,double Earn,double Sum)[rows.Count];
         for(int pass=0;pass<2;pass++)for(int k=0;k<4;k++){
             if(price[k]<=0)continue;
@@ -312,7 +314,7 @@ public sealed partial class World {
             o.Model=s.Models.IndexOf(p.Model);o.Way=p.Way;o.Price=p.Pay;o.Kit=p.Kit;o.Gain=p.Gain+Talk(i,k,p.Model);o.Mate=BestMate(s,i,p.Model);
         }
     }
-    public double LoadOf(Studio s,Offer o)=>o.Clients/1000*s.Models[o.Model].Load*Market.Usage(o.Niche,o.Sort)*(1-Spared(s,o))*KitLoad(o.Kit)*(o.Way==Way.Plan?Market.Eager:1);
+    public double LoadOf(Studio s,Offer o)=>o.Clients/1000*s.Models[o.Model].Load*Market.Usage(o.Niche,o.Sort,Month)*(1-Spared(s,o))*KitLoad(o.Kit)*(o.Way==Way.Plan?Market.Eager:1);
     // People who look after contracts.
     static double Clerks(Studio s)=>s.Offers.Where(o=>o.Way==Way.Deal).Sum(o=>o.Income)*Market.Staff;
     // Below one, some clients wait for answers and part of them leaves.

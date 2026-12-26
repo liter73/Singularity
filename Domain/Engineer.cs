@@ -11,7 +11,7 @@ public static class Engineer {
             if(mix[k]<=0)continue;var b=Market.Sorts[k];
             double fit=(points-w.Floor(niche,k,then))/(m.Span*b.Span);fit=Math.Min(fit,b.Cap+.1*(fit-b.Cap));
             // Tools make a good model worth more, and they need power too.
-            double cost=n.Load*Market.Usage(niche,k)/1000*rent/Market.Budget(niche,k);
+            double cost=n.Load*Market.Usage(niche,k,w.Month)/1000*rent/Market.Budget(niche,k);
             if(fit>0)foreach(var t in Tools.Best(niche,d,scores,w.Month+6,cost)){fit+=fit*Tools.Worth(t,niche)*Tools.Skill(t,scores);cost*=1+t.Load;}
             sum+=mix[k]*((fit>0?fit*ease:fit)-cost);
         }

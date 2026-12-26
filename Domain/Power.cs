@@ -17,8 +17,8 @@ public static class Power {
         new("DGX H100",Dates.At(2023,5),8,.64,10.2,400_000,0),
         new("DGX B200",Dates.At(2025,2),20,1.44,14.3,515_000,0),
         new("Vera Rubin NVL72",Dates.At(2026,9),500,20.7,190,7_500_000,1),
-        new("Стойка 2028",Dates.At(2028,3),1_300,60,260,14_000_000,1),
-        new("Стойка 2030",Dates.At(2030,1),3_200,160,340,24_000_000,2)};
+        new("Стойка 2028",Dates.At(2028,3),1_300,60,260,22_000_000,1),
+        new("Стойка 2030",Dates.At(2030,1),3_200,160,340,45_000_000,2)};
     public static readonly Standard[] Standards={
         new("Воздух","Вентиляторы гонят холодный воздух между рядами. Дёшево, но плотные стойки перегреваются.",0,60,1.18,.013,0,0),
         new("Вода к процессору","Трубки с водой подходят к каждому процессору. Без них не работают стойки Vera Rubin.",Dates.At(2022,1),280,1.07,.006,900_000,1_600_000),
@@ -36,7 +36,7 @@ public static class Power {
     public static long Resale(Batch b,int month)=>(long)(Math.Min(b.Paid/Math.Max(1,b.Count),Price(b.Machine,month))*.62*Math.Pow(.85,(month-b.Since)/12d))*b.Count;
     // PF of new servers that all makers together deliver in a month. One studio gets a sixth of it at most.
     public const double Rise=.5,Part=1d/6;
-    public static double Output(int month)=>6*(2+Math.Exp(1.07*month/12));
+    public static double Output(int month)=>14*(2+Math.Exp(1.2*month/12));
     public static int Lead(int count)=>count<20?1:count<400?2:3;
 }
 public sealed partial class Studio {
