@@ -22,6 +22,38 @@ static partial class CampaignTests {
         var b=new Book{Spent=[70,20,10,0],Income=[60,60,60],Costs=[10,10,10]};Expect(b.Made==100&&b.Profit==50&&b.Back==2,$"paid back in the second month {b.Back}");
         Expect(new Book{Spent=[1000,0,0,0],Income=[60],Costs=[10]}.Back==0&&new Book{Spent=[100,0,0,0],Income=[10,10],Costs=[20,20]}.Back==0,"not yet, and never");
     }
+    // A strong release brings a crowd in its first month. The rules rent power for it at once, as long as the crowd pays more than the rent.
+    static void Crowds(){
+        (World,Studio,Model) Day(bool cloud){
+            var w=World.Create(4);while(w.Month<Dates.At(2024,6)){Bot.Play(w,w.Me);w.Step();}
+            var s=w.Me;var top=w.Studios.SelectMany(x=>x.Models).Where(m=>m.Live&&m.Tier==Tier.Flagship&&m.Home==0).MaxBy(World.Mark);foreach(var x in s.Models)x.Off=true;s.Project=s.Side=null;s.Line.Clear();
+            var m=top.Copy();m.Name=m.Family="Проба";m.Owner=null;m.Out=-1;m.Off=false;m.Kind=Origin.New;m.Scores=m.Scores.Select(v=>v>0?v+60:0).ToArray();s.Models.Add(m);
+            foreach(var x in s.Sites)x.Racks=[..x.Racks.Select(b=>b with{Count=Math.Max(1,b.Count/8)})];s.Leases.Clear();w.Rent(s,0);s.Cash=60_000_000;s.Policy.Cloud=cloud;s.Policy.Long=false;
+            m.Price=w.Prices(s,m,World.Usual(s,0));Expect(w.Launch(s,m),"a release "+w.LaunchBlock(s,m,0,0));return (w,s,m);
+        }
+        var (w,s,m)=Day(true);var served=new List<double>();
+        for(int i=0;i<World.Check;i++){
+            w.Step();served.Add(s.Offers.Sum(o=>w.LoadOf(s,o))/s.Busy);if(i>0)continue;
+            long paid=-s.Pages[^1].Sums[(int)Costs.Rent];double due=(s.Busy-s.OwnPF())*w.RentPrice();
+            Expect(s.Rented>s.OwnPF()&&paid>.7*due&&paid<1.5*due&&paid<s.Pages[^1].Income,$"rented for the crowd of the first month {s.Rented:F0} beside {s.OwnPF():F0} of its own, paid {Dates.Short(paid)} against {Dates.Short(due)}");
+        }
+        Expect(served[0]>.6&&served[1]>.85&&served[2]>.95&&m.Came[1]>.7*m.Hoped[1],$"nobody waits: {string.Join(" ",served.Select(v=>v.ToString("F2")))}, {m.Came[1]/m.Hoped[1]:P0} of the forecast");
+        // Versions made from a model work for it: their buyers came for what it can do.
+        var (z,u,first)=Day(true);z.Step();var tuned=first.Copy();tuned.Name="Проба Код";tuned.Kind=Origin.Tuned;tuned.Parent="Проба";tuned.Trade=Skills.Code;tuned.Out=-1;tuned.Scores=tuned.Scores.Select((v,i)=>i==Skills.Code?v+60:v).ToArray();u.Models.Add(tuned);
+        Expect(z.Launch(u,tuned),"a version "+z.LaunchBlock(u,tuned,0,0));for(int i=1;i<World.Check;i++)z.Step();double both=u.Offers.Where(o=>u.Models[o.Model]==first||u.Models[o.Model]==tuned).Sum(o=>o.Income),alone=u.Offers.Where(o=>u.Models[o.Model]==first).Sum(o=>o.Income);
+        Expect(Near(first.Came[1],both,.001)&&alone<both&&first.Verdict.Contains("Проба Код"),$"a model and its versions {Dates.Short(first.Came[1])} of {Dates.Short(both)}, alone {Dates.Short(alone)}: {first.Verdict}");
+        var (x,own,_)=Day(false);x.Step();Expect(own.Rented==0&&own.Late==x.Month,"no cloud without permission: clients wait");
+        // Clients who pay less than their servers cost get no servers.
+        var (y,t,poor)=Day(true);y.Charge(t,poor,[1,0,0,0]);t.Policy.Spend=.1;for(int i=0;i<2;i++)y.Step();
+        Expect(t.Offers.Sum(o=>o.Clients)>0&&t.Rented*y.RentPrice()<t.Purse*.07+t.Sales()*.41,$"nobody rents at a loss: {Dates.Short(t.Rented*y.RentPrice())} beside {Dates.Short(t.Sales())}");
+    }
+    // Whatever has earned nothing for a year leaves the shelf when there is something newer.
+    static void Shelf(){
+        var w=Person(6,2_500_000,0,84);var s=w.Me;var idle=s.Models.Where(m=>m.Live&&m.Book.Income.Count>=15&&m.Book.Income.TakeLast(15).Sum()<=0&&s.Models.Any(x=>x.Live&&x.Home==m.Home&&x.Out>m.Out)).ToArray();
+        Expect(!s.Closed&&idle.Length==0&&s.Models.Any(m=>m.Off),$"still on sale: {string.Join(", ",idle.Select(m=>m.Name))}");
+        var old=s.Models.FirstOrDefault(m=>m.Off)??s.Models[0];Expect(w.Notes.Any(n=>n.Text.Contains($"«{old.Name}» снята с продажи")&&n.Quiet),"the player is told quietly");
+        Expect(w.Withdraw(s,old,false),"back on sale");Pass(w,4);Expect(old.Live,"what the player has put back stays");
+    }
     // One number and four reasons: strength, demand, money and what was hoped for.
     static void Judging(){
         World Field(double more){

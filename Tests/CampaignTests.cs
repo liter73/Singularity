@@ -30,7 +30,7 @@ static partial class CampaignTests {
 
     public static int Run(){
         failed=0;
-        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Books,Judging,Hints,Crown,Aims,Foresight,Saving,Statistics,Beginners,Campaigns];
+        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Books,Crowds,Shelf,Judging,Hints,Crown,Aims,Foresight,Saving,Statistics,Beginners,Campaigns];
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
         Console.WriteLine(failed==0?"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
@@ -425,7 +425,8 @@ static partial class CampaignTests {
         }
         // Whoever closes has been told long before, and the forecast of a release is worth something.
         var lost=Play(2_500_000,0,84);foreach(var w in lost.Where(w=>w.Me.Closed))Expect(w.Notes.Any(n=>n.Text.StartsWith("Денег хватит")&&w.Month-n.Month>=9),"months to act before the end");
-        var came=lost.SelectMany(w=>w.Me.Models.Where(m=>m.Came!=null&&m.Hoped[1]>0)).Select(m=>m.Came[1]/m.Hoped[1]).ToArray();Expect(came.Average() is >.65 and <1.35,$"forecasts of releases come true: {came.Average():P0}");
+        var came=lost.SelectMany(w=>w.Me.Models.Where(m=>m.Came!=null&&m.Hoped[1]>0)).Select(m=>m.Came[1]/m.Hoped[1]).Order().ToArray();double Of(double part)=>came[(int)(came.Length*part)];
+        Expect(came.Length>30&&Of(.5) is >.8 and <1.25&&Of(.2)>.6&&Of(.8)<1.8,$"forecasts of releases come true: {Of(.2):P0}, {Of(.5):P0} and {Of(.8):P0}");
     }
     static void Statistics(){
         var w=World.Create(7);while(w.Month<72&&!w.Over){Bot.Play(w,w.Me);w.Step();}
