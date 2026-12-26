@@ -1,18 +1,19 @@
 namespace Singularity;
 
 // Taste is the order of tests a studio cares about. Appetite is the share of money it dares to spend.
-// Lab is the share of the pool for studies, Dare how often they run ahead of the world, Open how often they are published.
-public record Persona(string Name,string Brand,int From,long Cash,double[] Taste,double Appetite,double Price,string Home,double Devices=.4,double Lab=.12,double Dare=.3,double Open=.6);
+// Lab is the share of the sales for studies, Dare how often they run ahead of the world, Open how often they are published.
+// First is the number of its first model in the campaign, Reach the size of its large models next to those of the boldest studios.
+public record Persona(string Name,string Brand,int From,long Cash,double[] Taste,double Appetite,double Price,string Home,double Devices=.4,double Lab=.12,double Dare=.3,double Open=.6,int First=1,double Reach=1);
 public static class Bot {
     public static Persona Of(Studio s)=>Array.Find(All,x=>x.Name==s.Name);
     public static readonly Persona[] All={
-        new("OpenAI","GPT",0,6_000_000,[1,1.2,1.5,1,1.2,1,.8,1.6,1.4,1.3,1.3],.8,1,"TX",.4,.14,.35,.35),
+        new("OpenAI","GPT",0,6_000_000,[1,1.2,1.5,1,1.2,1,.8,1.6,1.4,1.3,1.3],.8,1,"TX",.4,.14,.35,.35,2),
         new("Google","Gemini",0,9_000_000,[1.6,1,.9,1,1.2,1.6,1.4,1.2,1.2,1.8,.8],.55,1,"OR",.5,.16,.25,.85),
-        new("AI21","Jurassic",Dates.At(2019,6),4_000_000,[.8,2.2,.7,.4,.6,.3,1.3,.2,.2,.1,.3],.6,.9,"VA",.3,.08,.1,.6),
-        new("Cohere","Command",Dates.At(2020,3),8_000_000,[1.4,.8,1.8,.5,.7,.6,1.8,.2,.7,.1,.8],.6,1.1,"NY",.4,.1,.15,.6),
+        new("AI21","Jurassic",Dates.At(2019,6),4_000_000,[.8,2.2,.7,.4,.6,.3,1.3,.2,.2,.1,.3],.6,.9,"VA",.3,.08,.1,.6,1,.45),
+        new("Cohere","Command",Dates.At(2020,3),8_000_000,[1.4,.8,1.8,.5,.7,.6,1.8,.2,.7,.1,.8],.6,1.1,"NY",.4,.1,.15,.6,1,.5),
         new("Anthropic","Claude",Dates.At(2021,5),70_000_000,[.9,.8,1,2,1.8,.7,1.3,.2,.3,.1,2],.75,1.1,"IN",.3,.15,.4,.5),
-        new("Mistral AI","Mistral",Dates.At(2023,6),250_000_000,[.9,1,1,1.4,.9,.7,1.4,.3,.9,.1,.8],.7,.65,"IL",.8,.12,.25,.9),
-        new("DeepSeek","DeepSeek",Dates.At(2023,9),400_000_000,[.8,.6,.7,1.7,1.9,.4,.9,.3,.2,.1,1.2],.7,.55,"IA",.6,.2,.6,1)};
+        new("Mistral AI","Mistral",Dates.At(2023,6),250_000_000,[.9,1,1,1.4,.9,.7,1.4,.3,.9,.1,.8],.7,.65,"IL",.8,.12,.25,.9,1,.5),
+        new("DeepSeek","DeepSeek",Dates.At(2023,9),400_000_000,[.8,.6,.7,1.7,1.9,.4,.9,.3,.2,.1,1.2],.7,.55,"IA",.6,.2,.6,1,1,.65)};
     // When a studio opens its models: the licence, the wait after the training and the first month. Devices are easier to share.
     static (Licence Deal,int Wait,int From) Habit(string name,bool device)=>name switch{
         "Mistral AI"=>(Licence.Free,device?1:8,Dates.At(2023,9)),"DeepSeek"=>(Licence.Free,device?1:3,Dates.At(2023,11)),
@@ -27,7 +28,8 @@ public static class Bot {
     static double Lean(World w,Studio s,int salt)=>.85+.3*new Random(unchecked(w.Seed*397+s.Name.Sum(c=>c)*31+salt)).NextDouble();
     // Releases what is ready, keeps prices fresh and takes old models off the shelf.
     public static void Trade(World w,Studio s,double greed,bool loud=true){
-        foreach(var m in s.Models.Where(m=>m.Out<0).ToArray()){
+        foreach(var m in s.Models.Where(m=>m.Out<0&&!World.Waits(s,m)).ToArray()){
+            if(m.Out>=0)continue; // it has come out together with the large one
             w.Charge(s,m,w.Prices(s,m,World.Usual(s,m.Home)),true);
             int star=Enumerable.Range(0,Skills.Count).Where(i=>m.Scores[i]>0).MaxBy(i=>m.Scores[i]-w.Record(i,s));
             w.Launch(s,m,loud&&m.Kind==Origin.New&&m.Scores[star]>w.Record(star,s)-40?(long)Math.Min(s.Cash*.06,w.AdScale(s)):0,star);
@@ -40,10 +42,10 @@ public static class Bot {
         int soon=w.Month+8;var dice=new Random(unchecked(w.Seed*53+s.Name.Sum(c=>c)*7+s.Models.Count*101));
         double Pays(int k,double power)=>Market.Niches[k].Needs.Select((v,i)=>v*taste[i]).Sum()*Math.Pow(Math.Max(Market.Niches[k].Crowd,w.Size(k,soon))*Market.Niches[k].Budget,power);
         var aims=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==0&&w.Near(s,k)).
-            Select(k=>(Niche:k,Weight:Pays(k,.5)*(.6+.8*dice.NextDouble())*(alarm>0&&w.Leader.Offers.Any(o=>o.Niche==k&&o.Share>.3)?1-.5*alarm:1))).OrderByDescending(a=>a.Weight).Take(4).ToArray();
+            Select(k=>(Niche:k,Weight:Pays(k,.5)*(.6+.8*dice.NextDouble())*(alarm>0&&w.Leader.Clients(k)>.3*w.Size(k,w.Month)?1-.5*alarm:1))).OrderByDescending(a=>a.Weight).Take(4).ToArray();
         // Now and then a studio adds buyers it does not serve yet, for example those who need video.
         if(s.Models.Count>3&&dice.NextDouble()<Spare){
-            var fresh=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==0&&w.Dawn(k)<=soon&&w.Near(s,k)&&s.Offers.All(o=>o.Niche!=k||o.Clients<1)).
+            var fresh=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==0&&w.Dawn(k)<=soon&&w.Near(s,k)&&s.Clients(k)<1).
                 Select(k=>(Niche:k,Weight:Pays(k,.25)*(.4+1.2*dice.NextDouble()))).OrderByDescending(a=>a.Weight).Take(1).ToArray();
             if(fresh.Length>0)aims=[..aims.Take(2),(fresh[0].Niche,aims.Length>0?aims[0].Weight:1)];
         }
@@ -52,18 +54,18 @@ public static class Bot {
         var from=s.Made.LastOrDefault(m=>m.Kind==Origin.New)?.Design??Design.Basic();
         foreach(var (skill,knob,level) in Engineer.Abilities)
             if(aims.Any(a=>Market.Niches[a.Niche].Needs[skill]>0)&&from.Set[knob]<level&&s.Can(knob,level))from=from.With(knob,level);
-        return Engineer.Tune(w,s,from,1.35*Rules.Reading(size),(t,n,d)=>aims.Sum(a=>a.Weight/all*Math.Max(-.4,Engineer.Value(w,d,t,n,a.Niche))),null,1,null,size);
+        return Engineer.Tune(w,s,from,1.35*Rules.Reading(size),(t,n,d)=>aims.Sum(a=>a.Weight/all*Math.Max(-.4,Engineer.Value(w,d,t,n,a.Niche,Tiers.Of(Tier.Flagship).Mix,Engineer.Lead(d.Size)))),null,1,null,size);
     }
     // What the second team makes of it: small models for the cloud and for devices, a specialist, later an update.
     public static List<Follow> Family(World w,Studio s,double[] taste,double devices){
         var list=new List<Follow>();var dice=new Random(unchecked(w.Seed*71+s.Name.Sum(c=>c)*11+w.Month*17));
         if(s.Has("distil")){
-            list.Add(new(Origin.Student,0,0));
-            for(int h=1;h<5;h++)if(s.Can(Knobs.Home,h)&&Enumerable.Range(0,Market.Niches.Length).Any(k=>Market.Niches[k].Home==h&&w.Dawn(k)<=w.Month+8)&&dice.NextDouble()<devices)list.Add(new(Origin.Student,h,0));
+            list.Add(new(Tier.Middle));list.Add(new(Tier.Small));
+            for(int h=1;h<5;h++)if(s.Can(Knobs.Home,h)&&Enumerable.Range(0,Market.Niches.Length).Any(k=>Market.Niches[k].Home==h&&w.Dawn(k)<=w.Month+8)&&dice.NextDouble()<devices)list.Add(new(Tiers.At(h)));
         }
         int best=Enumerable.Range(0,Skills.Written).MaxBy(i=>taste[i]*(.8+.4*dice.NextDouble()));
-        if(dice.NextDouble()<.6)list.Add(new(Origin.Tuned,0,best));
-        list.Add(new(Origin.Update,0,0));
+        if(dice.NextDouble()<.6)list.Add(new(Tier.Flagship,Origin.Tuned,best));
+        list.Add(new(Tier.Flagship,Origin.Update));
         return list;
     }
     // Servers of its own are better, but the reading does not wait for them: a part of the free money goes to the cloud for one training.
@@ -92,12 +94,15 @@ public static class Bot {
         if(s.Owned>.35&&(s.Cash<10*w.Running(s)&&s.Sales()<w.Running(s)||s.Rounds<4&&w.Month-s.LastRound>=12))w.Raise(s,.12);
         // When somebody runs far ahead, the others spend more, sell cheaper and look for buyers the leader does not hold.
         double alarm=s==w.Leader?0:w.Alarm;var o=s.Policy;
-        o.Spend=Math.Min(.95,p.Appetite*Lean(w,s,7)+.2*alarm);o.Aim=Step*Lean(w,s,w.Month/12)*(1+.3*alarm);s.Crew.Part=p.Lab;
+        o.Spend=Math.Min(.95,p.Appetite*Lean(w,s,7)+.2*alarm);o.Aim=Aim(w,s,p)*Lean(w,s,w.Month/12)*(1+.3*alarm);s.Crew.Part=p.Lab;
         Trade(w,s,p.Price*(1-.2*alarm));Learn(w,s,p.Brand,p.Taste,p.Devices,alarm);
         w.Suggest(s,p.Taste,p.Dare);Share(w,s);
     }
-    // How much larger the next model is.
-    public const double Step=2.4;
+    // How much larger the next model is. A studio that sells cheap answers keeps its distance from the largest models of the world.
+    public const double Step=4.2;
+    static double Aim(World w,Studio s,Persona p){
+        double top=w.Studios.Where(x=>!x.Closed).Max(w.Tried);return p.Reach>=1?Step:Math.Clamp(top*Step*p.Reach/w.Tried(s),1.6,Step*1.5);
+    }
 }
 public sealed partial class World {
     void Arrive(){

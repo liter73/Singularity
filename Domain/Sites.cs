@@ -30,7 +30,7 @@ public sealed class Policy {
     public bool On {get;set;}=true;
     public double Spend {get;set;}=.5; // the part of free money that may be spent in a month
     public int Reserve {get;set;}=6; // months of expenses that stay untouched
-    public double Aim {get;set;}=2.5; // how much larger the next model will be
+    public double Aim {get;set;}=4.2; // how much larger the next model will be
     public int Renew {get;set;}=1; // old servers: never, two generations later, at once
     public bool Fill {get;set;}=true;
     public bool Expand {get;set;}=true;
@@ -176,7 +176,7 @@ public sealed partial class World {
         return taste switch{1=>build*.5+power*2+wait*.5,2=>build*.5+power*.5+wait*3,_=>build+power+wait};
     }
     public State Advise(Studio s,double mw,int cooling)=>States.All.Where(t=>!s.Policy.Avoid.Contains(t.Code)&&Vacant(t)>=mw&&s.Sites.All(x=>x.State!=t.Code||x.Kind!=Plot.Own))
-        .OrderBy(t=>Rate(t,cooling,s.Policy.Taste)*(s==Me?1:.8+.4*new Random(unchecked(Seed*31+s.Name.Sum(c=>c)*17+t.Code[0]*131+t.Code[1])).NextDouble())).FirstOrDefault();
+        .OrderBy(t=>Rate(t,cooling,s.Policy.Taste)*(s.Human?1:.8+.4*new Random(unchecked(Seed*31+s.Name.Sum(c=>c)*17+t.Code[0]*131+t.Code[1])).NextDouble())).FirstOrDefault();
     public long Running(Studio s)=>Payroll(s)+PowerBill(s)+HallBill(s)+WorkBill(s)+s.Leases.Sum(l=>l.Monthly)+(long)(s.Rented*RentPrice());
     public double Spendable(Studio s)=>Math.Max(0,s.Cash-s.Policy.Reserve*(double)Math.Max(0,Running(s)-s.Sales()*.7)-Payroll(s))*s.Policy.Spend;
 

@@ -5,11 +5,16 @@ namespace Singularity;
 // Buyers get used to good models, so the floor rises by Rise points a year.
 // Floor is the score from which a model is useful at all, Span is how many points make it perfect.
 public record Niche(string Name,string Buyers,int From,double[] Needs,double Floor,double Span,double Budget,double Crowd,double Peak,double Usage,double Rise,double Haste=.12,int Home=0);
+// Buyers of a niche are not alike: some count every cent, others pay for the best answer there is.
+// Heads is their part of the niche. Budget and Usage are next to the average buyer, Shift and Span move the marks they look at,
+// Cap is how much more than enough they still notice, Heat how loosely they compare, Habit how many of them look around in a month.
+public record Sort(string Name,string About,double Heads,double Budget,double Usage,double Shift,double Span,double Cap,double Heat,double Habit);
 // Ways to be paid. People like a subscription, programmers pay for words, companies sign contracts, devices need a copy.
 public enum Way{Plan,Api,Deal,Copy}
-// What a studio sells in a niche this month. Buyers choose the model and the way themselves.
+// What a studio sells to one sort of buyers in a niche this month. Buyers choose the model and the way themselves.
 public sealed partial class Offer {
     public int Niche {get;set;}
+    public int Sort {get;set;}
     public int Model {get;set;}
     public Way Way {get;set;}
     public double Price {get;set;} // dollars a client pays in a month
@@ -69,6 +74,15 @@ public static class Market {
         new("Новые лекарства","Институты и фармкомпании",Dates.At(2028,9),Need(reason:.6,facts:.25,act:.15),909,200,9_000,3_000,400_000,160,19),
         new("Кино по сценарию","Киностудии и писатели",Dates.At(2029,1),Need(video:.55,voice:.25,text:.2),756,200,90,200_000,60_000_000,9,21),
         new("Управление городом","Города: транспорт, свет и вода",Dates.At(2029,8),Need(act:.4,reason:.35,sight:.25),916,200,60_000,1_500,60_000,900,16)};
+    public const int Thrifty=0,Plain=1,Keen=2;
+    public static readonly Sort[] Sorts={
+        new("Экономные","Им хватает простых ответов, и они ищут, где дешевле.",.55,.45,.6,-.5,.5,1,.25,.25),
+        new("Обычные","Смотрят и на качество, и на цену.",.35,1,1,-.05,.9,1.25,.28,.16),
+        new("Требовательные","Платят в несколько раз больше за лучший ответ и неохотно меняют то, к чему привыкли.",.1,3.2,2,.35,1,1.6,.2,.1)};
+    // Money of one sort next to the whole niche.
+    public static readonly double[] Money=Sorts.Select(b=>b.Heads*b.Budget/Sorts.Sum(x=>x.Heads*x.Budget)).ToArray();
+    public static double Usage(int niche,int sort)=>Niches[niche].Usage*Sorts[sort].Usage;
+    public static double Budget(int niche,int sort)=>Niches[niche].Budget*Sorts[sort].Budget;
     public static readonly string[] Where={"в облаке","на сервере компании","на рабочей станции","на ноутбуке","на телефоне"};
     // Slow answers scare people away, care brings a little trust.
     public static double Ease(Niche n,double speed,int care)=>(1-n.Haste*Math.Max(0,1-speed/45))*(1.1-.0042*(care-6)*(care-6));
@@ -83,12 +97,12 @@ public static class Market {
     // How well every way suits the buyers: subscription, API, contract. Devices have only their copy.
     static readonly double[][] taste=[[.5,1,.9],[.7,1,.3],[.8,1,.6],[1,.8,.5],[.3,1,1],[1,.9,.5],[1,.25,0],[1,.4,.4],[.8,1,.9],[.5,.9,1],[.3,.9,1],[.4,1,.8],[1,.8,.4],[.6,1,.7],[.3,.8,1],[.3,.8,1],[1,.5,.2],[.9,1,.6],
         [],[],[],[],[.5,1,.8],[1,.5,.1],[1,.6,.2],[1,.3,0],[],[],[.2,.8,1],[.8,1,.7],[0,.6,1]];
-    public static double Suit(int niche,Way way,double trust){
+    public static double Suit(int niche,int sort,Way way,double trust){
         var n=Niches[niche];if(n.Home>0||way==Way.Copy)return n.Home>0&&way==Way.Copy?1:0;
-        double t=taste[niche][(int)way];return way switch{Way.Plan=>t*Math.Min(1,Included/n.Usage),Way.Deal=>t*Math.Clamp(.5+.7*trust,0,1.1),_=>t};
+        double t=taste[niche][(int)way];return way switch{Way.Plan=>t*Math.Min(1,Included/Usage(niche,sort)),Way.Deal=>t*Math.Clamp(.5+.7*trust,0,1.1),_=>t};
     }
     // What a client pays in a month. Worth is what the model is worth to this client.
-    public static double Pay(int niche,Way way,double price,double worth)=>way switch{Way.Api=>price*Niches[niche].Usage,Way.Deal=>price*worth,_=>price};
+    public static double Pay(int niche,int sort,Way way,double price,double worth)=>way switch{Way.Api=>price*Usage(niche,sort),Way.Deal=>price*worth,_=>price};
     // Niches that wait for an ability or a device open earlier when somebody builds the right model.
     public static bool Waits(int niche)=>Niches[niche].Home>0||Niches[niche].Needs.Skip(Skills.Written).Any(v=>v>0);
 }
@@ -97,6 +111,9 @@ public sealed partial class Studio {
     public double Trust {get;set;}=.3;
     public int Late {get;set;}=-1; // the last month when clients waited for answers
     public double Busy {get;set;} // PF that clients asked for last month
+    public Offer At(int niche,int sort){foreach(var o in Offers)if(o.Niche==niche&&o.Sort==sort)return o;return null;}
+    public double Clients(int niche){double sum=0;foreach(var o in Offers)if(o.Niche==niche)sum+=o.Clients;return sum;}
+    public double Income(int niche){double sum=0;foreach(var o in Offers)if(o.Niche==niche)sum+=o.Income;return sum;}
 }
 public sealed partial class World {
     // The month when every niche opens in this campaign.
@@ -110,7 +127,11 @@ public sealed partial class World {
         return n.Crowd*n.Peak/(n.Crowd+(n.Peak-n.Crowd)*Math.Exp(-1.15*years));
     }
     public double Floor(int niche,int month)=>Market.Niches[niche].Floor+Market.Niches[niche].Rise*Math.Max(0,month-Dawns[niche])/12;
-    public double Fit(int niche,double[] scores,int month)=>Math.Clamp((Market.Points(Market.Niches[niche],scores)-Floor(niche,month))/Market.Niches[niche].Span,0,1.5);
+    public double Size(int niche,int sort,int month)=>Size(niche,month)*Market.Sorts[sort].Heads;
+    public double Floor(int niche,int sort,int month)=>Floor(niche,month)+Market.Sorts[sort].Shift*Market.Niches[niche].Span;
+    public double Fit(int niche,int sort,double[] scores,int month)=>Math.Clamp((Market.Points(Market.Niches[niche],scores)-Floor(niche,sort,month))/(Market.Niches[niche].Span*Market.Sorts[sort].Span),0,Market.Sorts[sort].Cap);
+    // The same for the niche as a whole: every sort counts as much as it pays.
+    public double Fit(int niche,double[] scores,int month){double sum=0;for(int k=0;k<Market.Sorts.Length;k++)sum+=Market.Money[k]*Fit(niche,k,scores,month);return sum;}
     // Points that make buyers come before their time.
     public static double Wake(int niche)=>Market.Niches[niche].Floor+.2*Market.Niches[niche].Span;
     // A niche worth preparing for: it opens soon, or the studio knows enough to open it.
@@ -125,33 +146,35 @@ public sealed partial class World {
     // A good name of a family is worth up to a tenth.
     public const double Name=.1;
     // What a model is worth to a buyer in a month.
-    public double Worth(int niche,Model m,double trust,int later=0,List<string> kit=null){
-        var n=Market.Niches[niche];if(m.Home!=n.Home)return 0;
-        return n.Budget*Fit(niche,m.Scores,Month+later)*Market.Ease(n,m.Speed*Tools.Drag(kit?.Count??0),m.Design.Set[Knobs.Care])*(.8+.4*trust)*(1+Name*m.Repute)*Borrowed(m)*(kit==null?1:KitWorth(niche,m,kit));
+    public double Worth(int niche,int sort,Model m,double trust,int later=0,List<string> kit=null){
+        var n=Market.Niches[niche];if(m.Home!=n.Home)return 0;double fit=Fit(niche,sort,m.Scores,Month+later);if(fit<=0)return 0;
+        return Market.Budget(niche,sort)*fit*Market.Ease(n,m.Speed*Tools.Drag(kit?.Count??0),m.Design.Set[Knobs.Care])*(.8+.4*trust)*(1+Name*m.Repute)*Borrowed(m)*(kit==null?1:KitWorth(niche,m,kit));
     }
-    // The best thing a studio can offer to a niche: a model, the way to pay and what the buyer gets.
+    public double Worth(int niche,Model m,double trust)=>Enumerable.Range(0,Market.Sorts.Length).Max(k=>Worth(niche,k,m,trust));
+    // The best thing a studio can offer to one sort of buyers: a model, the way to pay and what the buyer gets.
     public sealed record Pick(Model Model,Way Way,double Pay,double Worth,double Gain,List<string> Kit);
-    public Pick Choose(Studio s,int niche,IEnumerable<Model> mine,int later=0){
+    static readonly Way[] every=Enum.GetValues<Way>();
+    public Pick Choose(Studio s,int niche,int sort,IEnumerable<Model> mine,int later=0){
         Pick best=null;var n=Market.Niches[niche];double trust=Math.Min(1,s.Trust+.01*later); // trust grows while clients are served
         foreach(var m in mine){
-            if(m.Home!=n.Home)continue;
-            var kit=BestKit(niche,m);double all=Worth(niche,m,trust,later,kit);if(all<=0)continue;
-            foreach(var way in Enum.GetValues<Way>()){
-                double price=m.Price[(int)way],suit=price>0?Market.Suit(niche,way,trust):0;if(suit<=0)continue;
-                double worth=all*suit,pay=Market.Pay(niche,way,price,worth),gain=worth-pay;if(best==null||gain>best.Gain)best=new(m,way,pay,worth,gain,kit);
+            if(m.Home!=n.Home||Fit(niche,sort,m.Scores,Month+later)<=0)continue;
+            var kit=BestKit(niche,sort,m);double all=Worth(niche,sort,m,trust,later,kit);if(all<=0)continue;
+            foreach(var way in every){
+                double price=m.Price[(int)way],suit=price>0?Market.Suit(niche,sort,way,trust):0;if(suit<=0)continue;
+                double worth=all*suit,pay=Market.Pay(niche,sort,way,price,worth),gain=worth-pay;if(best==null||gain>best.Gain)best=new(m,way,pay,worth,gain,kit);
             }
         }
         return best;
     }
     // Words that people hear about a fresh model draw them in for some months.
-    static double Talk(int niche,Model m)=>m.Buzz*Market.Niches[niche].Budget*(.05+.2*Market.Niches[niche].Needs[m.Star]);
-    static double Heat(int niche)=>.16*Market.Niches[niche].Budget;
+    static double Talk(int niche,int sort,Model m)=>m.Buzz*Market.Budget(niche,sort)*(.05+.2*Market.Niches[niche].Needs[m.Star]);
+    static double Heat(int niche,int sort)=>Market.Sorts[sort].Heat*Market.Budget(niche,sort);
     // Weight of everybody else in a niche: rivals and those who buy nothing. Rival prices are public.
     // Pull is what a fresh model of the studio has there: a rival who releases one by then will be as good.
-    public double Rest(Studio s,int niche,int later=0,double pull=0){
-        var n=Market.Niches[niche];double fade=n.Budget*n.Rise*later/12/n.Span,sum=Aside(niche);
+    public double Rest(Studio s,int niche,int sort,int later=0,double pull=0){
+        var n=Market.Niches[niche];double heat=Heat(niche,sort),fade=Market.Budget(niche,sort)*n.Rise*later/12/(n.Span*Market.Sorts[sort].Span),sum=Aside(niche,sort);
         foreach(var x in Studios)if(x!=s&&!x.Closed){
-            double held=0;foreach(var o in x.Offers)if(o.Niche==niche)held+=Math.Exp((o.Gain-fade)/Heat(niche));
+            double held=x.At(niche,sort) is {} o?Math.Exp((o.Gain-fade)/heat):0;
             sum+=pull>0&&n.Home==0&&Due(x)<=later?Math.Max(held,Equal*pull):held;
         }
         // Studios that are only being founded need most of a year for their first model.
@@ -163,19 +186,19 @@ public sealed partial class World {
     public const double Equal=1,Kept=.65;
     double Due(Studio s)=>s.Models.Any(m=>m.Out<0&&m.Kind==Origin.New)?0:s.Project is {Kind:Origin.New} p?Math.Min(Ahead(s,p).Sum(),Year):Year;
     const int Year=10; // in this time everybody has something new, and people change their habits about two months late
-    // What the models of a studio would sell: clients after a month and after a year, niche by niche.
-    public sealed record Look(int Niche,Pick Pick,double Soon,double Third,double Later);
+    // What the models of a studio would sell: clients after a month, after some months and after a year, one sort of buyers after another.
+    public sealed record Look(int Niche,int Sort,Pick Pick,double Soon,double Third,double Later);
     // Lead is the number of months until the release. By then the buyers want more, and the rivals have more to offer.
     public List<Look> Outlook(Studio s,IReadOnlyCollection<Model> mine,int lead=0){
         var list=new List<Look>();
-        for(int i=0;i<Market.Niches.Length;i++){
-            if(Dawns[i]>Month||Choose(s,i,mine,1+lead) is not {} now)continue;
-            double held=lead>0?0:s.Offers.Find(o=>o.Niche==i)?.Share??0,talk=Talk(i,now.Model),habit=Habit+.35*now.Model.Buzz;
-            double fresh=Math.Exp(Kept*now.Worth/Heat(i)),pull=Math.Exp((now.Gain+talk)/Heat(i)),part=pull/(pull+Rest(s,i,lead,lead>0?fresh:0)),soon=held+habit*(part-held);
-            double calm=Math.Exp((now.Gain+talk*.55)/Heat(i)),third=calm/(calm+Rest(s,i,lead+Check,fresh));third+=(held-third)*Math.Pow(1-habit,Check);
-            var then=Choose(s,i,mine,lead+Year);double last=0;
-            if(then!=null){last=Math.Exp(then.Gain/Heat(i));last/=last+Rest(s,i,lead+Year,fresh);}
-            list.Add(new(i,now,Math.Floor(Size(i,Month+lead+1)*soon),Math.Floor(Size(i,Month+lead+Check)*third),Math.Floor(Size(i,Month+lead+12)*last)));
+        for(int i=0;i<Market.Niches.Length;i++)if(Dawns[i]<=Month)for(int k=0;k<Market.Sorts.Length;k++){
+            if(Choose(s,i,k,mine,1+lead) is not {} now)continue;
+            double held=lead>0?0:s.At(i,k)?.Share??0,talk=Talk(i,k,now.Model),habit=Market.Sorts[k].Habit+.35*now.Model.Buzz,heat=Heat(i,k);
+            double fresh=Math.Exp(Kept*now.Worth/heat),pull=Math.Exp((now.Gain+talk)/heat),part=pull/(pull+Rest(s,i,k,lead,lead>0?fresh:0)),soon=held+habit*(part-held);
+            double calm=Math.Exp((now.Gain+talk*.55)/heat),third=calm/(calm+Rest(s,i,k,lead+Check,fresh));third+=(held-third)*Math.Pow(1-habit,Check);
+            var then=Choose(s,i,k,mine,lead+Year);double last=0;
+            if(then!=null){last=Math.Exp(then.Gain/heat);last/=last+Rest(s,i,k,lead+Year,fresh);last+=(third-last)*Math.Pow(1-Market.Sorts[k].Habit,Year-Check);}
+            list.Add(new(i,k,now,Math.Floor(Size(i,k,Month+lead+1)*soon),Math.Floor(Size(i,k,Month+lead+Check)*third),Math.Floor(Size(i,k,Month+lead+12)*last)));
         }
         return list;
     }
@@ -196,35 +219,45 @@ public sealed partial class World {
     }
     public Model[] OnSale(Studio s)=>s.Models.Where(m=>m.Live).ToArray();
     // Power that a thousand clients of a niche take, tools and heavy users included.
-    public double Weight(int niche,Pick p)=>p.Model.Load*Market.Niches[niche].Usage*KitLoad(p.Kit)*(p.Way==Way.Plan?Market.Eager:1);
-    // Prices that bring the most money while nobody answers them. Closed ways stay closed.
+    public double Weight(int niche,int sort,Pick p)=>p.Model.Load*Market.Usage(niche,sort)*KitLoad(p.Kit)*(p.Way==Way.Plan?Market.Eager:1);
+    // What is left of a payment after the power for the answers and the people who look after contracts.
+    double Earn(int niche,int sort,Pick p,double rent)=>p.Pay*(p.Way==Way.Deal?1-Market.Staff:1)-Weight(niche,sort,p)/1000*rent;
+    sealed class Row{public int Niche,Sort;public double[] Worth;public double Others,Cost,Size,Heat,Gain,Earn;}
+    // Prices that bring the studio the most money while nobody answers them. Closed ways stay closed.
+    // The other models of the studio keep their prices: buyers who like them more stay there.
     public double[] Prices(Studio s,Model m,bool[] open){
-        var rows=new List<(int Niche,double Worth,double Others,double Cost,double Size)>();double rent=RentPrice()*.6;
+        var rows=new List<Row>();double rent=RentPrice()*.6;var mates=s.Models.Where(x=>x.Live&&x!=m&&x.Home==m.Home).ToArray();
         for(int i=0;i<Market.Niches.Length;i++){
             if(Dawns[i]>Month+2||m.Home!=Market.Niches[i].Home)continue;
-            var kit=BestKit(i,m);double worth=Worth(i,m,s.Trust,3,kit);if(worth<=0)continue;
-            rows.Add((i,worth,Rest(s,i,3),m.Load*Market.Niches[i].Usage*KitLoad(kit)/1000*rent,Size(i,Math.Max(Month,Dawns[i])+6)));
-        }
-        double[] price=[12,18,.4,rows.Count==0?1:.45*rows.Max(r=>r.Worth)];for(int k=0;k<4;k++)if(!open[k]||(k==(int)Way.Copy)!=(m.Home>0))price[k]=0;
-        if(rows.Count==0)return price;
-        double Profit(){
-            double sum=0;
-            foreach(var r in rows){
-                double best=double.NegativeInfinity,earn=0;
-                for(int k=0;k<4;k++){
-                    double suit=price[k]>0?Market.Suit(r.Niche,(Way)k,s.Trust):0;if(suit<=0)continue;
-                    double worth=r.Worth*suit,pay=Market.Pay(r.Niche,(Way)k,price[k],worth);if(worth-pay<=best)continue;
-                    best=worth-pay;earn=pay*(k==2?1-Market.Staff:1)-r.Cost*(k==0?Market.Eager:1);
-                }
-                if(double.IsNegativeInfinity(best))continue;
-                double e=Math.Exp(best/Heat(r.Niche));sum+=r.Size*e/(e+r.Others)*earn;
+            for(int b=0;b<Market.Sorts.Length;b++){
+                if(Fit(i,b,m.Scores,Month+3)<=0)continue;
+                var kit=BestKit(i,b,m);double worth=Worth(i,b,m,s.Trust,3,kit);if(worth<=0)continue;var mate=mates.Length==0?null:Choose(s,i,b,mates,3);
+                rows.Add(new(){Niche=i,Sort=b,Worth=[..every.Select(w=>worth*Market.Suit(i,b,w,s.Trust))],Others=Rest(s,i,b,3),Cost=m.Load*Market.Usage(i,b)*KitLoad(kit)/1000*rent,Size=Size(i,b,Math.Max(Month,Dawns[i])+6),Heat=Heat(i,b),
+                    Gain=mate?.Gain??double.NegativeInfinity,Earn=mate==null?0:Earn(i,b,mate,rent)});
             }
-            return sum;
         }
+        double[] price=[12,18,.4,rows.Count==0?1:.45*rows.Max(r=>r.Worth[3])];for(int k=0;k<4;k++)if(!open[k]||(k==(int)Way.Copy)!=(m.Home>0))price[k]=0;
+        if(rows.Count==0)return price;
+        (double Gain,double Earn) Sale(Row r,int k,double v){double worth=r.Worth[k],pay=Market.Pay(r.Niche,r.Sort,(Way)k,v,worth);return (worth-pay,pay*(k==(int)Way.Deal?1-Market.Staff:1)-r.Cost*(k==(int)Way.Plan?Market.Eager:1));}
+        var held=new (double Gain,double Earn,double Sum)[rows.Count];
         for(int pass=0;pass<2;pass++)for(int k=0;k<4;k++){
             if(price[k]<=0)continue;
+            // What the buyers do while this way is closed.
+            for(int at=0;at<rows.Count;at++){
+                var r=rows[at];var best=(r.Gain,r.Earn);
+                for(int j=0;j<4;j++)if(j!=k&&price[j]>0&&r.Worth[j]>0){var x=Sale(r,j,price[j]);if(x.Gain>best.Gain)best=x;}
+                double e=double.IsNegativeInfinity(best.Gain)?0:Math.Exp(best.Gain/r.Heat);held[at]=(best.Gain,best.Earn,r.Size*e/(e+r.Others)*best.Earn);
+            }
             double top=double.NegativeInfinity,pick=price[k];
-            foreach(double v in Steps[k]){price[k]=v;double p=Profit();if(p>top){top=p;pick=v;}}
+            foreach(double v in Steps[k]){
+                double sum=0;
+                for(int at=0;at<rows.Count;at++){
+                    var r=rows[at];if(r.Worth[k]<=0){sum+=held[at].Sum;continue;}
+                    var x=Sale(r,k,v);if(x.Gain<=held[at].Gain){sum+=held[at].Sum;continue;}
+                    double e=Math.Exp(x.Gain/r.Heat);sum+=r.Size*e/(e+r.Others)*x.Earn;
+                }
+                if(sum>top){top=sum;pick=v;}
+            }
             price[k]=pick;
         }
         return price;
@@ -251,30 +284,30 @@ public sealed partial class World {
         double heard=spend/(spend+AdScale(s));
         return gap>=0?(Math.Min(1,heard*1.25),.05*heard,gap):gap>-40?(heard*.8,0,gap):(heard*.4,-.08*heard,gap);
     }
-    public string LaunchBlock(Studio s,Model m,long spend,int star)=>!Trading(s)?"Партия завершена":m.Out>=0?"Модель уже вышла":spend<0||spend>s.Purse?"Не хватает денег":star<0||star>=Skills.Count||m.Scores[star]<=0?"Модель этого не умеет":PriceBlock(s,m,m.Price);
+    public string LaunchBlock(Studio s,Model m,long spend,int star)=>!Trading(s)?"Партия завершена":m.Out>=0?"Модель уже вышла":Waits(s,m)?"Поколение открывает флагман, остальные модели выходят вместе с ним":spend<0||spend>s.Purse?"Не хватает денег":star<0||star>=Skills.Count||m.Scores[star]<=0?"Модель этого не умеет":PriceBlock(s,m,m.Price);
     public bool Launch(Studio s,Model m,long spend=0,int star=0){
         if(m.Scores[star]<=0)star=Array.IndexOf(m.Scores,m.Scores.Max());
         if(LaunchBlock(s,m,spend,star)!="")return false;
         var (buzz,trust,gap)=Promise(s,m,spend,star);m.Out=Month;m.Buzz=buzz;m.Star=star;s.Trust=Math.Clamp(s.Trust+trust,0,1);if(spend>0)Pay(s,-spend,Costs.Ads);
-        Tell(s,$"{s.Name} выпускает модель «{m.Name}»."+(spend<=0?"":gap>=0?$" На показе она побила рекорд в тесте «{Skills.Names[star]}».":gap>-40?" О ней много говорят.":$" Показ разочаровал: в тесте «{Skills.Names[star]}» есть модели сильнее."),s==Me,Topic.Release);
+        Tell(s,$"{s.Name} выпускает модель «{m.Name}»."+(spend<=0?"":gap>=0?$" На показе она побила рекорд в тесте «{Skills.Names[star]}».":gap>-40?" О ней много говорят.":$" Показ разочаровал: в тесте «{Skills.Names[star]}» есть модели сильнее."),s.Human,Topic.Release);
         if(m.Wish!=Licence.Closed)Release(s,m,m.Wish);
         Awaken(s,m);
-        if(s==Me){var look=Outlook(s,OnSale(s)).Where(l=>l.Pick.Model==m).ToArray();m.Hoped=[look.Sum(l=>l.Third),look.Sum(l=>l.Third*l.Pick.Pay)];}
+        if(s.Human){var look=Outlook(s,OnSale(s)).Where(l=>l.Pick.Model==m).ToArray();m.Hoped=[look.Sum(l=>l.Third),look.Sum(l=>l.Third*l.Pick.Pay)];}
+        // The smaller ones of the generation that are ready come out with it.
+        if(m.Kind==Origin.New&&s.Ship)foreach(var x in s.Models.Where(x=>x.Out<0&&x.Family==m.Family&&x.Gen==m.Gen).ToArray())Launch(s,x);
         Display(s);return true;
     }
-    // Every model on sale goes to every niche where it is good enough. In each of them buyers take the best of the studio.
+    // Every model on sale goes to every niche where it is good enough. In each of them every sort of buyers takes the best for itself.
     void Display(Studio s){
         var mine=OnSale(s);
-        for(int i=0;i<Market.Niches.Length;i++){
-            var o=s.Offers.Find(x=>x.Niche==i);var p=Dawns[i]>Month||mine.Length==0?null:Choose(s,i,mine);
+        for(int i=0;i<Market.Niches.Length;i++)for(int k=0;k<Market.Sorts.Length;k++){
+            var o=s.At(i,k);var p=Dawns[i]>Month||mine.Length==0?null:Choose(s,i,k,mine);
             if(p==null){if(o!=null)s.Offers.Remove(o);continue;}
-            if(o==null)s.Offers.Add(o=new(){Niche=i});
-            o.Model=s.Models.IndexOf(p.Model);o.Way=p.Way;o.Price=p.Pay;o.Kit=p.Kit;o.Gain=p.Gain+Talk(i,p.Model);o.Mate=BestMate(s,i,p.Model);
+            if(o==null)s.Offers.Add(o=new(){Niche=i,Sort=k});
+            o.Model=s.Models.IndexOf(p.Model);o.Way=p.Way;o.Price=p.Pay;o.Kit=p.Kit;o.Gain=p.Gain+Talk(i,k,p.Model);o.Mate=BestMate(s,i,p.Model);
         }
     }
-    // This part of the buyers reconsiders every month.
-    const double Habit=.3;
-    public double LoadOf(Studio s,Offer o)=>o.Clients/1000*s.Models[o.Model].Load*Market.Niches[o.Niche].Usage*(1-Spared(s,o))*KitLoad(o.Kit)*(o.Way==Way.Plan?Market.Eager:1);
+    public double LoadOf(Studio s,Offer o)=>o.Clients/1000*s.Models[o.Model].Load*Market.Usage(o.Niche,o.Sort)*(1-Spared(s,o))*KitLoad(o.Kit)*(o.Way==Way.Plan?Market.Eager:1);
     // People who look after contracts.
     static double Clerks(Studio s)=>s.Offers.Where(o=>o.Way==Way.Deal).Sum(o=>o.Income)*Market.Staff;
     // Below one, some clients wait for answers and part of them leaves.
@@ -285,13 +318,13 @@ public sealed partial class World {
             if(Month%3==0)foreach(var m in s.Models.Where(m=>m.Live&&m.Auto))m.Price=Prices(s,m,m.Price.Select(v=>v>0).ToArray());
             Display(s);
         }
-        for(int i=0;i<Market.Niches.Length;i++){
-            double crowd=Size(i,Month);if(crowd<=0)continue;
-            var offers=live.SelectMany(s=>s.Offers.Where(o=>o.Niche==i).Select(o=>(Studio:s,Offer:o))).ToArray();double aside=Aside(i);
-            var pull=offers.Select(x=>Math.Exp(x.Offer.Gain/Heat(i))).ToArray();double all=pull.Sum()+aside;
-            FreePart[i]=FreeAt(i).Gain>0?aside/all*(1-Math.Exp(.22/.16)/aside):0;
+        for(int i=0;i<Market.Niches.Length;i++)if(Dawns[i]<=Month)for(int b=0;b<Market.Sorts.Length;b++){
+            double crowd=Size(i,b,Month),aside=Aside(i,b),heat=Heat(i,b),none=Nothing(b);
+            var offers=live.Select(s=>(Studio:s,Offer:s.At(i,b))).Where(x=>x.Offer!=null).ToArray();
+            var pull=offers.Select(x=>Math.Exp(x.Offer.Gain/heat)).ToArray();double all=pull.Sum()+aside;
+            FreePart[i*Market.Sorts.Length+b]=FreeAt(i,b).Gain>0?(aside-none)/all:0;
             for(int k=0;k<offers.Length;k++){
-                var o=offers[k].Offer;o.Share+=(Habit+.35*offers[k].Studio.Models[o.Model].Buzz)*(pull[k]/all-o.Share);o.Clients=Math.Floor(crowd*o.Share);
+                var o=offers[k].Offer;o.Share+=(Market.Sorts[b].Habit+.35*offers[k].Studio.Models[o.Model].Buzz)*(pull[k]/all-o.Share);o.Clients=Math.Floor(crowd*o.Share);
             }
         }
         foreach(var s in live){

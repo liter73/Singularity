@@ -20,16 +20,16 @@ public sealed partial class World {
     void Settle(Studio s){
         void Say(string text)=>Tell(s,text,false,Topic.Money);
         if(s.Cash<0){
-            if(s.Owes<0){s.Owes=Month;s.Limit=Credit(s);if(s==Me)Say($"Деньги закончились. Банк даёт в долг до {Dates.Short(s.Limit)} $ на полгода. Если не вернуть долг, студия закроется.");}
+            if(s.Owes<0){s.Owes=Month;s.Limit=Credit(s);if(s.Human)Say($"Деньги закончились. Банк даёт в долг до {Dates.Short(s.Limit)} $ на полгода. Если не вернуть долг, студия закроется.");}
             else if(Month-s.Owes>=Grace||s.Cash<-s.Limit){
                 s.Closed=true;s.Offers.Clear();s.Project=null;s.Side=null;
-                Tell(s,s==Me?s.Cash<-s.Limit?"Долг банку стал слишком большим. Студия закрыта.":"Долг банку не вернули за полгода. Студия закрыта.":$"{s.Name} закрывается: закончились деньги.",false,s==Me?Topic.Money:Topic.Release);
+                Tell(s,s.Human?s.Cash<-s.Limit?"Долг банку стал слишком большим. Студия закрыта.":"Долг банку не вернули за полгода. Студия закрыта.":$"{s.Name} закрывается: закончились деньги.",false,s.Human?Topic.Money:Topic.Release);
             }
-            else if(s==Me&&GraceLeft(s) is 3 or 1)Say($"До возврата долга банку осталось {(GraceLeft(s)==1?"месяц":"три месяца")}. Не хватает {Dates.Short(-s.Cash)} $.");
+            else if(s.Human&&GraceLeft(s) is 3 or 1)Say($"До возврата долга банку осталось {(GraceLeft(s)==1?"месяц":"три месяца")}. Не хватает {Dates.Short(-s.Cash)} $.");
             return;
         }
-        if(s.Owes>=0){s.Owes=-1;s.Limit=0;if(s==Me)Say("Долг банку возвращён.");}
-        if(s!=Me)return;
+        if(s.Owes>=0){s.Owes=-1;s.Limit=0;if(s.Human)Say("Долг банку возвращён.");}
+        if(!s.Human)return;
         double left=Lasts(s);
         if(left>=Relief)s.Warned=false;
         else if(left<Worry&&!s.Warned){s.Warned=true;Say(left<1?"Денег не хватит и на месяц.":$"Денег хватит примерно на {Math.Floor(left):0} мес. В «Финансах» показано, что поможет продержаться.");}

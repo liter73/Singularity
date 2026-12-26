@@ -103,27 +103,33 @@ public sealed partial class World {
         var from=Library().FirstOrDefault(x=>x.Author==m.Owner&&(x.Model.Name==m.Parent||m.Name.StartsWith(x.Model.Name)));
         return from?.Model.Open==Licence.Terms?o.Income*Singularity.Commons.Fee:0;
     }
-    public bool Teaches(Studio s,Model m)=>s.Models.Contains(m)&&(m.Own||Library().Any(x=>x.Author==m.Owner&&x.Model.Name==m.Parent&&x.Model.Open==Licence.Free))||m.Open==Licence.Free;
+    // A model that is still in its lessons can already teach the smaller ones.
+    public bool Teaches(Studio s,Model m)=>m.Own&&s.Project?.Name==m.Name||s.Models.Contains(m)&&(m.Own||Library().Any(x=>x.Author==m.Owner&&x.Model.Name==m.Parent&&x.Model.Open==Licence.Free))||m.Open==Licence.Free;
 
-    // The best free answer in every niche: what it is worth to a buyer after the trouble of running it.
+    // The best free answer in every niche for every sort of buyers: what it is worth to them after the trouble of running it.
     (double Gain,Shared Who)[] frees;int freed=-1;
-    public (double Gain,Shared Who) FreeAt(int niche){
+    public (double Gain,Shared Who) FreeAt(int niche,int sort){
         if(frees==null||freed!=Month){
             freed=Month;var all=Library().Where(x=>x.Model.Open>=Licence.Terms&&x.Model.Opened>Month-40).ToArray();double rent=RentPrice();
-            frees=Market.Niches.Select((n,i)=>{
-                (double Gain,Shared Who) best=(0,null);if(Dawns[i]>Month)return best;
-                foreach(var x in all)if(x.Model.Home==n.Home){
-                    double gain=(n.Home>0?Singularity.Commons.Ready:Singularity.Commons.Handy)*n.Budget*Fit(i,x.Model.Scores,Month)*Market.Ease(n,x.Model.Speed,x.Model.Design.Set[Knobs.Care])-x.Model.Load*n.Usage/1000*rent*.8;
-                    if(gain>best.Gain)best=(gain,x);
+            frees=new (double,Shared)[Market.Niches.Length*Market.Sorts.Length];
+            for(int i=0;i<Market.Niches.Length;i++)if(Dawns[i]<=Month)foreach(var x in all){
+                var n=Market.Niches[i];if(x.Model.Home!=n.Home)continue;double ease=Market.Ease(n,x.Model.Speed,x.Model.Design.Set[Knobs.Care]);
+                for(int k=0;k<Market.Sorts.Length;k++){
+                    double gain=(n.Home>0?Singularity.Commons.Ready:Singularity.Commons.Handy)*Market.Budget(i,k)*Fit(i,k,x.Model.Scores,Month)*ease-x.Model.Load*Market.Usage(i,k)/1000*rent*.8;
+                    if(gain>frees[i*Market.Sorts.Length+k].Gain)frees[i*Market.Sorts.Length+k]=(gain,x);
                 }
-                return best;}).ToArray();
+            }
         }
-        return frees[niche];
+        return frees[niche*Market.Sorts.Length+sort];
     }
+    // The free model that serves most of the niche.
+    public (double Gain,Shared Who) FreeAt(int niche)=>Enumerable.Range(0,Market.Sorts.Length).Select(k=>FreeAt(niche,k)).MaxBy(f=>f.Gain);
     // Weight of those who buy nothing or do with a free model.
-    public double Aside(int niche){double b=Market.Niches[niche].Budget,g=FreeAt(niche).Gain;return Math.Exp(.22/.16)+(g>0?Math.Exp(g/(.16*b)):0);}
-    // Part of a niche that lives on the free model.
-    public double[] FreePart {get;set;}=new double[Market.Niches.Length];
+    static double Nothing(int sort)=>Math.Exp(.22/Market.Sorts[sort].Heat);
+    public double Aside(int niche,int sort){double g=FreeAt(niche,sort).Gain;return Nothing(sort)+(g>0?Math.Exp(g/Heat(niche,sort)):0);}
+    // Part of every sort of buyers that lives on the free model.
+    public double[] FreePart {get;set;}=new double[Market.Niches.Length*Market.Sorts.Length];
+    public double Free(int niche){double sum=0;for(int k=0;k<Market.Sorts.Length;k++)sum+=Market.Sorts[k].Heads*FreePart[niche*Market.Sorts.Length+k];return sum;}
 
     void RunCommons(){
         foreach(var g in Singularity.Commons.Gifts.Where(g=>g.From==Month))Arrive(g);
@@ -141,8 +147,8 @@ public sealed partial class World {
             // Strangers find what the authors have missed.
             if(m.Finds<Singularity.Commons.Finds&&Dice(s,m.Name.Sum(c=>c)*3+m.Opened)<.3*Math.Sqrt(part)){
                 m.Finds++;int pick=(int)(Dice(s,m.Finds*17+5)*Knobs.Count);
-                if(m.Finds%2==1){Mend(m,Enumerable.Range(0,Skills.Count).Where(i=>m.Scores[i]>0).MaxBy(i=>Dice(s,i*13+m.Finds)),12);if(s==Me)Tell(s,$"Разработчики улучшили вашу открытую модель «{m.Name}».",true);}
-                else{while(!Knobs.All[pick].Smooth||pick==Knobs.Size)pick=(pick+1)%Knobs.Count;s.Known[pick]+=.4*(1-s.Known[pick]);if(s==Me)Tell(s,$"Разработчики проверили на вашей открытой модели настройку «{Knobs.All[pick].Name}».",true);}
+                if(m.Finds%2==1){Mend(m,Enumerable.Range(0,Skills.Count).Where(i=>m.Scores[i]>0).MaxBy(i=>Dice(s,i*13+m.Finds)),12);if(s.Human)Tell(s,$"Разработчики улучшили вашу открытую модель «{m.Name}».",true);}
+                else{while(!Knobs.All[pick].Smooth||pick==Knobs.Size)pick=(pick+1)%Knobs.Count;s.Known[pick]+=.4*(1-s.Known[pick]);if(s.Human)Tell(s,$"Разработчики проверили на вашей открытой модели настройку «{Knobs.All[pick].Name}».",true);}
             }
         }
     }
@@ -164,7 +170,8 @@ public sealed partial class World {
     }
     // The author earns from large companies when the licence says so.
     public double Royalty(Studio s){
-        double sum=0;for(int i=0;i<Market.Niches.Length;i++)if(FreePart[i]>0&&FreeAt(i).Who is {} x&&x.Studio==s&&x.Model.Open==Licence.Terms)sum+=FreePart[i]*Size(i,Month)*Market.Niches[i].Budget*.03;
+        double sum=0;for(int i=0;i<Market.Niches.Length;i++)for(int k=0;k<Market.Sorts.Length;k++)
+            if(FreePart[i*Market.Sorts.Length+k] is >0 and var part&&FreeAt(i,k).Who is {} x&&x.Studio==s&&x.Model.Open==Licence.Terms)sum+=part*Size(i,k,Month)*Market.Budget(i,k)*.03;
         return sum;
     }
 

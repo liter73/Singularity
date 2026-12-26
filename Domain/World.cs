@@ -17,6 +17,7 @@ public sealed partial class Studio {
     public string Name {get;set;}
     public long Cash {get;set;}
     public bool Closed {get;set;}
+    public bool Human {get;set;} // a person decides here, not the rules of a rival
     public double Owned {get;set;}=1;
     public int LastRound {get;set;}=-9;
     public int Rounds {get;set;}
@@ -34,12 +35,12 @@ public sealed partial class World {
     [JsonIgnore] public Studio Me=>Studios[0];
     [JsonIgnore] public bool Over=>Me.Closed||Month>=Dates.Last;
     public bool Trading(Studio s)=>!s.Closed&&Month<Dates.Last;
-    public const int Now=5; // saves of other rules stay with their version of the game
+    public const int Now=6; // saves of other rules stay with their version of the game
     public const string NoName="Ваша студия";
     public const int NameLimit=20;
     public static World Create(int seed,string name=NoName,long cash=2_500_000,string home="CA"){
         var w=new World{Seed=seed,Edition=Now};
-        w.Studios.Add(new(){Name=name,Cash=cash,Sites=[w.Start(States.Get(home))]});
+        w.Studios.Add(new(){Name=name,Human=true,Cash=cash,Sites=[w.Start(States.Get(home))]});
         w.Tell(w.Me,"Студия открыта. Первая задача: собрать свою модель и выпустить её.");
         w.Arrive();w.Suggest(w.Me,null,0);return w;
     }
@@ -118,7 +119,7 @@ public sealed partial class World {
         }
         Arrive();Report();
         Watch();
-        if(!Over)foreach(var s in Studios.Where(s=>!s.Closed)){if(s!=Me)Bot.Act(this,s);Manage(s);}
+        if(!Over)foreach(var s in Studios.Where(s=>!s.Closed)){if(!s.Human)Bot.Act(this,s);Manage(s);}
         Remember();
     }
 }
