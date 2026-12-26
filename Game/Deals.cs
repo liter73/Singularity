@@ -120,13 +120,33 @@ public partial class Main {
     static double Round_(double v){if(v<=0)return 0;double unit=Math.Pow(10,Math.Floor(Math.Log10(v)))/2;return Math.Round(v/unit)*unit;}
     static double Rise(int at,double high)=>at<=0?0:at>=40?high:Math.Min(high,Round_(high*Math.Pow(at/40.0,2.6)));
     static int Fall(double v,double high)=>v<=0||high<=0?0:v>=high?40:(int)Math.Clamp(Math.Round(40*Math.Pow(v/high,1/2.6)),1,40);
+    // How much money the sliders reckon with. Whose books are closed is not betrayed by the length of a slider.
+    double Depth(Studio s)=>Bare(s)?s.Purse:2*Math.Max(1_000_000,Us.Purse);
+    // Deals that people think of first. Each one fills both halves with a fair price, then everything can be changed.
+    void FirstDeals(Studio to){
+        double rent=g.RentPrice()*.8;long lent=(long)Round_(Us.Purse*.1),asked=(long)Round_(Depth(to)*.1);double mine=Math.Floor(g.Lendable(Us)/2),theirs=Math.Floor(g.Lendable(to)/2);
+        string Best(Studio a,Studio b)=>Science.Studies.Where(s=>a.Has(s.Code)&&g.StudyBlock(b,s)=="").OrderByDescending(s=>s.Cost).FirstOrDefault()?.Code;
+        string give=Best(Us,to),take=Best(to,Us);var model=Us.Models.Where(m=>m.Own&&m.Live&&m.Open<Licence.Terms).MaxBy(m=>m.Scores.Average());
+        double part=Math.Round(Us.Purse*.15/Math.Max(1,g.Valuation(to)),2);long help=(long)Round_(Math.Min(g.AidLeft(Us)*.9,Us.Purse*.1));
+        void Start(Half ours,Half back){giving=ours;taking=back;termMonths=12;}
+        void One(string name,string say,bool can,Action fill){Tip(LiveX+18,liveY,LiveW-36,32,say);Button(name,LiveX+18,liveY,LiveW-36,32,fill,false,can);liveY+=38;}
+        Say("Соберите сделку сами или начните с готовой. Потом в ней можно поменять что угодно.");liveY+=8;
+        One("Дать в долг","Деньги сразу, а обратно частями за год и на 12 % больше.",lent>0,()=>Start(new(){Cash=lent},new(){Monthly=(long)(lent*1.12/12)}));
+        One("Взять в долг","То же самое, но занимаете вы.",asked>0,()=>Start(new(){Monthly=(long)(asked*1.12/12)},new(){Cash=asked}));
+        One("Сдать мощность","Половина ваших свободных серверов год работает на другого и приносит вам плату.",mine>0,()=>Start(new(){PF=mine},new(){Monthly=(long)Round_(mine*rent)}));
+        One("Арендовать мощность","Дешевле облака, если у другого игрока серверы простаивают.",theirs>0,()=>Start(new(){Monthly=(long)Round_(theirs*rent)},new(){PF=theirs}));
+        One("Обменяться открытиями","Каждый узнаёт то, чего у него нет, и доучивает остальное сам.",give!=null&&take!=null,()=>Start(new(){Study=give},new(){Study=take}));
+        One("Продать лицензию","Другой продаёт вашу лучшую модель и отдаёт вам часть дохода.",model!=null,()=>Start(new(){Model=model.Name,Fee=.4},new()));
+        One("Вложить в студию","Деньги за долю: чужой успех войдёт и в ваш итог.",part is >=.01 and <=World.MostShare&&to.Owned-part>=World.Core,()=>Start(new(){Cash=(long)Round_(part*g.Valuation(to))},new(){Share=part}));
+        One("Помочь деньгами","Подарок в пределах, которые заданы правилами партии.",help>0,()=>Start(new(){Cash=help},new()));
+    }
     void DealDesk(){
         var to=Mate();int y=Mid("Новая сделка","")+4;var others=Others();Put(sans,"Кому",midX,y+10,15,dim);Answers("Кому",midX+60,y-14,midW-60,38,others.Select(NickAt).ToArray(),Array.IndexOf(others,mateAt),i=>mateAt=others[i]);y+=42;
         int w=(midW-20)/2;void Side(int sx,string head,Half h,Studio a,Studio b,string who){
             Panel(sx,y,w,402);Put(bold,head,sx+16,y+30,17,ink);int ty=y+40,wide=w-32,left=sx+16;
             void Bar(string name,string value,double now,double high,Action<double> set){Put(sans,name,left,ty+20,14,dim);Put(bold,value,left+wide-Len(bold,value,15),ty+20,15,now>0?ink:faint);if(high>0)Slider(left+8,ty+38,wide-16,0,40,1,Fall(now,high),v=>set(Rise(v,high)));else R(left,ty+37,wide,2,track);ty+=58;}
-            Bar("Деньги сразу",h.Cash>0?Usd(h.Cash):"нет",h.Cash,a.Purse,v=>h.Cash=(long)v);
-            Bar("Деньги каждый месяц",h.Monthly>0?Usd(h.Monthly):"нет",h.Monthly,Math.Max(20_000,Math.Max(a.Sales(3),a.Purse/12.0)),v=>h.Monthly=(long)v);
+            Bar("Деньги сразу",h.Cash>0?Usd(h.Cash):"нет",h.Cash,Depth(a),v=>h.Cash=(long)v);
+            Bar("Деньги каждый месяц",h.Monthly>0?Usd(h.Monthly):"нет",h.Monthly,Math.Max(20_000,Math.Max(Bare(a)?a.Sales(3):0,Depth(a)/12)),v=>h.Monthly=(long)v);
             Bar("Мощность на срок",h.PF>0?Petas(h.PF):"нет",h.PF,g.Lendable(a),v=>h.PF=v);
             Bar("Доля в студии",h.Share>0?Pct(h.Share):"нет",h.Share,Math.Clamp(a.Owned-World.Core,0,World.MostShare),v=>h.Share=Math.Round(v,2));
             // A discovery and a model are chosen by turning over what there is.
@@ -140,8 +160,8 @@ public partial class Main {
         Side(midX,"Вы даёте",giving,Us,to,"");Side(midX+w+20,"Вы получаете",taking,to,Us,"");y+=428;
         Put(sans,"Срок",midX,y+8,15,dim);Slider(midX+70,y+3,midW-450,1,World.LongestPact,1,termMonths,v=>termMonths=v);string term=Count(termMonths,"месяц","месяца","месяцев");Put(bold,term,midX+midW-366,y+8,15,ink);
         Put(sans,"Перемирие",midX+midW-142-Len(sans,"Перемирие",15),y+8,15,dim);Answers("Перемирие",midX+midW-130,y-16,130,36,YesNo,peaceDraft?1:0,i=>peaceDraft=i==1);
-        var (give,take)=(giving.Terms,taking.Terms);string no=g.OfferBlock(Us,to,give,take,termMonths,peaceDraft);Live("Во что это оценить");Worth(to,give,take,termMonths);if(answerTo>0&&g.Match.Pacts.Any(p=>p.Id==answerTo))Say("Это ваш ответ: прежнее предложение исчезнет, когда вы отправите своё.");
-        LiveLink("Начать заново  ›",()=>{giving=new();taking=new();peaceDraft=false;termMonths=12;});
+        var (give,take)=(giving.Terms,taking.Terms);string no=g.OfferBlock(Us,to,give,take,termMonths,peaceDraft);bool blank=give.Empty&&take.Empty;Live(blank?"С чего начать":"Во что это оценить");if(blank)FirstDeals(to);else Worth(to,give,take,termMonths);if(answerTo>0&&g.Match.Pacts.Any(p=>p.Id==answerTo))Say("Это ваш ответ: прежнее предложение исчезнет, когда вы отправите своё.");
+        if(!blank||peaceDraft)LiveLink("Начать заново  ›",()=>{giving=new();taking=new();peaceDraft=false;termMonths=12;});
         Foot(no==""?$"{NickAt(mateAt)} увидит предложение сразу и сможет ответить в течение трёх месяцев.":no+".",no=="",("Предложить",()=>{int months=termMonths;bool peace=peaceDraft;if(Go(()=>g.Offer(Us,to,give,take,months,peace))){int old=answerTo;answerTo=0;if(old>0)Go(()=>g.Decline(Us,old));note="Предложение отправлено.";giving=new();taking=new();peaceDraft=false;}else note="Сейчас это невозможно.";},no==""));
     }
 
