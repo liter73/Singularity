@@ -290,7 +290,7 @@ public sealed partial class World {
     }
     // A finished model teaches a little about every setting.
     void Finish(Studio s,Project p){
-        bool side=s.Side==p;var m=Draft(s,p);
+        bool side=s.Side==p;var m=Draft(s,p);m.Book.Took=Month-p.Started;
         if(m.Auto)m.Price=Prices(s,m,m.Price.Select(v=>v>0).ToArray());
         s.Models.Add(m);
         if(p.Long)for(int k=0;k<Knobs.Count;k++)s.Known[k]+=(p.Kind==Origin.New?.1:.03)*p.Read*(1-s.Known[k]);

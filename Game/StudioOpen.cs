@@ -23,8 +23,8 @@ public partial class Main {
         int many=m.Scores.Count(v=>v>0),each=many>8?20:many>5?25:30;ScoreBars(m.Scores,y,each);Inside(m.Design,y+many*each+12);
         Live("Что с ней можно делать");Rows("",("Лицензия",deal.Name,m.Open==Licence.Free?mint:m.Open==Licence.Study?peach:null),("Разработчиков",Dates.Short(Math.Round(m.Fans)),null),("Чужих улучшений",m.Finds+" из "+Commons.Finds,null));
         Say(deal.About,ink);liveY+=8;
-        var free=Enumerable.Range(0,Market.Niches.Length).Where(i=>g.FreeAt(i).Who?.Model==m&&g.FreePart[i]>.005).OrderByDescending(i=>g.FreePart[i]*g.Size(i,g.Month)).Take(4).ToArray();
-        if(free.Length>0)Rows("Обходятся ею без студий",free.Select(i=>(Market.Niches[i].Name,Pct(g.FreePart[i]),(Color?)null)).ToArray());
+        var free=Enumerable.Range(0,Market.Niches.Length).Where(i=>g.FreeAt(i).Who?.Model==m&&g.Free(i)>.005).OrderByDescending(i=>g.Free(i)*g.Size(i,g.Month)).Take(4).ToArray();
+        if(free.Length>0)Rows("Обходятся ею без студий",free.Select(i=>(Market.Niches[i].Name,Pct(g.Free(i)),(Color?)null)).ToArray());
         string block=g.TakeBlock(Us,x);bool own=x.Studio==Us;
         if(!own&&block=="")Say("Взятая модель сразу готова к продаже, но покупатели ценят её на "+Pct(1-World.Borrowed(new(){Owner="x"}))+" ниже, потому что она есть у всех. Каждое дообучение сокращает разницу."+(m.Open==Licence.Terms?$" Если клиентов в нише станет больше {Dates.Short(Commons.Quiet)}, автор возьмёт {Pct(Commons.Fee)} её дохода.":""));
         bool pupil=g.Teaches(Us,m)&&m.Design.Size>1;

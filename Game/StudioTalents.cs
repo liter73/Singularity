@@ -33,7 +33,7 @@ public partial class Main {
             if(id>=0)Link(box,"Студия: "+r.Author,()=>litFirm=id==0||litFirm==id?-1:id);liveY+=50;
         }
         if(top.Length==0)Say("Здесь пока никого нет.");
-        int own=Array.FindIndex(top,r=>r.Firm==0);Foot(own<0?"У вас пока нет модели для этой задачи.":own==0?"Лучшая в мире модель для этой задачи ваша.":$"Ваша лучшая модель на {own+1}-м месте из {top.Length}.",own>=0,("Все модели таблицей",()=>OpenHall(StatsHall,3),true));
+        int own=Array.FindIndex(top,r=>r.Firm==0);Foot(own<0?"У вас пока нет модели для этой задачи.":own==0?"Лучшая в мире модель для этой задачи ваша.":$"Ваша лучшая модель на {own+1}-м месте из {top.Length}.",own>=0,("Все модели таблицей",()=>OpenHall(StatsHall,CatalogTab),true));
     }
     void ModelHint(Rated r,int t)=>hint=$"{r.Model.Name}, {(r.Firm==0?"ваша модель":r.Author)}. {TaskName(t)}: {r.Value:0}. {Params(r.Model.Design.Size)} параметров, {In(Shown(r.Model))}.";
     void TalentYears(Rated[] all,int y,int bottom){

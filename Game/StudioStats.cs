@@ -8,7 +8,7 @@ using System.Collections.Generic;
 // What the statistics show. The drawings of the rating, the cards and the table of models are in StatsDesk.cs.
 public partial class Main {
     int newsOf=-1,shareGroup;
-    void ShowStudio(int id){OpenHall(5,2);rivalAt=Math.Clamp(id,0,g.Studios.Count-1);}
+    void ShowStudio(int id){OpenHall(StatsHall,FirmTab);rivalAt=Math.Clamp(id,0,g.Studios.Count-1);}
     Board StudioBoard()=>new(){Groups=Measures.Groups,Names=g.Studios.Select((s,i)=>i==0?"Вы":s.Name).ToArray(),Closed=g.Studios.Select(s=>s.Closed).ToArray(),
         All=Measures.All.Where(g.Shown).Select(m=>new Metric(m.Code,m.Group,m.Name,m.Unit,m.About,m.Plain)).ToArray(),Now=(i,m)=>Measures.Find(m.Code).Read(g,g.Studios[i]),Past=(i,m)=>g.Studios[i].History(Measures.Find(m.Code)),
         Say=Measures.Say,Last=g.Month-1,Card=ShowStudio,Gauge=(code,id)=>{OpenHall(5);statCode=code;litFirm=id>0?id:-1;}};
@@ -21,13 +21,13 @@ public partial class Main {
         Mid(s.Name,s.Closed?"Студия закрылась в "+In(s.Pages[^1].Month+1)+": закончились деньги.":s==Us?"Все числа вашей студии. Место показано среди всех студий.":"На рынке с "+Since(came)+". Место показано среди всех студий.");
         PinButton(Pinned.Studio,rivalAt);var b=StudioBoard();Card(b,rivalAt,b.All.Where(m=>!Measures.Shelves.Contains(m.Group)&&m.Group!=Measures.Tests).ToArray());
         Live(s==Us?"Где вы сильны":"Что о ней известно");
-        var where=s.Offers.Where(o=>o.Clients>0).OrderByDescending(o=>o.Income).Take(4).ToArray();
-        if(where.Length>0)Rows("На чём зарабатывает",where.Select(o=>(Market.Niches[o.Niche].Name,Usd(o.Income),(Color?)null)).ToArray());
+        var where=s.Offers.Where(o=>o.Clients>0).GroupBy(o=>o.Niche).Select(q=>(Niche:q.Key,Sum:q.Sum(o=>o.Income))).OrderByDescending(q=>q.Sum).Take(4).ToArray();
+        if(where.Length>0)Rows("На чём зарабатывает",where.Select(q=>(Market.Niches[q.Niche].Name,Usd(q.Sum),(Color?)null)).ToArray());
         if(s.Models.Count>0)Rows("Лучшие оценки в тестах",Talent.Names.Select((n,i)=>(n,v:s.Models.Max(m=>m.Scores[i]),i)).Where(r=>r.v>0).OrderByDescending(r=>r.v>=Best(r.i)).ThenByDescending(r=>r.v).Take(6).Select(r=>(r.n,r.v.ToString("0"),r.v>=Best(r.i)?glow:(Color?)null)).ToArray());
         else Say("Студия ещё не выпустила ни одной модели.");
         if(s.Models.Count>0){var m=s.Models[^1];Say($"Последняя модель: {m.Name}, {Params(m.Design.Size)} параметров, {Dates.Name(m.Made)}.");}
-        int id=rivalAt;if(s.Models.Count>0)LiveLink(s==Us?"Все ваши модели":"Все её модели",()=>{OpenHall(5,3);modelFilter=id==0?1:3;chosenKey=null;});
-        LiveLink(s==Us?"Что происходило в студии":"Что с ней происходило",()=>{OpenHall(5,6);newsOf=id;});
+        int id=rivalAt;if(s.Models.Count>0)LiveLink(s==Us?"Все ваши модели":"Все её модели",()=>{OpenHall(StatsHall,CatalogTab);modelFilter=id==0?1:3;chosenKey=null;});
+        LiveLink(s==Us?"Что происходило в студии":"Что с ней происходило",()=>{OpenHall(StatsHall,NewsTab);newsOf=id;});
         Foot("Нажмите на число, чтобы увидеть его по месяцам",true);
     }
     static readonly string[] SinceMonth={"января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"};
@@ -35,7 +35,7 @@ public partial class Main {
 
     void StudioCatalog(){
         var models=Measures.Models;rivalAt=Math.Clamp(rivalAt,0,g.Studios.Count-1);
-        Catalog(new(){Firms=g.Studios.Select((s,i)=>i==0?"Вы":s.Name).ToArray(),Overview=["size","top","records","speed","clients","income"],
+        Catalog(new(){Firms=g.Studios.Select((s,i)=>i==0?"Вы":s.Name).ToArray(),Overview=["tier","size","top","score","income","total"],
             Columns=models.Select(t=>new Column(t.Code,t.Group,t.Name,t.Unit,t.About,t.Good,t.Text!=null)).ToArray(),
             All=g.Studios.SelectMany((s,i)=>s.Models.Select(m=>new Entry(i,m,m.Name,$"{(i==0?"Ваша модель":s.Name)}, {Params(m.Design.Size)} параметров.{Roots(m)}",s.Offers.Any(o=>s.Models[o.Model]==m),m.Made,models.Select(t=>t.Read(g,s,m)).ToArray()))).ToArray(),
             Say=(t,v)=>Measures.Say(models[t],v),Open=m=>{int at=Us.Models.IndexOf((Model)m.Key);OpenHall(2);modelAt=at;},Card=ShowStudio,Firm=rivalAt});
@@ -74,7 +74,7 @@ public partial class Main {
 
     void StudioShares(){
         var world=Enumerable.Range(0,Market.Niches.Length).Where(i=>g.Dawn(i)<=g.Month).ToArray();if(world.All(i=>GroupOf(i)!=shareGroup))shareGroup=0;var open=world.Where(i=>GroupOf(i)==shareGroup).ToArray();var ids=Enumerable.Range(0,g.Studios.Count).Where(i=>!g.Studios[i].Closed).ToArray();
-        double Clients(int s,int niche)=>g.Studios[s].Offers.Find(o=>o.Niche==niche)?.Clients??0;
+        double Clients(int s,int niche)=>g.Studios[s].Clients(niche);
         Mid("Кто где продаёт","Чем гуще цвет клетки, тем больше доля студии в нише.",true);
         var groups=Enumerable.Range(0,3).Where(k=>world.Any(i=>GroupOf(i)==k)).ToArray();int across=groups.Sum(k=>(int)Len(sans,Measures.Shelves[k],15)+36);
         if(groups.Length>1)Chips(groups.Select(k=>(Measures.Shelves[k],k==shareGroup,(Action)(()=>shareGroup=k))),midX+midW-across+6,Top+18,midX+midW+10);

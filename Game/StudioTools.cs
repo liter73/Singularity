@@ -20,11 +20,13 @@ public partial class Main {
         else{string why=Cut(sans,block,midW-300,14);Put(sans,why,midX+midW-6-Len(sans,why,14),line,14,faint);}
         Tip(midX-8,y,midW+16,h,tip+(free||block==""?"":" "+block+"."));if(free)Link(box,"Инструмент: "+name,act);
     }
+    // Niches where a tool earns.
+    static int Kits(Studio s,Tool t)=>s.Offers.Where(o=>o.Clients>0&&o.Kit.Contains(t.Code)).Select(o=>o.Niche).Distinct().Count();
     // Every tool there is: what it does, who pays for it and which models can hold it.
     void StudioTools(){
         List("Инструменты");toolAt=Math.Clamp(toolAt,0,Tools.All.Length-1);const int per=10;int from=Turn(Tools.All.Length,per,ListX+16,Top+High-50);
         foreach(int i in Enumerable.Range(0,Tools.All.Length).OrderBy(i=>Tools.All[i].From).Skip(from).Take(per)){
-            var z=Tools.All[i];int k=i,used=Us.Offers.Count(o=>o.Kit.Contains(z.Code));
+            var z=Tools.All[i];int k=i,used=Kits(Us,z);
             Slim(z.Name,z.From>g.Month?"с "+Dates.Year(z.From):used>0?used.ToString():"",i==toolAt,()=>toolAt=k,z.From>g.Month?dim:cyan,z.From>g.Month?"Появится в "+In(z.From):used>0?"Работает в ваших нишах: "+used:"Вы его пока не используете");
         }
         var t=Tools.All[toolAt];int y=Mid(t.Name,t.About)+4;y=Para(t.Real,midX,y,midW,14,faint)+22;
@@ -32,9 +34,9 @@ public partial class Main {
         Put(bold,"Кто за него платит",midX,y,17,ink);y+=10;
         var buyers=t.For.OrderByDescending(f=>f.Worth).Take(7).ToArray();double most=buyers[0].Worth;
         foreach(var (niche,worth) in buyers){
-            int k=niche;var o=Us.Offers.Find(q=>q.Niche==niche);bool open=g.Dawn(niche)<=g.Month;RowBox(y,31,Market.Niches[niche].Name,()=>ShowNiche(k));
-            Cell(Market.Niches[niche].Name,0,y+21,false,open?null:dim,o?.Kit.Contains(t.Code)==true,220);Box(midX+230,y+9,(float)((midW-420)*worth/most),13,copper,copper,5);
-            Cell("до "+Plus(worth*1.2),midW-110,y+21,true,cyan);Cell(!open?"с "+Dates.Year(g.Dawn(niche)):o==null?"":o.Kit.Contains(t.Code)?"работает":"не берут",midW,y+21,true,dim);y+=31;
+            int k=niche;var o=Us.Offers.Where(q=>q.Niche==niche).ToArray();bool works=o.Any(q=>q.Kit.Contains(t.Code)),open=g.Dawn(niche)<=g.Month;RowBox(y,31,Market.Niches[niche].Name,()=>ShowNiche(k));
+            Cell(Market.Niches[niche].Name,0,y+21,false,open?null:dim,works,220);Box(midX+230,y+9,(float)((midW-420)*worth/most),13,copper,copper,5);
+            Cell("до "+Plus(worth*1.2),midW-110,y+21,true,cyan);Cell(!open?"с "+Dates.Year(g.Dawn(niche)):o.Length==0?"":works?"работает":"не берут",midW,y+21,true,dim);y+=31;
         }
         y+=34;Put(bold,"Ваши модели",midX,y,17,ink);y+=10;
         var models=Us.Models.AsEnumerable().Reverse().Take(Math.Max(1,(Top+High-24-y)/31)).ToArray();
@@ -51,7 +53,7 @@ public partial class Main {
         var gate=t.Set.Append((Knobs.Context,t.Memory)).Where(q=>!Us.Can(q.Item1,q.Item2)).Select(q=>Science.Gate(q.Item1,q.Item2)).Where(q=>q>=0).Take(2).Select(q=>Science.Studies[q]).ToArray();
         foreach(var x in gate)LiveLink(Cut(bold,"Изучить «"+x.Name+"»",LiveW-60,15)+"  ›",()=>OpenStudy(x.Code));
         if(gate.Length==0)foreach(var (k,_) in t.Set.Take(1))LiveLink("Настроить в новом релизе  ›",()=>ShowKnob(k));
-        var firms=g.Studios.Where(s=>s!=Us&&!s.Closed).Select(s=>(s.Name,Count:s.Offers.Count(o=>o.Kit.Contains(t.Code)))).Where(s=>s.Count>0).OrderByDescending(s=>s.Count).Take(5).ToArray();
+        var firms=g.Studios.Where(s=>s!=Us&&!s.Closed).Select(s=>(s.Name,Count:Kits(s,t))).Where(s=>s.Count>0).OrderByDescending(s=>s.Count).Take(5).ToArray();
         Rows("У соперников",firms.Length==0?[("Пока ни у кого","",null)]:firms.Select(s=>(s.Name,"ниш: "+s.Count,(Color?)null)).ToArray());
         Say("Число мест для инструментов зависит от настройки «Действия»: без неё два, дальше четыре и шесть. Каждый инструмент немного замедляет ответы.");
         Foot(t.From>g.Month?$"Появится в {In(t.From)}.":"Модели сами берут полезные инструменты. Выключить лишний можно в настройках продажи модели.",true);

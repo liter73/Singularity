@@ -18,6 +18,7 @@ public sealed class Book {
     public double Part {get;set;} // the best share of the money of its own buyers that it has had
     public int Reign {get;set;} // months as the strongest model of the world
     public int Podium {get;set;} // months among the three strongest
+    public int Took {get;set;} // months from the first texts to the last check
     [JsonIgnore] public double Made=>Spent.Sum();
     [JsonIgnore] public double Earned=>Income.Sum()-Costs.Sum();
     [JsonIgnore] public double Profit=>Earned-Made;

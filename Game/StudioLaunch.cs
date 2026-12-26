@@ -53,7 +53,7 @@ public partial class Main {
         int cell=wide/cells.Length;Box(left,y,wide,58,coal,edge,12);for(int i=0;i<cells.Length;i++){if(i>0)R(left+i*cell,y+1,1,56,edge);Put(sans,cells[i].Item1,left+i*cell+13,y+23,13,dim);Put(mono,Cut(mono,cells[i].Item2,cell-18,16),left+i*cell+13,y+45,16,cells[i].Item3);}
         string how=string.Join(", ",Enumerable.Range(0,4).Where(k=>m.Price[k]>0).Select(k=>Tariff(k,m.Price[k])));
         // The forecast counts everybody who wants the model. Without power for them it will not come true.
-        double need=Memo("crowd",$"{g.Seed}|{g.Month}|{SaleKey(m)}|{Us.Models.Count}",()=>g.Outlook(Us,g.OnSale(Us).Append(m).ToArray()).Sum(l=>l.Third*g.Weight(l.Niche,l.Pick))/1000),have=Us.PF()*Us.Serve;
+        double need=Memo("crowd",$"{g.Seed}|{g.Month}|{SaleKey(m)}|{Us.Models.Count}",()=>g.Outlook(Us,g.OnSale(Us).Append(m).ToArray()).Sum(l=>l.Third*g.Weight(l.Niche,l.Sort,l.Pick))/1000),have=Us.PF()*Us.Serve;
         Put(sans,Cut(sans,need>have*1.02?$"Через три месяца клиентам понадобится {Petas(need)}, а сейчас им отдано {Petas(have)}.":"Цены: "+how,wide-150,14),left,662,14,need>have*1.02?gold:dim);int at=Us.Models.IndexOf(m);
         var link=new Rect2(left+wide-142,644,146,26);Put(bold,"Изменить цены  ›",left+wide-Len(bold,"Изменить цены  ›",14),662,14,link.HasPoint(pointer)?deep:copper);Link(link,"Изменить цены",()=>{launching=null;saleAt=0;ShowModel(at,4);});
         string block=g.LaunchBlock(Us,m,spend,star);if(block!="")Put(sans,block+".",left+180,706,14,gold);

@@ -30,7 +30,7 @@ public partial class Main {
         if(p.What==Pinned.Niche){
             var n=Market.Niches[p.A];title=n.Name;about=string.Join(", ",n.Needs.Select((v,i)=>(v,i)).Where(q=>q.v>0).OrderByDescending(q=>q.v).Select(q=>Talent.Names[q.i]+" "+Pct(q.v)));
             double floor=g.Floor(p.A,g.Month);bool open=g.Dawn(p.A)<=g.Month;rows.Add(("Нужно очков","от "+floor.ToString("0"),null));
-            var best=g.Studios.Where(s=>!s.Closed).SelectMany(s=>s.Offers.Where(o=>o.Niche==p.A).Select(o=>(Studio:s,Offer:o))).OrderByDescending(q=>q.Offer.Clients).FirstOrDefault();
+            var best=g.Studios.Where(s=>!s.Closed&&s.Clients(p.A)>0).OrderByDescending(s=>s.Income(p.A)).Select(s=>(Studio:s,Offer:s.Offers.Where(o=>o.Niche==p.A).MaxBy(o=>o.Income))).FirstOrDefault();
             if(!open)rows.Add(("Откроется",From(g.Dawn(p.A)),null));
             else if(best.Studio!=null){rows.Add(("Лидер",best.Studio==Us?"вы":best.Studio.Name,null));rows.Add(("Очки лидера",Market.Points(n,best.Studio.Models[best.Offer.Model].Scores).ToString("0"),null));rows.Add(("Его цена",Tag(best.Offer.Price),null));}
             if(making){double points=mine.Home==n.Home?Market.Points(n,mine.Scores):0;rows.Add(("Новая модель",mine.Home==n.Home?points.ToString("0"):"не там",points>floor?cyan:gold));}
@@ -46,7 +46,7 @@ public partial class Main {
         }
         int say=Lines(about,wide,14)*21,h=44+say+rows.Count*27+10;Box(x,y,PinW,h,panel,edge,14);
         int size=Snug(bold,title,wide-34,19);Put(bold,Cut(bold,title,wide-34,size),left,y+29,size,ink);
-        Link(new Rect2(left,y+4,wide-34,36),"Карточка: "+title,()=>{if(p.What==Pinned.Niche)ShowNiche(p.A);else if(p.What==Pinned.Studio)ShowStudio(p.A);else if(p.A==0)ShowModel(p.B);else{OpenHall(StatsHall,3);chosenKey=g.Studios[p.A].Models[p.B];}});
+        Link(new Rect2(left,y+4,wide-34,36),"Карточка: "+title,()=>{if(p.What==Pinned.Niche)ShowNiche(p.A);else if(p.What==Pinned.Studio)ShowStudio(p.A);else if(p.A==0)ShowModel(p.B);else{OpenHall(StatsHall,CatalogTab);chosenKey=g.Studios[p.A].Models[p.B];}});
         int cx=x+PinW-38,cy=y+8;var close=new Rect2(cx,cy,30,28);var c=close.HasPoint(pointer)?copper:dim;DrawLine(new(cx+10,cy+9),new(cx+20,cy+19),c,2,true);DrawLine(new(cx+20,cy+9),new(cx+10,cy+19),c,2,true);Link(close,"Убрать карточку: "+title,()=>pins.Remove(p));
         Para(about,left,y+51,wide,14,dim);int at=y+44+say;
         foreach(var r in rows){R(left,at,wide,1,edge);Put(sans,Cut(sans,r.Name,wide-Len(mono,r.Value,14)-8,14),left,at+19,14,dim);Put(mono,r.Value,left+wide-Len(mono,r.Value,14),at+19,14,r.Tint??ink);at+=27;}

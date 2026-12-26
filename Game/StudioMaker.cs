@@ -9,7 +9,7 @@ using System.Collections.Generic;
 // Every setting has a drawing that answers "what if", and whole versions can be compared.
 public partial class Main {
     Design plan=Design.Basic();
-    int aim,knob=Knobs.Size,gauge=-1,months=6;
+    int aim,knob=Knobs.Size,gauge=-1,months=8; // months is the longest reading that the player agrees to
     bool[] held=new bool[Knobs.Count];
     readonly List<(string Name,Design Plan)> versions=new();
     Model mentor; // the larger model that teaches the new one
@@ -17,14 +17,13 @@ public partial class Main {
     bool tutor,force; // the choice of a teacher or of the power is open
     int stepMax; // the furthest step the player has reached
     string releaseFamily="";
-    readonly List<Follow> planLine=new(); // what the second team makes of the new model
     bool byMind; // the panel on the right shows abilities, not tests
     static int StepOf(int k)=>Knobs.All[k].Group switch{2=>1,3=>2,4=>3,_=>0};
     static readonly int[][] StepGroups=[[0,1,5],[2],[3],[4]];
     // What does not let the player go on from a step.
     string StepBlock(int step){
         if(step==1&&Knobs.Sources.All(k=>plan.Set[k]==0))return "Выберите хотя бы один вид текстов";
-        if(step is 3 or 4)return "";
+        if(step is 3 or 4 or 5)return "";
         var n=g.Needs(Us,plan,g.Guess(Us),mentor);
         if(step==0)return n.Device>Rules.DeviceRoom(plan.Set[Knobs.Home],g.Month)?"Не помещается в устройство: уменьшите размер или сожмите модель":
             n.Memory>g.TB(Us)+(g.Vacant(Us)+Us.Boost)*g.CloudTB()?"Такую модель не вместит даже всё облако":"";
@@ -39,7 +38,15 @@ public partial class Main {
     void ShowKnob(int k){int step=StepOf(k);stepMax=Math.Max(stepMax,step);OpenHall(ReleaseHall,step);tutor=force=false;knob=k;}
     const int Price=100,Term=101,Danger=102,Mind=200;
 
-    void ResetPlan(){plan=Design.Basic();aim=0;knob=Knobs.Size;gauge=-1;stepMax=0;aimed=false;releaseFamily="";planLine.Clear();byMind=false;planPrice=new double[4];planAuto=true;planDeal=Licence.Closed;planBarred=new();saleAt=0;force=false;months=6;held=new bool[Knobs.Count];versions.Clear();memos.Clear();mentor=null;tutor=false;plan=plan.With(Knobs.Size,Math.Max(0,g.LargestSize(Us,plan,months)));}
+    void ResetPlan(){plan=Design.Basic();aim=0;knob=Knobs.Size;gauge=-1;stepMax=0;aimed=false;releaseFamily="";planLine.Clear();lineAuto=true;foreseen.Clear();byMind=false;planPrice=new double[4];planAuto=true;planDeal=Licence.Closed;planBarred=new();saleAt=0;force=false;held=new bool[Knobs.Count];versions.Clear();memos.Clear();mentor=null;tutor=false;FreshPlan();plan=plan.With(Knobs.Size,Math.Max(0,Math.Min(Knobs.StepOf(g.Target(Us)),g.LargestSize(Us,plan,Reach()))));}
+    // A new release: every generation is larger than the last one and reads longer.
+    void FreshPlan()=>months=Usual_();
+    int Usual_()=>(int)Math.Ceiling(1.35*Rules.Reading(g.Target(Us)));
+    // Months of the reading at the power of today that the power of the middle of the reading makes of them: servers on their way will help.
+    double Reach()=>mentor!=null?months:months*g.Growth(Us,g.Target(Us));
+    // A size that the money of the studio carries. Whoever gives more time gets more.
+    double Cap()=>mentor!=null?double.PositiveInfinity:g.Target(Us)*Math.Pow(1.6,Math.Max(0,months-Usual_()));
+    double[] Mix()=>Tiers.Of(mentor==null?Tier.Flagship:World.TierOf(plan,mentor)).Mix;
     // Figures are counted again only when something behind them has changed.
     readonly Dictionary<string,(string Key,object Value)> memos=new();
     A Memo<A>(string slot,string key,Func<A> make){
@@ -65,8 +72,9 @@ public partial class Main {
     }
     // Points are better when they are higher, the rest when it is lower.
     static bool Points(int what)=>what<Talent.Count||what>=Mind;
-    // Months from the first texts to the last check with the power and the people of today.
-    double Term_(Design d,double[] bend)=>World.Span(g.Stages(Us,mentor==null?Origin.New:Origin.Student,d,bend,mentor),g.Force(Us),Us.Crew.Engineers).Sum();
+    // Months from the first texts to the last check. Servers that come on the way are counted too.
+    double Term_(Design d,double[] bend)=>World.Span(g.Stages(Us,mentor==null?Origin.New:Origin.Student,d,bend,mentor),Force_(d.Size),Us.Crew.Engineers).Sum();
+    double Force_(double size)=>g.Force(Us)*(mentor==null?g.Growth(Us,size):1);
     double PlanTerm()=>Memo("term",PlanKey(),()=>Term_(plan,g.Guess(Us)));
     // The study without which nobody can serve a niche.
     Study Lacks(int niche){
@@ -76,24 +84,23 @@ public partial class Main {
     }
     static string Reading(int what,double v)=>what==Term&&v is >0 and <.05?"<0,1 мес.":Points(what)?v.ToString("0"):what==Price?v.ToString(v<1?"0.###":"0.##",Ru)+" $":what==Term?(v>99?">99":v.ToString("0.#",Ru))+" мес.":v.ToString("0.#",Ru)+" %";
     static string GaugeName(int what)=>what>=Mind?Traits.Names[what-Mind]:what<Talent.Count?Talent.Names[what]:what==Price?"Цена ответа":what==Term?"Срок":"Риск срыва";
-    double Suits(Design d)=>Math.Clamp((Market.Points(Market.Niches[aim],g.Scores(Us,d,g.Guess(Us),1,mentor))-g.Floor(aim,g.Month))/Market.Niches[aim].Span,-1,1.5)*
-        (d.Set[Knobs.Home]==Market.Niches[aim].Home?1:0);
+    static int[] Niches_(IEnumerable<World.Look> look)=>look.Select(l=>l.Niche).Distinct().ToArray();
 
     // The engineer does one step or everything. Locked settings stay as they are.
     void PickForMe(bool all=true){
-        int step=shelf;plan=Engineer.ForNiche(g,Us,plan,aim,months,all?held:held.Select((h,k)=>h||StepOf(k)!=step).ToArray(),mentor);string block=Block();
+        int step=shelf;plan=Engineer.ForNiche(g,Us,plan,aim,Reach(),all?held:held.Select((h,k)=>h||StepOf(k)!=step).ToArray(),mentor,Engineer.Others,Cap());string block=Block();
         note=block!=""&&!Waiting(block)?"Инженер сделал, что мог: "+block+".":all?"Инженер собрал весь релиз. Проверьте его и начинайте обучение.":"Инженер подобрал настройки этого этапа. Закреплённые он не трогал.";
-        if(all&&(block==""||Waiting(block))){string kept=note;planAuto=true;stepMax=5;OpenHall(ReleaseHall,5);note=kept;}
+        if(all&&(block==""||Waiting(block))){string kept=note;planAuto=true;lineAuto=true;LineUp(99);stepMax=6;OpenHall(ReleaseHall,6);note=kept;}
     }
     // The one change that would help the chosen buyers most.
     (int Knob,int Level,double Gain) Advice()=>Memo("advice",PlanKey()+shelf,()=>{
-        var bend=g.Guess(Us);var n0=g.Needs(Us,plan,bend,mentor);double now=Engineer.Value(g,plan,g.Scores(Us,plan,bend,1,mentor),n0,aim);(int,int,double) best=(-1,0,.004);
+        var bend=g.Guess(Us);var n0=g.Needs(Us,plan,bend,mentor);int lead=mentor==null?Engineer.Lead(plan.Size):6;double now=Engineer.Value(g,plan,g.Scores(Us,plan,bend,1,mentor),n0,aim,Mix(),lead);(int,int,double) best=(-1,0,.004);
         for(int k=1;k<Knobs.Count;k++){
             if(held[k]||StepOf(k)!=shelf)continue;
             foreach(int v in Us.Choices(k)){
                 if(v==plan.Set[k])continue;var d=plan.With(k,v);if(Knobs.Sources.All(q=>d.Set[q]==0))continue;
                 var n=g.Needs(Us,d,bend,mentor);if(!g.Fits(Us,d,n)||n.Work>n0.Work*1.03)continue;
-                double gain=Engineer.Value(g,d,g.Scores(Us,d,bend,1,mentor),n,aim)-now;if(gain>best.Item3)best=(k,v,gain);
+                double gain=Engineer.Value(g,d,g.Scores(Us,d,bend,1,mentor),n,aim,Mix(),lead)-now;if(gain>best.Item3)best=(k,v,gain);
             }
         }
         return best;
@@ -101,11 +108,11 @@ public partial class Main {
     string Block()=>g.TrainBlock(Us,plan,mentor);
     // The family of the next model: the last one of the studio, or a new name.
     string FamilyName()=>mentor is {Own:true}?mentor.Family:releaseFamily!=""?releaseFamily:Us.Families.OrderByDescending(f=>Us.Models.Where(m=>m.Family==f.Name&&m.Kind==Origin.New).Select(m=>m.Made).DefaultIfEmpty(0).Max()).FirstOrDefault()?.Name??"Атлас";
-    string FreshName()=>mentor!=null?World.Label(FamilyName(),mentor.Own?mentor.Gen:Math.Max(1,Us.Kin(FamilyName())?.Gen??1),Origin.Student,plan.Set[Knobs.Home]):World.Label(FamilyName(),g.NextGen(Us,FamilyName()),Origin.New);
+    string FreshName()=>mentor!=null?World.Label(FamilyName(),mentor.Own?mentor.Gen:Math.Max(1,Us.Kin(FamilyName())?.Gen??1),Tiers.Word(Us.Name,World.TierOf(plan,mentor))):World.Label(FamilyName(),g.NextGen(Us,FamilyName()),Tiers.Word(Us.Name,Tier.Flagship));
     void BeginRelease(){
-        var m=Planned();bool pupil=mentor!=null;if(!g.Start(Us,plan,FamilyName(),mentor,planLine.ToList())){note=Block()+".";return;}
+        var m=Planned();bool pupil=mentor!=null;LineUp(99);if(!g.Start(Us,plan,FamilyName(),mentor,planLine.ToList())){note=Block()+".";return;}
         var p=pupil?Us.Side:Us.Project;p.Price=(double[])m.Price.Clone();p.Auto=planAuto;p.Barred=planBarred.ToList();p.Open=planDeal;
-        shownSide=pupil;planBarred=new();planDeal=Licence.Closed;planLine.Clear();versions.Clear();mentor=null;stepMax=0;aimed=false;OpenHall(2,2);note=pupil?"Вторая команда начала учить модель.":"Работа над моделью началась. Следующую уже можно продумывать.";
+        shownSide=pupil;planBarred=new();planDeal=Licence.Closed;planLine.Clear();lineAuto=true;versions.Clear();mentor=null;stepMax=0;aimed=false;OpenHall(2,2);note=pupil?"Вторая команда начала учить модель.":"Работа над моделью началась. Следующую уже можно продумывать.";
     }
 
     // Rows with a bar for every test the model takes. The mark shows the best model of the world.
@@ -142,7 +149,7 @@ public partial class Main {
     int Inside(Design d,int y){for(int i=0;i<Knobs.Groups.Length;i++){Put(bold,Knobs.Groups[i],midX,y,15,ink);y=Para(Summary(d,i),midX+120,y,midW-120,15,dim)+12;}return y;}
     // The steps on top of the window. A closed step says what comes first.
     void DrawSteps(int y){
-        var names=Halls[ReleaseHall].Tabs;int open=Reached(),w=218,x=(int)Frame.Position.X+22;
+        var names=Halls[ReleaseHall].Tabs;int open=Reached(),w=188,x=(int)Frame.Position.X+22;
         for(int i=0;i<names.Length;i++){
             int k=i;bool on=i==shelf,can=i<=open,done=i<open;var box=new Rect2(x,y,w-6,35);bool hover=can&&box.HasPoint(pointer);
             if(on||hover)Box(x,y+1,w-6,33,on?pick:over,on?copper:over,10);
@@ -155,8 +162,9 @@ public partial class Main {
     }
     void StudioMaker(){
         shelf=Math.Min(shelf,Reached());
-        if(shelf==4){SaleDesk(Planned(),true);return;}
-        if(shelf==5){ReleaseCheck();return;}
+        if(shelf==4){StudioLine();return;}
+        if(shelf==5){SaleDesk(Planned(),true);return;}
+        if(shelf==6){ReleaseCheck();return;}
         MakerList();if(force){MakerPower();return;}
         var knobNow=Knobs.All[knob];int level=plan.Set[knob];var bend=g.Guess(Us);string state=PlanKey();bool open=Us.Choices(knob).Length>1;
         Mid(" ",tutor?"Большая модель показывает маленькой, как отвечать. Ученик перенимает часть её силы, а мощности берёт вдвое меньше. Учит его вторая команда.":knobNow.About);
@@ -178,58 +186,60 @@ public partial class Main {
     }
     void StepFoot(){
         string block=StepBlock(shelf);var names=Halls[ReleaseHall].Tabs;
-        Foot(block!=""?block+".":shelf switch{0=>"Архитектура готова. Дальше выберите тексты.",1=>"Тексты выбраны. Дальше дайте релизу мощность.",2=>$"Весь путь займёт {Months(PlanTerm())}.",3=>"Доводка настроена. Дальше выберите, как продавать модель.",_=>"Цены можно менять и после выпуска."},block=="",
+        Foot(block!=""?block+".":shelf switch{0=>"Архитектура готова. Дальше выберите тексты.",1=>"Тексты выбраны. Дальше дайте релизу мощность.",2=>$"Весь путь займёт {Months(PlanTerm())}.",3=>mentor==null?"Доводка настроена. Дальше решите, какие модели сделать из флагмана.":"Доводка настроена.",4=>mentor!=null?"Дальше выберите, как продавать модель.":planLine.Count==0?"В поколении будет одна модель.":$"В поколении {Count(planLine.Count+1,"модель","модели","моделей")}. Состав можно дополнить и после выпуска флагмана.",_=>"Цены можно менять и после выпуска."},block=="",
             ("Дальше: "+names[shelf+1].ToLower()+"  ›",()=>GoStep(shelf+1),block==""&&!g.Over),("Собрать всё за меня",()=>PickForMe(),!g.Over),(shelf<4?"Подобрать этап":null,()=>PickForMe(false),true));
     }
     // Power of this release: a part of the pool, the cloud for the time of the training, and what holds every stage back.
     void MakerPower(){
-        double pf=g.Force(Us),rent=g.RentPrice(),limit=g.Vacant(Us)+Us.Boost,wait=PlanTerm(),share=g.Share(Us);bool busy=(mentor==null?Us.Project:Us.Side)!=null;
-        int y=Mid("Мощность и срок: "+Petas(pf),"Подготовку и доводку ведут люди, обучение требует серверов. У каждого этапа есть предел скорости, выше которого лишние серверы не помогают.")+4,col=(midW-14)/2;
+        double pf=g.Force(Us),grown=Force_(plan.Size),rent=g.RentPrice(),limit=g.Vacant(Us)+Us.Boost,wait=PlanTerm(),share=g.Share(Us);bool busy=(mentor==null?Us.Project:Us.Side)!=null;
+        var before=Us.Models.LastOrDefault(m=>m.Kind==Origin.New&&m.Own&&m.Book.Took>0);
+        int y=Mid("Мощность и срок: "+Petas(pf),"Подготовку, доводку и проверку ведут люди, обучение требует серверов. У каждого этапа есть предел скорости: лишние серверы его не ускорят."+(mentor!=null||before==null?"":$" Прошлая, «{before.Name}», шла к выпуску {Months(before.Book.Took)}."))+4,col=(midW-14)/2;
         void Bar(int x,int at,string title,string value,int max,int now,Action<int> set,bool on,string say,int min=0){
             Box(x,at,col,92,coal,edge,12);Put(bold,title,x+14,at+26,16,on?ink:faint);Put(mono,value,x+col-14-Len(mono,value,17),at+27,17,on?ink:faint);
             if(on)Slider(x+22,at+50,col-44,min,max,1,now,set);else Box(x+22,at+47,col-44,6,edge,edge,3);Put(sans,Cut(sans,say,col-28,13),x+14,at+80,13,dim);
         }
         Bar(midX,y,"Доля пула",Pct(share),100,(int)Math.Round(share*100),v=>g.Divide(Us,v/100d,false),!Us.Balance,Us.Balance?"Делит автоматика: сначала клиенты, остальное обучению.":$"Клиентам останется {Pct(1-share)}.");
         Bar(midX+col+14,y,"Облако для обучения",Petas(Us.Boost),100,Unscale(Us.Boost,Math.Max(.01,limit)),v=>g.Lend(Us,Scale(v,limit)),!busy&&limit>.05,busy?"Занято нынешним обучением.":Us.Boost>0?$"{Usd(Us.Boost*rent)} в месяц, пока идёт обучение.":"Не арендуется.");
-        var need=g.Needs(Us,plan,g.Guess(Us),mentor);double top=need.Work/Rules.Reading(plan.Size);
-        Bar(midX,y+104,"Обучение не дольше",Count(months,"месяц","месяца","месяцев"),18,months,v=>months=v,true,"По этому сроку считается самая большая модель.",1);
-        int bx=midX+col+14,by=y+104;Box(bx,by,col,92,coal,edge,12);Put(bold,"Предел скорости",bx+14,by+26,16,ink);string most=Petas(top);Put(mono,most,bx+col-14-Len(mono,most,17),by+27,17,pf>=top?cyan:ink);
-        Put(sans,Cut(sans,pf>=top?"Мощности хватает, быстрее эту модель не обучить.":$"Сейчас есть {Pct(pf/top)} нужного. Больше этого предела не пригодится.",col-28,13),bx+14,by+54,13,dim);
+        var need=g.Needs(Us,plan,g.Guess(Us),mentor);double top=need.Work/(Rules.Reading(plan.Size)*(mentor==null?1:.17));int usual=mentor==null?Usual_():3;
+        Bar(midX,y+104,"Обучение не дольше",Count(months,"месяц","месяца","месяцев"),30,months,v=>months=v,true,months==usual?"Обычный срок для такого поколения.":months>usual?"Модель выйдет больше, но позже обычного.":"Модель выйдет раньше, но меньше.",1);
+        int bx=midX+col+14,by=y+104;Box(bx,by,col,92,coal,edge,12);Put(bold,"Предел скорости",bx+14,by+26,16,ink);string most=Petas(top);Put(mono,most,bx+col-14-Len(mono,most,17),by+27,17,grown>=top?cyan:ink);
+        Put(sans,Cut(sans,pf>=top?"Мощности хватает, быстрее эту модель не обучить.":grown>pf*1.03?$"Сейчас есть {Pct(pf/top)} нужного, к середине обучения будет {Pct(Math.Min(1,grown/top))}.":$"Сейчас есть {Pct(pf/top)} нужного. Больше этого не пригодится.",col-28,13),bx+14,by+54,13,dim);
         if(limit>.05&&!busy&&pf<top){double add=Math.Min(limit,top-(pf-Us.Boost));if(add>Us.Boost+1e-6){string text="Добрать в облаке  ›";var link=new Rect2(bx+10,by+62,Len(bold,text,14)+8,24);Put(bold,text,bx+14,by+79,14,link.HasPoint(pointer)?deep:copper);Link(link,text,()=>g.Lend(Us,add));}}
-        y+=228;Put(bold,"Путь модели: "+Months(wait),midX,y,16,double.IsInfinity(wait)?gold:ink);string crew=$"инженеров: {Folk(Us.Crew.Engineers)} из {Math.Ceiling(Rules.Team(plan.Size)):0}  ›";var team=new Rect2(midX+midW-Len(bold,crew,14)-4,y-17,Len(bold,crew,14)+8,24);Put(bold,crew,team.Position.X+4,y,14,team.HasPoint(pointer)?deep:copper);Link(team,"Инженеры релиза",()=>OpenHall(4,1));
-        StageRows(g.Stages(Us,mentor==null?Origin.New:Origin.Student,plan,g.Guess(Us),mentor),pf,Us.Crew.Engineers,y+26,Math.Min(41,(Top+508-y-14)/4));
+        y+=228;string way="Путь модели: "+Months(wait);Put(bold,way,midX,y,16,double.IsInfinity(wait)?gold:ink);
+        double alone=World.Span(g.Stages(Us,mentor==null?Origin.New:Origin.Student,plan,g.Guess(Us),mentor),pf,Us.Crew.Engineers).Sum();if(alone>wait*1.04)Put(sans,"без новых серверов "+(alone>99?"больше 99":Math.Ceiling(alone).ToString("0")),midX+Len(bold,way,16)+12,y,14,dim);
+        string crew=$"инженеров: {Folk(Us.Crew.Engineers)} из {Math.Ceiling(Rules.Team(plan.Size)):0}  ›";var team=new Rect2(midX+midW-Len(bold,crew,14)-4,y-17,Len(bold,crew,14)+8,24);Put(bold,crew,team.Position.X+4,y,14,team.HasPoint(pointer)?deep:copper);Link(team,"Инженеры релиза",()=>OpenHall(4,1));
+        StageRows(g.Stages(Us,mentor==null?Origin.New:Origin.Student,plan,g.Guess(Us),mentor),grown,Us.Crew.Engineers,y+26,Math.Min(41,(Top+508-y-14)/4));
         var bend=g.Guess(Us);MakerLimits(PlanKey());MakerResult(bend,PlanKey());StepFoot();
     }
     // What is left in the purse on the day of the release if sales and expenses stay as they are.
     double Left(double wait,double money)=>Us.Cash-money-Math.Min(99,wait)*Math.Max(0,Us.Cash-g.Forecast(Us))-Us.Boost*g.RentPrice()*Math.Min(99,wait);
-    // The last look before the training: the name, the way and what the second team makes afterwards.
+    // The last look before the training: the name, the way of the large model, the whole generation and its money.
     void ReleaseCheck(){
-        var m=Planned();var need=g.Needs(Us,plan,g.Guess(Us),mentor);double wait=PlanTerm();string name=FreshName(),family=FamilyName(),block=Block();var kin_=Us.Kin(family);
-        List("Проверка");string[] says=[$"{Params(plan.Size)}, {Words(Knobs.Home).ToLower()}",InShort(2),Petas(g.Force(Us))+", "+Months(wait),InShort(4),string.Join(", ",Enumerable.Range(0,4).Where(k=>m.Price[k]>0).Select(k=>Tariff(k,m.Price[k])))];
-        for(int i=0;i<5;i++){int k=i;Item(Halls[ReleaseHall].Tabs[i],"",says[i],false,()=>GoStep(k),null,true,"Вернуться: "+Halls[ReleaseHall].Tabs[i]);}
+        LineUp();var m=Planned();var need=g.Needs(Us,plan,g.Guess(Us),mentor);double wait=PlanTerm();string name=FreshName(),family=FamilyName(),block=Block();var kin_=Us.Kin(family);var all=mentor==null?Foreseen(planLine):null;
+        List("Проверка");string[] says=[$"{Params(plan.Size)}, {Words(Knobs.Home).ToLower()}",InShort(2),Petas(g.Force(Us))+", "+Months(wait),InShort(4),mentor!=null?Tiers.Of(World.TierOf(plan,mentor)).Name:planLine.Count==0?"только флагман":Count(planLine.Count+1,"модель","модели","моделей"),string.Join(", ",Enumerable.Range(0,4).Where(k=>m.Price[k]>0).Select(k=>Tariff(k,m.Price[k])))];
+        for(int i=0;i<says.Length;i++){int k=i;Item(Halls[ReleaseHall].Tabs[i],"",says[i],false,()=>GoStep(k),null,true,"Вернуться: "+Halls[ReleaseHall].Tabs[i]);}
         Mid("«"+name+"»",mentor!=null?$"Ученик модели «{mentor.Name}». Его делает вторая команда.":kin_==null?"Первая модель нового семейства. К хорошему имени привыкают, и следующие поколения продаются легче.":$"Поколение {g.NextGen(Us,family)} семейства «{family}». Известность имени: {kin_.Repute.ToString("+0 %;−0 %;0 %",Ru)}.");
         if(mentor==null){
             Button("Новое семейство",midX+midW-150,Top+18,150,32,()=>Ask("Как назвать семейство?","",16,"Имя общее для всех поколений и для моделей, которые из них сделают.",v=>World.FamilyBlock(v)!=""?World.FamilyBlock(v):Us.Kin(v.Trim())!=null?"Такое семейство уже есть":"",v=>releaseFamily=v.Trim()));
             var others=Us.Families.Select(f=>f.Name).Where(f=>f!=family).ToArray();if(others.Length>0)Button("Другое семейство",midX+midW-308,Top+18,150,32,()=>{var ring=Us.Families.Select(f=>f.Name).ToList();releaseFamily=ring[(ring.IndexOf(family)+1)%ring.Count];});
         }
-        int y=Top+134;Put(bold,"Путь модели",midX,y,16,ink);y=StageRows(g.Stages(Us,mentor==null?Origin.New:Origin.Student,plan,g.Guess(Us),mentor),g.Force(Us),Us.Crew.Engineers,y+28,27)+14;
+        int y=Top+134;Put(bold,mentor==null?"Путь флагмана":"Путь модели",midX,y,16,ink);y=StageRows(g.Stages(Us,mentor==null?Origin.New:Origin.Student,plan,g.Guess(Us),mentor),Force_(plan.Size),Us.Crew.Engineers,y+27,25)+10;
         if(mentor==null){
-            Put(bold,"Потом вторая команда сделает",midX,y,16,ink);y+=14;int col=(midW-14)/2,at=0;
-            foreach(var f in PlanFollows()){
-                var one=f;int x=midX+at%2*(col+14),ry=y+at/2*34;bool can=f.Kind!=Origin.Student||Us.Has("distil")&&Us.Can(Knobs.Home,f.Home),on=planLine.Contains(f);var box=new Rect2(x,ry,col,30);bool hover=can&&box.HasPoint(pointer);
-                Box(x,ry,col,30,on?pick:hover?over:panel,on||hover?copper:edge,6);Box(x+9,ry+8,14,14,on?copper:panel,on?copper:mark,3);if(on){DrawLine(new(x+12,ry+15),new(x+15,ry+18),white,2,true);DrawLine(new(x+15,ry+18),new(x+20,ry+11),white,2,true);}
-                Put(sans,f.Kind==Origin.Update?"Обновление через полгода":FollowName(f),x+32,ry+20,14,can?ink:faint);if(can)Link(box,"План: "+FollowName(f),()=>{if(!planLine.Remove(one))planLine.Add(one);});Tip(x,ry,col,30,can?FollowSay(f):"Сначала нужно исследование «"+Science.Get(Us.Has("distil")?Science.Studies[Science.Gate(Knobs.Home,f.Home)].Code:"distil").Name+"».");at++;}
-            y+=(at+1)/2*34+22;
+            Put(bold,"Вторая команда добавит",midX,y,16,ink);string change="изменить  ›";var link=new Rect2(midX+midW-Len(bold,change,14)-4,y-17,Len(bold,change,14)+8,24);Put(bold,change,link.Position.X+4,y,14,link.HasPoint(pointer)?deep:copper);Link(link,"Изменить линейку",()=>GoStep(4));y+=24;
+            if(planLine.Count==0){Put(sans,"Ничего: в поколении будет только флагман.",midX,y,15,dim);y+=22;}
+            int col=(midW-28)/2,at=0,lines=(planLine.Count+1)/2;foreach(var f in planLine){var b=all?.Berths.Find(q=>q.What==f);int x=midX+at/Math.Max(1,lines)*(col+28),ry=y+at%Math.Max(1,lines)*22;string when=b==null?"считаем":double.IsFinite(b.Wait)?When(g.Month+(int)Math.Ceiling(b.Wait)):"—";Put(sans,Cut(sans,LineName(f),col-Len(sans,when,14)-10,15),x,ry,15,ink);Put(sans,when,x+col-Len(sans,when,14),ry,14,dim);at++;}
+            y+=lines*22+14;
         }
-        Put(bold,"Ожидаемые оценки",midX,y,16,ink);Put(sans,"справа разница с лучшей моделью в мире",midX+Len(bold,"Ожидаемые оценки",16)+14,y,13,dim);int many=(m.Scores.Count(v=>v>0)+1)/2;ScoreGrid(m.Scores,y+26,Math.Clamp((Top+High-14-y-26)/Math.Max(1,many),22,28));
-        Live("Что получится");var look=Sales(m,true);
-        Rows("Обучение",("Готова",double.IsInfinity(wait)?"не выйдет":"в "+In(g.Month+(int)Math.Ceiling(wait)),wait>24?peach:null),("Людям и за права",Usd(need.Money),null),("Облако за всё время",Usd(Us.Boost*g.RentPrice()*Math.Ceiling(Math.Min(99,need.Work/Math.Max(1e-9,g.Force(Us))))),null),("Зарплаты за это время",Usd(World.Wages(Us,g.Month)*Math.Min(99,wait)),null),("Риск срыва в месяц",need.Risk.ToString("0.#",Ru)+" %",need.Risk>10?peach:null),("Денег к выпуску",double.IsInfinity(wait)?"—":Usd(Left(wait,need.Money)),Left(wait,need.Money)<0?gold:null));
-        double rest=Left(wait,need.Money);if(rest<0)liveY=Para("Денег не хватит до выпуска. Соберите модель поменьше"+(g.RoundBlock(Us)==""?" или позовите инвесторов.":"."),LiveX+18,liveY+10,LiveW-36,14,gold)+4;
-        Rows("Продажа через год",("Ниш, где купят",look.Count(l=>l.Later>0).ToString(),null),("Клиентов",Dates.Short(look.Sum(l=>l.Later)),null),("Выручка в месяц",Usd(look.Sum(l=>l.Later*l.Pick.Pay)),mint));
-        Say("Прогноз учитывает новые модели, которые готовят соперники. Когда модель будет готова, вы выберете, выпустить её тихо или громко.");
-        Foot(block==""?$"Модель будет готова {Wait(wait)}.":block+".",block=="",("Начать",BeginRelease,block==""&&!g.Over),("Назад",()=>GoStep(4),true));
+        Put(bold,"Ожидаемые оценки",midX,y,16,ink);Put(sans,"справа разница с лучшей моделью в мире",midX+Len(bold,"Ожидаемые оценки",16)+14,y,13,dim);int many=(m.Scores.Count(v=>v>0)+1)/2;ScoreGrid(m.Scores,y+26,Math.Clamp((Top+High-12-y-26)/Math.Max(1,many),19,28));
+        double rights=all?.Berths.Sum(b=>b.Spent[Book.Rights])??need.Money,rest=Left(wait,rights);
+        Live(mentor==null?"Что получится":"Что даст ученик");
+        Rows("Создание",(mentor==null?"Флагман готов":"Готов",double.IsInfinity(wait)?"не выйдет":"в "+In(g.Month+(int)Math.Ceiling(wait)),wait>36?peach:null),(mentor==null?"Всё поколение стоит":"Стоит",all!=null?Usd(all.Cost):mentor==null?"считаем":Usd(g.Estimate(Us,g.Stages(Us,Origin.Student,plan,g.Guess(Us),mentor),need.Money).Sum()),null),("Из них сразу",Usd(need.Money),null),("Облако за всё время",Usd(Us.Boost*g.RentPrice()*Math.Ceiling(Math.Min(99,need.Work/Math.Max(1e-9,Force_(plan.Size))))),null),("Риск срыва в месяц",need.Risk.ToString("0.#",Ru)+" %",need.Risk>10?peach:null),("Денег к выпуску",double.IsInfinity(wait)?"—":Usd(rest),rest<0?peach:null));
+        if(rest<0)liveY=Para("Денег не хватит до выпуска. Соберите модель поменьше"+(g.RoundBlock(Us)==""?" или позовите инвесторов.":"."),LiveX+18,liveY+10,LiveW-36,14,peach)+4;
+        if(all!=null)Rows("Через три месяца продаж",("Клиентов",Dates.Short(all.Berths.Sum(b=>b.Clients)),null),("Доход в месяц",Usd(all.Income),mint),("Прибыль в месяц",Usd(all.Profit),all.Profit<0?peach:null),("Создание окупится за",Returned(all.Back),all.Back>24?peach:null));
+        else if(mentor!=null){var look=Sales(m,true);Rows("Через три месяца продаж",("Клиентов",Dates.Short(look.Sum(l=>l.Third)),null),("Доход в месяц",Usd(look.Sum(l=>l.Third*l.Pick.Pay)),mint));}
+        Say("Прогноз учитывает новые модели, которые готовят соперники. Через три месяца после выпуска он сверится с тем, что вышло.");
+        Foot(block==""?$"{(mentor==null?"Флагман будет готов":"Модель будет готова")} {Wait(wait)}.":block+".",block=="",("Начать",BeginRelease,block==""&&!g.Over),("Назад",()=>GoStep(5),true));
     }
-    Follow[] PlanFollows(){var wanted=Wanted(aim);return [new(Origin.Update,0,0),..Enumerable.Range(0,Places_.Length).Select(h=>new Follow(Origin.Student,h,0)),..wanted.Take(2).Select(i=>new Follow(Origin.Tuned,0,i))];}
     void MakerList(){
         Panel(ListX,Top,ListW,High);int x=ListX+14,w=ListW-28,y=Top+12;var n=Market.Niches[aim];
         Box(x,y,w,50,coal,edge,11);Put(sans,"Главные покупатели",x+48,y+20,13,dim);int size=Snug(bold,n.Name,w-92,15);Put(bold,Cut(bold,n.Name,w-92,size),x+48,y+39,size,ink);
@@ -261,7 +271,7 @@ public partial class Main {
         }
         if(shelf==1){y+=12;Put(bold,"Состав текстов",x+10,y+14,14,ink);y+=26;foreach(int q in Knobs.Sources.Where(q=>plan.Share(q)>0).OrderByDescending(plan.Share)){string v=Pct(plan.Share(q));Put(sans,Knobs.All[q].Name,x+10,y+13,13,dim);Put(bold,v,x+w-10-Len(bold,v,13),y+13,13,ink);Box(x+10,y+19,w-20,6,track,track,3);Box(x+10,y+19,(float)Math.Max(6,(w-20)*plan.Share(q)),6,copper,copper,3);y+=33;}}
     }
-    void MentorAt(Model m){mentor=m;if(m!=null)plan=plan.With(Knobs.Size,Math.Min(plan.Set[Knobs.Size],Math.Max(0,g.LargestSize(Us,plan,months,m))));note="";}
+    void MentorAt(Model m){if((m==null)!=(mentor==null))months=m==null?Usual_():3;mentor=m;if(m!=null)plan=plan.With(Knobs.Size,Math.Min(plan.Set[Knobs.Size],Math.Max(0,g.LargestSize(Us,plan,Reach(),m))));note="";}
     // A larger model as a teacher: what every one of them would give.
     // Models of the studio and the free models of the world that are larger than any of them.
     Model[] Teachers(){var own=Us.Models.Where(m=>m.Design.Size>1&&g.Teaches(Us,m)).ToArray();double top=own.Select(m=>m.Scores.Max()).DefaultIfEmpty(0).Max();return own.Concat(g.Library().Where(x=>x.Studio!=Us&&x.Model.Open==Licence.Free&&x.Model.Design.Size>1).Select(x=>x.Model).Where(m=>m.Scores.Max()>top).OrderByDescending(m=>m.Scores.Max()).Take(2)).Distinct().ToArray();}
@@ -361,11 +371,11 @@ public partial class Main {
         return list.Length==0?"такой же":string.Join(", ",list.Take(3).Select(k=>$"{Knobs.All[k].Name.ToLower()} {Knobs.All[k].Levels[d.Set[k]].Name}"))+(list.Length>3?$" и ещё {list.Length-3}":"");
     }
     void MakerLimits(string state){
-        var l=Memo("limits",state,()=>g.Limits(Us,plan,months,mentor));int free=Math.Min(Math.Min(l.Memory,l.Time),Math.Min(l.Texts,l.Device)),most=Math.Min(free,World.Below(mentor)),now=plan.Set[Knobs.Size],y=Top+518;
+        var l=Memo("limits",state,()=>g.Limits(Us,plan,Reach(),mentor));int free=Math.Min(Math.Min(l.Memory,l.Time),Math.Min(l.Texts,l.Device)),most=Math.Min(free,World.Below(mentor)),now=plan.Set[Knobs.Size],y=Top+518;
         string why=mentor!=null&&World.Below(mentor)<free?"ученик меньше учителя":most==l.Device&&l.Device<Knobs.SizeSteps?"не помещается в устройство":most==l.Memory?"мало видеопамяти":most==l.Time?"мало мощности для обучения":"в мире мало текстов";
         R(midX,y,midW,1,edge);string head=most<0?"Такую модель сейчас не обучить":"Самая большая модель сейчас: "+Params(Knobs.SizeOf(most));bool grow=most>=0&&most!=now;var tap=new Rect2(midX-4,y+7,Len(bold,head,15)+8,22);Put(bold,head,midX,y+22,15,grow?tap.HasPoint(pointer)?deep:copper:ink);if(grow){Link(tap,"Самый большой размер",()=>SetPlan(Knobs.Size,most));Tip(midX-4,y+7,(int)tap.Size.X,22,"Нажмите, чтобы поставить этот размер.");}string bar=Cut(sans,"Мешает: "+why,midW-Len(bold,head,15)-16,14);Put(sans,bar,midX+midW-Len(sans,bar,14),y+22,14,dim);
         var rows=new List<(string,int,string,Action)>{("Помещается",l.Memory,"Видеопамяти у релиза: "+Dates.Short(g.Vacant(Us))+" ТБ. Облако на этапе «Обучение» добавит ещё.",()=>GoStep(2)),
-            ($"Обучится за {months} мес.",l.Time,"Нажмите, чтобы прибавить месяц. После восемнадцати счёт начнётся сначала.",()=>months=months%18+1),("Хватит текстов",l.Texts,"Очистка, повторное чтение и искусственные тексты двигают этот предел.",()=>ShowKnob(Knobs.Volume))};
+            ($"Обучится за {months} мес.",l.Time,"Считаются и серверы, которые приедут за это время. Нажмите, чтобы прибавить месяц.",()=>months=months%30+1),("Хватит текстов",l.Texts,"Очистка, повторное чтение и искусственные тексты двигают этот предел.",()=>ShowKnob(Knobs.Volume))};
         if(plan.Set[Knobs.Home]>0)rows.Add(("Влезет в устройство",l.Device,"Помогает сжатие. Устройства с каждым годом становятся больше.",()=>ShowKnob(Knobs.Squeeze)));
         float w=(midW-14f*(rows.Count-1))/rows.Count,x=midX;
         foreach(var (name,limit,tip,act) in rows){
@@ -377,12 +387,14 @@ public partial class Main {
     }
     void MakerResult(double[] bend,string state){
         var (score,minds,parts)=Memo("result",state,()=>{var list=new List<Part>();var mind=g.Minds(Us,plan,bend,1,list,mentor);return (Rules.Tests(plan,mind),mind,list);});
-        Live(Params(plan.Size));double fit=Suits(plan);bool home=plan.Set[Knobs.Home]==Market.Niches[aim].Home;
-        int x=LiveX+18,w=LiveW-36,what=Gauge();string f=home?Math.Max(0,fit).ToString("P0",Ru):"не то место";
-        Put(sans,"Подходит нише",x,liveY+8,15,dim);Put(mono,f,x+w-Len(mono,f,17),liveY+9,17,fit<=0||!home?peach:mint);Tip(x,liveY-10,w,26,home?"Сколько пользы видит покупатель. При нуле модель не купят, 100 % хватает для всего, что ему нужно.":"Эта ниша ждёт модель, которая работает "+Market.Where[Market.Niches[aim].Home]+".");
-        var look=Sales(Planned(),true);string where=$"{look.Count} из {Enumerable.Range(0,Market.Niches.Length).Count(i=>g.Dawn(i)<=g.Month)}";liveY+=24;Put(sans,"Подойдёт нишам",x,liveY+8,15,dim);Put(mono,where,x+w-Len(mono,where,17),liveY+9,17,look.Count==0?peach:ink);Tip(x,liveY-10,w,26,look.Count==0?"Пока модель слаба для всех покупателей.":"Здесь модель начнёт продаваться сама: "+string.Join(", ",look.Take(8).Select(l=>Market.Niches[l.Niche].Name))+".");
-        liveY+=20;Button("Тесты",x,liveY,w/2-3,28,()=>byMind=false,!byMind);Button("Способности",x+w/2+3,liveY,w/2-3,28,()=>byMind=true,byMind);liveY+=36;
-        var bars=byMind?minds:score;double most=bars.Max()*1.05;int seen=byMind?Traits.Count:score.Count(v=>v>0);int step=seen>8?20:25;
+        Live(Params(plan.Size));bool home=plan.Set[Knobs.Home]==Market.Niches[aim].Home;int x=LiveX+18,w=LiveW-36,what=Gauge(),then=g.Month+(int)Math.Ceiling(Math.Min(36,PlanTerm()));
+        var fits=Niches_(Sales(Planned(),true));int doors=Enumerable.Range(0,Market.Niches.Length).Count(i=>g.Dawn(i)<=then);string where=$"ниш: {fits.Length} из {doors}";Put(sans,where,x+w-Len(sans,where,14),Top+34,14,fits.Length==0?peach:dim);Tip(x+w-120,Top+16,120,26,fits.Length==0?"Модель слаба для всех покупателей.":"Здесь модель начнёт продаваться сама: "+string.Join(", ",fits.Take(8).Select(i=>Market.Niches[i].Name))+".");
+        // Three sorts of the chosen buyers on the day of the release.
+        Box(x,liveY,w,48,coal,edge,10);int[] part=[78,70,116];int cx=x;
+        for(int k=0;k<3;k++){double fit=home?g.Fit(aim,k,score,then)/Market.Sorts[k].Cap:0;string v=home?Pct(fit):"—";if(k>0)R(cx,liveY+1,1,46,edge);Put(sans,Market.Sorts[k].Name,cx+9,liveY+18,Snug(sans,Market.Sorts[k].Name,part[k]-14,13),dim);Put(mono,v,cx+9,liveY+39,16,fit<=0?peach:mint);
+            Tip(cx,liveY,part[k],48,!home?"Эта ниша ждёт модель, которая работает "+Market.Where[Market.Niches[aim].Home]+".":$"{Market.Sorts[k].About} К выпуску модель закроет {v} того, что они замечают.");cx+=part[k];}
+        liveY+=56;Button("Тесты",x,liveY,w/2-3,28,()=>byMind=false,!byMind);Button("Способности",x+w/2+3,liveY,w/2-3,28,()=>byMind=true,byMind);liveY+=36;
+        var bars=byMind?minds:score;double most=bars.Max()*1.05;int seen=byMind?Traits.Count:score.Count(v=>v>0);int step=seen>8?19:25;
         int about=what<Talent.Count&&score[what]>0?what:Array.IndexOf(score,score.Max());var brakes=Rules.Brakes(about,minds);int weak=what>=Mind?what-Mind:Rules.Asks[about][Array.IndexOf(brakes,brakes.Max())].Trait;
         for(int i=0;i<bars.Length;i++){
             bool wanted=byMind?Rules.Asks[about].Any(q=>q.Trait==i):Market.Niches[aim].Needs[i]>0;if(bars[i]<=0&&!wanted)continue;
@@ -407,7 +419,7 @@ public partial class Main {
             if(a.StartsWith("knob"))ShowKnob(int.Parse(a[4..]));
             if(a.StartsWith("gauge"))gauge=int.Parse(a[5..]);
         }
-        if(args.Contains("tuned")){plan=Engineer.ForNiche(g,Us,plan,aim,months,held,mentor);stepMax=5;}foreach(var a in args)if(a.StartsWith("step"))GoStep(a[4]-'0');
+        if(args.Contains("tuned")){plan=Engineer.ForNiche(g,Us,plan,aim,Reach(),held,mentor,Engineer.Others,Cap());LineUp(99);stepMax=6;}foreach(var a in args)if(a.StartsWith("step"))GoStep(a[4]-'0');
         if(args.Contains("kept")){versions.Add(("Б",plan.With(Knobs.Depth,Math.Max(0,plan.Set[Knobs.Depth]-3))));versions.Add(("В",plan.With(Knobs.Clean,1).With(Knobs.Care,8)));}
     }
 }

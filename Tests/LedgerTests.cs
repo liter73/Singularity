@@ -5,8 +5,8 @@ static partial class CampaignTests {
         // A model pays for the power, the people and the raters it has really taken.
         var w=Alone();var s=w.Me;s.Cash=90_000_000;s.Helper=false;w.Rent(s,20);var d=Design.Basic().With(Knobs.Raters,0);
         Expect(w.Start(s,d,"Север"),"a training "+w.TrainBlock(s,d));var p=s.Project;double work=p.Stages.Sum(t=>t.Work),hands=p.Stages.Sum(t=>t.Labour),rights=p.Book.Spent[Book.Rights],unit=w.UnitCost(s);
-        Expect(Math.Abs(rights-w.Needs(s,d,w.Guess(s)).Money)<1,$"rights are paid at once {rights}");Pass(w,2);Expect(p.Book.Spent[Book.People]>0,"people cost money from the first month");
-        while(s.Project!=null)Pass(w);var m=s.Models[^1];
+        Expect(Math.Abs(rights-w.Needs(s,d,w.Guess(s)).Money)<1,$"rights are paid at once {rights}");Pass(w,2);Expect(p.Book.Spent[Book.People]>0,"people cost money from the first month");int months=2;
+        while(s.Project!=null){Pass(w);months++;}var m=s.Models[^1];Expect(m.Book.Took==months,$"months of the work {m.Book.Took} of {months}");
         Expect(Near(m.Book.Spent[Book.Power],work*unit,.4)&&m.Book.Spent[Book.Power]>0,$"power of the training {m.Book.Spent[Book.Power]:F0} and about {work*unit:F0}");
         Expect(Near(m.Book.Spent[Book.People],hands*People.Wage(w.Month),.25),$"people of the training {m.Book.Spent[Book.People]:F0} and about {hands*People.Wage(w.Month):F0}");
         // Rented power costs its rent. Own servers cost their electricity, their price and their building, spread over the years.
