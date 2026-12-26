@@ -31,7 +31,7 @@ public partial class Main {
     void BookPage(Model m,int y,int bottom){
         var grade=GradeOf(m);float cx=midX+60,cy=y+66,r=50;var tint=GradeTint(grade.Score);DrawArc(new(cx,cy),r,0,Mathf.Tau,72,track,12,true);DrawArc(new(cx,cy),r,-Mathf.Pi/2,-Mathf.Pi/2+Mathf.Tau*grade.Score/100f,72,tint==ink?copper:tint,12,true);
         string score=grade.Score.ToString();Put(bold,score,cx-Len(bold,score,34)/2,cy+12,34,ink);Put(bold,grade.Word,cx-Len(bold,grade.Word,16)/2,cy+r+30,16,tint);if(grade.Early){Put(sans,"пока так",cx-Len(sans,"пока так",13)/2,cy+r+48,13,dim);Tip(midX,y,130,170,"Через три месяца после выхода оценка уточнится: прогноз сверится с тем, что вышло.");}
-        int x=midX+148,w=midW-148,by=y+12;const int name=88,room=130;
+        int x=midX+148,w=midW-148,by=y+12;const int name=98,room=122;
         foreach(var b in grade.Bars){
             bool none=b.Name=="Ожидания"&&b.Value==0&&grade.Early;var c=none?track:b.Value>=62?leaf:b.Value>=45?mark:brick;Put(bold,b.Name,x,by+4,15,ink);Box(x+name,by-6,room,10,track,track,4);if(b.Value>0)Box(x+name,by-6,Math.Max(5,room*b.Value/100f),10,c,c,4);
             string v=none?"—":b.Value.ToString();Put(mono,v,x+name+room+34-Len(mono,v,15),by+4,15,none?dim:ink);int tx=x+name+room+48,tw=w-name-room-48;int size=Lines(b.Why,tw,13)>2?12:13;Para(b.Why,tx,by-4,tw,size,dim);by+=41;
@@ -93,7 +93,7 @@ public partial class Main {
     // Three sorts of buyers in every niche of this model.
     void BuyersPage(Model m,int y,int bottom){
         int self=Us.Models.IndexOf(m);var rows=Enumerable.Range(0,Market.Niches.Length).Where(i=>Market.Niches[i].Home==m.Home&&g.Dawn(i)<=g.Month).Select(i=>(Id:i,Cells:Enumerable.Range(0,3).Select(k=>Us.At(i,k)).ToArray())).Select(r=>(r.Id,r.Cells,Income:r.Cells.Where(o=>o?.Model==self).Sum(o=>o.Income))).OrderByDescending(r=>r.Income).ThenByDescending(r=>g.Size(r.Id,g.Month)*Market.Niches[r.Id].Budget).ToArray();
-        int[] at=[midW-318,midW-222,midW-94];Heads(y+8,[("Ниша",0,false),..Enumerable.Range(0,3).Select(k=>(Market.Sorts[k].Name,at[k],true)),("Доход",midW,true)]);y+=22;const int h=40;int per=Math.Max(1,(bottom-y-40)/h),from=Turn(rows.Length,per,midX,Top+High-46);
+        int[] at=[midW-338,midW-244,midW-104];Heads(y+8,[("Ниша",0,false),..Enumerable.Range(0,3).Select(k=>(Market.Sorts[k].Name,at[k],true)),("Доход",midW,true)]);y+=22;const int h=40;int per=Math.Max(1,(bottom-y-40)/h),from=Turn(rows.Length,per,midX,Top+High-46);
         foreach(var r in rows.Skip(from).Take(per)){
             int id=r.Id;RowBox(y,h,Market.Niches[id].Name,()=>ShowNiche(id));Cell(Market.Niches[id].Name,0,y+25,false,r.Income>0?null:dim,false,at[0]-80);
             for(int k=0;k<3;k++){

@@ -56,13 +56,13 @@ public partial class Main {
         Item("Всё, что возможно","","Займёт вторую команду надолго",!lineAuto&&planLine.Count==LineOptions().Length,()=>{lineAuto=false;SetLine(LineOptions());});
         LineOrder(now);
         int y=Mid("Линейка",Busy()>0?BusySay():"Флагман открывает поколение. Пока команда его доводит, вторая команда делает из него модели для других кошельков и других устройств.")+16;
-        Heads(y,("Модель",32,false),("Размер",258,true),("Выйдет",346,true),("Создание",436,true),("Доход в месяц",552,true),("Окупится",midW-6,true));y+=16;const int h=33;
+        Heads(y,("Модель",32,false),("Размер",268,true),("Выйдет",358,true),("Создание",462,true),("В месяц",568,true),("Окупится",midW-6,true));y+=16;const int h=33;
         void Row(string title,string size,Follow f,Berth b,bool on,string back,Color? tint,string tip,Action act){
             var box=new Rect2(midX-8,y,midW+16,h);bool hover=act!=null&&box.HasPoint(pointer);if(on||hover)Box(midX-8,y+1,midW+16,h-3,on?pick:over,on?copper:over,8);else R(midX,y+h-1,midW,1,rule);
             float at=y+h/2f;Box(midX+4,at-8,15,15,on?copper:panel,on?copper:act!=null?mark:edge,4,2);if(on){DrawLine(new(midX+8,at),new(midX+11,at+3),white,2,true);DrawLine(new(midX+11,at+3),new(midX+16,at-4),white,2,true);}
-            int line=y+22;Cell(title,32,line,false,null,on,size==""?230:158);Cell(size,258,line,true,dim);
+            int line=y+22;Put(on?bold:sans,title,midX+32,line,Snug(on?bold:sans,title,size==""?230:144,16),ink);Cell(size,268,line,true,dim);
             if(b==null)Cell("считаем",midW-6,line,true,faint);
-            else{Cell(Due(b.Wait),346,line,true,dim);Cell(Usd(b.Cost),436,line,true);Cell(Usd(b.Income),552,line,true);Cell(back,midW-6,line,true,tint,true);}
+            else{Cell(Due(b.Wait),358,line,true,dim);Cell(Usd(b.Cost),462,line,true);Cell(Usd(b.Income),568,line,true);Cell(back,midW-6,line,true,tint,true);}
             if(act!=null)Link(box,"Линейка: "+title,act);Tip(midX-8,y,midW+16,h,tip);y+=h;
         }
         var top=now?.Berths[0];Row("Флагман",Params(plan.Size),null,top,true,top==null?"":Returned(top.Back),top?.Back>24?gold:null,Tiers.Of(Tier.Flagship).About+(top==null?"":$" Через три месяца её будут брать {Dates.Short(top.Clients)} клиентов."),null);

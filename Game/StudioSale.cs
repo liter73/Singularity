@@ -63,7 +63,7 @@ public partial class Main {
         else Foot(m.Off?"Модель снята с продажи.":"Модель продаётся во всех нишах, где подходит покупателям.",!m.Off,("Готово",()=>kin=0,true),(m.Off?"Вернуть в продажу":"Снять с продажи",()=>{g.Withdraw(Us,m,!m.Off);note=m.Off?"Со следующего месяца модель не продаётся.":"Модель снова в продаже.";},!g.Over));
     }
     void SalePrices(Model m,bool auto,List<World.Look> look,Action<double[],bool> keep){
-        Mid("Как продавать","Включите один способ или все сразу. Покупатель выберет, что ему выгоднее.");
+        Mid("Как продавать","Включите один способ или все. Покупатель выберет, что выгоднее.");
         int[] ways=m.Home>0?[3]:[0,1,2];int w=(midW-14*(3-1))/3,y=Top+98;
         for(int i=0;i<ways.Length;i++){
             int k=ways[i],x=midX+i*(w+14);double v=m.Price[k];bool on=v>0;Box(x,y,w,158,on?coal:navy,on?copper:edge,13);
@@ -84,10 +84,10 @@ public partial class Main {
             Tip(x,y,w,40,Market.Ways[k].About);
         }
         y+=190;Put(bold,"Кто купит",midX,y,17,ink);BuyerChips(midX+midW,y-22);
-        Heads(y+28,("Ниша",0,false),("Как платят",midW-372,true),("В месяц",midW-284,true),("Через месяц",midW-186,true),("Через год",midW-100,true),("Доход",midW,true));y+=40;
+        Heads(y+28,("Ниша",0,false),("Как платят",midW-388,true),("В месяц",midW-302,true),("Через месяц",midW-186,true),("Через год",midW-100,true),("Доход",midW,true));y+=40;
         var rows=look.Where(l=>buyers<0||l.Sort==buyers).GroupBy(l=>l.Niche).Select(q=>(Id:q.Key,Soon:q.Sum(l=>l.Soon),Later:q.Sum(l=>l.Later),Money:q.Sum(l=>l.Later*l.Pick.Pay),Main:q.MaxBy(l=>l.Later*l.Pick.Pay).Pick,All:q.ToArray())).OrderByDescending(r=>r.Money).ToArray();const int per=7,h=29;int from=Turn(rows.Length,per,midX,Top+High-44);
         foreach(var r in rows.Skip(from).Take(per)){
-            int id=r.Id;RowBox(y,h,Market.Niches[id].Name,()=>ShowNiche(id));Cell(Market.Niches[id].Name,0,y+20,false,null,false,midW-462);Cell(Paid[(int)r.Main.Way],midW-372,y+20,true,dim);Cell(Tag(r.Later>0?r.Money/r.Later:r.Main.Pay),midW-284,y+20,true);
+            int id=r.Id;RowBox(y,h,Market.Niches[id].Name,()=>ShowNiche(id));Cell(Market.Niches[id].Name,0,y+20,false,null,false,midW-472);Cell(Paid[(int)r.Main.Way],midW-388,y+20,true,dim);Cell(Tag(r.Later>0?r.Money/r.Later:r.Main.Pay),midW-302,y+20,true);
             Cell(Dates.Short(r.Soon),midW-186,y+20,true,dim);Cell(Dates.Short(r.Later),midW-100,y+20,true);Cell(Usd(r.Money),midW,y+20,true,null,true);
             Tip(midX,y,midW,h,string.Join(" ",r.All.OrderBy(l=>l.Sort).Select(l=>$"{Market.Sorts[l.Sort].Name}: {Paid[(int)l.Pick.Way]}, {Tag(l.Pick.Pay)}, через год {Dates.Short(l.Later)}.")));y+=h;
         }
