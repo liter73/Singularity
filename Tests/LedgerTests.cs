@@ -98,6 +98,12 @@ static partial class CampaignTests {
         Expect(b.Skip(1).All(x=>x.Wait>=b[0].Wait-1e-9)&&b[4].Wait>=b[0].Wait+World.Ripe-1,"nobody comes out before the flagship "+string.Join(" ",b.Select(x=>x.Wait.ToString("F1"))));
         Expect(b.All(x=>x.Income>0&&x.Profit<x.Income&&x.Back>0),"everybody brings something "+string.Join(" ",b.Select(x=>Dates.Short(x.Income))));
         Expect(all.Income>lone.Income*1.05&&Math.Abs(all.Cost-b.Sum(x=>x.Cost))<1,$"a line-up reaches more buyers {Dates.Short(lone.Income)} {Dates.Short(all.Income)}");
+        // The line-up of the engineer: only what can be made and what returns its price in a year.
+        var ways=w.Options(s,big);var idea=w.Lineup(s,big,"Север");var best=w.Foresee(s,big,"Север",idea);
+        Expect(w.Encode()==before&&idea.Count>1&&idea.Distinct().Count()==idea.Count&&idea.All(ways.Contains)&&idea.Any(f=>f.Kind==Origin.Student),"the engineer proposes a line-up of "+idea.Count);
+        Expect(best.Cost-lone.Cost<=12*(best.Profit-lone.Profit)&&best.Berths.All(x=>x.Wait<=best.Berths[0].Wait+12),"it returns its price in a year");
+        Expect(ways.Any(f=>f.Kind==Origin.Update)&&ways.Any(f=>f.Kind==Origin.Tuned)&&ways.Where(f=>f.Kind==Origin.Student).All(f=>w.Small(s,new Model{Design=big,Family="Север",Load=1,Minds=w.Minds(s,big,w.Guess(s)),Scores=w.Scores(s,big,w.Guess(s))},f.Tier)!=null),"all of it can be made");
+        var young=World.Create(7);Expect(young.Options(young.Me,Design.Basic()).All(f=>f.Kind!=Origin.Student),"no pupils before the study of teaching");
         // Generations of ordinary campaigns against what was promised at their start.
         var came=Enumerable.Range(2,4).AsParallel().SelectMany(seed=>{
             var v=World.Create(seed);var m=v.Me;var seen=new List<(Project P,Preview Was,int At)>();

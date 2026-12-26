@@ -17,6 +17,25 @@ public sealed record Preview(List<Berth> Berths){
 public sealed partial class World {
     // How much people talk about a large model when a studio spends on it what everybody spends.
     public const double Loud=.45;
+    // Trades that buyers ask for by name.
+    public static readonly int[] Trades=[Skills.Code,Skills.Talk,Skills.Reason];
+    // Everything the second team could make of a large model that exists only on paper: smaller ones, lessons of one trade and an update.
+    public List<Follow> Options(Studio s,Design big){
+        var list=new List<Follow>();var top=Sketch(s,big,Origin.New,Tier.Flagship);int ready=Month+(int)(2*Rules.Reading(big.Size));
+        if(top.Home==0&&s.Has("distil"))foreach(var t in Enum.GetValues<Tier>()){
+            int home=Tiers.Of(t).Home;if(t==Tier.Flagship||!s.Can(Knobs.Home,home)||!Market.Niches.Where((n,i)=>n.Home==home&&Dawns[i]<=ready).Any())continue;
+            if(Small(s,top,t)!=null)list.Add(new(t));
+        }
+        list.AddRange(Trades.Where(i=>top.Scores[i]>0).Select(i=>new Follow(Tier.Flagship,Origin.Tuned,i)));list.Add(new(Tier.Flagship,Origin.Update));return list;
+    }
+    // One more model is worth the work when it returns its price in a year and comes out while the generation is still young.
+    public static bool Worthy(Preview was,Preview now)=>now.Berths.Count>was.Berths.Count&&now.Cost-was.Cost<=12*(now.Profit-was.Profit)&&now.Berths.All(b=>b.Wait<=now.Berths[0].Wait+12);
+    // The line-up of the engineer: one model after another joins it as long as it is worth the work.
+    public List<Follow> Lineup(Studio s,Design big,string family){
+        var line=new List<Follow>();var was=Foresee(s,big,family,line);
+        foreach(var f in Options(s,big)){var now=Foresee(s,big,family,[..line,f]);if(Worthy(was,now)){line.Add(f);was=now;}}
+        return line;
+    }
     // A generation on paper: the studio knows its own power, prices and rivals and guesses the rest. Nothing in the world changes.
     public Preview Foresee(Studio s,Design big,string family,IReadOnlyList<Follow> line){
         var bend=Guess(s);int gen=NextGen(s,family);double unit=UnitCost(s),force=Force(s)*Growth(s,big.Size),hands=s.Crew.Engineers;var live=OnSale(s);double repute=s.Kin(family)?.Repute??0;

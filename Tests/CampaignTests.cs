@@ -413,7 +413,7 @@ static partial class CampaignTests {
         if(s.Project!=null||++rest<2)return;
         rest=0;var plan=Design.Basic();plan=plan.With(Knobs.Size,Math.Max(0,w.LargestSize(s,plan,6)));var marks=w.Scores(s,plan,w.Guess(s));
         int aim=Enumerable.Range(0,Market.Niches.Length).Where(i=>Market.Niches[i].Home==0&&w.Dawn(i)<=w.Month+3&&Engineer.Abilities.All(a=>Market.Niches[i].Needs[a.Skill]<=0||s.Can(a.Knob,a.Level))).MaxBy(i=>w.Size(i,w.Month+18)*Market.Niches[i].Budget*Math.Max(.01,w.Fit(i,marks,w.Month+10)));
-        w.Start(s,Engineer.ForNiche(w,s,plan,aim,6),"Моя");
+        double size=w.Target(s);var big=Engineer.ForNiche(w,s,plan,aim,1.35*Rules.Reading(size)*w.Growth(s,size),null,null,Engineer.Others,size);w.Start(s,big,"Моя",null,w.Lineup(s,big,"Моя"));
     }
     static World Person(int seed,long cash,int investors,int months){var w=World.Create(seed,World.NoName,cash);int rest=0;while(w.Month<months&&!w.Over){Press(w,investors,ref rest);w.Step();}return w;}
     static void Beginners(){
