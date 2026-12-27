@@ -353,6 +353,7 @@ end
 function Point.__div(a,b) return if type(b)=="number" then v2(a.X/b,a.Y/b) else v2(a.X/b.X,a.Y/b.Y) end
 function Point.__eq(a,b) return a.X==b.X and a.Y==b.Y end
 function Point:Length() return math.sqrt(self.X*self.X+self.Y*self.Y) end
+function Point:Angle() return math.atan2(self.Y,self.X) end
 function Point:DistanceTo(b) return (self-b):Length() end
 function Point:DistanceSquaredTo(b) local x,y=self.X-b.X,self.Y-b.Y return x*x+y*y end
 function Point:Lerp(b,k) return v2(self.X+(b.X-self.X)*k,self.Y+(b.Y-self.Y)*k) end
@@ -365,6 +366,7 @@ function R.rectAt(p,w,h) return R.rect(p.X,p.Y,w,h) end
 function R.rectTo(x,y,s) return R.rect(x,y,s.X,s.Y) end
 function Rect:HasPoint(p) local a,s=self.Position,self.Size return p.X>=a.X and p.Y>=a.Y and p.X<a.X+s.X and p.Y<a.Y+s.Y end
 function Rect:GetCenter() return v2(self.Position.X+self.Size.X/2,self.Position.Y+self.Size.Y/2) end
+function Rect:Grow(by) return R.rect(self.Position.X-by,self.Position.Y-by,self.Size.X+2*by,self.Size.Y+2*by) end
 function Rect:End() return self.Position+self.Size end
 function Rect:Intersects(b) local p,s,q,z=self.Position,self.Size,b.Position,b.Size return p.X<q.X+z.X and q.X<p.X+s.X and p.Y<q.Y+z.Y and q.Y<p.Y+s.Y end
 function Rect:Expand(p)

@@ -41,8 +41,12 @@ function Main:Seen1_Rect2(box)
 	local k,s,p,z=self.zoom,self.shift,box.Position,box.Size
 	return R.rect(p.X*k+s.X,p.Y*k+s.Y,z.X*k,z.Y*k)
 end
-local Pressed={}
-Pressed.__index=Pressed
+-- Numbers that only the owner of a studio sees, as in StudioStats.cs.
+function Main:Seen1_String(code)
+	if not Main.inner.m[code] then return true end
+	for _,s in self.g.Studios do if not self:Bare(s) then return false end end
+	return true
+end
 function Hits.new(m) return setmetatable({},{__index={Add=function(list,x) list[#list+1]={m:Seen1_Rect2(x[1]),x[2],m.pane,x[3]} end}}) end
 function Main:Link(box,name,act)
 	self.named[#self.named+1]={self:Seen1_Rect2(box),name,self.pane}

@@ -87,7 +87,7 @@ sealed partial class Body {
     Ex List(ExpressionSyntax e){
         var (root,stages)=Peel(e);
         if(stages.Count==0&&!(Query(root) is {Name:"Range"})){
-            var v=Value(root);var t=T(root);return Text(t)?new($"R.chars({v})"):Bare(t) is INamedTypeSymbol {Name:"Dictionary"}?new($"R.pairs({v})"):Bare(t) is INamedTypeSymbol {Name:"SortedDictionary"}?new($"R.pairs({v},true)"):v;}
+            var v=Value(root);var t=T(root);return Text(t)?new($"R.chars({v})"):Bare(t) is INamedTypeSymbol {Name:"Dictionary"}?new($"R.pairs({v})"):Bare(t) is INamedTypeSymbol {Name:"SortedDictionary"}?new($"R.pairs({v},true)"):Bare(t) is INamedTypeSymbol {Name:"HashSet"}?new($"{v}.o"):v;}
         string r=Temp("list");o.Add($"local {r}={{}}");Walk(e,x=>o.Add($"{r}[#{r}+1]={x}"),null);return new(r,10);
     }
     // A list that nobody else holds.

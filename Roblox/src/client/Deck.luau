@@ -57,7 +57,7 @@ local function lay(self)
 	local z=u*.72*self.near
 	local page=p.page
 	local key,x0,y0,x1,y1
-	local X,Y,E=safe,0,W-(i.right or 0)
+	local X,E=safe,W
 	if self.opening and self.party~=nil then
 		show(p.tabs,false) show(p.top,false) show(p.rail,false) show(p.foot,true)
 		local bar=min(1,(E-X)/1240)*.86
@@ -91,6 +91,7 @@ local function lay(self)
 		if string.find(key,"/",1,true) and not string.find(key,"^"..tostring(self.tabsOf).."/") then self.tabsOf=self.hall p.tabs:Move(-84,66) end
 		if key=="room" then page:Move(LEFT+12,TOP) end
 	end
+	if key~="menu0" then x1+=(i.right or 0)/z end
 	self.limits={page={x0,y0,x1,y1},tabs={-84,66,max(-84+p.tabs.w/p.tabs.scale,self.tabsEnd or 0),66+p.tabs.h/p.tabs.scale}}
 	self:Keep("page",page.left,page.top) self:Keep("tabs",p.tabs.left,p.tabs.top)
 	p.tip:Place(0,0,W,H,0,0,u*.9)
@@ -324,7 +325,7 @@ function Main:Bubble(text)
 	local pane,m=self.pane,self.mouse
 	local w,h=pane.w/pane.scale,pane.h/pane.scale
 	local width=min(330,floor(Main.Len("sans",text,14))+32)
-	local lines=Main.Lines(text,width-30,14)
+	local lines=Main.Lines3(text,width-30,14)
 	local tall=lines*21+17
 	local x=math.clamp(if self.phone then m.X-width/2 else m.X+16,pane.left+8,pane.left+w-8-width)
 	local y=if self.phone then m.Y-tall-26 elseif m.Y+22+tall>pane.top+h-8 then m.Y-tall-13 else m.Y+22

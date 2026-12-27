@@ -52,6 +52,7 @@ sealed partial class Body {
             case InitializerExpressionSyntax a when a.IsKind(SyntaxKind.ArrayInitializerExpression):return Listed(a.Expressions,(to as IArrayTypeSymbol)?.ElementType,a);
             case CollectionExpressionSyntax c:{
                 var type=m.GetTypeInfo(c).ConvertedType;if(type is INamedTypeSymbol {Name:"Dictionary" or "SortedDictionary"})return new("R.dict()");
+                if(type is INamedTypeSymbol {Name:"HashSet"})return new($"R.set({Listed(c.Elements,Element(type),c)})",10,true);
                 return Listed(c.Elements,Element(type),c);}
             case ThrowExpressionSyntax t:o.Add($"error(\"Wrong data\")");return new("nil");
             case PredefinedTypeSyntax or TypeOfExpressionSyntax:return Fail(e,"a type as a value");
