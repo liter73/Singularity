@@ -236,7 +236,7 @@ function Layer:line(o,z)
 			end
 			it.points=points it.from=from it.s=s it.dx=dx it.dy=dy it.n=n
 		end
-		put(it,"Color3",rgb(o.c)) put(it,"Transparency",1-o.c.A) put(it,"Thickness",max(1,o.t*self.scale))
+		put(it,"Color3",rgb(o.c)) put(it,"Thickness",max(1,o.t*self.scale))
 		from=to
 	end
 end
@@ -256,7 +256,10 @@ function Layer:entry(o,z)
 			it.s=text
 			Paint.asked()
 		end)
-		box.Focused:Connect(function() Paint.typing(o.name) end)
+		box.Focused:Connect(function()
+			if it.op and it.op.r=="fixed" then box.SelectionStart=1 box.CursorPosition=#box.Text+1 end
+			Paint.typing(o.name)
+		end)
 		box.FocusLost:Connect(function(enter) Paint.typed(o.name,enter and it.op and it.op.enter) end)
 	end
 	it.op=o
@@ -267,7 +270,8 @@ function Layer:entry(o,z)
 	put(it,"FontFace",faces[o.f or "sans"]) put(it,"TextSize",max(8,floor(o.z*s*ratio[o.f or "sans"]+.35)))
 	put(it,"TextColor3",rgb(o.c)) put(it,"PlaceholderText",o.e) put(it,"PlaceholderColor3",rgb(o.q))
 	if it.s~=o.s then it.s=o.s it.quiet=true it.i.Text=o.s it.quiet=false end
-	if o.r then put(it,"TextTransparency",0) end
+	-- A text that is only there to be copied.
+	put(it,"TextEditable",o.r~="fixed") put(it,"ClearTextOnFocus",false)
 end
 function Layer:Focus(name) local it=self.fields[name] if it and it.on then if not it.i:IsFocused() then it.i:CaptureFocus() end return true end return false end
 -- Puts the list on the screen.

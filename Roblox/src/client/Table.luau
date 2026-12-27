@@ -69,6 +69,7 @@ function Party:SetTeam(seat,team) self.Room.Chairs[seat+1].Team=team link.Fire("
 function Party:SetOdds(seat,odds) self.Room.Chairs[seat+1].Odds=odds link.Fire("odds",seat,odds) end
 function Party:SetClosed(on) self.Room.Closed=on link.Fire("closed",on) end
 function Party:Kick(seat) link.Fire("kick",seat) end
+function Party:Free(seat) if not self.Room.Chairs[seat+1].Here then self.Room.Chairs[seat+1].Free=not self.Room.Chairs[seat+1].Free link.Fire("free",seat) end end
 function Party:Again() link.Fire("again") end
 function Party:BeginBlock()
 	if self.Stand~=SEATED then return "Партия уже идёт" end

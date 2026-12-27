@@ -108,7 +108,9 @@ sealed class Writer(CSharpCompilation all,List<SyntaxTree> trees,bool screens=fa
             shape.Append($"S.{TypeName(t)}={{{string.Join(",",Saved(t).Select(p=>$"{{\"{p.Name}\",{Describe(p.Type)}}}"))}}}\n");
         shape.Append("-- Commands of a player with the types of what they take after the studio of the sender.\nS.Orders={\n");
         foreach(var (name,types,free) in Commands())shape.Append($"\t{name}={{{string.Join(",",types.Select((t,i)=>$"{{{t},{(free[i]?"true":"false")}}}"))}}},\n");
-        shape.Append("}\n-- Names of enumerations.\nS.Enums={\n");
+        shape.Append("}\n");
+        if(all.GetTypeByMetadataName("Singularity.World")?.GetMembers("Now").FirstOrDefault() is IFieldSymbol {HasConstantValue:true} now)shape.Append($"-- Saves of other rules are not opened.\nS.Edition={now.ConstantValue}\n");
+        shape.Append("-- Names of enumerations.\nS.Enums={\n");
         foreach(var t in Types().Where(t=>t.TypeKind==TypeKind.Enum))shape.Append($"\t{TypeName(t)}={{{string.Join(",",t.GetMembers().OfType<IFieldSymbol>().Select(f=>$"{f.Name}={f.ConstantValue}"))}}},\n");
         yield return ("Shape",shape+"}\nreturn S\n");
         yield return ("Index",Index(modules));

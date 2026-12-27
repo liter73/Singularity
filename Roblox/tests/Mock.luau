@@ -29,17 +29,23 @@ local task_={
 	cancel=function(x) for i,q in queue do if q==x then table.remove(queue,i) return end end end,
 	synchronize=function() end,desynchronize=function() end,
 }
+-- The clock of the scripts: the time of the imitation and the real time that this frame has already taken.
+local clock=os.clock
+local started=clock()
+M.time=1766800000
+M.os=setmetatable({clock=function() return M.now+(clock()-started) end,time=function() return math.floor(M.time+M.now) end},{__index=os})
 -- Runs everything that is due. Every step is one frame.
 function M.run(seconds,frame)
 	local till=M.now+seconds
 	while M.now<till-1e-9 do
-		M.now+=1/60
+		M.now+=math.max(1/60,clock()-started)
+		started=clock()
 		local due={}
 		for i=#queue,1,-1 do if queue[i].at<=M.now+1e-9 then table.insert(due,1,table.remove(queue,i)) end end
 		table.sort(due,function(a,b) return a.at<b.at end)
 		for _,q in due do M.spawn(q.f,table.unpack(q.args,1,q.args.n)) end
 		if frame then frame(1/60) end
-		if M.heart then M.heart:Fire(1/60) end
+		if M.heart then M.heart:Fire(1/60) M.render:Fire(1/60) end
 	end
 end
 
@@ -64,10 +70,12 @@ end})
 Enum=setmetatable({},{__index=function(t,group) local g=setmetatable({},{__index=function(q,name) local v={Name=name,Type=group} rawset(q,name,v) return v end}) rawset(t,group,g) return g end})
 
 -- ---- objects
+local known={}
+for class,list in real("./Properties") do known[class]={} for name in string.gmatch(list,"%w+") do known[class][name]=true end end
 local Object={}
 local methods={}
 local function new(class)
-	return setmetatable({_class=class,_p={Name=class,Visible=true},_kids={},_events={},_attributes={}},Object)
+	return setmetatable({_methods=false,news=false,hears=false,kicked=false,_class=class,_p={Name=class,Visible=true},_kids={},_events={},_attributes={}},Object)
 end
 M.new=new
 local signals={InputBegan=1,InputChanged=1,InputEnded=1,Focused=1,FocusLost=1,ChildAdded=1,PlayerAdded=1,PlayerRemoving=1,OnServerEvent=1,OnClientEvent=1,Heartbeat=1,RenderStepped=1,Changed=1,
@@ -75,8 +83,11 @@ local signals={InputBegan=1,InputChanged=1,InputEnded=1,Focused=1,FocusLost=1,Ch
 function Object.__index(t,k)
 	local v=rawget(t,"_p")[k]
 	if v~=nil then return v end
+	local own=rawget(t,"_methods")
+	if own and own[k] then return own[k] end
 	if methods[k] then return methods[k] end
 	if signals[k] then local e=t._events[k] if not e then e=signal() t._events[k]=e end return e end
+	if k=="AbsoluteSize" then return M.screen elseif k=="AbsolutePosition" then return M.corner end
 	for _,c in t._kids do if c._p.Name==k then return c end end
 	return nil
 end
@@ -89,12 +100,14 @@ function Object.__newindex(t,k,v)
 		if v then v._kids[#v._kids+1]=t if v._events.ChildAdded then v._events.ChildAdded:Fire(t) end end
 		return
 	end
+	local list=known[rawget(t,"_class")]
+	if list and not list[k] then error("There is no "..tostring(k).." in "..t._class,2) end
 	t._p[k]=v
 	local e=t._events["=" ..k]
 	if e then e:Fire() end
 end
 function methods:GetPropertyChangedSignal(k) local e=self._events["="..k] if not e then e=signal() self._events["="..k]=e end return e end
-function methods:Destroy() self.Parent=nil self._dead=true end
+function methods:Destroy() self.Parent=nil end
 function methods:FindFirstChild(name) for _,c in self._kids do if c._p.Name==name then return c end end return nil end
 function methods:WaitForChild(name) local c=self:FindFirstChild(name) while not c do task_.wait(.05) c=self:FindFirstChild(name) end return c end
 function methods:GetChildren() return table.clone(self._kids) end
@@ -118,7 +131,7 @@ M.game=game
 function M.service(name,with) local s=game:GetService(name) for k,v in with or {} do s._p[k]=v end return s end
 M.service("TextService",{GetTextBoundsAsync=function() error("no letters here") end})
 local run=M.service("RunService",{IsStudio=function() return false end,IsServer=function() return true end,IsClient=function() return true end})
-M.heart=run.Heartbeat
+M.heart=run.Heartbeat M.render=run.RenderStepped
 
 -- ---- modules: every one is loaded once by the path that its object remembers
 local loaded={}
@@ -126,13 +139,17 @@ function M.module(parent,name,path) local x=new("ModuleScript") x._p.Name=name x
 function M.require(x)
 	if type(x)=="string" then return real(x) end
 	assert(x and x._path,"Not a module")
-	if loaded[x]==nil then loaded[x]=real(x._path) end
+	if not loaded[x] then loaded[x]=real(x._path) end
 	return loaded[x]
 end
+-- Another module in the place of the real one.
+function M.replace(x,v) loaded[x]=v end
 M.scripts={}
+M.screen=Vector2.new(1600,900) M.corner=Vector2.new(0,0)
 function M.all(path)
-	return game,M.scripts[path],Instance,Enum,Vector2,UDim,UDim2,Color3,ColorSequence,Font,Path2DControlPoint,task_,M.require,M.warn,workspace
+	return game,M.scripts[path],Instance,Enum,Vector2,UDim,UDim2,Color3,ColorSequence,Font,Path2DControlPoint,task_,M.require,M.warn,M.workspace,M.os
 end
 function M.warn(...) print("WARN",...) M.errors[#M.errors+1]=tostring((...)) end
+M.workspace=new("Workspace") M.workspace._p.CurrentCamera=new("Camera")
 M.task=task_ M.Enum=Enum M.Instance=Instance M.Vector2=Vector2
 return M

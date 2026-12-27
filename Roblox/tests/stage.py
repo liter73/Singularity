@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
-NAMES = "game,script,Instance,Enum,Vector2,UDim,UDim2,Color3,ColorSequence,Font,Path2DControlPoint,task,require,warn,workspace"
+NAMES = "game,script,Instance,Enum,Vector2,UDim,UDim2,Color3,ColorSequence,Font,Path2DControlPoint,task,require,warn,workspace,os"
 
 
 def stage(out: Path, generated: Path = root / "generated"):
@@ -28,6 +28,8 @@ def stage(out: Path, generated: Path = root / "generated"):
                 at = next(i for i, l in enumerate(lines) if not l.startswith("--"))
                 lines[at] = f'local {NAMES}=require("../Mock").all("{name}/{stem}") ' + lines[at]
                 text = "\n".join(lines)
+                if stem.endswith((".server", ".client")):
+                    text += "\nreturn true\n"
             (out / name / (stem.replace(".", "_") + ".luau")).write_text(text, encoding="utf-8")
             paths.append((name, stem))
     lines = [(root / "tests/Mock.luau").read_text(encoding="utf-8").rstrip()]

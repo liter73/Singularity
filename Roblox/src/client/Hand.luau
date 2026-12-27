@@ -94,6 +94,17 @@ function Main:DrawCircle(c,r,tint)
 	self.pane:Box((c.X-r)*k+s.X,(c.Y-r)*k+s.Y,2*r*k,2*r*k,tint,nil,r*k,0)
 end
 function Main:Dot(x,y,r,c) self:DrawCircle(v2(x,y),r,if self:Night(x,y) then evening(c) else c) end
+-- A slanted line of Roblox cannot be seen through, so its colour is mixed with what usually lies behind it.
+local mixes={}
+local function solid(self,c,p)
+	if c.A>.99 then return c end
+	local below=if not self.overlay and self:Night(p.X,p.Y) then nightLow else Main.panel()
+	local had=mixes[below]
+	if not had then had=setmetatable({},{__mode="k"}) mixes[below]=had end
+	local m=had[c]
+	if not m then m=color(below.R+(c.R-below.R)*c.A,below.G+(c.G-below.G)*c.A,below.B+(c.B-below.B)*c.A) had[c]=m end
+	return m
+end
 function Main:DrawLine(a,b,c,width)
 	width=if width and width>0 then width else 1
 	local k,s=self.zoom,self.shift
@@ -101,9 +112,9 @@ function Main:DrawLine(a,b,c,width)
 		local x,y,w,h=min(a.X,b.X),min(a.Y,b.Y),math.abs(a.X-b.X),math.abs(a.Y-b.Y)
 		if w==0 then x-=width/2 w=width else y-=width/2 h=width end
 		self.pane:Box(x*k+s.X,y*k+s.Y,w*k,h*k,c,nil,0,0)
-	else self.pane:Path({a,b},c,width*k,k,s.X,s.Y) end
+	else self.pane:Path({a,b},solid(self,c,a),width*k,k,s.X,s.Y) end
 end
-function Main:DrawPolyline(points,c,width) if #points>1 then self.pane:Path(points,c,(width or 1)*self.zoom,self.zoom,self.shift.X,self.shift.Y) end end
+function Main:DrawPolyline(points,c,width) if #points>1 then self.pane:Path(points,solid(self,c,points[1]),(width or 1)*self.zoom,self.zoom,self.shift.X,self.shift.Y) end end
 function Main:DrawColoredPolygon(points,c) if #points>2 then self.pane:Area(points,c,self.zoom,self.shift.X,self.shift.Y) end end
 function Main:DrawArc(c,r,from,to,count,tint,width)
 	width=width or 1
@@ -117,7 +128,7 @@ function Main:DrawArc(c,r,from,to,count,tint,width)
 	local n=max(3,min(count,math.ceil(count*(to-from)/4)))
 	local points=table.create(n)
 	for i=0,n-1 do local a=from+(to-from)*i/(n-1) points[i+1]={X=c.X+math.cos(a)*r,Y=c.Y+math.sin(a)*r} end
-	self.pane:Path(points,tint,width*k,k,s.X,s.Y)
+	self.pane:Path(points,solid(self,tint,c),width*k,k,s.X,s.Y)
 end
 function Main:DrawDashedLine(a,b,c,width,dash)
 	dash=dash or 2
@@ -205,6 +216,7 @@ function Main:Country(at,k,land,line,own)
 		local fill=own and own(s[1]) or land
 		for _,ring in s[2] do self.pane:Area(ring,fill,z,dx,dy) end
 	end
-	for _,s in all do for _,ring in s[3] do self.pane:Path(ring,line,1.1*z,z,dx,dy) end end
+	local edge=solid(self,line,at)
+	for _,s in all do for _,ring in s[3] do self.pane:Path(ring,edge,1.1*z,z,dx,dy) end end
 end
 end

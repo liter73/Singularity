@@ -223,8 +223,9 @@ function Main:Press(h)
 	self.mouse=h[3].mouse
 	local act=h[2]
 	self:Work("act",function()
-		self.note="" self.sounded=false
+		self.note="" self.sounded=false self.refused=nil
 		act()
+		if self.refused then self.note=self.refused end
 		if not self.sounded and self.slide==nil and self.haul==nil then self:Signal("click") end
 	end)
 	-- The same place is not pressed twice before the picture has changed.

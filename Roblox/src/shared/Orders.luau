@@ -68,6 +68,8 @@ local special={
 			return named(near.Models,v) or (if near==s and s.Project and s.Project.Name==v then w:Draft(s,s.Project) else nil)
 		end},
 }
+-- A value of a class that came over the wire, or nothing if something in it is wrong.
+function Orders.Read(v,class) return if v~=nil and plain(v,class,0) then build(v,class) else nil end
 function Orders.Known(name) return type(name)=="string" and S.Orders[name]~=nil end
 -- What goes over the wire: every value in a box, so that a missing one stays in its place.
 function Orders.Pack(w,name,...)
