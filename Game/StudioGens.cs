@@ -113,13 +113,15 @@ public partial class Main {
         if(rows.Length==0){Para("Ни одна студия ещё не выпустила флагман.",midX,Top+150,midW,16,dim);Live("Пока пусто");Say("Первая полоса появится с первым выпуском.");return;}
         string Key(int id,Generation x)=>$"{id}|{x.Family}|{x.Gen}";var every=rows.SelectMany(r=>r.Gens.Select(x=>(r.Id,r.Studio,x.Gen,x.Grade))).ToArray();if(every.All(x=>Key(x.Id,x.Gen)!=raceAt)){var own=every.Where(x=>x.Id==g.Seat).ToArray();var one=own.Length>0?own[^1]:every.MaxBy(x=>x.Gen.From);raceAt=Key(one.Id,one.Gen);}
         const int side=112;int first=every.Min(x=>Born(x.Gen))/12*12,last=Math.Max(first+12,g.Month+1),y=Top+130,h=Math.Min(56,(Top+High-52-y)/rows.Length);float left=midX+side,width=midW-side;float X(double m)=>left+(float)(width*(m-first)/(last-first));
+        // Many studios make low rows: the bar keeps the height of its label and the points move closer to the rule.
+        bool low=h<42;int barY=low?2:5,barH=low?h-14:h-24,dotY=low?h-8:h-12;
         foreach(var r in rows){
             Put(r.Id==g.Seat?bold:sans,Cut(sans,Called(r.Id),side-12,15),midX,y+h/2f+2,15,r.Studio.Closed?faint:ink);R(midX,y+h-3,midW,1,rule);
             for(int i=0;i<r.Gens.Length;i++){
                 var (x,mark_)=r.Gens[i];string key=Key(r.Id,x);float x0=X(Born(x)),x1=i+1<r.Gens.Length?X(Born(r.Gens[i+1].Gen))-2:X(r.Studio.Closed?r.Studio.Pages[^1].Month:g.Month)-1;x1=Math.Max(x1,x0+3);bool on=key==raceAt;
-                var fill=coolest.Lerp(warmest,mark_.Score/100f);var text=Contrast(ink,fill)>=Contrast(white,fill)?ink:white;Box(x0,y+5,x1-x0,h-24,fill,on?ink:fill,5,2);
-                string label=$"{GenName(x)}, {mark_.Score}",brief=mark_.Score.ToString();if(Len(bold,label,13)>x1-x0-10)label=Len(bold,brief,13)<=x1-x0-6?brief:"";if(label!="")Put(bold,label,x0+5,y+5+(h-24)/2f+5,13,text);
-                foreach(var m in x.Models)if(m.Kind!=Origin.New&&m.Out>=first)Dot(X(m.Out),y+h-12,2.6f,mark);
+                var fill=coolest.Lerp(warmest,mark_.Score/100f);var text=Contrast(ink,fill)>=Contrast(white,fill)?ink:white;Box(x0,y+barY,x1-x0,barH,fill,on?ink:fill,5,2);
+                string label=$"{GenName(x)}, {mark_.Score}",brief=mark_.Score.ToString();if(Len(bold,label,13)>x1-x0-10)label=Len(bold,brief,13)<=x1-x0-6?brief:"";if(label!="")Put(bold,label,x0+5,y+barY+barH/2f+5,13,text);
+                foreach(var m in x.Models)if(m.Kind!=Origin.New&&m.Out>=first)Dot(X(m.Out),y+dotY,2.6f,mark);
                 var box=new Rect2(x0,y+2,x1-x0,h-8);Link(box,"Поколение: "+GenName(x),()=>raceAt=key);if(box.HasPoint(pointer))hint=$"{GenName(x)}, {(g.Match==null?r.Studio.Name:Called(r.Studio))}. {Head(x.Flagship)} {Params(x.Flagship.Design.Size)}, {(x.Flagship.Mentor?"первая модель вышла":"вышел")} в {In(Born(x))}. {mark_.Word}, {mark_.Score} из 100."+(x.Flagship.Book.Reign>0?$" Сильнейшая модель мира: {Months(x.Flagship.Book.Reign)}.":"");
             }
             y+=h;

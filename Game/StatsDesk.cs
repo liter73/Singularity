@@ -29,10 +29,12 @@ public partial class Main {
     // Eight colours for ten studios, or thirteen in a match: the last ones share a colour with another rival, never with a player, and are told apart by a ring and a broken line.
     static Color FirmTint(int id)=>Series[id==ownSeat?0:id==0?ownSeat:Twin_(id)?4+id%4:id];
     static bool Twin_(int id)=>id>=Series.Length;
-    void FirmDot(float x,float y,float r,int id,Color? tint=null){Dot(x,y,r,tint??FirmTint(id));if(Twin_(id))Dot(x,y,r*.5f,panel);}
+    // The thirteenth studio is the third one with its colour: a point stands inside its ring.
+    static bool Third(int id)=>id>=Series.Length+4;
+    void FirmDot(float x,float y,float r,int id,Color? tint=null){Dot(x,y,r,tint??FirmTint(id));if(Twin_(id))Dot(x,y,r*(Third(id)?.66f:.5f),panel);if(Third(id))Dot(x,y,r*.33f,tint??FirmTint(id));}
     void FirmLine(Vector2[] path,int id,Color tint,float width){
         if(!Twin_(id)){DrawPolyline(path,tint,width,true);return;}
-        const float dash=8,gap=5;float gone=0;
+        float dash=Third(id)?3:8,gap=Third(id)?4:5,gone=0;
         for(int i=1;i<path.Length;i++){
             float all=path[i-1].DistanceTo(path[i]),at=0;
             while(at<all){float place=gone%(dash+gap),step=Math.Min(all-at,place<dash?dash-place:dash+gap-place);if(place<dash)DrawLine(path[i-1].Lerp(path[i],at/all),path[i-1].Lerp(path[i],(at+step)/all),tint,width,true);at+=Math.Max(step,.01f);gone+=Math.Max(step,.01f);}
@@ -77,13 +79,13 @@ public partial class Main {
         else Put(sans,"Здесь пока у всех ноль.",midX,y+36,16,dim);
         int place=1+ranks.Count(r=>r.Value>now);var mine=b.Past(ownSeat,g);var past=mine.Where(p=>p.Month<=b.Last-12).ToArray();
         Strip(("Сейчас у вас",b.Say(g.Unit,now),null),("Место",b.Closed[ownSeat]||g.Plain?"—":$"{place}-е из {firms}",place==1&&now>0&&!g.Plain?cyan:(Color?)null),("Год назад",past.Length>0?b.Say(g.Unit,past[^1].Value):"—",null),(g.Plain?"Самый большой месяц":"Лучший месяц",mine.Length>0?Dates.Name(mine.MaxBy(p=>p.Value).Month):"—",null));
-        Live("Все студии");int lx=LiveX+14;
+        Live("Все студии");int lx=LiveX+14,tall=Math.Min(42,(Top+High-66-liveY)/Math.Max(1,ranks.Length));
         foreach(var (id,value) in ranks){
-            var box=new Rect2(lx,liveY,LiveW-28,38);bool on=id!=ownSeat&&litFirm==id,hover=box.HasPoint(pointer),shut=b.Closed[id];
-            if(on||hover)Box(lx,liveY,LiveW-28,38,on?pick:over,on?copper:over,9);
-            FirmDot(lx+14,liveY+19,6,id);string text=shut?"закрылась":b.Say(g.Unit,value);
-            Put(id==ownSeat?bold:sans,b.Names[id],lx+28,liveY+25,16,shut?faint:ink);Put(mono,text,LiveX+LiveW-26-Len(mono,text,15),liveY+25,15,shut?faint:ink);
-            Link(box,"Линия: "+b.Names[id],()=>litFirm=id==ownSeat||litFirm==id?-1:id);liveY+=42;
+            var box=new Rect2(lx,liveY,LiveW-28,tall-4);bool on=id!=ownSeat&&litFirm==id,hover=box.HasPoint(pointer),shut=b.Closed[id];float mid=liveY+tall/2f-2;
+            if(on||hover)Box(lx,liveY,LiveW-28,tall-4,on?pick:over,on?copper:over,9);
+            FirmDot(lx+14,mid,6,id);string text=shut?"закрылась":b.Say(g.Unit,value);
+            Put(id==ownSeat?bold:sans,b.Names[id],lx+28,mid+6,16,shut?faint:ink);Put(mono,text,LiveX+LiveW-26-Len(mono,text,15),mid+6,15,shut?faint:ink);
+            Link(box,"Линия: "+b.Names[id],()=>litFirm=id==ownSeat||litFirm==id?-1:id);liveY+=tall;
         }
         liveY+=6;if(litFirm>=0){int lit=litFirm;LiveLink("Всё о студии "+b.Names[lit],()=>b.Card(lit));}else Say("Нажмите на студию, чтобы выделить её на графике.");
         Foot(b.Closed[ownSeat]?"Студия закрылась":g.Plain?$"{g.Name}: {b.Say(g.Unit,now)}":$"{g.Name}: вы на {place}-м месте из {firms}",!b.Closed[ownSeat],("Всё о вашей студии",()=>b.Card(ownSeat),true));

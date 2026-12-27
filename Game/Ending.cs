@@ -40,7 +40,7 @@ public partial class Main {
         }
         var board=StudioBoard();var share=board.All.First(m=>m.Code=="share");var lines=Enumerable.Range(0,g.Match.Players).Select(i=>(Id:i,Points:board.Past(i,share))).Where(l=>l.Points.Length>1).ToArray();
         y+=40;Put(bold,"Доля основателей игроков по месяцам",midX,y,16,ink);if(lines.Length>0&&y<Top+High-150){litFirm=-1;Lines(board,share,lines,y+20,Top+High-30);}
-        Live("Все студии");var order=g.Ranking();Rows("Доля основателей за год",order.Take(12).Select((s,i)=>(s.Closed?Called(s):$"{i+1}. {Called(s)}",s.Closed?"закрылась":Usd(g.Standing(s)),s==Us?glow:(Color?)null)).ToArray());LiveLink("Все показатели  ›",()=>OpenHall(5));
+        Live("Все студии");var order=g.Ranking();Rows("Доля основателей за год",order.Take(13).Select((s,i)=>(s.Closed?Called(s):$"{i+1}. {Called(s)}",s.Closed?"закрылась":Usd(g.Standing(s)),s==Us?glow:(Color?)null)).ToArray());LiveLink("Все показатели  ›",()=>OpenHall(5));
         Foot(party is Host?"Можно начать новую партию с теми же игроками и правилами.":"Хозяин может начать новую партию с теми же игроками.",true,(party is Host?"Сыграть ещё раз":null,()=>{(party as Host)?.Again();BackToRoom();},true),("Выйти",()=>QuitParty(),true));
     }
 }
