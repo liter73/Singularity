@@ -124,7 +124,7 @@ public partial class Main {
     }
     // Money, the date and the speed of time stay at hand whatever window is open.
     void DrawTop(){
-        const int y=-34,h=54;DrawRect(new Rect2(-256,y,1600,h),bar);DrawRect(new Rect2(-256,y+h,1600,1),edge);
+        const int y=-34,h=54;DrawRect(new Rect2(-256,y,1600,h),bar);R(-256,y+h,1600,1,edge);
         Put(bold,"Singularity",-240,1,22,copper);
         int x=1332;
         void Top(string text,int width,Action act,bool on=false,bool enabled=true,int gap=10){x-=width;Button(text,x,y+8,width,38,act,on,enabled);x-=gap;}
@@ -154,7 +154,7 @@ public partial class Main {
         var h=Halls[hall];footed=false;Stage(windows.GetValueOrDefault(hall));
         shade??=new(){CornerDetail=10,ShadowSize=26,ShadowOffset=new(0,8)};shade.SetCornerRadiusAll(8);shade.BgColor=paper;shade.ShadowColor=new(0,0,0,.34f);DrawStyleBox(shade,Frame);
         int x=(int)Frame.Position.X,y=(int)Frame.Position.Y,w=(int)Frame.Size.X;
-        Box(x,y,w,Frame.Size.Y,paper,mark,18,1);Box(x+1,y+1,w-2,44,bar,bar,17);DrawRect(new Rect2(x+1,y+24,w-2,50),bar);DrawRect(new Rect2(x+1,y+74,w-2,1),edge);
+        Box(x,y,w,Frame.Size.Y,paper,mark,18,1);Box(x+1,y+1,w-2,44,bar,bar,17);DrawRect(new Rect2(x+1,y+24,w-2,50),bar);R(x+1,y+74,w-2,1,edge);
         Icon(h.Icon,x+30,y+23,.95f,copper,1.9f);Put(bold,h.Name,x+52,y+29,18,ink);float after=x+64+Len(bold,h.Name,18);Put(sans,h.About,after,y+29,14,dim);
         var grip=new Rect2(x+8,y+2,w-66,34);named.Add((Seen(grip),"Передвинуть окно"));
         hit.Add((grip,()=>{int id=hall;var from=mouse;var at=windows.GetValueOrDefault(id);haul=to=>windows[id]=new(Math.Clamp(at.X+to.X-from.X,-900,1180),Math.Clamp(at.Y+to.Y-from.Y,-6,690));}));

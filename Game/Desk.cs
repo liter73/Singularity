@@ -62,7 +62,7 @@ public partial class Main {
     }
     void R(float x,float y,float width,float height,Color c){
         if(c==panel&&height>70){Panel((int)x,(int)y,(int)width,(int)height);return;}
-        DrawRect(new Rect2(x,y,width,height),Night(x+width/2,y+height/2)?Evening(c):c);
+        DrawRect(new Rect2(x,y,width==1?Hair:width,height==1?Hair:height),Night(x+width/2,y+height/2)?Evening(c):c);
     }
     void Dot(float x,float y,float r,Color c)=>DrawCircle(new(x,y),r,Night(x,y)?Evening(c):c,true,-1,true);
     void T(string text,int x,int y,int size,Color color)=>Put(Pick(text,size),text,x,y,size,color);
