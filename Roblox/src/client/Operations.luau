@@ -22,7 +22,7 @@ local function sites(s,state)
     button(hall and "Аренда зала   /   Перейти к строительству" or "Свой дата-центр   /   Перейти к аренде",function()
         hall=not hall area=hall and 1 or 50 cooling=1 refresh()
     end)
-    adjust("Мощность",area/10.." МВт",function(d) area=math.clamp(area+d*(hall and 1 or 10),hall and 1 or 50,hall and 20 or 10000) refresh() end)
+    adjust("Мощность",(area/10).." МВт",function(d) area=math.clamp(area+d*(hall and 1 or 10),hall and 1 or 50,hall and 20 or 10000) refresh() end)
     adjust("Охлаждение",c.Standards[cooling].Name,function(d) cooling=cycle(cooling,d,hall and 2 or #c.Standards) refresh() end)
     local bill=hall and area*100*c.HallFee or area/10*(stats.Construction*st.Build+c.Standards[cooling].Extra)
     button((hall and "Арендовать зал   ·   " or "Построить центр   ·   ")..cash(bill)..(hall and " в месяц" or " за весь срок"),
