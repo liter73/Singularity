@@ -39,8 +39,8 @@ public sealed partial class World {
     public const int Now=6; // saves of other rules stay with their version of the game
     public const string NoName="Ваша студия";
     public const int NameLimit=20;
-    public static World Create(int seed,string name=NoName,long cash=2_500_000,string home="CA"){
-        var w=new World{Seed=seed,Edition=Now};
+    public static World Create(int seed,string name=NoName,long cash=2_500_000,string home="CA",Mode mode=Mode.Usual){
+        var w=new World{Seed=seed,Edition=Now,Mode=mode};
         w.Bourse=w.Quiet();
         w.Studios.Add(new(){Name=name,Human=true,Cash=cash,Sites=[w.Start(States.Get(home))]});
         w.Tell(w.Me,"Студия открыта. Первая задача: собрать свою модель и выпустить её.");
@@ -86,7 +86,7 @@ public sealed partial class World {
         var top=Studios.Where(s=>!s.Closed).Select(s=>(Studio:s,Stake:Stake(s))).OrderByDescending(x=>x.Stake).Take(2).ToArray();
         Leader=top.Length>0?top[0].Studio:null;Alarm=top.Length<2||top[1].Stake<=0?0:Math.Clamp((top[0].Stake/top[1].Stake-1.25)/.75,0,1);
     }
-    public string RoundBlock(Studio s)=>!Trading(s)?"Партия завершена":s.Models.Count==0?"Инвесторы ждут первую модель":
+    public string RoundBlock(Studio s)=>!Trading(s)?"Партия завершена":Bound(s,Mode.Alone)?"В этой партии нет инвесторов":s.Models.Count==0?"Инвесторы ждут первую модель":
         Month-s.LastRound<9?$"Следующий раунд через {9-Month+s.LastRound} мес.":s.Owned<.2?"У основателей осталось слишком мало доли":"";
     // Investors take a fifth of the studio at most.
     public bool Raise(Studio s,double share){

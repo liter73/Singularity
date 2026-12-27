@@ -28,11 +28,14 @@ static partial class CampaignTests {
     }
     static void Complete(World w,Studio s,bool side=false){var p=side?s.Side:s.Project;foreach(var t in p.Stages)t.Done=1;int had=s.Models.Count;w.Step();Expect(s.Models.Count>had,"a finished model "+p.Name);}
 
-    public static int Run(){
+    // Names of single checks run only them.
+    public static int Run(params string[] only){
         failed=0;
-        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Runway,Lending,Books,Crowds,Shelf,Handover,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Deadline,Beginners,Campaigns];
+        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Runway,Lending,Books,Crowds,Shelf,Handover,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Deadline,Beginners,Campaigns,
+            Entries,Alone_];
+        if(only.Length>0)all=all.Where(t=>only.Contains(t.Method.Name)).ToArray();
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
-        Console.WriteLine(failed==0?"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
+        Console.WriteLine(failed==0?only.Length>0?$"{all.Length} checks: True":"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
     }
     // Every state differs from the others and the numbers follow from tariff, climate and grid.
