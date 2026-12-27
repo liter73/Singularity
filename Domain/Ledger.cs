@@ -153,8 +153,8 @@ public sealed partial class World {
     double Steady(Studio s,IReadOnlyCollection<Model> mine,double[] rest,double unit){
         double sum=0;int n=Market.Sorts.Length;
         for(int i=0;i<Market.Niches.Length;i++)if(Dawns[i]<=Month)for(int k=0;k<n;k++){
-            if(Choose(s,i,k,mine) is not {} p)continue;
-            double pull=Math.Exp(p.Gain/Heat(i,k));sum+=Size(i,k,Month)*pull/(pull+rest[i*n+k])*(Earn(i,k,p,unit)-p.Pay*Support);
+            var picks=Picks(s,i,k,mine);if(picks.Count==0)continue;var parts=Split(picks.Select(p=>p.Gain).ToArray(),Heat(i,k));
+            double pull=Math.Exp(picks.Max(p=>p.Gain)/Heat(i,k)),one=0;for(int j=0;j<parts.Length;j++)one+=parts[j]*(Earn(i,k,picks[j],unit)-picks[j].Pay*Support);sum+=Size(i,k,Month)*pull/(pull+rest[i*n+k])*one;
         }
         return sum;
     }

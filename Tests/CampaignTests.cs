@@ -30,7 +30,7 @@ static partial class CampaignTests {
 
     public static int Run(){
         failed=0;
-        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Books,Crowds,Shelf,Newer,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Deadline,Beginners,Campaigns];
+        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Books,Crowds,Shelf,Handover,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Deadline,Beginners,Campaigns];
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
         Console.WriteLine(failed==0?"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
@@ -327,7 +327,7 @@ static partial class CampaignTests {
         Expect(Income(Tier.Small,Market.Thrifty)+Income(Tier.Middle,Market.Thrifty)>.9*Enumerable.Range(0,3).Sum(t=>Income((Tier)t,Market.Thrifty)),"thrifty ones take a cheap model: "+said);
         // Together they bring more than the large one alone, whatever its price.
         double whole=w.Outlook(s,w.OnSale(s)).Sum(l=>l.Later*l.Pick.Pay);var price=top.Price;top.Price=w.Prices(new Studio{Name=s.Name,Trust=s.Trust,Models=[top]},top,[true,true,true,false]);
-        double lonely=w.Outlook(s,[top]).Sum(l=>l.Later*l.Pick.Pay);top.Price=price;Expect(whole>lonely*1.15,$"a generation earns more than its flagship alone {whole/lonely:P0}");
+        double lonely=w.Outlook(s,[top]).Sum(l=>l.Later*l.Pick.Pay);top.Price=price;Expect(whole>lonely*1.1,$"a generation earns more than its flagship alone {whole/lonely:P0}");
     }
     static void Selling(){
         var w=Alone();var s=w.Me;var m=Ready(Design.Basic());s.Models.Add(m);w.Step();

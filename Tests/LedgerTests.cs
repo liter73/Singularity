@@ -51,17 +51,39 @@ static partial class CampaignTests {
     static void Shelf(){
         var w=Person(6,2_500_000,0,84);var s=w.Me;var idle=s.Models.Where(m=>m.Live&&m.Book.Income.Count>=15&&m.Book.Income.TakeLast(15).Sum()<=0&&s.Models.Any(x=>x.Live&&x.Home==m.Home&&x.Out>m.Out)).ToArray();
         Expect(!s.Closed&&idle.Length==0&&s.Models.Any(m=>m.Off),$"still on sale: {string.Join(", ",idle.Select(m=>m.Name))}");
+        // The money of a model comes and goes in steps that a person can follow.
+        int steps=0;var falls=new List<string>();
+        foreach(var m in s.Models.Where(m=>m.Out>=0))for(int t=1;t<m.Book.Income.Count;t++){
+            double was=m.Book.Income[t-1],now=m.Book.Income[t];int at=m.Out+t;if(s.Pages.Find(q=>q.Month==at-1) is not {} page||was<.05*page.Income)continue;steps++;if(now<.5*was)falls.Add($"{m.Name} {Dates.Short(was)} > {Dates.Short(now)}");
+        }
+        Expect(steps>40&&falls.Count<=1,$"the money of a model does not vanish in a month, {falls.Count} of {steps}: {string.Join(", ",falls.Take(6))}");
         var old=s.Models.FirstOrDefault(m=>m.Off)??s.Models[0];Expect(w.Notes.Any(n=>n.Text.Contains($"«{old.Name}» снята с продажи")&&n.Quiet),"the player is told quietly");
         Expect(w.Withdraw(s,old,false),"back on sale");Pass(w,4);Expect(old.Live,"what the player has put back stays");
     }
-    // Of two models that are equally good people take the newer one: a new generation takes the buyers of the old one over.
-    static void Newer(){
-        var (w,s)=Rich(Dates.At(2024,6));var old=Sell(w,s,Design.Basic(90),"Старая",0,4,0,0);w.Month+=6;var fresh=old.Copy();fresh.Name="Новая";fresh.Made=fresh.Out=w.Month;fresh.Load=old.Load*.6;s.Models.Add(fresh);
-        var picks=Enumerable.Range(0,Market.Niches.Length).SelectMany(i=>Enumerable.Range(0,Market.Sorts.Length).SelectMany(k=>new[]{w.Choose(s,i,k,[old,fresh]),w.Choose(s,i,k,[fresh,old])})).Where(p=>p!=null).ToArray();
-        Expect(picks.Length>10&&picks.All(p=>p.Model==fresh),$"the newer of two equal models: {picks.Count(p=>p.Model==fresh)} of {picks.Length}");
-        // It does not have to be cheaper for that, and the engineer knows it: a lower price would only lose money.
-        old.Price=w.Prices(s,old,[false,true,false,false],null,[old]);var price=w.Prices(s,fresh,[false,true,false,false]);fresh.Price=price;var with_=w.Outlook(s,[old,fresh]);
-        Expect(price[1]>=old.Price[1]*.8&&with_.Count(l=>l.Pick.Model==fresh)>with_.Count*.6,$"the price of the new one {price[1]} beside {old.Price[1]}, it takes {with_.Count(l=>l.Pick.Model==fresh)} of {with_.Count}");
+    // Buyers get used to a model: a newer one of the same studio takes them over month after month, and models that are about equal share them.
+    static void Handover(){
+        (World,Studio,Model) Day(){
+            var (w,s)=Rich(Dates.At(2024,6));w.Studios.RemoveRange(1,w.Studios.Count-1);w.Commons.Clear();s.Helper=s.Policy.Sell=false;s.Trust=.6;s.Sites[^1].Racks.Add(new(Power.Newest(w.Month,2),200_000,w.Month,0));
+            s.Skilled=400;var m=Sell(w,s,Engineer.ForNiche(w,s,Design.Basic(),6,8),"Старая");Pass(w,12);return (w,s,m);
+        }
+        Model Next(World w,Studio s,Model old,double more){
+            var m=old.Copy();m.Name=m.Family="Новая";m.Made=w.Month;m.Out=-1;m.Scores=m.Scores.Select(v=>v>0?v+more:0).ToArray();s.Models.Add(m);m.Price=w.Prices(s,m,World.Usual(s,0));Expect(w.Launch(s,m),"a release "+w.LaunchBlock(s,m,0,0));return m;
+        }
+        double All(Studio s)=>s.Offers.Sum(o=>o.Clients);
+        var (w,s,old)=Day();double all=All(s);var fresh=Next(w,s,old,60);var look=w.Outlook(s,w.OnSale(s)).ToLookup(l=>l.Pick.Model,l=>l.Third);
+        Expect(look[old].Sum()>0&&look[fresh].Sum()>0,"the forecast sees both of them");double lost=0,fell=0;
+        for(int i=1;i<=12;i++){
+            Pass(w);var b=old.Book.Clients;lost=Math.Max(lost,1-b[^1]/b[^2]);fell=Math.Max(fell,1-All(s)/all);all=All(s);if(i>1&&i<7)Expect(fresh.Book.Clients[^1]>=fresh.Book.Clients[^2],"the new one grows month after month");
+            if(i==World.Check)foreach(var m in new[]{old,fresh})Expect(Near(m.Book.Clients[^1],look[m].Sum(),.15),$"the forecast of «{m.Name}» {Dates.Short(look[m].Sum())} and {Dates.Short(m.Book.Clients[^1])}");
+        }
+        Expect(lost is >.02 and <.4&&fell<.03,$"nobody changes a habit overnight: {lost:P0} of the buyers of the old model leave in a month, {fell:P0} leave the studio");
+        Expect(old.Book.Clients[^1]<.35*all&&old.Book.Clients[^1]>.05*all,$"a year later the new one leads: {Dates.Short(fresh.Book.Clients[^1])} beside {Dates.Short(old.Book.Clients[^1])}");
+        // Two copies of one model share its buyers and bring nobody else.
+        var (x,me,one)=Day();var two=Next(x,me,one,0);var (y,lone,_)=Day();Pass(x,12);Pass(y,12);double both=All(me),part=two.Book.Clients[^1]/both;
+        Expect(part is >.3 and <.7&&Near(both,All(lone),.06),$"equal models share the buyers: {part:P0} of {Dates.Short(both)}, alone it had {Dates.Short(All(lone))}");
+        // A model that is taken off the shelf or gets a mad price leaves its buyers to the other one.
+        both=All(me);two.Auto=false;Expect(x.Charge(me,one,[900,900,0,0]),"a mad price");Pass(x,2);Expect(one.Book.Clients[^1]<.1*both&&All(me)>.9*both,$"a mad price: {Dates.Short(one.Book.Clients[^1])} stay of {Dates.Short(both)}, the studio keeps {Dates.Short(All(me))}");
+        x.Withdraw(me,one,true);Pass(x);Expect(All(me)>.9*both&&Near(two.Book.Clients[^1],All(me),.01),"the other model has them all");
     }
     // One number and four reasons: strength, demand, money and what was hoped for.
     static void Judging(){
@@ -170,7 +192,7 @@ static partial class CampaignTests {
             var v=World.Create(seed);var m=v.Me;var seen=new List<(Project P,Preview Was,int At)>();var said=new List<(Project P,int At,double Left)>();
             while(v.Month<Dates.At(2026,1)){Bot.Play(v,m);if(m.Project is {} p){if(seen.All(x=>x.P!=p))seen.Add((p,v.Foresee(m,p.Design,p.Family,p.Line),v.Month));said.Add((p,v.Month,v.Road(m,p).Sum()));}v.Step();}
             lock(marks)foreach(var x in said)if(m.Models.Find(y=>y.Name==x.P.Name) is {} y&&y.Made-x.At>=3)marks.Add((x.At==seen.Find(z=>z.P==x.P).At,x.Left/(y.Made-x.At)));
-            return seen.Select(x=>(x.Was,x.At,Top:m.Models.Find(y=>y.Name==x.P.Name))).Where(x=>x.Top?.Book.Income.Count>3).Select(x=>(Wait:(x.Top.Made-x.At)/x.Was.Berths[0].Wait,Cost:x.Top.Book.Made/x.Was.Berths[0].Cost,Income:x.Top.Book.Income[3]/Math.Max(1,x.Was.Berths[0].Income))).ToArray();}).ToArray();
+            return seen.Select(x=>(x.Was,x.At,Top:m.Models.Find(y=>y.Name==x.P.Name))).Where(x=>x.Top?.Book.Income.Count>=World.Check).Select(x=>(Wait:(x.Top.Made-x.At)/x.Was.Berths[0].Wait,Cost:x.Top.Book.Made/x.Was.Berths[0].Cost,Income:x.Top.Book.Income[World.Check-1]/Math.Max(1,x.Was.Berths[0].Income))).ToArray();}).ToArray();
         double Mid(Func<(double Wait,double Cost,double Income),double> f)=>came.Select(f).Order().ElementAt(came.Length/2);string said=$"{came.Length} generations: time {Mid(x=>x.Wait):F2}, cost {Mid(x=>x.Cost):F2}, income {Mid(x=>x.Income):F2} of the forecast";Console.WriteLine("Forecasts, "+said);
         Expect(came.Length>=12&&Mid(x=>x.Wait) is >.8 and <1.25&&Mid(x=>x.Cost) is >.7 and <1.4&&Mid(x=>x.Income) is >.5 and <2,"forecasts of generations come true: "+said);
         // The months left that the player reads every month count the servers that are still to come.
