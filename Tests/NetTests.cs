@@ -142,7 +142,7 @@ static class NetTests {
         Expect(h.Room.Chairs.Select(c=>c.Studio.ToLower()).Distinct().Count()==4&&h.Room.Chairs.All(c=>World.NameBlock(c.Studio)=="")&&h.Room.Chairs[2].Home=="CA"&&h.Room.Chairs[3].Studio=="Новая","names stay different: "+string.Join(", ",h.Room.Chairs.Select(c=>c.Studio)));
         Expect(h.SetRules(h.Room.Rules with{Seconds=20})&&h.Room.Chairs.Count(c=>c.Ready)==1&&!h.SetRules(h.Room.Rules with{Seats=3})&&!h.SetRules(h.Room.Rules with{Seconds=-4}),"new rules have to be accepted again");
         Expect(Until(()=>g.All(x=>x.Room.Rules.Seconds==20),.01,all),"everybody sees the rules");
-        g[0].Say("Привет всем");g[1].Say("Только хозяину",h.Room.Chairs[0].Id);h.Say("Своим",Party.Team);g[2].Say(" \n ");Until(()=>h.Talk.Count==3&&g[0].Talk.Count>0&&g[2].Talk.Count>0,.01,all);Until(()=>false==true||h.Talk.Count>=3,.01,all);
+        g[0].Say("Привет всем");g[1].Say("Только хозяину",h.Room.Chairs[0].Id);h.Say("Своим",Party.Team);g[2].Say(" \n ");Until(()=>h.Talk.Count==3&&g[0].Talk.Any(t=>t.Text=="Привет всем")&&g[1].Talk.Any(t=>t.Text=="Только хозяину")&&g[2].Talk.Count>0,.01,all);
         Expect(h.Talk.Count==3&&g[0].Talk.Count(t=>t.Text=="Привет всем")==1&&g[2].Talk.All(t=>t.Text!="Только хозяину")&&g[1].Talk.Any(t=>t.Text=="Только хозяину"),"lines reach only those they are meant for");
         h.Kick(3);Expect(Until(()=>g[2].Stand==Stand.Closed,.01,all)&&g[2].Trouble.Contains("убрал")&&h.Room.Chairs.Length==3,"the host shows the door");var again=Join(h,3);Expect(Until(()=>again.Stand==Stand.Closed,.01,h,again)&&again.Trouble.Contains("закрыл"),"and it stays shut");
         g[1].Dispose();Expect(Until(()=>h.Room.Chairs.Length==2,.01,h,g[0]),"a free chair");Close(all);Expect(Until(()=>true,.01),"closed");

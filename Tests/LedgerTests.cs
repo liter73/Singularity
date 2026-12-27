@@ -193,11 +193,13 @@ static partial class CampaignTests {
         var marks=new List<(bool First,double Part)>();
         var came=Enumerable.Range(2,4).AsParallel().SelectMany(seed=>{
             var v=World.Create(seed);var m=v.Me;var seen=new List<(Project P,Preview Was,int At)>();var said=new List<(Project P,int At,double Left)>();
-            while(v.Month<Dates.At(2026,1)){Bot.Play(v,m);if(m.Project is {} p){if(seen.All(x=>x.P!=p))seen.Add((p,v.Foresee(m,p.Design,p.Family,p.Line),v.Month));said.Add((p,v.Month,v.Road(m,p).Sum()));}v.Step();}
+            while(!v.Over){Bot.Play(v,m);if(m.Project is {} p){if(seen.All(x=>x.P!=p))seen.Add((p,v.Foresee(m,p.Design,p.Family,p.Line),v.Month));said.Add((p,v.Month,v.Road(m,p).Sum()));}v.Step();}
             lock(marks)foreach(var x in said)if(m.Models.Find(y=>y.Name==x.P.Name) is {} y&&y.Made-x.At>=3)marks.Add((x.At==seen.Find(z=>z.P==x.P).At,x.Left/(y.Made-x.At)));
-            return seen.Select(x=>(x.Was,x.At,Top:m.Models.Find(y=>y.Name==x.P.Name))).Where(x=>x.Top?.Book.Income.Count>=World.Check).Select(x=>(Wait:(x.Top.Made-x.At)/x.Was.Berths[0].Wait,Cost:x.Top.Book.Made/x.Was.Berths[0].Cost,Income:x.Top.Book.Income[World.Check-1]/Math.Max(1,x.Was.Berths[0].Income))).ToArray();}).ToArray();
-        double Mid(Func<(double Wait,double Cost,double Income),double> f)=>came.Select(f).Order().ElementAt(came.Length/2);string said=$"{came.Length} generations: time {Mid(x=>x.Wait):F2}, cost {Mid(x=>x.Cost):F2}, income {Mid(x=>x.Income):F2} of the forecast";Console.WriteLine("Forecasts, "+said);
-        Expect(came.Length>=12&&Mid(x=>x.Wait) is >.8 and <1.25&&Mid(x=>x.Cost) is >.7 and <1.4&&Mid(x=>x.Income) is >.5 and <2,"forecasts of generations come true: "+said);
+            return seen.Select(x=>(x.Was,x.At,Top:m.Models.Find(y=>y.Name==x.P.Name))).Where(x=>x.Top?.Book.Income.Count>=World.Check).Select(x=>(x.At,Wait:(x.Top.Made-x.At)/x.Was.Berths[0].Wait,Cost:x.Top.Book.Made/x.Was.Berths[0].Cost,Income:x.Top.Book.Income[World.Check-1]/Math.Max(1,x.Was.Berths[0].Income))).ToArray();}).ToArray();
+        double Mid(Func<(int At,double Wait,double Cost,double Income),double> f,int from=0){var all=came.Where(x=>x.At>=from).Select(f).Order().ToArray();return all[all.Length/2];}
+        int grown=Dates.At(2024,6);string said=$"{came.Length} generations: time {Mid(x=>x.Wait):F2}, cost {Mid(x=>x.Cost):F2}, income {Mid(x=>x.Income):F2} of the forecast, after 2024 time {Mid(x=>x.Wait,grown):F2}, cost {Mid(x=>x.Cost,grown):F2}";Console.WriteLine("Forecasts, "+said);
+        Expect(came.Length>=20&&Mid(x=>x.Wait) is >.8 and <1.25&&Mid(x=>x.Cost) is >.7 and <1.4&&Mid(x=>x.Income) is >.5 and <2,"forecasts of generations come true: "+said);
+        Expect(Mid(x=>x.Wait,grown) is >.88 and <1.15&&Mid(x=>x.Cost,grown) is >.75 and <1.3,"a large studio counts on the servers and prices of the years to come: "+said);
         // The months left that the player reads every month count the servers that are still to come.
         double At_(IEnumerable<double> all,double part)=>all.Order().ElementAt((int)(part*(all.Count()-1)));var first=marks.Where(x=>x.First).Select(x=>x.Part).ToArray();var any=marks.Select(x=>x.Part).ToArray();
         string left=$"at the start {At_(first,.5):F2}, later {At_(any,.25):F2} {At_(any,.5):F2} {At_(any,.75):F2} of the real time";Console.WriteLine("Months left, "+left);

@@ -42,7 +42,7 @@ public partial class Main {
         await Press("Мощность");await Press("Пул");await Press("Вы сами");await Slide(.3f);Expect(!Us.Balance&&Math.Abs(Us.Keep-.3)<.02,"sliders work in the smaller window "+Us.Keep);await Press("Автоматика");await Press("Релиз");await Press("Карточка: Подсказки при наборе");Expect(hall==1&&nicheAt==1,"from a card to its niche");
         await Press("Убрать карточку: Подсказки при наборе");await Press("Убрать карточку");Expect(pins.Count==0,"no cards");await Press("Релиз");await Press("Архитектура");int seen=named.Count;await Press("Откроется с наукой");await Sees("");Expect(unfold&&named.Count>seen,"settings of the future");await Press("Откроется с наукой");
         // Which news stop the time.
-        await Press("Меню");await Press("Настройки");await Press("Ниша");await Press("Серверы");Expect(!stops[1]&&stops[4],"news that stop the time");settings=false;
+        await Press("Меню");await Press("Настройки");await Press("Настройки: Игра");await Press("Ниша");await Press("Серверы");Expect(!stops[1]&&stops[4],"news that stop the time");settings=false;
         Expect(Halts(new(1,"","",false,Topic.Servers))&&!Halts(new(1,"","",false,Topic.Niche))&&!Halts(new(1,"","")),"only the chosen news");stops[1]=true;stops[4]=false;
         await Press("2х");Expect(gear==2&&pace==2,"the second speed");await Press("5х");Expect(pace==5,"the fifth speed");await Press("Пауза");Expect(pace==0&&gear==5,"a pause keeps the speed");await Press("1х");await Press("Пауза");
         await Press("Закрыть окно");Expect(hall==0,"a window closes");await Press("Финансы");await Sees("");var grip=named.First(q=>q.name=="Передвинуть окно").box.GetCenter();
