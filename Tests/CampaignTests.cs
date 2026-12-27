@@ -30,7 +30,7 @@ static partial class CampaignTests {
 
     public static int Run(){
         failed=0;
-        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Lending,Books,Crowds,Shelf,Handover,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Deadline,Beginners,Campaigns];
+        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Runway,Lending,Books,Crowds,Shelf,Handover,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Deadline,Beginners,Campaigns];
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
         Console.WriteLine(failed==0?"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
@@ -398,6 +398,18 @@ static partial class CampaignTests {
         // The cloud for one training ends with it.
         w=Alone();s=w.Me;s.Cash=50_000_000;s.Crew.Engineers=s.Crew.WantEngineers=40;var d=Design.Basic(60);double room=w.Room(s);Expect(w.Lend(s,3)&&!w.Lend(s,1e9)&&w.Room(s)>room,"cloud for one training");
         Expect(w.Start(s,d,"Своя мощность"),"a training in the cloud "+w.TrainBlock(s,d));double plan=w.Ahead(s,s.Project).Sum();int months=0;while(s.Project!=null&&months<40){Pass(w);months++;}Expect(Math.Abs(months-Math.Ceiling(plan))<=1&&s.Boost==0&&s.Models[^1].Out<0,$"the cloud is given back and the model waits for its release {months} {plan:F1}");
+    }
+    // The forecast of the purse knows when a building is paid for, and it never promises more than there will be.
+    static void Runway(){
+        var w=Alone();var s=w.Me;var land=States.Get("TX");s.Cash=500_000_000;int months=w.BuildMonths(land,20,Job.Found);long each=w.BuildCost(land,20,0)/months,rest=s.Cash-w.Forecast(s);
+        Expect(w.Found(s,land,Plot.Own,20,0),"a site to pay for");long all=s.Cash=each*months+rest*(months+10);double lasts=w.Lasts(s),promise=w.CashIn(s,months+4);var twin=World.Decode(w.Encode());
+        Pass(twin,months+4);Expect(Near(all-promise,all-twin.Me.Cash,.01),$"the purse after the building {promise:F0} and {twin.Me.Cash}, it was {all}");int lived=0;while(s.Cash>=0){Pass(w);lived++;}
+        Expect(Near(lasts,lived,.12),$"money for {lasts:F1} months, it was there for {lived}");
+        foreach(int seed in new[]{1,2}){
+            w=World.Create(seed,World.NoName,2_500_000);s=w.Me;int idle=0;while(true){Press(w,0,ref idle);if(s.Models.Any(m=>m.Out>=0))break;w.Step();}
+            double had=s.Cash;promise=w.CashIn(s,14);lasts=w.Lasts(s);Expect(w.Lasts(s,had)<=1,"an expense that takes everything");for(int i=0;i<14;i++){w.Step();Press(w,0,ref idle);}
+            Expect(promise>.5*had&&promise<=had&&s.Cash>.8*promise&&lasts>14,$"money after the first release: had {had:F0}, promised {promise:F0}, came {s.Cash}, lasts {lasts:F1}");
+        }
     }
     static void Saving(){
         var a=World.Create(9);for(int i=0;i<40;i++){Bot.Play(a,a.Me);a.Step();}

@@ -15,8 +15,16 @@ public sealed partial class World {
     // The bank covers a few months of the expenses the studio has on the day it asks.
     public long Credit(Studio s)=>Math.Max(400_000,4*Running(s));
     public int GraceLeft(Studio s)=>s.Owes<0?Grace:Math.Max(0,s.Owes+Grace-Month);
-    // Months until the money ends, as the books of the next month see it.
-    public double Lasts(Studio s){long next=Forecast(s);return next>=s.Cash?double.PositiveInfinity:s.Purse/(double)(s.Cash-next);}
+    // What a studio that loses this much now will lose in one of the next months: a building is paid for only until it is ready.
+    double Loss(Studio s,double now,int later)=>Math.Max(0,now-s.Sites.Sum(x=>x.Work is {} w&&w.Due-Month<=later?w.Monthly:0));
+    // Months until the money ends if sales and all other expenses stay as they are, and what is left after some months. More is an expense that is still being thought about.
+    public double Lasts(Studio s,double more=0){
+        double now=s.Cash-Forecast(s)+more,left=s.Purse;int ready=s.Sites.Max(x=>x.Work?.Due-Month)??0;
+        for(int i=0;;i++){double loss=Loss(s,now,i);if(i>=ready||left<loss)return loss>0?i+left/loss:double.PositiveInfinity;left-=loss;}
+    }
+    public double CashIn(Studio s,double months){
+        double now=s.Cash-Forecast(s),left=s.Cash;for(int i=0;i<Math.Min(99,months);i++)left-=Loss(s,now,i)*Math.Min(1,months-i);return left;
+    }
     void Settle(Studio s){
         void Say(string text)=>Tell(s,text,false,Topic.Money);
         if(s.Cash<0){

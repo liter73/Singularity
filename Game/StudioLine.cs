@@ -100,8 +100,10 @@ public partial class Main {
         double ready=p.Berths[0].Wait,rights=p.Berths.Sum(b=>b.Spent[Book.Rights]),left=Left(ready,rights);
         Stats(("Создание",Usd(p.Cost),null),("Доход в месяц",Usd(p.Income),mint),("Прибыль в месяц",Usd(p.Profit),p.Profit<0?peach:null),("Окупится за",Returned(p.Back),p.Back>24?peach:null));
         Tip(LiveX+18,liveY-136,(LiveW-36)/2,60,"Сюда входит доля серверов и зарплат, пока команды заняты этим поколением. Отдельно платить нужно только за оценщиков, права и рекламу.");
-        Shares("Кто приносит доход",p.Berths.Where(b=>b.Income>0).OrderByDescending(b=>b.Income).Select(b=>(b.Name,b.Income)).ToArray(),6);
-        Rows("На что уйдут деньги",[..Enumerable.Range(0,4).Select(i=>(Book.Names[i],Usd(p.Berths.Sum(b=>b.Spent[i])),(Color?)null)),..Busy()>0?[]:new[]{("Денег к выпуску",double.IsFinite(ready)?Usd(left):"—",left<0?peach:(Color?)null)}]);
+        (string,string,Color?)[] costs=[..Enumerable.Range(0,4).Select(i=>(Book.Names[i],Usd(p.Berths.Sum(b=>b.Spent[i])),(Color?)null)),..Busy()>0?[]:new[]{("Денег к выпуску",double.IsFinite(ready)?Usd(left):"—",left<0?peach:(Color?)null)}];
+        // A long generation gives up lines of the income, never the money.
+        Shares("Кто приносит доход",p.Berths.Where(b=>b.Income>0).OrderByDescending(b=>b.Income).Select(b=>(b.Name,b.Income)).ToArray(),Math.Clamp((Top+High-8-liveY-105-29*costs.Length)/30,3,6));
+        Rows("На что уйдут деньги",costs);
         var last=g.Generations(Us).LastOrDefault();if(last!=null&&last.Made>0&&liveY<Top+High-76)Say($"Прошлое поколение «{World.Label(last.Family,last.Gen)}» стоило {Usd(last.Made)} и принесло {Usd(last.Income)}.");
     }
     // Parts of a whole as bars with names, the largest first. The rest goes into the last line.

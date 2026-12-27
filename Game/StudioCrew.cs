@@ -37,7 +37,7 @@ public partial class Main {
             var (r,e)=g.Advice(Us);LiveLink($"Совет: {Folk(e)} и {Folk(r)}",()=>g.Hire(Us,r,e,false));
         }
         double after=(c.WantEngineers+c.WantResearchers*People.Senior)*wage-World.Wages(Us,g.Month);liveY+=8;
-        Rows("После найма",("Расходы вырастут на",Usd(after),after>0?null:mint),("Денег хватит на",Us.Cash-g.Forecast(Us)+after<=0?"сколько угодно":Months(Us.Purse/Math.Max(1d,Us.Cash-g.Forecast(Us)+after)),null));
+        Rows("После найма",("Расходы вырастут на",Usd(after),after>0?null:mint),("Денег хватит на",g.Lasts(Us,after) is var v&&double.IsInfinity(v)?"сколько угодно":Months(v),null));
         Foot(Status(),true,(null,()=>{},false),("К исследованиям",()=>OpenHall(ScienceHall),true),("К инвесторам",()=>OpenHall(4,2),true));
     }
 }

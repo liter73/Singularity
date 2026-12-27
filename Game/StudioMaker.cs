@@ -219,7 +219,9 @@ public partial class Main {
         var bend=g.Guess(Us);MakerLimits(PlanKey());MakerResult(bend,PlanKey());StepFoot();
     }
     // What is left in the purse on the day of the release if sales and expenses stay as they are.
-    double Left(double wait,double money)=>Us.Cash-money-Math.Min(99,wait)*Math.Max(0,Us.Cash-g.Forecast(Us))-Us.Boost*g.RentPrice()*Math.Min(99,wait);
+    double Left(double wait,double money)=>g.CashIn(Us,wait)-money-CloudBill();
+    // The cloud rented for one training is paid only while the model reads.
+    double CloudBill()=>Us.Boost*g.RentPrice()*Math.Ceiling(Math.Min(99,g.Needs(Us,plan,g.Guess(Us),mentor).Work/Math.Max(1e-9,Force_(plan.Size))));
     // The last look before the training: the name, the way of the large model, the whole generation and its money.
     void ReleaseCheck(){
         LineUp();var m=Planned();var need=g.Needs(Us,plan,g.Guess(Us),mentor);double wait=PlanTerm();string name=FreshName(),family=FamilyName(),block=Block();var kin_=Us.Kin(family);var all=mentor==null?Foreseen(planLine):null;
@@ -240,7 +242,7 @@ public partial class Main {
         Put(bold,"Ожидаемые оценки",midX,y,16,ink);Put(sans,"справа разница с лучшей моделью в мире",midX+Len(bold,"Ожидаемые оценки",16)+14,y,13,dim);int many=(m.Scores.Count(v=>v>0)+1)/2;ScoreGrid(m.Scores,y+26,Math.Clamp((Top+High-12-y-26)/Math.Max(1,many),19,28));
         double rights=all?.Berths.Sum(b=>b.Spent[Book.Rights])??need.Money,rest=Left(wait,rights);
         Live(mentor==null?"Что получится":"Что даст ученик");
-        Rows("Создание",(mentor==null?"Флагман готов":"Готов",double.IsInfinity(wait)?"не выйдет":"в "+In(g.Month+Busy()+(int)Math.Ceiling(wait)),wait>36||Tardy()?peach:null),(mentor==null?"Всё поколение стоит":"Стоит",all!=null?Usd(all.Cost):mentor==null?"считаем":Usd(g.Estimate(Us,g.Stages(Us,Origin.Student,plan,g.Guess(Us),mentor),need.Money).Sum()),null),("Из них сразу",Usd(need.Money),null),("Облако за всё время",Usd(Us.Boost*g.RentPrice()*Math.Ceiling(Math.Min(99,need.Work/Math.Max(1e-9,Force_(plan.Size))))),null),("Риск срыва в месяц",need.Risk.ToString("0.#",Ru)+" %",need.Risk>10?peach:null),("Денег к выпуску",double.IsInfinity(wait)||Busy()>0?"—":Usd(rest),rest<0&&Busy()==0?peach:null));
+        Rows("Создание",(mentor==null?"Флагман готов":"Готов",double.IsInfinity(wait)?"не выйдет":"в "+In(g.Month+Busy()+(int)Math.Ceiling(wait)),wait>36||Tardy()?peach:null),(mentor==null?"Всё поколение стоит":"Стоит",all!=null?Usd(all.Cost):mentor==null?"считаем":Usd(g.Estimate(Us,g.Stages(Us,Origin.Student,plan,g.Guess(Us),mentor),need.Money).Sum()),null),("Из них сразу",Usd(need.Money),null),("Облако за всё время",Usd(CloudBill()),null),("Риск срыва в месяц",need.Risk.ToString("0.#",Ru)+" %",need.Risk>10?peach:null),("Денег к выпуску",double.IsInfinity(wait)||Busy()>0?"—":Usd(rest),rest<0&&Busy()==0?peach:null));
         if(Tardy())liveY=Para("Партия закончится раньше, чем выйдет эта модель. Соберите модель поменьше или поручите второй команде обновить нынешнюю.",LiveX+18,liveY+10,LiveW-36,14,peach)+4;
         else if(rest<0&&Busy()==0)liveY=Para("Денег не хватит до выпуска. Соберите модель поменьше"+(g.RoundBlock(Us)==""?" или позовите инвесторов.":"."),LiveX+18,liveY+10,LiveW-36,14,peach)+4;
         if(all!=null)Rows("Через три месяца продаж",("Клиентов",Dates.Short(all.Berths.Sum(b=>b.Clients)),null),("Доход в месяц",Usd(all.Income),mint),("Прибыль в месяц",Usd(all.Profit),all.Profit<0?peach:null),("Создание окупится за",Returned(all.Back),all.Back>24?peach:null));
