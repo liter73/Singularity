@@ -27,7 +27,7 @@ public partial class Main {
         int ry=y+250;Put(bold,"Чем заняты исследователи",midX,ry,16,ink);double folk=People.Folk(g.Month);
         var now=Us.Queue.Count>0?Science.Get(Us.Queue[0]):null;
         Level(now==null?Us.Trial.Count>0?"Опыты":"Работы нет":"«"+now.Name+"»",now==null?"":double.IsInfinity(g.StudyMonths(Us,now))?"стоит":Wait(g.StudyMonths(Us,now)),now==null?0:Us.Reached.GetValueOrDefault(now.Code),ry+30);
-        Strip(("Обычная лаборатория года",Folk(folk)+" чел.",null),("Ваша",Folk(c.Researchers)+" чел.",c.Researchers<folk*.6?gold:null),("Открытий",Us.Firsts.Count.ToString(),null),("Изучено",$"{Us.Learned.Count} из {Science.Studies.Length}",null));
+        Strip(("Обычно в этом году",Folk(folk)+" чел.",null),("Ваша",Folk(c.Researchers)+" чел.",c.Researchers<folk*.6?gold:null),("Открытий",Us.Firsts.Count.ToString(),null),("Изучено",$"{Us.Learned.Count} из {Science.Studies.Length}",null));
         Live("Наём");
         Choice("Кто нанимает",["Студия","Вы сами"],c.Auto?0:1,i=>Go(()=>g.Hire(Us,c.WantResearchers,c.WantEngineers,i==0)),!g.Over);
         if(c.Auto){SlideCard("Выручки на науку",Pct(c.Part),0,50,1,(int)Math.Round(c.Part*100),v=>Go(()=>g.Fund(Us,v/100d)));Say("Инженеров студия берёт столько, сколько нужно следующей модели, а исследователей на эту долю выручки. Пока студия теряет деньги, она никого не ищет.");}

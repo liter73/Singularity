@@ -59,6 +59,8 @@ public partial class Main {
         typing="";settled="";
         if(id==1&&GroupOf(nicheAt)!=tab)nicheAt=Enumerable.Range(0,Market.Niches.Length).First(i=>GroupOf(i)==tab);
     }
+    // The market opens on the shelf where this studio sells.
+    void GoHall(int id)=>OpenHall(id,id==1&&Gadgets?2:0);
     void ShowNiche(int id){nicheAt=id;OpenHall(1,GroupOf(id));}
     void ShowModel(int id,int page=0){modelAt=id;OpenHall(2);kin=page;}
     // Shelves of the market: words, senses and devices.
@@ -90,7 +92,7 @@ public partial class Main {
         if(g.Over||halts&&fresh.Any(Halts))pace=0;
         Signal(Heard(fresh));
         if(fresh.Length>0)note=fresh[^1].Text;else if(g.Notes.Skip(from).LastOrDefault(n=>n.Studio==Us.Name) is {} quiet)note=quiet.Text;
-        if(g.Over){OpenHall(0);KeepPast();}else if(halts&&stops[0]&&Us.Models.Count>had&&Us.Models[^1].Out<0&&!World.Waits(Us,Us.Models[^1]))Present(Us.Models[^1]);
+        if(g.Over){OpenHall(0);KeepPast();}else if(halts&&stops[0]&&Us.Models.Skip(had).LastOrDefault(m=>m.Fresh&&!World.Waits(Us,m)) is {} ready)Present(ready);
         SaveStudio();
     }
     // One signal for a month: the most important of its news.
@@ -112,7 +114,7 @@ public partial class Main {
         else if(Is(Act.Faster,key)&&!g.Over)Shift(gear+1);
         else if(Is(Act.Slower,key)&&!g.Over)Shift(gear-1);
         else if(Is(Act.Month,key))NextMonth();
-        else if(key.Keycode>=Key.Key1&&key.Keycode<Key.Key1+Rail.Length)OpenHall(Rail[(int)(key.Keycode-Key.Key1)]);
+        else if(key.Keycode>=Key.Key1&&key.Keycode<Key.Key1+Rail.Length)GoHall(Rail[(int)(key.Keycode-Key.Key1)]);
         else if(key.Keycode is Key.Left or Key.Right&&Halls[hall].Tabs.Length>1){int count=hall==ReleaseHall?Reached()+1:Halls[hall].Tabs.Length;OpenHall(hall,(shelf+(key.Keycode==Key.Right?1:count-1))%count);}
         return true;
     }
@@ -159,7 +161,7 @@ public partial class Main {
             if(on||hover)Box(x+6,y,w-12,step-6,on?copper:over,on?copper:over,13);
             int low=step>82?0:5;Icon(Halls[k].Icon,x+w/2f,y+34-low,1.25f,on?white:k==ReleaseHall?copper:dim,1.8f);var face=k==ReleaseHall?bold:sans;Put(face,Halls[k].Name,x+(w-Len(face,Halls[k].Name,15))/2,y+73-low*2,15,on?white:ink);
             if(!on&&Alarm(k)){DrawCircle(new(x+w-22,y+16),6,panel,true,-1,true);DrawCircle(new(x+w-22,y+16),4.6f,gold,true,-1,true);}
-            Link(box,Halls[k].Name,()=>OpenHall(k));if(hover)hint=$"{Halls[k].About}. Клавиша {i+1}.";
+            Link(box,Halls[k].Name,()=>GoHall(k));if(hover)hint=$"{Halls[k].About}. Клавиша {i+1}.";
         }
     }
     StyleBoxFlat shade;
@@ -196,7 +198,7 @@ public partial class Main {
     void DrawHeader(){
         int x=ListX,w=LiveX+LiveW-ListX;Panel(x,28,w,72);Put(bold,Cut(bold,Us.Name,360,26),x+22,72,26,ink);float at=x+44+Math.Min(360,Len(bold,Us.Name,26));
         string text=$"{g.Place(Us)}-е место за последний год, {Count(Us.Models.Count(m=>m.Live),"модель","модели","моделей")} в продаже";
-        if(!Us.Closed){Put(sans,text,at,70,16,dim);Tip((int)at,44,(int)Len(sans,text,16),36,"Место считают по доле основателей, в среднем за последний год. Так же определят победителя в конце "+Dates.Year(g.Last-1)+" года.");}
+        if(!Us.Closed){Put(sans,text,at,70,16,dim);Tip((int)at,44,(int)Len(sans,text,16),36,$"Место считают {WorthBy()}, в среднем за последний год. Так же определят победителя в конце "+Dates.Year(g.Last-1)+" года.");}
         if(!g.Over)Button("Новая модель",LiveX+LiveW-206,42,190,44,()=>OpenHall(ReleaseHall),Us.Project==null&&!g.Closing(Us));
     }
     // An explanation next to the pointer.

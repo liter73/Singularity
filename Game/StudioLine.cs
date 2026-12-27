@@ -41,9 +41,9 @@ public partial class Main {
         var niches=Enumerable.Range(0,Market.Niches.Length).Where(i=>Market.Niches[i].Home==p.Home).ToArray();int first=niches.Min(i=>g.Dawn(i));
         return first>g.Month+2*Rules.Reading(plan.Size)?("Первые покупатели придут в "+In(first),""):("Флагман для этого слишком мал","");
     }
-    string LineName(Follow f)=>f.Kind switch{Origin.Student=>Tiers.Of(f.Tier).Name,Origin.Update=>"Обновление",_=>"Дообучить: "+Talent.Names[f.Skill].ToLower()};
+    string LineName(Follow f)=>f.Kind switch{Origin.Student=>Tiers.Of(f.Tier).Name,Origin.Update=>"Обновление",_=>(f.Tier==Tier.Flagship?"Дообучить":Tiers.Of(f.Tier).Name)+": "+Talent.Names[f.Skill].ToLower()};
     // The name that a model of the line will get.
-    string NextName(Follow f,string family,int gen)=>World.Label(family,gen,f.Kind==Origin.Tuned?"":Tiers.Word(Us.Name,f.Tier),f.Kind,f.Skill);
+    string NextName(Follow f,string family,int gen)=>World.Label(family,gen,f.Kind==Origin.Tuned&&f.Tier==Tier.Flagship?"":Tiers.Word(Us.Name,f.Tier),f.Kind,f.Skill);
     string LineSay(Follow f)=>f.Kind switch{Origin.Student=>Tiers.Of(f.Tier).About,Origin.Update=>$"Та же модель со свежими текстами и новыми уроками. Выходит не раньше чем через {World.Ripe} месяцев после флагмана.",_=>"Уроки одного дела: оно растёт, остальное немного забывается."};
     // Two numbers of months: what a model costs against what it adds to the profit of the whole generation.
     static double Return(Preview with,Preview without){double cost=with.Cost-without.Cost,gain=with.Profit-without.Profit;return gain<=0?double.PositiveInfinity:cost/gain;}
@@ -54,10 +54,10 @@ public partial class Main {
         string name=World.Label(FamilyName(),g.NextGen(Us,FamilyName()));var now=Foreseen(planLine);
         List("Поколение «"+name+"»");
         int lead=listY;Item("Как советует инженер","","Успеет выйти и окупиться",lineAuto,()=>lineAuto=true);Tip(ListX+14,lead,ListW-28,62,"Инженер берёт модель, если она выйдет не позже чем через год после флагмана и вернёт свою цену за год продаж.");
-        Item("Только флагман","","Одна модель на все кошельки",!lineAuto&&planLine.Count==0,()=>{lineAuto=false;SetLine([]);});
+        Item(Teaching?"Только учитель":"Только флагман","",Teaching?"Продавать будет нечего":"Одна модель на все кошельки",!lineAuto&&planLine.Count==0,()=>{lineAuto=false;SetLine([]);});
         Item("Всё, что возможно","","Займёт вторую команду надолго",!lineAuto&&planLine.Count==LineOptions().Length,()=>{lineAuto=false;SetLine(LineOptions());});
         LineOrder(now);
-        int y=Mid("Линейка",Busy()>0?BusySay():"Флагман открывает поколение. Пока команда его доводит, вторая команда делает из него модели для других кошельков и других устройств.")+16;
+        int y=Mid("Линейка",Busy()>0?BusySay():Teaching?"Учителя не продают. Как только он прочитает тексты, вторая команда начнёт делать из него модели для устройств, и деньги принесут они.":"Флагман открывает поколение. Пока команда его доводит, вторая команда делает из него модели для других кошельков и других устройств.")+16;
         Heads(y,("Модель",32,false),("Размер",268,true),("Выйдет",358,true),("Создание",462,true),("В месяц",568,true),("Окупится",midW-6,true));y+=16;const int h=33;
         void Row(string title,string size,Follow f,Berth b,bool on,string back,Color? tint,string tip,Action act){
             var box=new Rect2(midX-8,y,midW+16,h);bool hover=act!=null&&box.HasPoint(pointer);if(on||hover)Box(midX-8,y+1,midW+16,h-3,on?pick:over,on?copper:over,8);else R(midX,y+h-1,midW,1,rule);
@@ -67,7 +67,7 @@ public partial class Main {
             else{Cell(Due(b.Wait),358,line,true,dim);Cell(Usd(b.Cost),462,line,true);Cell(Usd(b.Income),568,line,true);Cell(back,midW-6,line,true,tint,true);}
             if(act!=null)Link(box,"Линейка: "+title,act);Tip(midX-8,y,midW+16,h,tip);y+=h;
         }
-        var top=now?.Berths[0];Row("Флагман",Params(plan.Size),null,top,true,top==null?"":Returned(top.Back),top?.Back>24?gold:null,Tiers.Of(Tier.Flagship).About+(top==null?"":$" Через три месяца её будут брать {Dates.Short(top.Clients)} клиентов."),null);
+        var top=now?.Berths[0];bool teach=Teaching;Row(teach?"Учитель":"Флагман",Params(plan.Size),null,top,true,top==null?"":teach?"—":Returned(top.Back),!teach&&top?.Back>24?gold:null,teach?"Остаётся в студии и учит остальных. Его цену возвращает всё поколение.":Tiers.Of(Tier.Flagship).About+(top==null?"":$" Через три месяца её будут брать {Dates.Short(top.Clients)} клиентов."),null);
         void Head(string text){Put(bold,text,midX,y+18,13,copper);y+=25;}
         void Option(Follow f){
             bool on=planLine.Contains(f);var with=Foreseen(With(f));var without=Foreseen(Without(f));var b=with?.Berths.Find(x=>x.What==f);double back=with==null||without==null?0:Return(with,without);
@@ -76,13 +76,13 @@ public partial class Main {
             Row(LineName(f),b!=null&&f.Kind==Origin.Student?Params(b.Design.Size):"",f,with==null||without==null?null:b,on,Returned(back),back<=12?cyan:back>24?gold:null,
                 (b==null?"":$"«{b.Name}». ")+LineSay(f)+(with==null||without==null?"":$" Прибыль всего поколения {(with.Profit>=without.Profit?"вырастет":"упадёт")} на {Usd(Math.Abs(with.Profit-without.Profit))} в месяц: часть покупателей такая модель забирает у других ваших моделей."+late),g.Over?null:()=>Toggle(f));
         }
-        Head("Меньшие модели и модели для устройств");
-        foreach(var t in Enum.GetValues<Tier>().Skip(1)){
+        Head(teach?"Модели для устройств":"Меньшие модели и модели для устройств");
+        foreach(var t in Enum.GetValues<Tier>().Skip(1).Where(t=>!Gadgets||!Tiers.Cloud(t))){
             var f=LineOptions().FirstOrDefault(x=>x.Kind==Origin.Student&&x.Tier==t);if(f!=null){Option(f);continue;}
             var (why,code)=LineLock(t);var box=new Rect2(midX-8,y,midW+16,h);bool open=code!="",hover=open&&box.HasPoint(pointer);if(hover)Box(midX-8,y+1,midW+16,h-3,over,over,8);R(midX,y+h-1,midW,1,rule);Box(midX+4,y+h/2f-8,15,15,panel,edge,4,2);
             Cell(Tiers.Of(t).Name,32,y+22,false,faint,false,158);string say=why+(open?"  ›":"");Put(sans,say,midX+midW-6-Len(sans,say,14),y+22,14,hover?copper:faint);Tip(midX-8,y,midW+16,h,Tiers.Of(t).About);if(open)Link(box,"Линейка: "+Tiers.Of(t).Name,()=>OpenStudy(code));y+=h;
         }
-        Head("Особые версии флагмана");foreach(var f in LineOptions().Where(f=>f.Kind!=Origin.Student))Option(f);
+        Head(teach?"Версии для одного дела":"Особые версии флагмана");foreach(var f in LineOptions().Where(f=>f.Kind!=Origin.Student))Option(f);
         LineSum(now);StepFoot();
     }
     static string When(int month)=>MonthTick(month)+" "+Dates.Year(month);

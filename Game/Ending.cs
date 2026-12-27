@@ -14,15 +14,15 @@ public partial class Main {
         Fact("Изучено работ",$"{Us.Learned.Count} из {Science.Studies.Length}","learned");Fact("Первые в мире",Num(Us.Firsts.Count),"firsts");
         Fact("Клиентов",Dates.Short(Us.Offers.Sum(o=>o.Clients)),"clients");Fact("Первых мест в нишах",Num((int)Measures.Find("first").Read(g,Us)),"first");
         Fact("Разработчиков",Dates.Short(Us.Fans()),"fans");Fact("Мощность",Petas(Us.PF()),"pf");
-        Mid(Us.Closed?"Студия закрылась":$"{place}-е место из {g.Studios.Count}",Us.Closed?"Деньги закончились в "+In(g.Month)+".":"Партия завершена. Место считают по доле основателей за последний год.");
+        Mid(Us.Closed?"Студия закрылась":$"{place}-е место из {g.Studios.Count}",Us.Closed?"Деньги закончились в "+In(g.Month)+".":$"Партия завершена. Место считают {WorthBy()} за последний год.");
         var board=StudioBoard();var share=board.All.First(m=>m.Code=="share");
         var lines=Enumerable.Range(0,g.Studios.Count).Select(i=>(Id:i,Points:board.Past(i,share))).Where(l=>l.Points.Length>1).ToArray();
-        Put(bold,"Доля основателей по месяцам",midX,Top+118,16,ink);if(lines.Length>0){litFirm=-1;Lines(board,share,lines,Top+140,Top+High-124);}
+        Put(bold,Worth()+" по месяцам",midX,Top+118,16,ink);if(lines.Length>0){litFirm=-1;Lines(board,share,lines,Top+140,Top+High-124);}
         var path=board.Past(0,share);var peak=path.Length>0?path.MaxBy(p=>p.Value):(Month:g.Month,Value:0);
-        Strip(("Ваша доля за год",Us.Closed?"—":Usd(g.Standing(Us)),null),("Лучший месяц",Usd(peak.Value),null),("Когда",Dates.Name(peak.Month),null),("Выручка за партию",Usd(Us.Pages.Sum(p=>(double)p.Income)),null));
-        Live("Студии");Rows("Доля основателей за год",order.Select((s,i)=>(s.Closed?s.Name:$"{i+1}. {s.Name}",s.Closed?"закрылась":Usd(g.Standing(s)),s==Us?glow:(Color?)null)).ToArray());
+        Strip((g.Mode==Mode.Alone?"Стоимость за год":"Ваша доля за год",Us.Closed?"—":Usd(g.Standing(Us)),null),("Лучший месяц",Usd(peak.Value),null),("Когда",Dates.Name(peak.Month),null),("Выручка за партию",Usd(Us.Pages.Sum(p=>(double)p.Income)),null));
+        Live("Студии");Rows(Worth()+" за год",order.Select((s,i)=>(s.Closed?s.Name:$"{i+1}. {s.Name}",s.Closed?"закрылась":Usd(g.Standing(s)),s==Us?glow:(Color?)null)).ToArray());
         LiveLink("Все показатели  ›",()=>OpenHall(5));
-        Foot(Us.Closed?"Партия завершена раньше срока":"2030 год закончился",!Us.Closed,("Новая партия",Anew,true));
+        Foot(Us.Closed?"Партия завершена раньше срока":"2030 год закончился",!Us.Closed,("Новая партия",Anew,true),("Сравнить с другом",ShowEnd,true));
     }
     // The end of a match: who has won, how it went and whether the same people play again.
     void MatchFinale(){

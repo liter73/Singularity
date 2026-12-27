@@ -22,25 +22,25 @@ public partial class Main {
     bool Seen(string code)=>!inner.Contains(code)||g.Studios.All(Bare);
     void ShowStudio(int id){OpenHall(StatsHall,FirmTab);rivalAt=Math.Clamp(id,0,g.Studios.Count-1);}
     Board StudioBoard()=>new(){Groups=Measures.Groups,Names=g.Studios.Select((s,i)=>Called(i)).ToArray(),Closed=g.Studios.Select(s=>s.Closed).ToArray(),
-        All=Measures.All.Where(m=>g.Shown(m)&&Seen(m.Code)).Select(m=>new Metric(m.Code,m.Group,m.Name,m.Unit,m.About,m.Plain)).ToArray(),Now=(i,m)=>Measures.Find(m.Code).Read(g,g.Studios[i]),Past=(i,m)=>g.Studios[i].History(Measures.Find(m.Code)),
+        All=Measures.All.Where(m=>g.Shown(m)&&Seen(m.Code)).Select(m=>m.Code=="share"&&g.Mode==Mode.Alone?new Metric(m.Code,m.Group,Worth(),m.Unit,"Сколько стоит вся студия. В этой партии место считают по этой сумме.",m.Plain):new Metric(m.Code,m.Group,m.Name,m.Unit,m.About,m.Plain)).ToArray(),Now=(i,m)=>Measures.Find(m.Code).Read(g,g.Studios[i]),Past=(i,m)=>g.Studios[i].History(Measures.Find(m.Code)),
         Say=Measures.Say,Last=g.Month-1,Card=ShowStudio,Gauge=(code,id)=>{OpenHall(5);statCode=code;litFirm=id!=g.Seat?id:-1;}};
     void StudioRating()=>Rating(StudioBoard());
 
     void StudioCard(){
         rivalAt=Math.Clamp(rivalAt,0,g.Studios.Count-1);List("Студии");
+        int half=(ListW-34)/2;for(int i=0;i<2;i++){bool all_=i==1;Button(all_?"Все числа":"Досье",ListX+14+i*(half+6),listY,half,30,()=>byNumbers=all_,byNumbers==all_);}listY+=40;slim=Math.Min(48,(Top+High-6-listY)/g.Studios.Count);
         for(int i=0;i<g.Studios.Count;i++){int k=i;var v=g.Studios[i];Slim(i==g.Seat?"Ваша студия":Called(i),v.Closed?"закрылась":Usd(v.Sales(1)),rivalAt==i,()=>rivalAt=k,v.Closed?gold:dim,v.Closed?"":"Выручка за месяц");}
-        var s=g.Studios[rivalAt];int came=s.Pages.Count>0?s.Pages[0].Month:g.Month;
-        Mid(s.Name,s.Closed?"Студия закрылась в "+In(s.Pages[^1].Month+1)+": закончились деньги.":s==Us?"Все числа вашей студии. Место показано среди всех студий.":(g.Match is {} m_&&rivalAt<m_.Players?$"Студия игрока {NickAt(rivalAt)}.":"На рынке с "+Since(came)+".")+" Место показано среди всех студий.");
-        PinButton(Pinned.Studio,rivalAt);var b=StudioBoard();Card(b,rivalAt,b.All.Where(m=>!Measures.Shelves.Contains(m.Group)&&m.Group!=Measures.Tests).ToArray());
-        Live(s==Us?"Где вы сильны":"Что о ней известно");
+        slim=48;var s=g.Studios[rivalAt];int came=s.Pages.Count>0?s.Pages[0].Month:g.Month;
+        int under=Mid(s.Name,s.Closed?"Студия закрылась в "+In(s.Pages[^1].Month+1)+": закончились деньги.":(s==Us?g.Match!=null?"Ваша студия.":$"Ваша студия работает с {From(Starts.Of(g.Mode).From)} года. Условия партии: «{Starts.Of(g.Mode).Name}».":g.Match is {} m_&&rivalAt<m_.Players?$"Студия игрока {NickAt(rivalAt)}.":Bot.Of(s)?.About??"")+(byNumbers?" Место показано среди всех студий.":""));
+        PinButton(Pinned.Studio,rivalAt);if(byNumbers){var b=StudioBoard();Card(b,rivalAt,b.All.Where(m=>!Measures.Shelves.Contains(m.Group)&&m.Group!=Measures.Tests).ToArray());}else Dossier(rivalAt,under+20);
+        Live(s==Us?"Где вы сильны":"Что о ней известно");if(s!=Us)Say($"На рынке с {Since(came)}.");Say(ComingSay(s),ink);liveY+=8;
         var where=s.Offers.Where(o=>o.Clients>0).GroupBy(o=>o.Niche).Select(q=>(Niche:q.Key,Sum:q.Sum(o=>o.Income))).OrderByDescending(q=>q.Sum).Take(4).ToArray();
         if(where.Length>0)Rows("На чём зарабатывает",where.Select(q=>(Market.Niches[q.Niche].Name,Usd(q.Sum),(Color?)null)).ToArray());
-        if(s.Models.Count>0)Rows("Лучшие оценки в тестах",Talent.Names.Select((n,i)=>(n,v:s.Models.Max(m=>m.Scores[i]),i)).Where(r=>r.v>0).OrderByDescending(r=>r.v>=Best(r.i)).ThenByDescending(r=>r.v).Take(6).Select(r=>(r.n,r.v.ToString("0"),r.v>=Best(r.i)?glow:(Color?)null)).ToArray());
+        if(s.Models.Count>0)Rows("Лучшие оценки в тестах",Talent.Names.Select((n,i)=>(n,v:s.Models.Max(m=>m.Scores[i]),i)).Where(r=>r.v>0).OrderByDescending(r=>r.v>=Best(r.i)).ThenByDescending(r=>r.v).Take(large?4:5).Select(r=>(r.n,r.v.ToString("0"),r.v>=Best(r.i)?glow:(Color?)null)).ToArray());
         else Say("Студия ещё не выпустила ни одной модели.");
-        if(s.Models.Count>0){var m=s.Models[^1];Say($"Последняя модель: {m.Name}, {Params(m.Design.Size)} параметров, {Dates.Name(m.Made)}.");}
         int id=rivalAt;if(s.Models.Count>0)LiveLink(s==Us?"Все ваши модели":"Все её модели",()=>{OpenHall(StatsHall,CatalogTab);modelFilter=id==g.Seat?1:3;chosenKey=null;});
         LiveLink(s==Us?"Что происходило в студии":"Что с ней происходило",()=>{OpenHall(StatsHall,NewsTab);newsOf=id;});
-        Foot("Нажмите на число, чтобы увидеть его по месяцам",true);
+        Foot(byNumbers?"Нажмите на число, чтобы увидеть его по месяцам.":"Нажмите на модель, чтобы открыть её в списке всех моделей.",true);
     }
     static readonly string[] SinceMonth={"января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"};
     static string Since(int month)=>SinceMonth[month%12]+" "+Dates.Year(month)+" года";

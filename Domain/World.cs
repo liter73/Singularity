@@ -80,8 +80,12 @@ public sealed partial class World {
     void Pay(Studio s,long sum,Costs kind){s.Cash+=sum;s.Open[(int)kind]+=sum;}
     // Investors pay for the sales of a year and love studios that are known for their discoveries. Earlier rounds do not change the price.
     const int Multiple=12;
-    public long Valuation(Studio s)=>(long)((1+.03*Math.Min(15,s.Fame))*(12_000_000+s.Sales()*12*Multiple+
-        (s.Made.Any()?Math.Pow(Math.Max(0,s.Made.Max(m=>m.Scores.Max())-200),2.6)*3:0)+s.Fans()*Singularity.Commons.Worth(Month)));
+    public static readonly string[] MeritNames={"Команда и офис","Выручка","Лучшая модель","Разработчики"};
+    public static readonly string[] MeritSays={"Столько стоит студия, у которой ещё ничего нет.",$"Средняя выручка последних трёх месяцев, пересчитанная на год и умноженная на {Multiple}.","Чем выше лучшая оценка в тестах, тем дороже студия, даже если модель ещё мало продаётся.","Люди, которые строят на ваших открытых моделях. С каждым годом они ценятся дороже."};
+    double[] Parts(Studio s)=>[12_000_000,s.Sales()*12*Multiple,s.Made.Any()?Math.Pow(Math.Max(0,s.Made.Max(m=>m.Scores.Max())-200),2.6)*3:0,s.Fans()*Singularity.Commons.Worth(Month)];
+    public double Luster(Studio s)=>1+.03*Math.Min(15,s.Fame);
+    public double[] Merits(Studio s)=>[..Parts(s).Select(v=>v*Luster(s))];
+    public long Valuation(Studio s)=>(long)(Luster(s)*Parts(s).Sum());
     // The part of a studio that belongs to its founders. The campaign is won by the largest average of the last year.
     public double Stake(Studio s)=>s.Closed?0:Valuation(s)*(Mode==Mode.Alone?1:s.Owned)+Held(s);
     public const int Final=12;

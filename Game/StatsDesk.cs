@@ -26,7 +26,7 @@ public partial class Main {
     // Every studio keeps its colour on every chart. When one is chosen, the others step back.
     // The own studio is copper on every computer, so in a match the first colour changes places with the own one.
     static int ownSeat;
-    // Eight colours are enough for a campaign. A match may have eleven studios: the last ones share a colour with another rival, never with a player, and are told apart by a ring and a broken line.
+    // Eight colours for ten studios, or thirteen in a match: the last ones share a colour with another rival, never with a player, and are told apart by a ring and a broken line.
     static Color FirmTint(int id)=>Series[id==ownSeat?0:id==0?ownSeat:Twin_(id)?4+id%4:id];
     static bool Twin_(int id)=>id>=Series.Length;
     void FirmDot(float x,float y,float r,int id,Color? tint=null){Dot(x,y,r,tint??FirmTint(id));if(Twin_(id))Dot(x,y,r*.5f,panel);}

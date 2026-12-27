@@ -161,7 +161,7 @@ public partial class Main {
     }
     // Screens for a look at a later year, played by the same careful player as in the tests.
     void StudioPreview(string[] args){
-        BeginStudio(World.Create(73));large=args.Contains("large");
+        var start=(Mode)args.Where(a=>a.StartsWith("mode")).Select(a=>a[4]-'0').FirstOrDefault();BeginStudio(World.Create(73,World.NoName,Starts.Of(start).Purses[1],"CA",start));large=args.Contains("large");
         int until=args.Where(a=>a.StartsWith("month")).Select(a=>int.Parse(a[5..])).DefaultIfEmpty(0).First();
         while(g.Month<until&&!g.Over){
             Bot.Play(g,Us);g.Step();
@@ -171,7 +171,7 @@ public partial class Main {
         nicheAt=hall==1?Us.Offers.Select(o=>o.Niche).Where(i=>GroupOf(i)==shelf).DefaultIfEmpty(Enumerable.Range(0,Market.Niches.Length).First(i=>GroupOf(i)==shelf)).Last():0;PreviewPlan(args);modelAt=Math.Max(0,Us.Models.Count-1);foreach(var a in args)if(a.StartsWith("model"))modelAt=Math.Max(0,Us.Models.Count-1-int.Parse(a[5..]));
         foreach(var a in args){if(a.StartsWith("branch")){branch=a[6]-'0';study=OfBranch(branch)[int.Parse(a[7..])].Code;}if(a.StartsWith("kin"))PlanKin(a[3]-'0',Us.Models[modelAt]);}
         if(args.Contains("poor"))Us.Cash=(long)(4.4*Math.Max(50_000,Us.Cash-g.Forecast(Us)));if(args.Contains("debt")){Us.Cash=-180_000;Us.Owes=g.Month-2;Us.Limit=g.Credit(Us);}
-        if(args.Contains("secret")){Us.Learn("shape");Us.Secrets.Add("shape");}
+        foreach(var a in args)if(a.StartsWith("firm"))rivalAt=int.Parse(a[4..]);byNumbers=args.Contains("numbers");if(args.Contains("secret")){Us.Learn("shape");Us.Secrets.Add("shape");}
         if(args.Contains("train")&&Us.Project==null){g.Start(Us,Us.Models.Last(m=>m.Kind==Origin.New).Design,"Проба");Us.Project.Stages[0].Done=1;Us.Project.Stages[1].Done=.6;}foreach(var a in args){if(a.StartsWith("tool"))toolAt=int.Parse(a[4..]);if(a.StartsWith("niche")){ShowNiche(int.Parse(a[5..]));}if(a.StartsWith("open"))openAt=int.Parse(a[4..]);}if(args.Contains("tutor")){GoStep(2);force=false;tutor=true;}if(args.Contains("deal")){saleAt=args.Contains("tooled")?1:0;ShowModel(Us.Models.Count-1,4);}if(args.Contains("ready")&&Us.Models.Any(m=>m.Kind==Origin.New)){var top=Us.Models.Last(m=>m.Kind==Origin.New);foreach(var x in Us.Models.Where(x=>x.Family==top.Family&&x.Gen==top.Gen))x.Out=-1;Present(top);if(args.Contains("quiet"))loud=false;if(args.Contains("loud"))loud=true;}if(args.Contains("empty")){var at=opening?page:Page.Home;if(!opening)Welcome();cards[0]=null;g=null;ShowPage(at);return;}foreach(var a in args){if(a.StartsWith("kind"))kind=new[]{"Линии","Слои","Столбцы","Круг","Места"}[a[4]-'0'];if(a.StartsWith("task"))task=int.Parse(a[4..]);if(a.StartsWith("chart"))taskView=new[]{"По годам","Лучшие модели","Все задачи"}[a[5]-'0'];if(a.StartsWith("stat"))statCode=a[4..];if(a.StartsWith("sale")){PickForMe();shelf=5;saleAt=a[4]-'0';}if(a=="line"){PickForMe();shelf=4;counts=99;foreach(var f in LineOptions()){Foreseen(With(f));Foreseen(Without(f));}}if(a.StartsWith("deal")&&a.Length>4){dealSide=a[4]-'0';dealTerm=a[5]-'0';}if(a.StartsWith("span"))priceSpan=a[4]-'0';if(a.StartsWith("buyers"))buyers=a[6]-'0';if(a=="more")genView=1;if(a=="months")byMonths=true;if(a.StartsWith("gen")&&a.Length>3&&Gens(Us) is {Length:>0} all)genAt=all[Math.Max(0,all.Length-1-(a[3]-'0'))].Gen is var x?x.Family+"|"+x.Gen:"";}note="";
     }
 }

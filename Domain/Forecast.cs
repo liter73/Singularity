@@ -61,6 +61,8 @@ public sealed partial class World {
         for(int k=0;k<Market.Niches.Length;k++){var n=Market.Niches[k];if(n.Home==home&&Dawns[k]<=then)for(int i=0;i<sums.Length;i++)if(m.Scores[i]>0)sums[i]+=Math.Sqrt(Size(k,then)*n.Budget)*n.Needs[i];}
         return sums.Max()<=0?-1:Array.IndexOf(sums,sums.Max());
     }
+    // The model that this large one would teach for a place of its generation. Nothing when it is too small for that.
+    public Model Pupil(Studio s,Design big,Tier t){var top=Sketch(s,big,Origin.New,Tier.Flagship);return Small(s,top,t) is {} d?Sketch(s,d,Origin.Student,t,top):null;}
     // One more model is worth the work when it returns its price in a year, or before the campaign ends, and comes out while the generation is still young.
     public bool Worthy(Preview was,Preview now){
         double wait=now.Berths.Where(b=>was.Berths.All(x=>x.What!=b.What)).Select(b=>b.Wait).DefaultIfEmpty(double.PositiveInfinity).Max();

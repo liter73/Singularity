@@ -44,14 +44,22 @@ public static class Engineer {
         }
         return best;
     }
-    // A model that only teaches is judged by the buyers of its pupils. Nobody pays for its own answers, so only its marks count.
-    public static Design Teacher(World w,Studio s,Design d,double months,bool[] locked=null,double cap=double.PositiveInfinity,int passes=2){
+    // Buyers of the pupils that a teacher could have, with their part of the money. The chosen niche counts for half.
+    static (int Niche,double Weight)[] Pupils(World w,Studio s,double months,int niche){
         int then=w.Month+(int)Math.Round(months)+6;
-        var aims=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home>0&&s.Can(Knobs.Home,Market.Niches[k].Home)&&w.Near(s,k)).
-            Select(k=>(Niche:k,Weight:Math.Sqrt(w.Size(k,Math.Max(then,w.Dawn(k)+3))*Market.Niches[k].Budget))).ToArray();double all=aims.Sum(a=>a.Weight);
+        var all=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home>0&&s.Can(Knobs.Home,Market.Niches[k].Home)&&w.Near(s,k)).
+            Select(k=>(Niche:k,Weight:Math.Sqrt(w.Size(k,Math.Max(then,w.Dawn(k)+3))*Market.Niches[k].Budget))).ToArray();double sum=all.Sum(a=>a.Weight);bool chosen=all.Any(a=>a.Niche==niche);
+        return [..all.Select(a=>(a.Niche,a.Weight/sum*(chosen?1-Others:1)+(a.Niche==niche?Others:0)))];
+    }
+    static double Lesson((int Niche,double Weight)[] aims,double[] scores)=>aims.Sum(a=>a.Weight*Market.Points(Market.Niches[a.Niche],scores)/Market.Niches[a.Niche].Span);
+    // How much the marks of a teacher are worth to the buyers of its pupils.
+    public static double Lesson(World w,Studio s,double[] scores,double months,int niche=-1)=>Lesson(Pupils(w,s,months,niche),scores);
+    // A model that only teaches is judged by the buyers of its pupils. Nobody pays for its own answers, so only its marks count.
+    public static Design Teacher(World w,Studio s,Design d,double months,bool[] locked=null,double cap=double.PositiveInfinity,int passes=2,int niche=-1){
+        var aims=Pupils(w,s,months,niche);
         foreach(var (skill,knob,level) in Abilities)if(aims.Any(a=>Market.Niches[a.Niche].Needs[skill]>0)&&d.Set[knob]<level&&locked?[knob]!=true&&s.Can(knob,level))d=d.With(knob,level);
         var keep=locked==null?new bool[Knobs.Count]:(bool[])locked.Clone();keep[Knobs.Home]=true;
-        return Tune(w,s,d.With(Knobs.Home,0),months,(t,n,x)=>aims.Sum(a=>a.Weight/all*Market.Points(Market.Niches[a.Niche],t)/Market.Niches[a.Niche].Span),keep,passes,null,cap);
+        return Tune(w,s,d.With(Knobs.Home,0),months,(t,n,x)=>Lesson(aims,t),keep,passes,null,cap);
     }
     // The other buyers count too: a model that pleases only one niche seldom feeds a studio.
     public const double Others=.5;

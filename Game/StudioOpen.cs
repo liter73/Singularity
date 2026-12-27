@@ -3,6 +3,7 @@ using Singularity;
 using Talent=Singularity.Skills;
 using System;
 using System.Linq;
+using System.Collections.Generic;
 
 // Open models of the world and the choice to open one's own.
 public partial class Main {
@@ -21,7 +22,7 @@ public partial class Main {
         Mid(m.Name,$"{(x.Studio==Us?"Ваша модель":"Автор "+Called(x.Author))}, открыта в {In(m.Opened)}. {Params(m.Design.Size)} параметров, работает {Market.Where[m.Home]}.");
         int y=Top+118;Put(bold,"Оценки в тестах",midX,y,17,ink);Put(sans,"черта отмечает лучшую модель в мире",midX+160,y,14,dim);y+=38;
         int many=m.Scores.Count(v=>v>0),each=many>8?20:many>5?25:30;ScoreBars(m.Scores,y,each);Inside(m.Design,y+many*each+12);
-        Live("Что с ней можно делать");Rows("",("Лицензия",deal.Name,m.Open==Licence.Free?mint:m.Open==Licence.Study?peach:null),("Разработчиков",Dates.Short(Math.Round(m.Fans)),null),("Чужих улучшений",m.Finds+" из "+Commons.Finds,null));
+        double fee=x.Studio==Us?g.Royalties(Us).GetValueOrDefault(m):0;Live("Что с ней можно делать");Rows("",[("Лицензия",deal.Name,m.Open==Licence.Free?mint:m.Open==Licence.Study?peach:null),("Разработчиков",Dates.Short(Math.Round(m.Fans)),null),("Чужих улучшений",m.Finds+" из "+Commons.Finds,null),..fee>0?new (string,string,Color?)[]{(OpenLab?"Платят за помощь":"Платят по лицензии",Usd(fee),mint)}:[]]);
         Say(deal.About,ink);liveY+=8;
         var free=Enumerable.Range(0,Market.Niches.Length).Where(i=>g.FreeAt(i).Who?.Model==m&&g.Free(i)>.005).OrderByDescending(i=>g.Free(i)*g.Size(i,g.Month)).Take(4).ToArray();
         if(free.Length>0)Rows("Обходятся ею без студий",free.Select(i=>(Market.Niches[i].Name,Pct(g.Free(i)),(Color?)null)).ToArray());

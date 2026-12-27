@@ -20,6 +20,8 @@ static partial class CampaignTests {
         var usual=Other(Mode.Usual);Sell(usual,usual.Me,Design.Basic());Pass(usual,12);Expect(usual.RoundBlock(usual.Me)=="","the usual studio may");
         // Rivals live as before.
         w=World.Create(3,World.NoName,1_600_000,"CA",Mode.Alone);while(w.Month<40){Bot.Play(w,w.Me);w.Step();}Expect(!w.Me.Closed&&w.Me.Owned==1&&w.Studios.Skip(1).Any(x=>x.Owned<1),"rivals still find investors");
+        // The price of a studio is explained by its parts.
+        var one=w.Studios.Skip(1).First(x=>!x.Closed&&x.Sales()>0);one.Fame=5;foreach(var o in new[]{w.Me,one}){var parts=w.Merits(o);Expect(parts.Length==World.MeritNames.Length&&World.MeritSays.Length==parts.Length&&parts.All(v=>v>=0)&&Math.Abs(parts.Sum()-w.Valuation(o))<=2,"parts of the price of "+o.Name);}Expect(w.Luster(one)>1&&w.Luster(new())==1,"fame raises the price");
         // Founders who keep everything would win by that alone, so whole studios are compared.
         var x=w.Studios.Skip(1).First(x=>x.Owned<1);Expect(w.Stake(x)==w.Valuation(x)&&usual.Stake(usual.Me)==usual.Valuation(usual.Me)*usual.Me.Owned,"places by the worth of the whole studio");
     }
@@ -124,6 +126,19 @@ static partial class CampaignTests {
         s.Side=null;w.Step();Expect(s.Side==null&&s.Line.Count==0,"a version of nothing");
         // Other studios keep the short names of what they make of a flagship.
         var usual=Other(Mode.Usual);var m=Sell(usual,usual.Me,Design.Basic(),"Север");m.Family="Север";usual.Tune(usual.Me,m,Skills.Code);Expect(usual.Me.Side.Name=="Север Код","the name of a version "+usual.Me.Side.Name);
+    }
+    // Advice for the studio whose large models only teach: the engineer hears the buyers of devices, and a generation is measured by their money.
+    static void Tutoring(){
+        var w=Other(Mode.Devices,60_000_000);var s=w.Me;var bend=w.Guess(s);int code=Array.FindIndex(Market.Niches,n=>n.Name=="Подсказки кода на ноутбуке");
+        var wide=Engineer.Teacher(w,s,Design.Basic(),6);var one=Engineer.Teacher(w,s,Design.Basic(),6,niche:code);double Code(Design d)=>w.Scores(s,d,bend)[Skills.Code];
+        Expect(Code(one)>Code(wide)&&Engineer.Lesson(w,s,w.Scores(s,wide,bend),6)>=Engineer.Lesson(w,s,w.Scores(s,one,bend),6)&&Engineer.Lesson(w,s,w.Scores(s,one,bend),6,code)>=Engineer.Lesson(w,s,w.Scores(s,wide,bend),6,code),$"a teacher for those who write code {Code(one):F0} and for everybody {Code(wide):F0}");
+        var pupil=w.Pupil(s,wide,Tier.Phone);var hope=w.Foresee(s,wide,"Компас",[new(Tier.Phone)]).Berths[1];Expect(pupil.Home==4&&pupil.Scores.SequenceEqual(hope.Scores)&&pupil.Design.Size<wide.Size,"the pupil that this teacher would make");
+        w.Start(s,wide,"Компас",null,[new(Tier.Phone)]);s.Project.Stages[^1].Months=2;while((s.Project!=null||s.Models.Count<2)&&w.Month<30&&!w.Over)w.Step();
+        var phone=s.Models.Find(m=>m.Home==4);w.Launch(s,phone);for(int i=0;i<4;i++)w.Step();
+        var places=w.Improve(s,phone).Where(t=>t.Place!=null).Select(t=>t.Place.Value).ToArray();Expect(places.Length>0&&places.All(t=>Tiers.Of(t).Home>0&&t!=Tier.Phone),"devices that this generation does not reach yet: "+string.Join(", ",places));
+        // A rival that lives in the cloud does not take the buyers of devices.
+        var gen=w.Generations(s).Single();var had=w.Judge(s,gen).Bars[1];var cloud=new Studio{Name="Облако"};foreach(var p in s.Pages){var sums=new long[p.Sums.Length];sums[(int)Costs.Clients]=1_000_000_000_000;cloud.Pages.Add(new(p.Month,0,sums));}w.Studios.Add(cloud);
+        Expect(had.Value>=45&&w.Judge(s,gen).Bars[1]==had,$"the demand for devices {had.Value} and {w.Judge(s,gen).Bars[1].Value}: {had.Why}");
     }
     // Years of the device studio.
     static void Pocketful(){

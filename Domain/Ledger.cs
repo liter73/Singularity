@@ -151,11 +151,13 @@ public sealed partial class World {
     public List<Generation> Generations(Studio s)=>s.Made.Where(m=>!m.Fresh).GroupBy(m=>(m.Family,m.Gen)).Where(g=>g.Any(m=>m.Out>=0)).Select(g=>new Generation(g.Key.Family,g.Key.Gen,g.OrderBy(m=>m.Tier).ThenBy(m=>m.Out).ToList())).OrderBy(g=>g.From).ToList();
     // A generation is judged by its flagship, by its part of the whole market, by its money and by how many of its models really earn.
     public Grade Judge(Studio s,Generation g){
-        var b=g.Sum();int from=g.From;double best=0;
-        for(int i=0;i<b.Income.Count;i++){double all=Studios.Sum(x=>x.Pages.Find(p=>p.Month==from+i) is {} p?p.Income:0);if(all>0)best=Math.Max(best,b.Income[i]/all);}
-        int rivals=Studios.Count(x=>x!=s&&x.Made.Any(m=>m.Out>=0));double[] parts=g.Models.Select(m=>m.Book.Income.Sum()).ToArray();double sum=parts.Sum(),even=sum<=0?0:1/parts.Sum(v=>v/sum*(v/sum));int earn=parts.Count(v=>v>.05*sum);
+        var b=g.Sum();int from=g.From;double best=0;bool small=g.Flagship.Mentor;
+        // Models of a mentor have only the buyers of devices.
+        double Whole(int month)=>small?Studios.Sum(x=>x.Made.Where(m=>m.Home>0&&m.Out>=0&&month>=m.Out).Sum(m=>m.Book.Income.ElementAtOrDefault(month-m.Out))):Studios.Sum(x=>x.Pages.Find(p=>p.Month==month) is {} p?p.Income:0);
+        for(int i=0;i<b.Income.Count;i++){double all=Whole(from+i);if(all>0)best=Math.Max(best,b.Income[i]/all);}
+        int rivals=Studios.Count(x=>x!=s&&x.Made.Any(m=>m.Out>=0&&(!small||m.Home>0)));double[] parts=g.Models.Select(m=>m.Book.Income.Sum()).ToArray();double sum=parts.Sum(),even=sum<=0?0:1/parts.Sum(v=>v/sum*(v/sum));int earn=parts.Count(v=>v>.05*sum);
         var line=new Bar("Линейка",Cut(sum<=0?0:25+37*(Math.Min(even,3)-1)),sum<=0?"Модели ещё ничего не принесли.":earn<2?"Почти все деньги приносит одна модель.":$"Доход делят {earn switch{2=>"две модели",3=>"три модели",4=>"четыре модели",_=>earn+" моделей"}}.");
-        return Total(b.Income.Count<Check,(Judge(s,g.Front).Bars[0],.25),(new("Спрос",Cut(50*best*(1+rivals)),best<.005?"Покупателей пока нет.":$"Забирала до {best:P0} всего рынка."),.3),(Money(b),.3),(line,.15));
+        return Total(b.Income.Count<Check,(Judge(s,g.Front).Bars[0],.25),(new("Спрос",Cut(50*best*(1+rivals)),best<.005?"Покупателей пока нет.":$"Забирала до {best:P0} {(small?"всех денег за модели на устройствах":"всего рынка")}."),.3),(Money(b),.3),(line,.15));
     }
 
     // Every sort of buyers in every open niche, once the habits have settled. Rivals and their prices stay as they are.
@@ -207,11 +209,13 @@ public sealed partial class World {
         double served=Service(s.PF()*s.Serve,s.Busy);
         if(served<.99)Say(s.Offers.Where(o=>s.Models[o.Model]==m).Sum(o=>o.Income)*(1/Math.Max(.2,served)-1),"Клиенты ждут ответов",$"Не хватает {Dates.Short(s.Busy-s.PF()*s.Serve)} ПФ. Добавьте серверы или возьмите мощность на бирже.");
         // Buyers that this generation does not reach: a smaller model for them can be made of the large one, unless the next generation is almost ready.
-        if(m.Own&&m.Kind is Origin.New or Origin.Update&&m.Home==0&&!(s.Project is {Kind:Origin.New} next&&next.Family==m.Family&&Road(s,next).Sum()<Ripe)){
+        // A mentor is not on sale itself, so its pupils tell what is missing beside them.
+        var head=m.Home==0?m:Bound(s,Mode.Devices)?s.Models.Find(x=>x.Mentor&&x.Own&&x.Family==m.Family&&x.Gen==m.Gen):null;
+        if(head is {Own:true,Kind:Origin.New or Origin.Update}&&!(s.Project is {Kind:Origin.New} next&&next.Family==m.Family&&Road(s,next).Sum()<Ripe)){
             foreach(var t in Enum.GetValues<Tier>()){
                 if(t==Tier.Flagship||s.Models.Any(x=>x.Family==m.Family&&x.Gen==m.Gen&&x.Tier==t&&!x.Off)||s.Side is {} p&&p.Family==m.Family&&p.Gen==m.Gen&&p.Tier==t)continue;
-                if(!s.Has("distil")||!s.Can(Knobs.Home,Tiers.Of(t).Home)||Small(s,m,t) is not {} d)continue;
-                var x=Sketch(s,d,Origin.Student,t,m);x.Price=Prices(s,x,Usual(s,x.Home));
+                if(!s.Has("distil")||!s.Can(Knobs.Home,Tiers.Of(t).Home)||Small(s,head,t) is not {} d||head.Mentor&&Tiers.Of(t).Home==0)continue;
+                var x=Sketch(s,d,Origin.Student,t,head);x.Price=Prices(s,x,Usual(s,x.Home));
                 Say(Whole(same,x)-now,$"В поколении нет места «{Tiers.Of(t).Name.ToLower()}»",$"Поручите второй команде: {Tiers.Of(t).About.Split('.')[0].ToLower()}.",y=>y with{Place=t});
             }
             if(m.Kind==Origin.New&&UpdateBlock(s,m) is "" or "Вторая команда занята"){
