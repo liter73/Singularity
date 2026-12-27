@@ -15,20 +15,26 @@ function main:Premiere()
 	return {Third=3000,Profit=1000,Power=0,Parts={1000,2000}}
 end
 local expected="Из них «Alpha» "..T.D.Main.Usd(1000)..", «Beta» "..T.D.Main.Usd(2000)
-local put=main.Put
-local drawn=0
-function main:Put(face,text,...)
-	if text==expected then drawn+=1 end
-	return put(self,face,text,...)
+-- Exercise the modal directly, independently of other popups in the simulated game.
+local forecast,close
+local cut=T.D.Main.Cut
+function T.D.Main.Cut(face,text,...)
+	if string.find(text,"Из них ",1,true)==1 then forecast=text end
+	return cut(face,text,...)
+end
+function main:Button(label,x,y,w,h,act)
+	if label=="Позже" then close=act end
 end
 for i=1,2 do
 	main:Present(m)
+	assert(main.launching==m,"model not ready")
 	for _=1,2 do
-		local before=drawn
-		T.draw()
-		assert(#T.M.errors==0 and drawn>before,"missing joint forecast")
+		forecast,close=nil,nil
+		main:LaunchBox()
+		assert(forecast==expected,"forecast: "..tostring(forecast).." expected: "..expected)
+		assert(close,"missing close button")
 	end
-	T.press("Позже")
+	close()
 	assert(main.launching==nil and #T.M.errors==0,"release overlay did not close")
 end
 print("joint release: forecast amounts, redraw, close and reopen")
