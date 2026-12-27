@@ -1,4 +1,5 @@
 -- Native monthly simulation. No services, clocks or purchases here.
+local Pacts=if script then require(script.Parent.Pacts) else require("./Pacts")
 local Sites=if script then require(script.Parent.Sites) else require("./Sites")
 local Rivalry=if script then require(script.Parent.Rivalry) else require("./Rivalry")
 local Workshop=if script then require(script.Parent.Workshop) else require("./Workshop")
@@ -13,6 +14,7 @@ local function average(t,last)
     for i=max(1,#t-last+1),#t do v=v+t[i] end
     return v/max(1,min(last,#t))
 end
+local pacts=Pacts(c,studies,int,average)
 local function addFirm(w,name,cash,state,bot)
     local s={name=name,cash=cash,home=state,bot=bot,models={},sales={},history={},known={},owned=1,
         engineers=5,researchers=4,trust=.3,pf=1,tb=.128,kw=3.5,cooling=1,rent=0,capacity=30,
@@ -148,7 +150,7 @@ function C.command(w,id,op,x,y,z,h)
     if w.over or not s or s.bot or s.closed then return "Студия недоступна" end
     local response=workshop.command(w,id,s,op,x,y,z,h)
     if response then return response end
-    response=sites.command(w,s,op,x,y,z,h) or rivalry.command(w,id,s,op,x,y)
+    response=pacts.command(w,id,s,op,x,y,z,h) or sites.command(w,s,op,x,y,z,h) or rivalry.command(w,id,s,op,x,y)
     if response then return response end
     if (s.curb or 0)>w.month and (op=="Rent" or op=="Sign") and int(x,5001,10000) then return "На время проверки доступно до 5000 ПФ" end
     if op=="Start" and not s.project then
@@ -206,25 +208,6 @@ function C.command(w,id,op,x,y,z,h)
         local licence=y or 3
         if licence<=(m.licence or 0) then return "Лицензию нельзя отозвать" end
         m.licence=licence m.open=true m.prices=prices(100,true)
-    elseif op=="Offer" and w.people>1 and int(x,1,w.people) and x~=id and not s.offer then
-        local to=w.firms[x]
-        local limit=floor(average(s.sales,12)*1.2)
-        if to.closed or w.month<(s.nextAid or 0) or not int(y,1,min(limit,s.cash)) then
-            return "Проверьте доступную сумму и срок помощи"
-        end
-        w.serial=(w.serial or 0)+1
-        s.offer={to=x,cash=y,id=w.serial,untilMonth=w.month+3}
-    elseif op=="Undo" and s.offer and s.offer.id==x then s.offer=nil
-    elseif (op=="Agree" or op=="Decline") and int(x,1,w.people) then
-        local from=w.firms[x]
-        local o=from.offer
-        if not o or o.id~=y or o.to~=id or from.closed then return "Предложение недействительно" end
-        from.offer=nil
-        if op=="Agree" then
-            if from.cash<o.cash then return "Не хватает средств у отправителя" end
-            from.cash,s.cash=from.cash-o.cash,s.cash+o.cash
-            from.nextAid=w.month+12
-        end
     elseif op=="Direct" then s.auto=x==true
     else return "Сейчас это действие недоступно" end
     return "Выполнено"
@@ -297,6 +280,20 @@ function C.new(mode,purse,home,names)
     arrive(w)
     return w
 end
+function C.winner(w)
+    local top,name=-1,""
+    local function score(label,v) if v>top then top,name=v,label end end
+    local a,b=0,0
+    for i,f in ipairs(w.firms) do
+        if w.goal==2 and i<=w.people then
+            if f.team==1 then a=a+f.standing else b=b+f.standing end
+        elseif w.goal==3 and i<=w.people then a=a+f.standing/w.people
+        elseif w.people==1 or i<=w.people or w.goal==3 then score(f.name,f.standing) end
+    end
+    if w.goal==2 then score("Синие",a) score("Рыжие",b) end
+    if w.goal==3 then score("Игроки",a) end
+    return top>0 and name or "Нет победителя"
+end
 function C.step(w)
     if w.over then return end
     w.month=w.month+1
@@ -345,11 +342,17 @@ function C.step(w)
             s.late=s.cash<0 and s.late+1 or 0
             s.closed=s.late>=6
             table.insert(s.sales,s.income)
-            table.insert(s.history,value(s)*s.owned)
+            local stake=value(s)*s.owned
+            for key,share in pairs(s.holdings or {}) do
+                local f=w.firms[tonumber(key)]
+                if not f.closed then stake=stake+share*value(f) end
+            end
+            table.insert(s.history,stake)
             s.standing=s.closed and 0 or average(s.history,c.Final)
             if i<=w.people and not s.closed then living=living+1 end
         end
     end
+    pacts.settle(w)
     w.quote=floor(9000*(1+rented/stats.Output)*math.exp(-.018*month))
     arrive(w)
     w.over=month>=c.Last or living==0

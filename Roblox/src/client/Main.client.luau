@@ -10,6 +10,8 @@ local ui=require(script.Parent:WaitForChild("View")).open(player)
 local line,button,adjust,meter=ui.line,ui.button,ui.adjust,ui.meter
 local state,plan,confirm,notice
 local page,group,aim,mode,purse,home=1,1,1,1,2,4
+local goal=1
+local goals={"Каждый за себя","Два на два","Вместе против студий"}
 local dark,gold=true,true
 local buyInfo
 local function send(...) remote:FireServer(...) end
@@ -68,22 +70,25 @@ local function menu()
     adjust("Капитал",cash(c.Starts[mode].Purses[purse]),function(d) purse=wrap(purse+d,3) draw() end)
     adjust("Штат",c.States[home].Name.."  ·  "..c.States[home].Tariff.." ¢/кВт·ч",function(d) home=wrap(home+d,#c.States) draw() end)
     line("Общий рынок   /   2–4 игрока","title")
-    line("Матч с игроками на этом сервере. Месяц длится до 40 секунд. Пока вас нет, студию ведёт автоматика. Матч живёт до выхода последнего участника.","muted")
+    line("Матч с игроками на этом сервере. Первый месяц длится до 180 секунд, затем до 40. Стартовый капитал стандартный. Пока вас нет, студию ведёт автоматика. Матч живёт до выхода последнего участника.","muted")
     if state.resume then button("Вернуться в матч",function() send("Resume") end,true) return end
-    button(state.queue and "Идёт поиск   ·   Выйти из очереди" or "Найти соперников",function() send("JoinQueue") end,true)
+    if not state.queue then adjust("Цель матча",goals[goal],function(d) goal=wrap(goal+d,3) draw() end) end
+    line(goals[goal].."   /   "..c.Starts[mode].Name,"muted")
+    button(state.queue and "Идёт поиск   ·   Выйти из очереди" or "Найти соперников",function() send("JoinQueue",goal,mode) end,true)
     style()
 end
 local function scoreboard()
+    if state.multi then line(goals[state.goal].."    /    Лидер   ·   "..state.winner,"title") end
     line("Стоимость доли за 12 месяцев","title")
     local best=math.max(1,state.ranks[1].standing)
     for i,f in ipairs(state.ranks) do
-        meter(i.."    "..f.name..(f.own and "   /   вы" or "")..(f.away and "   /   авто" or "").."    ·    "..(f.closed and "Закрыта" or cash(f.standing)),f.standing/best)
+        meter(i.."    "..f.name..(state.goal==2 and (f.team==1 and "  ·  Синие" or f.team==2 and "  ·  Рыжие" or "") or "")..(f.own and "   /   вы" or "")..(f.away and "   /   авто" or "").."    ·    "..(f.closed and "Закрыта" or cash(f.standing)),f.standing/best)
     end
 end
 local function dashboard(s)
     if state.over then
         line("Итоги партии","title")
-        line(state.ranks[1].standing>0 and ("Лидер  ·  "..state.ranks[1].name) or "Все студии закрылись")
+        line("Итог   ·   "..state.winner)
     elseif s.closed then line("Студия закрылась. Можно следить за матчем.","warn")
     else
         line(s.name.."   /   "..c.Starts[state.mode+1].Name,"title")
@@ -199,6 +204,17 @@ local function machines(s)
     if s.lease>0 then line("Договор до "..date(s.untilMonth).."   /   "..cash(s.rate).." в месяц")
     else for _,n in ipairs({6,12,24}) do button("Зафиксировать цену на 1 ПФ   /   "..n.." мес.",function() send("Sign",1,n) end) end end
 end
+local contract,quantity,ask=1,1,50000
+local kinds={"peace","compute","equity","science","licence"}
+local titles={"Перемирие на год","Мощность на год","Доля основателей","Результаты исследования","Лицензия на модель"}
+local function terms(kind,n)
+    if kind=="peace" then return titles[1] end
+    if kind=="compute" then return n.." ПФ на год" end
+    if kind=="equity" then return n.." % студии" end
+    if kind=="science" then return studies[n].Name end
+    if kind=="licence" then return "Модель № "..n.." с отчислением автору 10 %" end
+    return "Помощь"
+end
 local function finance(s)
     line("Финансы и команда","title")
     line("Доля основателей   "..math.floor(s.owned*100+.5).."%    /    "..cash(s.standing))
@@ -206,12 +222,19 @@ local function finance(s)
     adjust("Инженеры",tostring(s.engineers),function(d) send("Hire",math.max(1,s.engineers+d),s.researchers) end)
     adjust("Исследователи",tostring(s.researchers),function(d) send("Hire",s.engineers,math.max(1,s.researchers+d)) end)
     if state.multi then
-        line("Помощь другим студиям","title")
+        line("Сделки между студиями","title")
+        line("Передано "..(s.export or 0).." ПФ   /   Получено "..(s.import or 0).." ПФ")
+        for key,v in pairs(s.holdings or {}) do
+            for _,f in ipairs(state.ranks) do if f.id==tonumber(key) then line(f.name.."    ·    "..math.round(v*100).." %") end end
+        end
         for _,o in ipairs(state.inbox) do
-            button("Принять "..cash(o.cash).." от «"..o.name.."»",function() send("Agree",o.from,o.id) end)
+            line(o.name.."   /   "..terms(o.kind,o.item))
+            local action=o.kind=="aid" and "Получить "..cash(o.cash) or o.cash==0 and "Принять" or "Купить за "..cash(o.cash)
+            button(action,function() send("Agree",o.from,o.id) end)
             button("Отклонить",function() send("Decline",o.from,o.id) end)
         end
         if s.offer then
+            line(terms(s.offer.kind,s.offer.item))
             button("Отменить предложение на "..cash(s.offer.cash),function() send("Undo",s.offer.id) end)
         elseif state.aid>0 and (s.nextAid or 0)<=state.month then
             for _,f in ipairs(state.ranks) do
@@ -220,6 +243,21 @@ local function finance(s)
                 end
             end
         else line("Помощь можно предложить раз в год при наличии выручки.","muted") end
+        if not s.offer then
+            adjust("Предложить игроку",titles[contract],function(d) contract=wrap(contract+d,#kinds) quantity=1 draw() end)
+            local kind=kinds[contract]
+            if contract>1 then
+                local limit=({1,10000,20,#studies,math.max(1,#s.models)})[contract]
+                quantity=math.min(quantity,limit)
+                adjust("Условия",terms(kind,quantity),function(d) quantity=wrap(quantity+d,limit) draw() end)
+                adjust("Получить взамен",cash(ask),function(d) ask=math.clamp(ask+d*25000,25000,1000000000) draw() end)
+            end
+            for _,f in ipairs(state.ranks) do
+                if f.id<=state.people and not f.own and not f.closed then
+                    button("Предложить   /   "..f.name,function() send("Offer",f.id,contract==1 and 0 or ask,kind,quantity) end)
+                end
+            end
+        end
     end
     line("Выручка за год","title")
     local peak=math.max(1,table.unpack(s.sales))
@@ -240,7 +278,11 @@ draw=function(reset)
     ui.control(cash(s.cash),126)
     if not state.over then
         ui.control(state.multi and (state.ready and "Ждём" or "Готов") or "Месяц →",96,function() send("Next") end,true)
-        if not state.multi then
+        if state.multi then
+            if not state.paused or state.paused==state.seat then
+                ui.control(state.paused and "Продолжить" or "Пауза  "..state.allowance.." с",124,function() send("Pause") end)
+            else ui.control("На паузе",100) end
+        else
             for speed=0,5 do ui.control(speed==0 and "Пауза" or speed.."×",speed==0 and 74 or 42,function() send("Speed",speed) end,speed==state.speed) end
         end
     end

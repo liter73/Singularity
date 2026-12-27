@@ -119,10 +119,10 @@ function Market.clear(c,w)
         for _,m in ipairs(s.models) do
             m.clients=math.floor(m.clients*service)
             m.income=math.floor(m.income*service)
-            if m.owner and m.clients>c.Quiet then
+            if m.owner and (m.royalty or m.clients>c.Quiet) then
                 local author=w.firms[m.owner]
-                if not author.closed and author.models[m.parent].licence==2 then
-                    local fee=math.floor(m.income*c.Fee)
+                if not author.closed and (m.royalty or author.models[m.parent].licence==2) then
+                    local fee=math.floor(m.income*(m.royalty or c.Fee))
                     author.income=author.income+fee m.income=m.income-fee
                 end
             end

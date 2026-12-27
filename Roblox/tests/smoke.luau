@@ -10,7 +10,7 @@ end
 local function same(x) return x end
 local UDim,UDim2,Vector2,Color3={new=same},{new=same,fromOffset=same,fromScale=same},{zero=0},{fromHex=same}
 local Enum=setmetatable({},{__index=function() return setmetatable({},{__index=function(_,k) return k end}) end})
-local task={spawn=function(f,...) f(...) end,wait=function() return false end}
+local task={spawn=function(f,...) f(...) end,wait=function(seconds) if seconds==.25 then return coroutine.yield() end return false end}
 local time=0
 local os={clock=function() time=time+1 return time end}
 local player=obj()
@@ -32,6 +32,7 @@ shared.Data.Research=require("../generated/Research")
 shared.Model=require("../src/shared/Model")
 shared.Market=require("../src/shared/Market")
 local last
+local inbox={}
 local all={}
 local Instance={}
 function Instance.new(class)
@@ -49,7 +50,7 @@ function Instance.new(class)
         x.OnClientEvent=signal() x.OnServerEvent=signal()
         function x:FireServer(...) self.OnServerEvent.fire(player,...) end
         function x:FireClient(p,msg)
-            assert(p==player)
+            if p~=player then inbox[p]=msg return end
             if not msg.design then last=msg end
             self.OnClientEvent.fire(msg)
         end
@@ -76,7 +77,13 @@ end
 local function client()
 -- CLIENT
 end
-server()
+local loop=coroutine.create(server)
+local function advance()
+    time=time+7
+    local ok,err=coroutine.resume(loop,true)
+    assert(ok,err)
+end
+advance()
 client()
 click("1    Начать")
 assert(last.me and last.month==0)
@@ -114,6 +121,37 @@ click("Продолжить")
 assert(last.me.clients>0)
 print("client/server smoke",WIDTH,HEIGHT,last.me.clients)
 
+-- Exercise the production queue and remote routing with a second session.
+click("Меню")
+local guest={UserId=74}
+players.PlayerAdded.fire(guest)
+local function receive(...) shared.Command.OnServerEvent.fire(guest,...) end
+click("Найти соперников")
+receive("JoinQueue",1,1)
+advance()
+assert(last.multi and inbox[guest].multi and last.seat~=inbox[guest].seat)
+click("Пауза")
+assert(last.paused==last.seat)
+receive("Pause")
+assert(last.paused==last.seat)
+click("Продолжить")
+click("Готов")
+receive("Next")
+advance()
+assert(last.month==1 and inbox[guest].month==1)
+receive("Menu")
+assert(inbox[guest].resume)
+receive("Resume")
+assert(inbox[guest].multi and inbox[guest].month==1)
+click("Игроки")
+click("Удержание сотрудников")
+assert(last.me.loyal)
+click("Финансы")
+click("Предложить   /")
+assert(last.me.offer and inbox[guest].inbox[1].kind=="peace")
+receive("Agree",last.seat,last.me.offer.id)
+assert(last.me.truces[tostring(inbox[guest].seat)]==13)
+print("server matchmaking, readiness, pause, rejoin and pact OK")
 -- A purchase notification alone cannot grant the palette.
 local market=game.MarketplaceService
 market.PromptGamePassPurchaseFinished=signal()

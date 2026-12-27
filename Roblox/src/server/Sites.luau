@@ -78,7 +78,7 @@ function S.command(w,s,op,x,y,z,h)
         p.work=nil
         if p.mw==0 then table.remove(s.sites,x) end
     elseif op=="Leave" and p and not p.work then
-        if s.pf-p.pf<=(s.given or 0) then return "Мощность связана договором" end
+        if s.pf-p.pf<=(s.given or 0)+(s.export or 0) then return "Мощность связана договором" end
         local worth=p.hall and 0 or floor(p.mw*c.Months[w.month+1].Construction*c.States[p.state].Build*.35)
         for _,b in ipairs(p.racks) do worth=worth+resale(w,b) end
         s.cash,s.pf,s.tb=s.cash+worth,s.pf-p.pf,s.tb-p.tb
@@ -91,7 +91,7 @@ function S.command(w,s,op,x,y,z,h)
     elseif op=="Lend" and int(x,0,(s.curb or 0)>w.month and 5000 or 10000) then
         s.boost=x
     elseif op=="Give" and int(x,1,10000) and (y==6 or y==12 or y==24) and not s.given then
-        local spare=max(0,min(s.pf,s.pf+s.rent+s.lease-s.busy*1.15)*(s.busy>0 and 1 or .9))
+        local spare=max(0,min(s.pf-(s.export or 0),s.pf+s.rent+s.lease-(s.export or 0)-s.busy*1.15)*(s.busy>0 and 1 or .9))
         if x>spare then return "Мощность нужна клиентам" end
         s.given,s.returnAt,s.payment=x,w.month+y,floor(w.quote*.85*x)
     else return nil end

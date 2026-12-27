@@ -44,6 +44,11 @@ local function send(a,note)
         msg.me.models={}
         msg.me.echo=nil
         msg.vote=w.vote
+        msg.goal=w.goal or 1
+        msg.winner=C.winner(w)
+        msg.paused=room.paused
+        msg.seat=id
+        msg.allowance=math.floor(s.pause or 300)
         msg.turnover=w.turnover or {}
         for i,m in ipairs(s.models) do
             local item=table.clone(m)
@@ -62,7 +67,7 @@ local function send(a,note)
         msg.people=w.people
         for i,f in ipairs(w.firms) do
             if f.offer and f.offer.to==id and not f.closed then
-                table.insert(msg.inbox,{id=f.offer.id,from=i,cash=f.offer.cash,name=f.name})
+                table.insert(msg.inbox,{id=f.offer.id,from=i,cash=f.offer.cash,name=f.name,kind=f.offer.kind,item=f.offer.item})
             end
             if i~=id and not f.closed then
                 for index,m in ipairs(f.models) do
@@ -85,7 +90,11 @@ local function leave(a)
     waiting[a]=nil
     local room=a.room
     if not room then return end
-    if room.w.people>1 then room.w.firms[a.id].away=true end
+    if room.w.people>1 then
+        room.w.firms[a.id].away=true
+        room.ready[a.id]=nil
+        if room.paused==a.id then room.paused=nil end
+    end
     a.room,a.slot,a.id=nil,nil,nil
     for _,b in pairs(sessions) do if b.room==room then broadcast(room) return end end
     rooms[room]=nil
@@ -95,17 +104,20 @@ local function roomFor(w)
     rooms[room]=true
     return room
 end
-local function match()
+local function match(queue)
     local team,names={},{}
-    for a in pairs(waiting) do
+    for a,entry in pairs(waiting) do
+        if entry.goal~=queue.goal or entry.mode~=queue.mode then continue end
         table.insert(team,a)
         table.insert(names,"Студия "..#team)
         if #team==4 then break end
     end
-    if #team<2 then return end
-    local room=roomFor(C.new(0,2,4,names))
+    if #team<(queue.goal==2 and 4 or 2) then return end
+    local room=roomFor(C.new(queue.mode-1,2,4,names))
+    room.w.goal=queue.goal
     for i,a in ipairs(team) do
         a.room,a.id=room,i
+        if queue.goal>1 then room.w.firms[i].team=queue.goal==2 and (i-1)%2+1 or 1 end
         room.members[a.player.UserId]=i
         waiting[a]=nil
     end
@@ -144,7 +156,8 @@ local function receive(player,op,x,y,z,h)
             for r in pairs(rooms) do
                 if r.members[player.UserId] and not r.w.over then send(a) return end
             end
-            if waiting[a] then waiting[a]=nil else waiting[a]=now end
+            if waiting[a] then waiting[a]=nil
+            elseif valid(x,3) and valid(y,5) then waiting[a]={at=now,goal=x,mode=y} end
             send(a) return
         end
         if not valid(x,3) then return end
@@ -162,7 +175,12 @@ local function receive(player,op,x,y,z,h)
     end
     local w=room.w
     if w.over then send(a) return end
-    if op=="Next" then
+    if op=="Pause" and w.people>1 then
+        local s=w.firms[a.id]
+        if room.paused==a.id then room.paused=nil
+        elseif not room.paused and not s.closed and (s.pause or 300)>0 then room.paused=a.id end
+        broadcast(room) return
+    elseif op=="Next" then
         if w.people==1 then step(room) else room.ready[a.id]=not room.ready[a.id] send(a) end
         return
     elseif op=="Speed" and w.people==1 and (x==0 or valid(x,5)) then
@@ -200,17 +218,26 @@ end)
 local last,saveAt=os.clock(),os.clock()+60
 while task.wait(.25) do
     local now=os.clock()
-    for a,at in pairs(waiting) do if now-at>=6 then match() break end end
+    local checked={}
+    for _,q in pairs(waiting) do
+        local key=q.goal*10+q.mode
+        if now-q.at>=6 and not checked[key] then checked[key]=true match(q) end
+    end
     for room in pairs(rooms) do
         local w=room.w
-        if not w.over then
+        if not w.over and room.paused then
+            local s=w.firms[room.paused]
+            s.pause=math.max(0,(s.pause or 300)-(now-last))
+            if s.pause==0 then room.paused=nil broadcast(room) end
+        elseif not w.over then
             room.elapsed=room.elapsed+(now-last)*room.speed
             local ready=w.people>1
             for i=1,w.people do
                 local s=w.firms[i]
                 if not s.away and not s.closed and not room.ready[i] then ready=false end
             end
-            if (ready and room.elapsed>=1) or room.elapsed>=(w.people>1 and config.MatchSeconds or config.SoloSeconds) then step(room) end
+            local limit=w.people==1 and config.SoloSeconds or w.month==c.Starts[w.mode+1].From and 180 or config.MatchSeconds
+            if (ready and room.elapsed>=1) or room.elapsed>=limit then step(room) end
         end
     end
     last=now

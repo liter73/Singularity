@@ -240,3 +240,44 @@ assert(not duel.vote and a2.curb==duel.month+12)
 C.command(duel,2,"Rent",9999)
 assert(a2.rent~=9999)
 print("workshop, trials, sites, licences, cloud and rivalry OK")
+
+local deals=C.new(0,2,4,{"Blue","Red"})
+local u,v=deals.firms[1],deals.firms[2]
+local function deal(kind,item)
+    local before=u.cash+v.cash
+    local r=C.command(deals,1,"Offer",2,10000,kind,item)
+    assert(u.offer,r)
+    local serial=u.offer.id
+    C.command(deals,2,"Agree",1,serial)
+    local after=u.cash
+    C.command(deals,2,"Agree",1,serial)
+    assert(not u.offer and u.cash==after and u.cash+v.cash==before)
+end
+deal("compute",1)
+assert(u.export==1 and v.import==1)
+for _=1,12 do C.step(deals) end
+assert(u.export==0 and v.import==0)
+deal("equity",10)
+assert(u.owned==.9 and v.holdings["1"]==.1)
+u.known[studies[#studies].Code]=true
+deal("science",#studies)
+assert(v.known[studies[#studies].Code])
+train(deals,1)
+u.project.left=0
+C.command(deals,1,"Launch",false)
+deal("licence",1)
+assert(v.models[1].royalty==.1)
+C.command(deals,1,"Offer",2,0,"peace")
+C.command(deals,2,"Decline",1,u.offer.id)
+assert(not u.offer and not u.truces)
+C.command(deals,1,"Offer",2,0,"peace")
+C.command(deals,1,"Undo",u.offer.id)
+assert(not u.offer)
+local teams=C.new(0,2,4,{"A","B","C","D"})
+teams.goal=2
+for i=1,4 do teams.firms[i].team=(i-1)%2+1 teams.firms[i].standing=i*10000 end
+assert(C.winner(teams)=="Рыжие")
+teams.goal=3
+teams.firms[1].standing=1e15
+assert(C.winner(teams)=="Игроки")
+print("term expiry, equity, patents, private licences, voting and team scores OK")

@@ -93,6 +93,7 @@ local function follow(w,s,op,i,v)
     local p=preview(w,s,a)
     if p.device>(c.Months[w.month+1].Room[p.home] or math.huge) then return "Не помещается в устройство" end
     p.kind,p.base,p.owner,p.parent,p.tunes=op,i,m.owner,m.parent,m.tunes or 0
+    p.royalty=m.royalty
     p.barred=table.clone(m.barred or {})
     if op~="Update" then p.gift=table.clone(m.gift) end
     p.done=m.done or 1
