@@ -595,7 +595,7 @@ function Main:SettingsPane(x,y,w,h)
 	if at=="screen" then self:ScreenRows() elseif at=="sound" then self:SoundRows() elseif at=="play" then self:PlayRows() elseif at=="keys" then self:KeyRows() else self:DataRows() end
 end
 function Main:ScreenRows()
-	self:RowOf(Main.Raw("Язык / Language"),"",Main.Tongues,Main.tongue,function(i) self:Kept(function() Main.tongue=i end) end,360,true,60)
+	self:RowOf("Язык / Language","",Main.Tongues,Main.tongue,function(i) self:Kept(function() Main.tongue=i end) end,360,true,60)
 	self:RowOf("Цвета","Тёмная тема легче для глаз вечером.",{"Светлая","Тёмная"},self.theme,function(i) self:Kept(function() self.theme=i self:UseTheme(i==1) end) end,240)
 	local y=self:Asked("Оттенок",if self.patron then "Вы открыли все оттенки. Спасибо!" else "Медь есть у всех, остальные открывает «Меценат» в магазине.",300,68)
 	for i,a in Main.Accents do
