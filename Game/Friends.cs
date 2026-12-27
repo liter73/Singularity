@@ -122,7 +122,7 @@ public partial class Main {
         await Press("Действия");await Press("Наступление");await Press("Чужие ответы");await Press("Жалоба");await Press("Переманить людей");await Press("У кого: Аня");await Sees("");Expect(footed&&g.PoachBlock(Us,g.Studios[1],minds_)!="","a truce protects");
         await Press("Игроки");await Press("Игрок: Лев");await Press("Удержание людей: Да");Expect(Us.Loyal,"people are kept");await Until(Same,"after all the orders");
         // Words.
-        peter.Say("Кто первый?");await Until(()=>toasts.Any(t=>t.Text=="Кто первый?"),"a line above");Hit(Key.Enter);Expect(hall==PartyHall&&shelf==3&&typing=="Сообщение","Enter leads to the talk");await Sees("");foreach(char c in "Я")Hit(Key.None,c);await Sees("");Hit(Key.Enter);await Until(()=>peter.Talk.Any(s=>s.Text=="Я"),"an answer");
+        peter.Say("Кто первый?");await Until(()=>toasts.Any(t=>Tongue.Bare(t.Text)=="Кто первый?"),"a line above");Hit(Key.Enter);Expect(hall==PartyHall&&shelf==3&&typing=="Сообщение","Enter leads to the talk");await Sees("");foreach(char c in "Я")Hit(Key.None,c);await Sees("");Hit(Key.Enter);await Until(()=>peter.Talk.Any(s=>s.Text=="Я"),"an answer");
         // Somebody leaves, the studio lives on, the same person comes back.
         Hit(Key.Escape);Hit(Key.Escape);peter.Dispose();friends.Remove(peter);await Until(()=>Us!=null&&g.Studios[2].Away,"the studio of a friend runs by itself");await Month();
         peter=new Guest(Friend(1),Version,WayTo(host));friends.Add(peter);await Until(()=>!g.Studios[2].Away&&peter.World!=null,"the studio is given back");await Until(Same,"the same after the return");
