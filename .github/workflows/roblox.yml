@@ -2,15 +2,21 @@ name: Roblox
 on:
   push:
     branches: [roblox, main]
-    paths: ['Roblox/**', 'Tools/ExportRules/**', 'Domain/**', '.github/workflows/roblox.yml']
+    paths: ['Roblox/**', 'Tools/Luau/**', 'Tools/Parity/**', 'Domain/**', 'Game/*.cs', 'Net/**', '.github/workflows/roblox.yml']
   pull_request:
-    paths: ['Roblox/**', 'Tools/ExportRules/**', 'Domain/**', '.github/workflows/roblox.yml']
+    paths: ['Roblox/**', 'Tools/Luau/**', 'Tools/Parity/**', 'Domain/**', 'Game/*.cs', 'Net/**', '.github/workflows/roblox.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the place to Roblox, players get it at once
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   place:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v5
@@ -27,10 +33,38 @@ jobs:
           unzip -qo rojo.zip
           chmod +x rojo luau luau-compile
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-      - name: Build place, compile scripts and check numerical parity
+      - name: Translate the game, compare it with the PC rules, play the client and the server, build the place
         run: python3 Roblox/build.py --test
       - uses: actions/upload-artifact@v7
         with:
           name: Singularity-Roblox
-          path: Roblox/Singularity.rbxlx
+          path: Roblox/Singularity.rbxl
           if-no-files-found: error
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: place
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Singularity-Roblox
+      - name: Publish the place
+        env:
+          KEY: ${{ secrets.ROBLOX_API_KEY }}
+          PLACE: ${{ vars.ROBLOX_PLACE_ID }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$PLACE" ]; then echo "Set the secret ROBLOX_API_KEY and the variable ROBLOX_PLACE_ID, see Roblox/PUBLISH.md"; exit 1; fi
+          answer=$(curl -sS --fail-with-body --request PATCH "https://apis.roblox.com/assets/v1/assets/$PLACE" -H "x-api-key: $KEY" \
+            --form "request={\"assetId\": $PLACE, \"assetType\": \"Place\", \"published\": true}" \
+            --form 'fileContent=@Singularity.rbxl;type=application/octet-stream') || { echo "$answer"; exit 1; }
+          operation=$(echo "$answer" | jq -r .path)
+          for _ in $(seq 30); do
+            state=$(curl -sS --fail-with-body "https://apis.roblox.com/assets/v1/$operation" -H "x-api-key: $KEY") || { echo "$state"; exit 1; }
+            if [ "$(echo "$state" | jq -r '.done // false')" = true ]; then
+              echo "$state" | jq .
+              [ "$(echo "$state" | jq -r '.response.isPublished // false')" = true ]; exit
+            fi
+            sleep 5
+          done
+          echo "Roblox is still working on it: $operation"; exit 1
