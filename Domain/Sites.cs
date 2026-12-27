@@ -200,10 +200,10 @@ public sealed partial class World {
     public double Growth(Studio s,double size)=>Grown(s,1+Rules.Reading(size)*.5);
     double Grown(Studio s,double months){
         double coming=s.Sites.Sum(x=>x.Coming.Sum(c=>c.Count*Power.Machines[c.Machine].PF));
-        if(s.Policy.On&&s.Policy.Fill&&s.Sales()>0){
+        double sales=Hope(s);if(s.Policy.On&&s.Policy.Fill&&sales>0){
             // Servers of the later months are better, the factories make more of them, and the sales grow with the market by a twentieth in a month.
             int best=Power.Newest(Month,1),mid=Month+(int)Math.Round(months*.5);double price=Price(best)/Power.Machines[best].PF*Math.Pow(Fair(mid)/Fair(),.75),made=Output()*Power.Output(mid)/Power.Output(Month);
-            coming+=Math.Min(made*Power.Part*months,(Spendable(s)+s.Sales()*.4*months*Math.Pow(1.05,months*.5))/price);
+            coming+=Math.Min(made*Power.Part*months,(Spendable(s)+sales*.4*months*Math.Pow(1.07,months*.5))/price);
         }
         return Math.Clamp(1+coming*.7/Math.Max(1,Force(s)),1,10);
     }

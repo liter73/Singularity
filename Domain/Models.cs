@@ -170,11 +170,15 @@ public sealed partial class World {
     // The same when the power grows the way the rules of the studio plan it: a late stage finds more servers than an early one, and more people if the studio is hiring.
     public double[] Road(Studio s,Project p){var (power,hands)=Team(s,p);return Road(s,p.Stages,power,hands);}
     public double[] Road(Studio s,IReadOnlyList<Stage> stages,double power,double hands,double from=0){
-        var road=new double[stages.Count];
-        for(int i=0;i<road.Length;i++){var x=stages[i];if(x.Done>=1)continue;double then=Math.Min(Turn*2,from+x.Months*(1-x.Done)*.5);road[i]=Span([x],power*Grown(s,then),hands*Hired(s,then))[0];from+=road[i];}
+        var road=new double[stages.Count];double want=s.Human&&s.Crew.Auto?Advice(s).Engineers:s.Crew.WantEngineers;
+        for(int i=0;i<road.Length;i++){var x=stages[i];if(x.Done>=1)continue;double then=Math.Min(Far,from+x.Months*(1-x.Done)*.5);road[i]=Span([x],power*Grown(s,then),hands*Hired(s,want,then))[0];from+=road[i];}
         return road;
     }
-    static double Hired(Studio s,double months)=>Math.Clamp(s.Crew.WantEngineers/Math.Max(1,s.Crew.Engineers),1,Math.Pow(1+People.Grow,months));
+    // A small team grows by a couple of people in a month, a large one by a tenth.
+    static double Hired(Studio s,double want,double months){
+        double have=Math.Max(1,s.Crew.Engineers),slow=Math.Min(months,Math.Max(0,People.Least/People.Grow-have)/People.Least);
+        return Math.Clamp(want/have,1,(1+People.Least*slow/have)*Math.Pow(1+People.Grow,months-slow));
+    }
     // Power and memory of the next training: a part of the pool and the cloud rented for it.
     public double Force(Studio s)=>s.PF()*Share(s)+s.Boost;
     public double Room(Studio s)=>TB(s)+s.Boost*Density(Month);

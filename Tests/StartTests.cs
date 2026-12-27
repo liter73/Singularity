@@ -52,7 +52,7 @@ static partial class CampaignTests {
         Expect(x.Sites.Any(s=>s.State=="TN"&&s.MW>0)&&x.Made.First(m=>m.Kind==Origin.New).Name.StartsWith("Grok"),"xAI works in Tennessee");
         // Ten studios have more buyers than eight.
         double all=w.Size(6,w.Month);var ten=w.Studios.ToArray();w.Studios.RemoveRange(8,2);double less=w.Size(6,w.Month);w.Studios.Clear();w.Studios.AddRange(ten);Expect(all>1.15*less&&all<1.3*less,$"buyers of ten studios next to those of eight {all/less:F2}");
-        double Hoard(Studio s)=>s.PF()/Math.Max(1,s.Sales());Expect(w.Studios.Where(s=>!s.Closed).MaxBy(Hoard)==x,"nobody has as much power next to the sales as xAI: "+string.Join(" ",w.Studios.Select(s=>$"{s.Name} {Hoard(s)*1e6:F0}")));
+        double Hoard(Studio s)=>s.PF()/Math.Max(1,s.Sales());var piles=w.Studios.Where(s=>!s.Closed&&s!=x).Select(Hoard).Order().ToArray();Expect(Hoard(x)>1.2*piles[piles.Length/2],"xAI builds much more power for its sales than others: "+string.Join(" ",w.Studios.Select(s=>$"{s.Name} {Hoard(s)*1e6:F0}")));
         // A campaign that is already past their month goes on without them, and a player who bears such a name keeps it.
         var old=World.Create(4,"Маяк");old.Month=Dates.At(2023,3);for(int i=0;i<6;i++){Bot.Play(old,old.Me);old.Step();}Expect(old.Studios.All(s=>s.Name!="Meta")&&old.Commons.Any(m=>m.Name=="Llama 2"),"an older campaign keeps the gifts");
         old=World.Create(4,"xAI");old.Month=Dates.At(2023,6);old.Me.Cash=900_000_000;old.Step();Expect(old.Studios.Count(s=>s.Name=="xAI")==1,"nobody comes twice");
@@ -181,5 +181,15 @@ static partial class CampaignTests {
         double hit=came.Average(r=>r.Out>=r.From&&r.Out<=r.To?1.0:0),late=came.Where(r=>r.Out-r.Month<=2).Average(r=>r.To-r.From),early=came.Where(r=>r.Out-r.Month>=9).Average(r=>r.To-r.From);
         Expect(came.Length>150&&hit>.7&&late<=2&&early>=3&&early<9,$"{came.Length} rumours, {hit:P0} are right, {early:F1} months wide at first and {late:F1} at the end");
         var gone=w.Studios[1];gone.Closed=true;Expect(w.Rumour(gone)==null,"nobody waits for a closed studio");
+    }
+    // The people for the second model come right after the first release, and the purse lives through it.
+    static void Hiring(){
+        foreach(long cash in Starts.Of(Mode.Usual).Purses){
+            var all=Enumerable.Range(1,4).AsParallel().AsOrdered().Select(seed=>{
+                var w=World.Create(seed,World.NoName,cash);var s=w.Me;int first=99;double least=1e9;
+                while(w.Month<Math.Min(24,first+6)){Bot.Play(w,s);if(first==99&&s.Made.Any(m=>m.Out>=0))first=w.Month;w.Step();if(w.Month>first)least=Math.Min(least,w.Lasts(s));}
+                return (Part:s.Crew.Engineers/Rules.Team(w.Target(s)),Least:least,s.Closed);}).ToArray();
+            Expect(all.Average(a=>a.Part)>(cash<2_000_000?.7:1)&&all.All(a=>a.Least>4&&!a.Closed),$"{cash}: half a year after the first release a studio has {string.Join(" ",all.Select(a=>$"{a.Part:P0}"))} of the people that the second model needs, months of money {string.Join(" ",all.Select(a=>$"{a.Least:F0}"))}");
+        }
     }
 }

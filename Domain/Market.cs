@@ -230,7 +230,7 @@ public sealed partial class World {
     // Its prices are public: what they keep today they will keep next time.
     sealed record Racer(Studio Who,double Due,int Last,double[] Keep);
     List<Racer> Field(Studio s)=>Studios.Where(x=>x!=s&&!x.Closed).Select(x=>new Racer(x,Due(x),x.Made.Where(m=>m.Kind==Origin.New).Select(m=>m.Made).DefaultIfEmpty(-1).Max(),Keep(x))).ToList();
-    double Due(Studio s)=>s.Models.Any(m=>m.Fresh&&m.Kind==Origin.New)?0:s.Project is {Kind:Origin.New} p?Math.Min(Ahead(s,p).Sum(),Turn):s.Made.Any()?Turn:First;
+    double Due(Studio s)=>s.Models.Any(m=>m.Fresh&&m.Kind==Origin.New)?0:s.Project is {Kind:Origin.New} p?Math.Min(Road(s,p).Sum(),Far):s.Made.Any()?Turn(Month):First;
     // What people say about the next large model of a studio: the first and the last month when it may come. The talk is vague while the work has only begun.
     public (int From,int To)? Rumour(Studio s){
         if(s.Closed)return null;double due=Due(s);int since=s.Project is {Kind:Origin.New} p?p.Started:s.Made.Where(m=>m.Kind==Origin.New).Select(m=>m.Made).DefaultIfEmpty(0).Max();
@@ -245,10 +245,13 @@ public sealed partial class World {
         // Where a rival does not sell yet, it will do as well as elsewhere.
         var mean=Enumerable.Range(0,n).Select(k=>all.Where((v,i)=>i%n==k&&v>0).DefaultIfEmpty(Kept).Average()).ToArray();return all.Select((v,i)=>v>0?v:mean[i%n]).ToArray();
     }
-    // The best models of the world add so many points in a month, and a studio makes a large one in a year and a half. Buyers usually keep this part of what a model is worth to them.
-    public const double Pace=3.8,Kept=.8;
+    // Points that the next large model of a studio adds for every month since its last one, year by year, and the months between the two. Buyers usually keep this part of what a model is worth to them.
+    static readonly double[] Paces=[5.8,6.2,5.3,3.5,3,2.5,3.4,3.5,3.8,3.7,3.7,3.7];
+    static double Pace(int month)=>Paces[Math.Clamp(month/12,0,Paces.Length-1)];
+    static double Turn(int month)=>12+1.75*month/12;
+    public const double Kept=.8;
     // Studios that are only being founded need most of a year for their first model.
-    public const int Turn=18,First=11;
+    public const int First=11,Far=36;
     double Soon(Racer r,int niche,int sort,int later,double fresh){
         var n=Market.Niches[niche];var b=Market.Sorts[sort];double best=0;
         foreach(var m in r.Who.Models){
@@ -257,7 +260,7 @@ public sealed partial class World {
         }
         // Nobody knows whether the next model of a rival will see, speak or act: about every fifth one learns it.
         if(best<=0)return n.Home>0||r.Due>later||Bound(r.Who,Mode.Devices)?0:r.Last<0?fresh:.2*fresh;
-        if(r.Due<=later&&r.Last>=0)best+=Pace*(Month+r.Due-r.Last+Turn*Math.Floor((later-r.Due)/Turn));
+        if(r.Due<=later&&r.Last>=0){int next=Month+(int)r.Due;double turn=Turn(next);best+=Pace(r.Last)*(next-r.Last)+Pace(next)*turn*Math.Floor((later-r.Due)/turn);}
         double fit=Math.Clamp((best-Floor(niche,sort,Month+later))/(n.Span*b.Span),0,b.Cap);
         return fit<=0?0:Math.Exp(r.Keep[niche*Market.Sorts.Length+sort]*Market.Budget(niche,sort)*fit*(.8+.4*r.Who.Trust)/Heat(niche,sort)+Shy(fit));
     }

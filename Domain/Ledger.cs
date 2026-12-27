@@ -81,7 +81,7 @@ public sealed partial class World {
     public double[] Estimate(Studio s,IReadOnlyList<Stage> stages,double rights,double[] road,double from=0){
         double power=0,people=0,unit=UnitCost(s);
         for(int i=0;i<stages.Count;i++){
-            int then=Month+(int)Math.Round(Math.Min(Turn*2,from+road[i]*.5));double left=1-Math.Min(1,stages[i].Done);
+            int then=Month+(int)Math.Round(Math.Min(Far,from+road[i]*.5));double left=1-Math.Min(1,stages[i].Done);
             power+=left*stages[i].Work*unit*Math.Pow(Fair(then)/Fair(),.75);people+=left*stages[i].Labour*People.Wage(then);from+=road[i];
         }
         return [power,people,rights,0];
