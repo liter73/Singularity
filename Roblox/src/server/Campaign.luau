@@ -16,7 +16,7 @@ end
 local function addFirm(w,name,cash,state,bot)
     local s={name=name,cash=cash,home=state,bot=bot,models={},sales={},history={},known={},owned=1,
         engineers=5,researchers=4,trust=.3,pf=1,tb=.128,kw=3.5,cooling=1,rent=0,capacity=30,
-        income=0,clients=0,expense=0,standing=12000000,late=0,round=-9,auto=false,shield=false,
+        income=0,clients=0,busy=0,expense=0,standing=12000000,late=0,round=-9,auto=false,shield=false,
         fame=0,train=.65,projects=0,lease=0,untilMonth=0,rate=0}
     if w.mode==2 and not bot then s.known={llama=true,pocket=true,distil=true} end
     for _,x in ipairs(studies) do if x.From<=w.month then s.known[x.Code]=true end end

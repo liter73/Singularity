@@ -27,5 +27,10 @@ jobs:
           unzip -qo rojo.zip
           chmod +x rojo luau luau-compile
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-      - name: Export C# rules and references
-        run: python3 Roblox/build.py --data-only --test
+      - name: Build place, compile scripts and check numerical parity
+        run: python3 Roblox/build.py --test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Singularity-Roblox
+          path: Roblox/Singularity.rbxlx
+          if-no-files-found: error
