@@ -307,7 +307,7 @@ public sealed partial class World {
             s.Line.AddRange(p.Line.Select(f=>f with{Base=p.Name}));
         }
         bool ship=side&&s.Ship&&s.Human&&!Waits(s,m);
-        Tell(s,side&&Waits(s,m)?$"Модель «{p.Name}» готова и ждёт флагмана.":ship?$"Вторая команда выпускает «{p.Name}».":$"Модель «{p.Name}» готова к выпуску.",ship||side&&Waits(s,m),Topic.Model);
+        if(!ship)Tell(s,side&&Waits(s,m)?$"Модель «{p.Name}» готова и ждёт флагмана.":$"Модель «{p.Name}» готова к выпуску.",side&&Waits(s,m),Topic.Model);
         if(ship)Launch(s,m,0,Array.IndexOf(m.Scores,m.Scores.Max()));
     }
     void RunTraining(Studio s){

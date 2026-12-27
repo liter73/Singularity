@@ -262,6 +262,10 @@ public sealed partial class World {
         double heat=Heat(niche,sort),pull=Math.Exp(gains[top]/heat),stir=Stir(niche,sort,gains[top],buzz[top]),sum=own.Sum(),next=sum+stir*(pull/(pull+rest)-sum);
         var stay=own.Select((v,j)=>v*(1-Math.Max(stir,Stir(niche,sort,gains[j],0)))).ToArray();double free=next-stay.Sum();var part=Split(gains,heat);for(int j=0;j<stay.Length;j++)stay[j]+=part[j]*free;return stay;
     }
+    public static string Newcomers(Model[] fresh){
+        string top=fresh.MaxBy(x=>x.Scores.Max()).Name;
+        return fresh.Length==1?$"За это время вышла «{top}», и часть покупателей ушла к ней.":$"За это время вышли «{top}» и другие модели соперников, часть покупателей ушла к ним.";
+    }
     // Some months after a release the forecast meets the books, and the player reads what made the difference.
     public const int Check=3;
     void Compare(){
@@ -276,7 +280,7 @@ public sealed partial class World {
             var fresh=Studios.Where(x=>x!=s).SelectMany(x=>x.Models).Where(x=>x.Out>m.Out&&x.Home==m.Home).ToArray();
             m.Verdict=m.Off?"Вы сняли модель с продажи.":part>=1.15?"Вышло лучше прогноза: соперники оказались слабее, чем ожидалось.":part>=.85?"Прогноз сбылся.":
                 s.Late>=m.Out?"Не хватило мощности: клиенты ждали ответов, и часть из них ушла.":heir!=null?$"Часть её покупателей забрала ваша «{heir.Name}».":
-                fresh.Length>0?$"За это время вышли новые модели соперников ({fresh.Length}), и часть покупателей ушла к ним.":"Соперники снизили цены или рынок рос медленнее.";
+                fresh.Length>0?Newcomers(fresh):"Соперники снизили цены или рынок рос медленнее.";
             if(heirs.Length>0&&!m.Off)m.Verdict+=$" В счёт идёт и то, что сделано из неё: {string.Join(", ",heirs.Select(x=>$"«{x.Name}»"))}.";
             var g=Judge(s,m);Tell(s,$"Итог релиза «{m.Name}»: {g.Word.ToLower()}, {g.Score} из 100. Приносит {Dates.Short(m.Came[1])} $ в месяц. {m.Verdict}",true,Topic.Release);
         }

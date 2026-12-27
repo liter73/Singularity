@@ -450,6 +450,10 @@ static partial class CampaignTests {
     }
     static void Statistics(){
         var w=World.Create(7);while(w.Month<72&&!w.Over){Bot.Play(w,w.Me);w.Step();}
+        string Named(string text)=>text[text.IndexOf('«')..(text.IndexOf('»')+1)];var told=w.Notes.Where(n=>n.Studio==w.Me.Name&&n.Text.Contains(" выпускает ")).GroupBy(n=>(n.Month,Named(n.Text))).ToArray();
+        Expect(told.Length>5&&told.All(g=>g.Count()==1),"a release is told once: "+string.Join(" ",told.Where(g=>g.Count()>1).Select(g=>g.Key.Item2)));
+        Model Rival(string name,double score)=>new(){Name=name,Scores=[score]};
+        Expect(World.Newcomers([Rival("GPT 6",700)])=="За это время вышла «GPT 6», и часть покупателей ушла к ней."&&World.Newcomers([Rival("Claude 4",690),Rival("GPT 6",700)]).Contains("«GPT 6» и другие"),"a verdict names the strongest newcomer");
         Expect(Measures.All.Select(m=>m.Code).Distinct().Count()==Measures.All.Length&&Measures.All.All(m=>Measures.Groups.Contains(m.Group)),"codes and groups of figures");
         foreach(var s in w.Studios)foreach(var m in Measures.All){
             double now=m.Read(w,s);var past=s.History(m);Expect(double.IsFinite(now)&&Measures.Say(m.Unit,now)!="",$"{s.Name}: {m.Code} is {now}");
