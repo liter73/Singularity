@@ -5,22 +5,32 @@
     "ReplicatedStorage": {
       "Singularity": {
         "$path": "src/shared",
-        "Data": {
-          "$path": "generated"
-        }
+        "Rules": { "$path": "generated/Rules" }
       }
     },
     "ServerScriptService": {
-      "Singularity": {
-        "$path": "src/server"
-      }
+      "Singularity": { "$path": "src/server" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "Singularity": {
-          "$path": "src/client"
-        }
+          "$path": "src/client",
+          "Screens": { "$path": "generated/Screens" }
+        },
+        "$path": "src/quiet"
       }
+    },
+    "StarterGui": {
+      "$properties": { "ScreenOrientation": "LandscapeSensor", "ShowDevelopmentGui": true }
+    },
+    "Players": {
+      "$properties": { "CharacterAutoLoads": false }
+    },
+    "TextChatService": {
+      "$properties": { "ChatVersion": "TextChatService", "CreateDefaultTextChannels": false, "CreateDefaultCommands": false }
+    },
+    "HttpService": {
+      "$properties": { "HttpEnabled": false }
     }
   }
 }

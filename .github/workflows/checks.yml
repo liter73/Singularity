@@ -3,7 +3,7 @@ name: Checks
 on:
   push:
     branches: [main, roblox]
-    paths-ignore: ['Roblox/**', 'Tools/ExportRules/**', '.github/workflows/roblox.yml']
+    paths-ignore: ['Roblox/**', 'Tools/Luau/**', 'Tools/Parity/**', '.github/workflows/roblox.yml']
   pull_request:
 
 permissions:

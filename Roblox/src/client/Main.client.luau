@@ -16,7 +16,7 @@ local Settings=require(Shared:WaitForChild("Settings"))
 
 -- ---- the screen. The first words stand there before the game itself has been read.
 local gui=Instance.new("ScreenGui")
-gui.Name="Singularity" gui.ResetOnSpawn=false gui.ScreenInsets=Enum.ScreenInsets.None gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+gui.Name="Singularity" gui.ResetOnSpawn=false gui.AutoLocalize=false gui.ScreenInsets=Enum.ScreenInsets.None gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 -- Everything stands on one sheet, which moves up when the keyboard of a phone would cover the line that is being typed.
 local sheet=Instance.new("Frame")
 sheet.Name="Sheet" sheet.Size=UDim2.fromScale(1,1) sheet.BackgroundTransparency=1 sheet.BorderSizePixel=0 sheet.Parent=gui
