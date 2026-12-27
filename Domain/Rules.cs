@@ -189,7 +189,7 @@ public static class Rules {
         return new(memory,work,drill,load,speed,Math.Min(risk,45),money,device,texts);
     }
     // However many servers there are, a larger model reads longer.
-    public static double Reading(double size)=>1.9+2*Rank(size);
+    public static double Reading(double size)=>.4+2.85*Rank(size);
     // Engineers that a model of this size keeps busy.
     public static double Team(double size)=>3+Math.Exp(1.25*(Rank(size)-.35));
     // Good texts of the whole world, as the size of a model they are enough for.

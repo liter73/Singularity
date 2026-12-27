@@ -31,7 +31,7 @@ public sealed partial class World {
     public double Runway(Studio s){double burn=Running(s)-s.Sales();return burn<=0?double.PositiveInfinity:s.Purse/burn;}
     // What the studio would hire by itself: enough engineers for the next model and researchers for a part of the sales.
     public (double Researchers,double Engineers) Advice(Studio s){
-        double team=Rules.Team(Math.Max(Target(s),s.Project?.Design.Size??0))*1.25,mind=Math.Max(4,s.Crew.Part*s.Sales()/(People.Wage(Month)*People.Senior));
+        double team=Rules.Team(Math.Max(Closing(s)?.4*Tried(s):Target(s),s.Project?.Design.Size??0))*1.25,mind=Math.Max(4,s.Crew.Part*s.Sales()/(People.Wage(Month)*People.Senior));
         // A studio that loses money looks at how long it will last: first it stops hiring, then it lets people go.
         double left=Runway(s),free=(.9*s.Sales()+Math.Max(0,s.Cash-Tight*Running(s))/Calm-Running(s))/People.Wage(Month);
         team=Math.Min(team,s.Crew.Engineers+Math.Max(0,Math.Floor(free)));mind=Math.Min(mind,s.Crew.Researchers+Math.Max(0,Math.Floor(free/People.Senior)));

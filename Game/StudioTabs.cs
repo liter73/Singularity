@@ -34,7 +34,7 @@ public partial class Main {
         if(Us.Owes>=0)Advice("Вернуть долг банку",$"Осталось {Months(g.GraceLeft(Us))}, долг {Usd(-Us.Cash)}",()=>OpenHall(4),gold);
         else if(Poor())Advice("Денег хватит ненадолго","Примерно на "+Months(g.Lasts(Us)),()=>OpenHall(4),gold);
         foreach(var m in Ready().Take(2))Advice("Выпустить модель",m.Name,()=>Present(m));
-        if(Us.Project==null)Advice("Начать новую модель",Us.Models.Count==0?"С неё всё начинается":"Главная команда свободна",()=>OpenHall(ReleaseHall));
+        if(Us.Project==null){if(!g.Closing(Us))Advice("Начать новую модель",Us.Models.Count==0?"С неё всё начинается":"Главная команда свободна",()=>OpenHall(ReleaseHall));else if(!g.Over)Advice("Последнее поколение вышло",$"До конца партии {Months(g.Left)}",()=>OpenHall(2,1));}
         if(Us.Project?.Now is {Kind:Phase.Read}&&g.Needs(Us,Us.Project.Design,g.Guess(Us)).Memory>g.Room(Us))Advice("Обучение стоит","Модель не помещается в видеопамять",()=>OpenHall(2,2));
         if(Us.Side==null&&Us.Line.Count==0&&Ripest() is {} ripe)Advice("Занять вторую команду","Обновить «"+ripe.Name+"»",()=>ShowGen(ripe.Family,ripe.Gen,1));
         if(!Us.Helper&&Us.Queue.Count==0&&NextStudy() is {} idea)Advice("Занять исследователей",idea.Name,()=>OpenStudy(idea.Code));
@@ -98,28 +98,28 @@ public partial class Main {
         int bottom=Top+High-84,low=firms.Length>8?8:0,step=Math.Clamp((bottom-y-low)/(Math.Max(firms.Length,1)+1),24,36);double all=Math.Max(1,g.Size(id,g.Month));
         void Who(Studio s,int firm,int line,string of,int room){
             if(s==Us)Box(midX-8,line-step/2-6,midW+16,step-2,pick,pick,8);FirmDot(midX+7,line-5,5,firm);string who=Called(firm);Cell(who,20,line,false,null,true);
-            if(of.StartsWith(s.Name))of="№ "+of[(s.Name.Length)..].Trim();float after=20+Len(bold,who,16)+10;if(room-after>24)Cell(of,(int)after,line,false,dim,false,(int)(room-after));
+            if(of.StartsWith(s.Name+" "))of=of[(s.Name.Length+1)..] is var rest&&char.IsDigit(rest[0])?"№ "+rest:rest;float after=20+Len(bold,who,16)+10;if(room-after>24)Cell(of,(int)after,line,false,dim,false,(int)(room-after));
         }
         if(!dawned)Para("Ниша откроется в "+In(g.Dawn(id))+".",midX,y,midW,16,dim);
         else if(buyers<0){
-            int[] at=[312,394,510];double[] most=Enumerable.Range(0,3).Select(k=>g.Studios.Max(s=>s.At(id,k)?.Share??0)).ToArray();
+            int[] at=[304,382,512];double[] most=Enumerable.Range(0,3).Select(k=>g.Studios.Max(s=>s.Share(id,k))).ToArray();
             Heads(y,[("Студия и модель",20,false),..Enumerable.Range(0,3).Select(k=>(Market.Sorts[k].Name,at[k],true)),("Доля",570,true),("Доход",midW,true)]);y+=low;
-            foreach(var r in firms){
-                y+=step;var main=r.Studio.Offers.Where(o=>o.Niche==id).MaxBy(o=>o.Income);Who(r.Studio,r.Id,y,r.Studio.Models[main.Model].Name,232);
-                for(int k=0;k<3;k++){double part=r.Studio.At(id,k)?.Share??0;bool top=part>0&&part>=most[k]-1e-9;Cell(part<.005?"—":Pct(part),at[k],y,true,part<.005?faint:top?cyan:null,top);}
+            foreach(var r in firms.Where(r=>r.Studio==Us||r.Clients>=.005*all)){
+                y+=step;var main=r.Studio.Offers.Where(o=>o.Niche==id).MaxBy(o=>o.Income);Who(r.Studio,r.Id,y,r.Studio.Models[main.Model].Name,224);
+                for(int k=0;k<3;k++){double part=r.Studio.Share(id,k);bool top=part>0&&part>=most[k]-1e-9;Cell(part<.005?"—":Pct(part),at[k],y,true,part<.005?faint:top?cyan:null,top);}
                 Cell(Pct(r.Clients/all),570,y,true,dim);Cell(Usd(r.Income),midW,y,true);
-                Tip(midX,y-20,midW,step-2,string.Join(" ",Enumerable.Range(0,3).Where(k=>r.Studio.At(id,k)?.Clients>0).Select(k=>{var o=r.Studio.At(id,k);return $"{Market.Sorts[k].Name}: «{r.Studio.Models[o.Model].Name}», {Paid[(int)o.Way]}, {Tag(o.Price)} в месяц.";})));
+                Tip(midX,y-20,midW,step-2,string.Join(" ",Enumerable.Range(0,3).Where(k=>r.Studio.At(id,k)?.Clients>0).Select(k=>Sells(r.Studio,id,k))));
             }
         }else{
             int k=buyers;double size=Math.Max(1,g.Size(id,k,g.Month));Heads(y,("Студия и модель",20,false),("Подходит",midW-400,true),("Как платят",midW-290,true),("В месяц",midW-190,true),("Клиентов",midW-84,true),("Доля",midW,true));y+=low;
-            foreach(var (s,o,firm) in firms.Where(r=>r.Studio.At(id,k)?.Clients>0).Select(r=>(r.Studio,r.Studio.At(id,k),r.Id)).OrderByDescending(p=>p.Item2.Clients)){
-                y+=step;var m=s.Models[o.Model];Who(s,firm,y,m.Name,midW-470);Cell(Pct(g.Fit(id,k,m.Scores,g.Month)/Market.Sorts[k].Cap),midW-400,y,true);Cell(Paid[(int)o.Way],midW-290,y,true,dim);Cell(Tag(o.Price),midW-190,y,true);Cell(Dates.Short(o.Clients),midW-84,y,true);Cell(Pct(o.Clients/size),midW,y,true);
+            foreach(var (s,o,firm,had) in firms.Where(r=>r.Studio.At(id,k)?.Clients>0).Select(r=>(r.Studio,r.Studio.At(id,k),r.Id,Buyers(r.Studio,id,k))).Where(p=>p.Item1==Us||p.Item4>=.005*size).OrderByDescending(p=>p.Item4)){
+                y+=step;var m=s.Models[o.Model];Who(s,firm,y,m.Name,midW-470);Cell(Pct(g.Fit(id,k,m.Scores,g.Month)/Market.Sorts[k].Cap),midW-400,y,true);Cell(Paid[(int)o.Way],midW-290,y,true,dim);Cell(Tag(o.Price),midW-190,y,true);Cell(Dates.Short(had),midW-84,y,true);Cell(Pct(had/size),midW,y,true);Tip(midX,y-20,midW,step-2,Sells(s,id,k));
             }
         }
         if(dawned&&(buyers<0?firms.Length==0:firms.All(r=>!(r.Studio.At(id,buyers)?.Clients>0))))Para("Здесь пока никто не продаёт. Первый получит всех покупателей.",midX,y+40,midW,16,dim);
         double free=buyers<0?g.Free(id):g.FreePart[id*3+buyers],crowd=buyers<0?g.Size(id,g.Month):g.Size(id,buyers,g.Month);
         if(dawned&&free>.005&&(buyers<0?g.FreeAt(id):g.FreeAt(id,buyers)).Who is {} gift&&y+step<=bottom+8){y+=step;Cell("Сами, на открытой «"+gift.Model.Name+"»",20,y,false,dim,false,midW-320);Cell(Dates.Short(crowd*free),midW-84,y,true,dim);Cell(Pct(free),midW,y,true,dim);Tip(midX,y-22,midW,30,"Эти покупатели обходятся бесплатной моделью и студиям не платят.");}
-        double floor=buyers<0?g.Floor(id,Market.Thrifty,g.Month):g.Floor(id,buyers,g.Month),taken=firms.Sum(r=>buyers<0?r.Clients:r.Studio.At(id,buyers)?.Clients??0)/Math.Max(1,crowd);
+        double floor=buyers<0?g.Floor(id,Market.Thrifty,g.Month):g.Floor(id,buyers,g.Month),taken=firms.Sum(r=>buyers<0?r.Clients:Buyers(r.Studio,id,buyers))/Math.Max(1,crowd);
         Strip(("Нужно очков","от "+floor.ToString("0"),null),("Покупателей",Dates.Short(crowd),null),("Через год",Dates.Short(buyers<0?g.Size(id,g.Month+12):g.Size(id,buyers,g.Month+12)),null),("Готовы платить","до "+Tag(buyers<0?Market.Budget(id,Market.Keen):Market.Budget(id,buyers)),null),("Ещё выбирают",Pct(Math.Max(0,1-taken-free)),null));
 
         if(!dawned){Live("Скоро");Say("Эта ниша откроется в "+In(g.Dawn(id))+". Модель для неё можно готовить заранее."+(Market.Waits(id)?$" Если первым выпустить модель на {World.Wake(id):0} очков, покупатели придут раньше, но не больше чем на год.":""));Prepare("Собрать модель заранее  ›");return;}
@@ -133,15 +133,21 @@ public partial class Main {
         Prepare("Новый релиз для этой ниши  ›");
         Foot("Модели выходят в ниши сами, как только подходят покупателям.",true,("Релиз для этой ниши",()=>AimAt(nicheAt),!g.Over));
     }
-    // Every sort of buyers of a niche: which own model they take, or what it lacks.
+    static double Buyers(Studio s,int niche,int sort)=>s.Offers.Where(o=>o.Niche==niche&&o.Sort==sort).Sum(o=>o.Clients);
+    // Which models of a studio one sort of buyers has: the main one first.
+    string Sells(Studio s,int niche,int sort){
+        var all=s.Offers.Where(o=>o.Niche==niche&&o.Sort==sort&&o.Clients>0).OrderByDescending(o=>o.Clients).ToArray();double sum=all.Sum(o=>o.Clients);
+        return $"{Market.Sorts[sort].Name}: {string.Join("; ",all.Take(3).Select(o=>$"«{s.Models[o.Model].Name}»{(all.Length>1?" "+Pct(o.Clients/sum):"")}, {Paid[(int)o.Way]}, {Tag(o.Price)} в месяц"))}.";
+    }
+    // Every sort of buyers of a niche: which own models they take, or what the best one lacks.
     void NicheOwn(int id,Model[] live){
         const int h=57;int x=LiveX+18,w=LiveW-36;var n=Market.Niches[id];Box(x,liveY,w,h*3+4,coal,edge,12);
         var near=live.Where(m=>m.Home==n.Home&&!n.Needs.Where((v,i)=>v>0&&m.Scores[i]<=0).Any()).MaxBy(m=>Market.Points(n,m.Scores));
         for(int k=0;k<3;k++){
-            int sort=k,y=liveY+2+h*k;if(k>0)R(x+13,y,w-26,1,edge);var o=Us.At(id,k);bool sold=o?.Clients>0;Put(bold,Market.Sorts[k].Name,x+13,y+23,15,buyers==k?glow:ink);
-            string v=sold?Usd(o.Income):"",sub=sold?$"«{Us.Models[o.Model].Name}», {Dates.Short(o.Clients)} по {Tag(o.Price)}":near==null?n.Home>0&&live.All(m=>m.Home!=n.Home)?"Нужна модель, которая работает "+Market.Where[n.Home]:"Ваши модели не умеют того, что здесь нужно":
+            int sort=k,y=liveY+2+h*k;if(k>0)R(x+13,y,w-26,1,edge);var o=Us.At(id,k);bool sold=o?.Clients>0;var all=Us.Offers.Where(q=>q.Niche==id&&q.Sort==k&&q.Clients>0).ToArray();Put(bold,Market.Sorts[k].Name,x+13,y+23,15,buyers==k?glow:ink);
+            string v=sold?Usd(all.Sum(q=>q.Income)):"",sub=all.Length>1?$"«{Us.Models[o.Model].Name}» и ещё {all.Length-1}: {Dates.Short(all.Sum(q=>q.Clients))} клиентов":sold?$"«{Us.Models[o.Model].Name}», {Dates.Short(o.Clients)} по {Tag(o.Price)}":near==null?n.Home>0&&live.All(m=>m.Home!=n.Home)?"Нужна модель, которая работает "+Market.Where[n.Home]:"Ваши модели не умеют того, что здесь нужно":
                 g.Floor(id,k,g.Month)-Market.Points(n,near.Scores) is >0 and var lack?$"«{near.Name}» не хватает {Math.Ceiling(lack):0} б.":"Выбирают соперников";
-            if(sold)Put(mono,v,x+w-13-Len(mono,v,15),y+23,15,mint);Put(sans,Cut(sans,sub,w-26,13),x+13,y+43,13,sold?dim:peach);if(Len(sans,sub,13)>w-26)Tip(x,y,w,h,sub);Link(new Rect2(x,y,w,h),"Покупатели: "+Market.Sorts[k].Name,()=>buyers=buyers==sort?-1:sort);
+            if(sold)Put(mono,v,x+w-13-Len(mono,v,15),y+23,15,mint);Put(sans,Cut(sans,sub,w-26,13),x+13,y+43,13,sold?dim:peach);if(sold)Tip(x,y,w,h,Sells(Us,id,k));else if(Len(sans,sub,13)>w-26)Tip(x,y,w,h,sub);Link(new Rect2(x,y,w,h),"Покупатели: "+Market.Sorts[k].Name,()=>buyers=buyers==sort?-1:sort);
         }
         liveY+=h*3+16;
     }

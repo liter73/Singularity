@@ -32,6 +32,7 @@ public sealed partial class World {
     public int Edition {get;set;} // rules that wrote the save
     public List<Studio> Studios {get;set;}=new();
     public List<Note> Notes {get;set;}=new();
+    [JsonIgnore] public int Left=>Last-Month;
     public bool Trading(Studio s)=>!s.Closed&&Month<Last;
     public const int Now=6; // saves of other rules stay with their version of the game
     public const string NoName="Ваша студия";
@@ -67,8 +68,9 @@ public sealed partial class World {
     }
     void Tell(Studio s,string text,bool quiet=false,Topic about=Topic.Other)=>Notes.Add(new(Month,s.Name,text,quiet,about));
     void Pay(Studio s,long sum,Costs kind){s.Cash+=sum;s.Open[(int)kind]+=sum;}
-    // Investors love studios that are known for their discoveries.
-    public long Valuation(Studio s)=>(long)((1+.03*Math.Min(15,s.Fame))*(5_000_000+s.Sales()*12*(s.Rounds<3?14:9)+
+    // Investors pay for the sales of a year and love studios that are known for their discoveries. Earlier rounds do not change the price.
+    const int Multiple=12;
+    public long Valuation(Studio s)=>(long)((1+.03*Math.Min(15,s.Fame))*(5_000_000+s.Sales()*12*Multiple+
         (s.Made.Any()?Math.Pow(Math.Max(0,s.Made.Max(m=>m.Scores.Max())-200),2.6)*3:0)+s.Fans()*30));
     // The part of a studio that belongs to its founders. The campaign is won by the largest average of the last year.
     public double Stake(Studio s)=>s.Closed?0:Valuation(s)*s.Owned+Held(s);

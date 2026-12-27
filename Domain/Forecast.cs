@@ -52,8 +52,11 @@ public sealed partial class World {
         }
         list.AddRange(Trades.Where(i=>top.Scores[i]>0).Select(i=>new Follow(Tier.Flagship,Origin.Tuned,i)));list.Add(new(Tier.Flagship,Origin.Update));return list;
     }
-    // One more model is worth the work when it returns its price in a year and comes out while the generation is still young.
-    public static bool Worthy(Preview was,Preview now)=>now.Berths.Count>was.Berths.Count&&now.Cost-was.Cost<=12*(now.Profit-was.Profit)&&now.Berths.All(b=>b.Wait<=now.Berths[0].Wait+12);
+    // One more model is worth the work when it returns its price in a year, or before the campaign ends, and comes out while the generation is still young.
+    public bool Worthy(Preview was,Preview now){
+        double wait=now.Berths.Where(b=>was.Berths.All(x=>x.What!=b.What)).Select(b=>b.Wait).DefaultIfEmpty(double.PositiveInfinity).Max();
+        return wait<=now.Berths[0].Wait+12&&wait<Left&&now.Cost-was.Cost<=Math.Min(12,Left-wait)*(now.Profit-was.Profit);
+    }
     // The line-up of the engineer: one model after another joins it as long as it is worth the work.
     public List<Follow> Lineup(Studio s,Design big,string family){
         var line=new List<Follow>();var was=Foresee(s,big,family,line);

@@ -32,7 +32,7 @@ public partial class Main {
         int half=(wide-16)/2;
         for(int i=0;i<2;i++){
             bool noisy=i==1,on=loud==noisy;int cx=left+i*(half+16);var box=new Rect2(cx,194,half,88);bool hover=box.HasPoint(pointer);Box(cx,194,half,88,on?pick:hover?over:panel,on||hover?copper:edge,14,on?2:1);
-            Put(bold,noisy?"Громкий релиз":"Тихий релиз",cx+18,222,18,ink);Para(noisy?"Показ и реклама. О модели заговорят, и клиенты придут быстрее. Слабую модель осудят.":"Модель просто появится в продаже. Бесплатно и без риска.",cx+18,246,half-36,14,dim);
+            Put(bold,noisy?"Громкий релиз":"Тихий релиз",cx+18,222,18,ink);Para(noisy?"О модели заговорят, и клиенты придут быстрее. Слабую модель осудят.":"Модель просто появится в продаже. Бесплатно и без риска.",cx+18,246,half-36,14,dim);
             Link(box,noisy?"Громкий релиз":"Тихий релиз",()=>loud=noisy);
         }
         long spend=loud?Spend(adAt):0;var (buzz,trust,gap)=g.Promise(Us,m,spend,star);int y=312;
@@ -47,7 +47,7 @@ public partial class Main {
         y+=(tests.Length+1)/2*row+(row<46?20:24);
         if(loud){
             Put(bold,"Реклама и показ",left,y,16,ink);string cost=Usd(spend);Put(mono,cost,left+wide-Len(mono,cost,17),y,17,ink);Slider(left+10,y+26,wide-20,0,100,1,adAt,v=>adAt=v);
-            y+=58;string word=gap>=0?"Модель побила рекорд, поэтому показ добавит доверия.":gap>-40?"До рекорда немного не хватает: о модели заговорят, но доверие не вырастет.":"В этом тесте есть модели намного сильнее. Показ разочарует, и доверие упадёт. Выберите другой тест.";Put(sans,Cut(sans,word,wide,14),left,y,14,gap<=-40&&spend>0?gold:dim);y+=20;
+            y+=58;string word=gap>=0?"Модель побила рекорд, поэтому показ добавит доверия.":gap>-40?"До рекорда немного не хватает: о модели заговорят, но доверие не вырастет.":"Здесь есть модели намного сильнее. Показ разочарует, и доверие упадёт.";Put(sans,Cut(sans,word,wide,14),left,y,14,gap<=-40&&spend>0?gold:dim);y+=20;
         }else{Para("О тихом релизе узнают только те, кто ищет модель сам. Деньги и доверие не изменятся.",left,y,wide,15,dim);y+=30;}
         var quiet=Premiere(m,0);var will=loud?Premiere(m,buzz):quiet;double made=m.Book.Made+crew.Sum(x=>x.Book.Made)+spend,back=will.Profit>0?made/will.Profit:99;
         (string,string,Color)[] cells=[("Известность",Pct(buzz),ink),("Доверие",(100*trust).ToString("+0.#;−0.#;0",Ru)+" %",trust<0?gold:trust>0?cyan:ink),("Доход в месяц",Usd(will.Third),ink),("А без рекламы",Usd(quiet.Third),dim),("Окупится",back>60?"нескоро":"за "+Math.Max(1,Math.Ceiling(back)).ToString("0")+" мес.",back>18?gold:back<=6?cyan:ink)];

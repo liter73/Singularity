@@ -60,7 +60,7 @@ public partial class Main {
         Box(midX,y,midW,56,panel,edge,12);
         for(int i=0;i<cells.Length;i++){
             if(i>0)R(x,y+1,1,54,edge);
-            Put(sans,Cut(sans,cells[i].Name,w-22,14),x+13,y+22,14,dim);
+            int small=Snug(sans,cells[i].Name,w-22,14);Put(sans,Cut(sans,cells[i].Name,w-22,small),x+13,y+22,small,dim);
             int size=16;while(size>13&&Len(bold,cells[i].Value,size)>w-22)size--;
             Put(bold,Cut(bold,cells[i].Value,w-22,size),x+13,y+44,size,cells[i].Tint??ink);
             if(Len(bold,cells[i].Value,13)>w-22)Tip(x,y,w,56,cells[i].Value);
@@ -85,22 +85,22 @@ public partial class Main {
     // The same figures at two moments, side by side: soon and later, or now and after a change.
     void Twin(string first,string second,params (string Name,string A,string B,Color? TintA,Color? TintB)[] rows)=>Pair("",66,first,second,rows);
     void Pair(string unit,int side,string first,string second,(string Name,string A,string B,Color? TintA,Color? TintB)[] rows){
-        int x=LiveX+18,w=LiveW-36,h=38+rows.Length*31;float half=(w-side)/2f;
+        side=Math.Max(side,(int)rows.Max(r=>Len(sans,r.Name,13))+14);int x=LiveX+18,w=LiveW-36,h=38+rows.Length*31;float half=(w-side)/2f;
         Box(x,liveY,w,h,coal,edge,12);if(unit!="")Put(sans,unit,x+10,liveY+25,13,dim);
         for(int k=0;k<2;k++){string head=k==0?first:second;float right=x+side+half*(k+1)-10;int size=14;while(size>11&&Len(sans,head,size)>half-8)size--;Put(sans,head,right-Len(sans,head,size),liveY+25,size,dim);}
         int y=liveY+38;
         foreach(var r in rows){
             R(x+1,y-1,w-2,1,edge);Put(sans,r.Name,x+10,y+20,13,dim);
-            for(int k=0;k<2;k++){string v=k==0?r.A:r.B;int size=15;while(size>11&&Len(mono,v,size)>half-14)size--;Put(mono,v,x+side+half*(k+1)-10-Len(mono,v,size),y+21,size,(k==0?r.TintA:r.TintB)??ink);}
+            for(int k=0;k<2;k++){string v=k==0?r.A:r.B;int size=15;while(size>11&&Len(mono,v,size)>half-13)size--;Put(mono,v,x+side+half*(k+1)-10-Len(mono,v,size),y+21,size,(k==0?r.TintA:r.TintB)??ink);}
             y+=31;
         }
         liveY+=h+12;
     }
     void SlideCard(string title,string value,int min,int max,int each,int now,Action<int> set,bool enabled=true){
-        int x=LiveX+18,w=LiveW-36;Box(x,liveY,w,80,coal,edge,12);
+        int x=LiveX+18,w=LiveW-36;Box(x,liveY,w,enabled?80:42,coal,edge,12);
         Put(bold,title,x+13,liveY+26,15,ink);Put(mono,value,x+w-13-Len(mono,value,16),liveY+27,16,ink);
         if(enabled)Slider(x+22,liveY+54,w-44,min,Math.Max(min+each,max),each,now,set);
-        liveY+=92;
+        liveY+=enabled?92:54;
     }
     void Rows(string title,params (string Name,string Value,Color? Tint)[] rows){
         // A match has more studios than a campaign: its long lists get lower lines and stay inside the panel.

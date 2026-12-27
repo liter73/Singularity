@@ -7,7 +7,7 @@ using System.Collections.Generic;
 // The main menu: the list of pages on the left, a page on the right. The first page is the country at night with the servers of the last campaign.
 public partial class Main {
     enum Page{Home,Solo,Net,Past,Guide,Settings}
-    static readonly (Page Page,string Name)[] Pages=[(Page.Solo,"Одиночная игра"),(Page.Net,"Сетевая игра"),(Page.Past,"Итоги партий"),(Page.Guide,"Как играть"),(Page.Settings,"Настройки")];
+    static readonly (Page Page,string Name)[] MenuPages=[(Page.Solo,"Одиночная игра"),(Page.Net,"Сетевая игра"),(Page.Past,"Итоги партий"),(Page.Guide,"Как играть"),(Page.Settings,"Настройки")];
     const int NavW=336,PageX=384,PageW=1168;
     Page page;
     bool opening,within; // the menu is on the screen, a campaign waits behind it
@@ -30,7 +30,7 @@ public partial class Main {
         if(party!=null){RoomKey(key);return;}
         if(TypeKey(key))return;
         if(key.Keycode==Key.Escape){if(page==Page.Solo&&fresh)fresh=false;else if(page!=Page.Home)ShowPage(Page.Home);else if(within)opening=false;}
-        else if(key.Keycode is Key.Up or Key.Down){int n=Pages.Length+1,at=page==Page.Home?0:Array.FindIndex(Pages,p=>p.Page==page)+1;at=(at+(key.Keycode==Key.Down?1:n-1))%n;ShowPage(at==0?Page.Home:Pages[at-1].Page);typing="";}
+        else if(key.Keycode is Key.Up or Key.Down){int n=MenuPages.Length+1,at=page==Page.Home?0:Array.FindIndex(MenuPages,p=>p.Page==page)+1;at=(at+(key.Keycode==Key.Down?1:n-1))%n;ShowPage(at==0?Page.Home:MenuPages[at-1].Page);typing="";}
         else if(key.Keycode is Key.Enter or Key.KpEnter){if(page==Page.Home)Carry();else if(page==Page.Solo){if(Filling)StartCampaign();else ContinueCampaign();}}
     }
 
@@ -53,8 +53,8 @@ public partial class Main {
         bool first=!Resumable;var go=new Rect2(24,168,288,74);bool over_=go.HasPoint(pointer);Box(24,168,288,74,over_?deep:copper,over_?deep:copper,10);
         Put(bold,first?"Начать первую партию":"Продолжить",44,first?212:198,first?18:19,white);if(!first){var c=cards[slot];Put(sans,Cut(sans,c.Name+(c.Over?", партия завершена":", "+Dates.Name(c.Month)),248,15),44,224,15,white);}
         Link(go,first?"Начать первую партию":"Продолжить",Carry);
-        for(int i=0;i<Pages.Length;i++){
-            var (p,name)=Pages[i];int y=268+i*54;var box=new Rect2(0,y,NavW,48);bool on=p==page,hover=box.HasPoint(pointer);
+        for(int i=0;i<MenuPages.Length;i++){
+            var (p,name)=MenuPages[i];int y=268+i*54;var box=new Rect2(0,y,NavW,48);bool on=p==page,hover=box.HasPoint(pointer);
             if(on||hover)DrawRect(box,on?pick:over);if(on)DrawRect(new Rect2(0,y,5,48),copper);
             Put(on?bold:sans,name,44,y+31,18,ink);Link(box,name,()=>ShowPage(p));
         }

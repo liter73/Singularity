@@ -19,6 +19,8 @@ public static class Engineer {
     }
     // Months between the first drawing of a large model and the middle of its life on the market.
     public static int Lead(double size)=>(int)Math.Round(1.7*Rules.Reading(size)+4);
+    // Months from the first drawing to the release in an ordinary campaign.
+    public static double Road(double size)=>2.45*Rules.Reading(size)-3.6;
     public static double Judge(World w,Studio s,Design d,double[] bend,Func<double[],Demand,Design,double> aim,Model teacher=null){var n=w.Needs(s,d,bend,teacher);return aim(w.Scores(s,d,bend,1,teacher),n,d)-.02*n.Risk*(.1+Rules.Setback(d));}
     // The ability a test asks for.
     public static readonly (int Skill,int Knob,int Level)[] Abilities={(Skills.Sight,Knobs.Images,1),(Skills.Docs,Knobs.Images,2),(Skills.Draw,Knobs.Images,3),(Skills.Voice,Knobs.Voice,1),(Skills.Video,Knobs.Video,1),(Skills.Act,Knobs.Act,1)};

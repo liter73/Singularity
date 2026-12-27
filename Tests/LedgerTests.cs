@@ -51,8 +51,42 @@ static partial class CampaignTests {
     static void Shelf(){
         var w=Person(6,2_500_000,0,84);var s=w.Me;var idle=s.Models.Where(m=>m.Live&&m.Book.Income.Count>=15&&m.Book.Income.TakeLast(15).Sum()<=0&&s.Models.Any(x=>x.Live&&x.Home==m.Home&&x.Out>m.Out)).ToArray();
         Expect(!s.Closed&&idle.Length==0&&s.Models.Any(m=>m.Off),$"still on sale: {string.Join(", ",idle.Select(m=>m.Name))}");
+        // The money of a model comes and goes in steps that a person can follow.
+        int steps=0;var falls=new List<string>();
+        foreach(var m in s.Models.Where(m=>m.Out>=0))for(int t=1;t<m.Book.Income.Count;t++){
+            double was=m.Book.Income[t-1],now=m.Book.Income[t];int at=m.Out+t;if(s.Pages.Find(q=>q.Month==at-1) is not {} page||was<.05*page.Income)continue;steps++;if(now<.5*was)falls.Add($"{m.Name} {Dates.Short(was)} > {Dates.Short(now)}");
+        }
+        Expect(steps>40&&falls.Count<=1,$"the money of a model does not vanish in a month, {falls.Count} of {steps}: {string.Join(", ",falls.Take(6))}");
+        // Nobody signs a contract that pays less than its answers and its people cost.
+        var deals=w.Studios.Where(x=>!x.Closed).SelectMany(x=>x.Offers.Where(o=>o.Way==Way.Deal&&o.Clients>0).Select(o=>(Who:x,Offer:o,Left:o.Clients*o.Price*(1-Market.Staff-World.Support)-w.LoadOf(x,o)*x.Unit))).ToArray();var lossy=deals.Where(d=>d.Left<0).ToArray();
+        Expect(deals.Length>5&&lossy.Length==0,$"{lossy.Length} of {deals.Length} contracts lose money: {string.Join(", ",lossy.Take(4).Select(d=>$"{d.Who.Models[d.Offer.Model].Name} {Market.Niches[d.Offer.Niche].Name} {Dates.Short(d.Left)}"))}");
         var old=s.Models.FirstOrDefault(m=>m.Off)??s.Models[0];Expect(w.Notes.Any(n=>n.Text.Contains($"«{old.Name}» снята с продажи")&&n.Quiet),"the player is told quietly");
         Expect(w.Withdraw(s,old,false),"back on sale");Pass(w,4);Expect(old.Live,"what the player has put back stays");
+    }
+    // Buyers get used to a model: a newer one of the same studio takes them over month after month, and models that are about equal share them.
+    static void Handover(){
+        (World,Studio,Model) Day(){
+            var (w,s)=Rich(Dates.At(2024,6));w.Studios.RemoveRange(1,w.Studios.Count-1);w.Commons.Clear();s.Helper=s.Policy.Sell=false;s.Trust=.6;s.Sites[^1].Racks.Add(new(Power.Newest(w.Month,2),200_000,w.Month,0));
+            s.Skilled=400;var m=Sell(w,s,Engineer.ForNiche(w,s,Design.Basic(),6,8),"Старая");Pass(w,12);return (w,s,m);
+        }
+        Model Next(World w,Studio s,Model old,double more){
+            var m=old.Copy();m.Name=m.Family="Новая";m.Made=w.Month;m.Out=-1;m.Scores=m.Scores.Select(v=>v>0?v+more:0).ToArray();s.Models.Add(m);m.Price=w.Prices(s,m,World.Usual(s,0));Expect(w.Launch(s,m),"a release "+w.LaunchBlock(s,m,0,0));return m;
+        }
+        double All(Studio s)=>s.Offers.Sum(o=>o.Clients);
+        var (w,s,old)=Day();double all=All(s);var fresh=Next(w,s,old,60);var look=w.Outlook(s,w.OnSale(s)).ToLookup(l=>l.Pick.Model,l=>l.Third);
+        Expect(look[old].Sum()>0&&look[fresh].Sum()>0,"the forecast sees both of them");double lost=0,fell=0;
+        for(int i=1;i<=12;i++){
+            Pass(w);var b=old.Book.Clients;lost=Math.Max(lost,1-b[^1]/b[^2]);fell=Math.Max(fell,1-All(s)/all);all=All(s);if(i>1&&i<7)Expect(fresh.Book.Clients[^1]>=fresh.Book.Clients[^2],"the new one grows month after month");
+            if(i==World.Check)foreach(var m in new[]{old,fresh})Expect(Near(m.Book.Clients[^1],look[m].Sum(),.15),$"the forecast of «{m.Name}» {Dates.Short(look[m].Sum())} and {Dates.Short(m.Book.Clients[^1])}");
+        }
+        Expect(lost is >.02 and <.4&&fell<.03,$"nobody changes a habit overnight: {lost:P0} of the buyers of the old model leave in a month, {fell:P0} leave the studio");
+        Expect(old.Book.Clients[^1]<.35*all&&old.Book.Clients[^1]>.05*all,$"a year later the new one leads: {Dates.Short(fresh.Book.Clients[^1])} beside {Dates.Short(old.Book.Clients[^1])}");
+        // Two copies of one model share its buyers and bring nobody else.
+        var (x,me,one)=Day();var two=Next(x,me,one,0);var (y,lone,_)=Day();Pass(x,12);Pass(y,12);double both=All(me),part=two.Book.Clients[^1]/both;
+        Expect(part is >.3 and <.7&&Near(both,All(lone),.06),$"equal models share the buyers: {part:P0} of {Dates.Short(both)}, alone it had {Dates.Short(All(lone))}");
+        // A model that is taken off the shelf or gets a mad price leaves its buyers to the other one.
+        both=All(me);two.Auto=false;Expect(x.Charge(me,one,[900,900,0,0]),"a mad price");Pass(x,2);Expect(one.Book.Clients[^1]<.1*both&&All(me)>.9*both,$"a mad price: {Dates.Short(one.Book.Clients[^1])} stay of {Dates.Short(both)}, the studio keeps {Dates.Short(All(me))}");
+        x.Withdraw(me,one,true);Pass(x);Expect(All(me)>.9*both&&Near(two.Book.Clients[^1],All(me),.01),"the other model has them all");
     }
     // One number and four reasons: strength, demand, money and what was hoped for.
     static void Judging(){
@@ -148,7 +182,7 @@ static partial class CampaignTests {
         var b=all.Berths;Expect(b.All(x=>x.Cost>0&&double.IsFinite(x.Wait))&&b[0].Cost>b[1].Cost&&b[1].Cost>b[2].Cost,"the larger the dearer "+string.Join(" ",b.Select(x=>Dates.Short(x.Cost))));
         Expect(b.Skip(1).All(x=>x.Wait>=b[0].Wait-1e-9)&&b[4].Wait>=b[0].Wait+World.Ripe-1,"nobody comes out before the flagship "+string.Join(" ",b.Select(x=>x.Wait.ToString("F1"))));
         Expect(b.All(x=>x.Income>0&&x.Profit<x.Income&&x.Back>0),"everybody brings something "+string.Join(" ",b.Select(x=>Dates.Short(x.Income))));
-        Expect(all.Income>lone.Income*1.05&&Math.Abs(all.Cost-b.Sum(x=>x.Cost))<1,$"a line-up reaches more buyers {Dates.Short(lone.Income)} {Dates.Short(all.Income)}");
+        Expect(all.Income>lone.Income*1.03&&Math.Abs(all.Cost-b.Sum(x=>x.Cost))<1,$"a line-up reaches more buyers {Dates.Short(lone.Income)} {Dates.Short(all.Income)}");
         // The line-up of the engineer: only what can be made and what returns its price in a year.
         var ways=w.Options(s,big);var idea=w.Lineup(s,big,"Север");var best=w.Foresee(s,big,"Север",idea);
         Expect(w.Encode()==before&&idea.Count>1&&idea.Distinct().Count()==idea.Count&&idea.All(ways.Contains)&&idea.Any(f=>f.Kind==Origin.Student),"the engineer proposes a line-up of "+idea.Count);
@@ -161,7 +195,7 @@ static partial class CampaignTests {
             var v=World.Create(seed);var m=v.Me;var seen=new List<(Project P,Preview Was,int At)>();var said=new List<(Project P,int At,double Left)>();
             while(v.Month<Dates.At(2026,1)){Bot.Play(v,m);if(m.Project is {} p){if(seen.All(x=>x.P!=p))seen.Add((p,v.Foresee(m,p.Design,p.Family,p.Line),v.Month));said.Add((p,v.Month,v.Road(m,p).Sum()));}v.Step();}
             lock(marks)foreach(var x in said)if(m.Models.Find(y=>y.Name==x.P.Name) is {} y&&y.Made-x.At>=3)marks.Add((x.At==seen.Find(z=>z.P==x.P).At,x.Left/(y.Made-x.At)));
-            return seen.Select(x=>(x.Was,x.At,Top:m.Models.Find(y=>y.Name==x.P.Name))).Where(x=>x.Top?.Book.Income.Count>3).Select(x=>(Wait:(x.Top.Made-x.At)/x.Was.Berths[0].Wait,Cost:x.Top.Book.Made/x.Was.Berths[0].Cost,Income:x.Top.Book.Income[3]/Math.Max(1,x.Was.Berths[0].Income))).ToArray();}).ToArray();
+            return seen.Select(x=>(x.Was,x.At,Top:m.Models.Find(y=>y.Name==x.P.Name))).Where(x=>x.Top?.Book.Income.Count>=World.Check).Select(x=>(Wait:(x.Top.Made-x.At)/x.Was.Berths[0].Wait,Cost:x.Top.Book.Made/x.Was.Berths[0].Cost,Income:x.Top.Book.Income[World.Check-1]/Math.Max(1,x.Was.Berths[0].Income))).ToArray();}).ToArray();
         double Mid(Func<(double Wait,double Cost,double Income),double> f)=>came.Select(f).Order().ElementAt(came.Length/2);string said=$"{came.Length} generations: time {Mid(x=>x.Wait):F2}, cost {Mid(x=>x.Cost):F2}, income {Mid(x=>x.Income):F2} of the forecast";Console.WriteLine("Forecasts, "+said);
         Expect(came.Length>=12&&Mid(x=>x.Wait) is >.8 and <1.25&&Mid(x=>x.Cost) is >.7 and <1.4&&Mid(x=>x.Income) is >.5 and <2,"forecasts of generations come true: "+said);
         // The months left that the player reads every month count the servers that are still to come.

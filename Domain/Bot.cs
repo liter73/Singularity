@@ -54,7 +54,7 @@ public static class Bot {
         var from=s.Made.LastOrDefault(m=>m.Kind==Origin.New)?.Design??Design.Basic();
         foreach(var (skill,knob,level) in Engineer.Abilities)
             if(aims.Any(a=>Market.Niches[a.Niche].Needs[skill]>0)&&from.Set[knob]<level&&s.Can(knob,level))from=from.With(knob,level);
-        return Engineer.Tune(w,s,from,1.35*Rules.Reading(size)*w.Growth(s,size),(t,n,d)=>aims.Sum(a=>a.Weight/all*Math.Max(-.4,Engineer.Value(w,d,t,n,a.Niche,Tiers.Of(Tier.Flagship).Mix,Engineer.Lead(d.Size)))),null,1,null,size);
+        return Engineer.Tune(w,s,from,w.Reads(s,size),(t,n,d)=>aims.Sum(a=>a.Weight/all*Math.Max(-.4,Engineer.Value(w,d,t,n,a.Niche,Tiers.Of(Tier.Flagship).Mix,Engineer.Lead(d.Size)))),null,1,null,size);
     }
     // What the second team makes of it: small models for the cloud and for devices, a specialist, later an update.
     public static List<Follow> Family(World w,Studio s,double[] taste,double devices){
@@ -75,7 +75,7 @@ public static class Bot {
         w.Lend(s,Math.Min(Math.Min(lack,w.Vacant(s)),purse/(months*w.RentPrice())));
     }
     public static void Learn(World w,Studio s,string brand,double[] taste,double devices=.4,double alarm=0){
-        if(s.Project!=null||s.Models.Any(m=>m.Out<0))return;
+        if(s.Project!=null||s.Models.Any(m=>m.Out<0)||w.Closing(s))return;
         Borrow(w,s);
         var design=Plan(w,s,taste,alarm);if(design==null)return;
         // A model no better than the last one of its kind is not worth the wait.
