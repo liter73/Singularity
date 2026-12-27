@@ -57,6 +57,9 @@ static partial class CampaignTests {
             double was=m.Book.Income[t-1],now=m.Book.Income[t];int at=m.Out+t;if(s.Pages.Find(q=>q.Month==at-1) is not {} page||was<.05*page.Income)continue;steps++;if(now<.5*was)falls.Add($"{m.Name} {Dates.Short(was)} > {Dates.Short(now)}");
         }
         Expect(steps>40&&falls.Count<=1,$"the money of a model does not vanish in a month, {falls.Count} of {steps}: {string.Join(", ",falls.Take(6))}");
+        // Nobody signs a contract that pays less than its answers and its people cost.
+        var deals=w.Studios.Where(x=>!x.Closed).SelectMany(x=>x.Offers.Where(o=>o.Way==Way.Deal&&o.Clients>0).Select(o=>(Who:x,Offer:o,Left:o.Clients*o.Price*(1-Market.Staff-World.Support)-w.LoadOf(x,o)*x.Unit))).ToArray();var lossy=deals.Where(d=>d.Left<0).ToArray();
+        Expect(deals.Length>5&&lossy.Length==0,$"{lossy.Length} of {deals.Length} contracts lose money: {string.Join(", ",lossy.Take(4).Select(d=>$"{d.Who.Models[d.Offer.Model].Name} {Market.Niches[d.Offer.Niche].Name} {Dates.Short(d.Left)}"))}");
         var old=s.Models.FirstOrDefault(m=>m.Off)??s.Models[0];Expect(w.Notes.Any(n=>n.Text.Contains($"«{old.Name}» снята с продажи")&&n.Quiet),"the player is told quietly");
         Expect(w.Withdraw(s,old,false),"back on sale");Pass(w,4);Expect(old.Live,"what the player has put back stays");
     }
