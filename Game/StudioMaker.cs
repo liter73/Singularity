@@ -72,10 +72,12 @@ public partial class Main {
     }
     // Points are better when they are higher, the rest when it is lower.
     static bool Points(int what)=>what<Talent.Count||what>=Mind;
-    // Months from the first texts to the last check. Servers that come on the way are counted too.
-    double Term_(Design d,double[] bend)=>World.Span(g.Stages(Us,mentor==null?Origin.New:Origin.Student,d,bend,mentor),Force_(d.Size),Us.Crew.Engineers).Sum();
-    double Force_(double size)=>g.Force(Us)*(mentor==null?g.Growth(Us,size):1);
-    double PlanTerm()=>Memo("term",PlanKey(),()=>Term_(plan,g.Guess(Us)));
+    // Months of every stage from the first texts to the last check. Servers that come on the way are counted too.
+    List<Stage> Steps_(Design d,double[] bend)=>g.Stages(Us,mentor==null?Origin.New:Origin.Student,d,bend,mentor);
+    double Term_(Design d,double[] bend)=>g.Road(Us,Steps_(d,bend),g.Force(Us),Us.Crew.Engineers).Sum();
+    (List<Stage> Steps,double[] Road) PlanRoad()=>Memo("road",PlanKey(),()=>{var steps=Steps_(plan,g.Guess(Us));return (steps,g.Road(Us,steps,g.Force(Us),Us.Crew.Engineers));});
+    double PlanTerm()=>PlanRoad().Road.Sum();
+    double PlanRead()=>PlanRoad() is var (steps,road)?road[steps.FindIndex(x=>x.Kind==Phase.Read)]:0;
     // A model that would be ready after the last month cannot be sold any more.
     bool Tardy()=>!g.Over&&double.IsFinite(PlanTerm())&&Busy()+PlanTerm()>=g.Left;
     // What the end of the campaign means for this plan. Empty while there is time enough.
@@ -198,7 +200,7 @@ public partial class Main {
     }
     // Power of this release: a part of the pool, the cloud for the time of the training, and what holds every stage back.
     void MakerPower(){
-        double pf=g.Force(Us),grown=Force_(plan.Size),rent=g.RentPrice(),limit=g.Vacant(Us)+Us.Boost,wait=PlanTerm(),share=g.Share(Us);bool busy=(mentor==null?Us.Project:Us.Side)!=null;
+        var (steps,road)=PlanRoad();double pf=g.Force(Us),rent=g.RentPrice(),limit=g.Vacant(Us)+Us.Boost,wait=PlanTerm(),share=g.Share(Us);bool busy=(mentor==null?Us.Project:Us.Side)!=null;
         var before=Us.Models.LastOrDefault(m=>m.Kind==Origin.New&&m.Own&&m.Book.Took>0);
         int y=Mid("Мощность и срок: "+Petas(pf),"Подготовку, доводку и проверку ведут люди, обучение требует серверов. У каждого этапа есть предел скорости: лишние серверы его не ускорят."+(mentor!=null||before==null?"":$" Прошлая, «{before.Name}», шла к выпуску {Months(before.Book.Took)}."))+4,col=(midW-14)/2;
         void Bar(int x,int at,string title,string value,int max,int now,Action<int> set,bool on,string say,int min=0){
@@ -207,21 +209,21 @@ public partial class Main {
         }
         Bar(midX,y,"Доля пула",Pct(share),100,(int)Math.Round(share*100),v=>g.Divide(Us,v/100d,false),!Us.Balance,Us.Balance?"Делит автоматика: сначала клиенты, остальное обучению.":$"Клиентам останется {Pct(1-share)}.");
         Bar(midX+col+14,y,"Облако для обучения",Petas(Us.Boost),100,Unscale(Us.Boost,Math.Max(.01,limit)),v=>g.Lend(Us,Scale(v,limit)),!busy&&limit>.05,busy?"Занято нынешним обучением.":Us.Boost>0?$"{Usd(Us.Boost*rent)} в месяц, пока идёт обучение.":"Не арендуется.");
-        var need=g.Needs(Us,plan,g.Guess(Us),mentor);double top=need.Work/(Rules.Reading(plan.Size)*(mentor==null?1:.17));int usual=mentor==null?Usual_():3;
+        var need=g.Needs(Us,plan,g.Guess(Us),mentor);double top=need.Work/(Rules.Reading(plan.Size)*(mentor==null?1:.17)),grown=need.Work/Math.Max(1e-9,PlanRead());int usual=mentor==null?Usual_():3;
         Bar(midX,y+104,"Обучение не дольше",Count(months,"месяц","месяца","месяцев"),30,months,v=>months=v,true,months==usual?"Обычный срок для такого поколения.":months>usual?"Модель выйдет больше, но позже обычного.":"Модель выйдет раньше, но меньше.",1);
         int bx=midX+col+14,by=y+104;Box(bx,by,col,92,coal,edge,12);Put(bold,"Предел скорости",bx+14,by+26,16,ink);string most=Petas(top);Put(mono,most,bx+col-14-Len(mono,most,17),by+27,17,grown>=top?cyan:ink);
-        Put(sans,Cut(sans,pf>=top?"Мощности хватает, быстрее эту модель не обучить.":grown>pf*1.03?$"Сейчас есть {Pct(pf/top)} нужного, к середине обучения будет {Pct(Math.Min(1,grown/top))}.":$"Сейчас есть {Pct(pf/top)} нужного. Больше этого не пригодится.",col-28,13),bx+14,by+54,13,dim);
+        Put(sans,Cut(sans,pf>=top?"Мощности хватает, быстрее эту модель не обучить.":grown>pf*1.03?$"Сейчас {Pct(pf/top)} нужного, в обучении {Pct(Math.Min(1,grown/top))}.":$"Сейчас есть {Pct(pf/top)} нужного. Больше этого не пригодится.",col-28,13),bx+14,by+54,13,dim);
         if(limit>.05&&!busy&&pf<top){double add=Math.Min(limit,top-(pf-Us.Boost));if(add>Us.Boost+1e-6){string text="Добрать в облаке  ›";var link=new Rect2(bx+10,by+62,Len(bold,text,14)+8,24);Put(bold,text,bx+14,by+79,14,link.HasPoint(pointer)?deep:copper);Link(link,text,()=>g.Lend(Us,add));}}
         y+=228;string way="Путь модели: "+Months(wait);Put(bold,way,midX,y,16,double.IsInfinity(wait)?gold:ink);
-        double alone=World.Span(g.Stages(Us,mentor==null?Origin.New:Origin.Student,plan,g.Guess(Us),mentor),pf,Us.Crew.Engineers).Sum();if(alone>wait*1.04)Put(sans,"без новых серверов "+(alone>99?"больше 99":Math.Ceiling(alone).ToString("0")),midX+Len(bold,way,16)+12,y,14,dim);
+        double alone=World.Span(steps,pf,Us.Crew.Engineers).Sum();if(alone>wait*1.04)Put(sans,"без новых серверов "+(alone>99?"больше 99":Math.Ceiling(alone).ToString("0")),midX+Len(bold,way,16)+12,y,14,dim);
         string crew=$"инженеров: {Folk(Us.Crew.Engineers)} из {Math.Ceiling(Rules.Team(plan.Size)):0}  ›";var team=new Rect2(midX+midW-Len(bold,crew,14)-4,y-17,Len(bold,crew,14)+8,24);Put(bold,crew,team.Position.X+4,y,14,team.HasPoint(pointer)?deep:copper);Link(team,"Инженеры релиза",()=>OpenHall(4,1));
-        StageRows(g.Stages(Us,mentor==null?Origin.New:Origin.Student,plan,g.Guess(Us),mentor),grown,Us.Crew.Engineers,y+26,Math.Min(41,(Top+508-y-14)/4));
+        StageRows(steps,pf,Us.Crew.Engineers,y+26,Math.Min(41,(Top+508-y-14)/4),road);
         var bend=g.Guess(Us);MakerLimits(PlanKey());MakerResult(bend,PlanKey());StepFoot();
     }
     // What is left in the purse on the day of the release if sales and expenses stay as they are.
     double Left(double wait,double money)=>g.CashIn(Us,wait)-money-CloudBill();
     // The cloud rented for one training is paid only while the model reads.
-    double CloudBill()=>Us.Boost*g.RentPrice()*Math.Ceiling(Math.Min(99,g.Needs(Us,plan,g.Guess(Us),mentor).Work/Math.Max(1e-9,Force_(plan.Size))));
+    double CloudBill()=>Us.Boost*g.RentPrice()*Math.Ceiling(Math.Min(99,PlanRead()));
     // The last look before the training: the name, the way of the large model, the whole generation and its money.
     void ReleaseCheck(){
         LineUp();var m=Planned();var need=g.Needs(Us,plan,g.Guess(Us),mentor);double wait=PlanTerm();string name=FreshName(),family=FamilyName(),block=Block();var kin_=Us.Kin(family);var all=mentor==null?Foreseen(planLine):null;
@@ -232,7 +234,7 @@ public partial class Main {
             Button("Новое семейство",midX+midW-150,Top+18,150,32,()=>Ask("Как назвать семейство?","",16,"Имя общее для всех поколений и для моделей, которые из них сделают.",v=>World.FamilyBlock(v)!=""?World.FamilyBlock(v):Us.Kin(v.Trim())!=null?"Такое семейство уже есть":"",v=>releaseFamily=v.Trim()));
             var others=Us.Families.Select(f=>f.Name).Where(f=>f!=family).ToArray();if(others.Length>0)Button("Другое семейство",midX+midW-308,Top+18,150,32,()=>{var ring=Us.Families.Select(f=>f.Name).ToList();releaseFamily=ring[(ring.IndexOf(family)+1)%ring.Count];});
         }
-        int y=Top+134;Put(bold,mentor==null?"Путь флагмана":"Путь модели",midX,y,16,ink);y=StageRows(g.Stages(Us,mentor==null?Origin.New:Origin.Student,plan,g.Guess(Us),mentor),Force_(plan.Size),Us.Crew.Engineers,y+27,25)+10;
+        int y=Top+134;Put(bold,mentor==null?"Путь флагмана":"Путь модели",midX,y,16,ink);var (steps,road)=PlanRoad();y=StageRows(steps,g.Force(Us),Us.Crew.Engineers,y+27,25,road)+10;
         if(mentor==null){
             Put(bold,"Вторая команда добавит",midX,y,16,ink);string change="изменить  ›";var link=new Rect2(midX+midW-Len(bold,change,14)-4,y-17,Len(bold,change,14)+8,24);Put(bold,change,link.Position.X+4,y,14,link.HasPoint(pointer)?deep:copper);Link(link,"Изменить линейку",()=>GoStep(4));y+=24;
             if(planLine.Count==0){Put(sans,"Ничего: в поколении будет только флагман.",midX,y,15,dim);y+=22;}
@@ -242,7 +244,7 @@ public partial class Main {
         Put(bold,"Ожидаемые оценки",midX,y,16,ink);Put(sans,"справа разница с лучшей моделью в мире",midX+Len(bold,"Ожидаемые оценки",16)+14,y,13,dim);int many=(m.Scores.Count(v=>v>0)+1)/2;ScoreGrid(m.Scores,y+26,Math.Clamp((Top+High-12-y-26)/Math.Max(1,many),19,28));
         double rights=all?.Berths.Sum(b=>b.Spent[Book.Rights])??need.Money,rest=Left(wait,rights);
         Live(mentor==null?"Что получится":"Что даст ученик");
-        Rows("Создание",(mentor==null?"Флагман готов":"Готов",double.IsInfinity(wait)?"не выйдет":"в "+In(g.Month+Busy()+(int)Math.Ceiling(wait)),wait>36||Tardy()?peach:null),(mentor==null?"Всё поколение стоит":"Стоит",all!=null?Usd(all.Cost):mentor==null?"считаем":Usd(g.Estimate(Us,g.Stages(Us,Origin.Student,plan,g.Guess(Us),mentor),need.Money).Sum()),null),("Из них сразу",Usd(need.Money),null),("Облако за всё время",Usd(CloudBill()),null),("Риск срыва в месяц",need.Risk.ToString("0.#",Ru)+" %",need.Risk>10?peach:null),("Денег к выпуску",double.IsInfinity(wait)||Busy()>0?"—":Usd(rest),rest<0&&Busy()==0?peach:null));
+        Rows("Создание",(mentor==null?"Флагман готов":"Готов",double.IsInfinity(wait)?"не выйдет":"в "+In(g.Month+Busy()+(int)Math.Ceiling(wait)),wait>36||Tardy()?peach:null),(mentor==null?"Всё поколение":"Стоит",all!=null?Usd(all.Cost):mentor==null?"считаем":Usd(g.Estimate(Us,steps,need.Money,road).Sum()),null),("Из них сразу",Usd(need.Money),null),("Облако за всё время",Usd(CloudBill()),null),("Риск срыва в месяц",need.Risk.ToString("0.#",Ru)+" %",need.Risk>10?peach:null),("Денег к выпуску",double.IsInfinity(wait)||Busy()>0?"—":Usd(rest),rest<0&&Busy()==0?peach:null));
         if(Tardy())liveY=Para("Партия закончится раньше, чем выйдет эта модель. Соберите модель поменьше или поручите второй команде обновить нынешнюю.",LiveX+18,liveY+10,LiveW-36,14,peach)+4;
         else if(rest<0&&Busy()==0)liveY=Para("Денег не хватит до выпуска. Соберите модель поменьше"+(g.RoundBlock(Us)==""?" или позовите инвесторов.":"."),LiveX+18,liveY+10,LiveW-36,14,peach)+4;
         if(all!=null)Rows("Через три месяца продаж",("Клиентов",Dates.Short(all.Berths.Sum(b=>b.Clients)),null),("Доход в месяц",Usd(all.Income),mint),("Прибыль в месяц",Usd(all.Profit),all.Profit<0?peach:null),("Создание окупится за",Returned(all.Back),all.Back>24?peach:null));

@@ -75,8 +75,15 @@ public sealed partial class World {
         double wear=0;foreach(var x in s.Sites){foreach(var b in x.Racks)if(Month-b.Since<Life)wear+=(double)b.Paid/Life;if(x.Kind==Plot.Own)wear+=(double)BuildCost(x.Land,x.MW,x.Cooling)/Walls;}
         return (PowerBill(s)+HallBill(s)+wear+(s.Rented+lent)*RentPrice()+LeaseBill(s))/pf;
     }
-    // What a training will cost: power, people, raters.
-    public double[] Estimate(Studio s,IEnumerable<Stage> stages,double rights)=>[stages.Sum(t=>t.Work)*UnitCost(s),stages.Sum(t=>t.Labour)*People.Wage(Month),rights,0];
+    // What is still to be paid for a training: power, people, raters. The road says when every stage comes: by then power is cheaper and people are dearer.
+    public double[] Estimate(Studio s,IReadOnlyList<Stage> stages,double rights,double[] road,double from=0){
+        double power=0,people=0,unit=UnitCost(s);
+        for(int i=0;i<stages.Count;i++){
+            int then=Month+(int)Math.Round(Math.Min(Turn*2,from+road[i]*.5));double left=1-Math.Min(1,stages[i].Done);
+            power+=left*stages[i].Work*unit*Math.Pow(Fair(then)/Fair(),.75);people+=left*stages[i].Labour*People.Wage(then);from+=road[i];
+        }
+        return [power,people,rights,0];
+    }
 
     // The five tests that everybody looks at first.
     public static double Mark(Model m)=>m.Scores.Take(Skills.Written).Average();

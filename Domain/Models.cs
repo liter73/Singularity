@@ -165,9 +165,12 @@ public sealed partial class World {
         return p==s.Side?(power-first,hands-crew):(Math.Max(power*.75,power-b.Work/b.Months),Math.Max(hands*.7,hands-b.Labour/b.Months));
     }
     public double[] Ahead(Studio s,Project p){var (power,hands)=Team(s,p);return Span(p.Stages,power,hands);}
-    // The same when the power grows the way the rules of the studio plan it.
-    public double[] Road(Studio s,Project p){
-        var (power,hands)=Team(s,p);double read=p.Stages.Find(x=>x.Kind==Phase.Read)?.Done??1;return Span(p.Stages,power*Grown(s,1+(1-Math.Min(1,read))*Rules.Reading(p.Design.Size)*.5),hands);
+    // The same when the power grows the way the rules of the studio plan it: a late stage finds more servers than an early one.
+    public double[] Road(Studio s,Project p){var (power,hands)=Team(s,p);return Road(s,p.Stages,power,hands);}
+    public double[] Road(Studio s,IReadOnlyList<Stage> stages,double power,double hands,double from=0){
+        var road=new double[stages.Count];
+        for(int i=0;i<road.Length;i++){var x=stages[i];if(x.Done>=1)continue;road[i]=Span([x],power*Grown(s,Math.Min(Turn*2,from+x.Months*(1-x.Done)*.5)),hands)[0];from+=road[i];}
+        return road;
     }
     // Power and memory of the next training: a part of the pool and the cloud rented for it.
     public double Force(Studio s)=>s.PF()*Share(s)+s.Boost;

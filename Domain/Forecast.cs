@@ -65,14 +65,14 @@ public sealed partial class World {
     }
     // A generation on paper: the studio knows its own power, prices and rivals and guesses the rest. Nothing in the world changes.
     public Preview Foresee(Studio s,Design big,string family,IReadOnlyList<Follow> line){
-        var bend=Guess(s);int gen=NextGen(s,family);double unit=UnitCost(s),force=Force(s)*Growth(s,big.Size),hands=s.Crew.Engineers;var live=OnSale(s);double repute=s.Kin(family)?.Repute??0;
+        var bend=Guess(s);int gen=NextGen(s,family);double unit=UnitCost(s),force=Force(s),hands=s.Crew.Engineers;var live=OnSale(s);double repute=s.Kin(family)?.Repute??0;
         Model Ghost(Design d,Origin kind,Tier tier,Model teacher,double[] scores=null){
             var m=Sketch(s,d,kind,tier,teacher);m.Name=Label(family,gen,Tiers.Word(s.Name,tier));m.Family=family;m.Gen=gen;m.Repute=repute;if(scores!=null)m.Scores=scores;return m;
         }
-        double[] Costs(List<Stage> way,Design d,Model teacher,bool rights)=>Estimate(s,way,rights?Needs(s,d,bend,teacher).Money:0);
-        var top=Ghost(big,Origin.New,Tier.Flagship,null);var road=Stages(s,Origin.New,big,bend);double[] span=Span(road,force,hands);double ready=span.Sum(),next=Math.Max(span[0]+span[1],s.Side==null?0:Ahead(s,s.Side).Sum());
+        double[] Costs(List<Stage> way,double[] span,double from,Design d,Model teacher,bool rights)=>Estimate(s,way,rights?Needs(s,d,bend,teacher).Money:0,span,from);
+        var top=Ghost(big,Origin.New,Tier.Flagship,null);var road=Stages(s,Origin.New,big,bend);double[] span=Road(s,road,force,hands);double ready=span.Sum(),next=Math.Max(span[0]+span[1],s.Side==null?0:Ahead(s,s.Side).Sum());
         // The large model comes out with the usual advertising.
-        top.Star=Enumerable.Range(0,Skills.Count).Where(i=>top.Scores[i]>0).MaxBy(i=>top.Scores[i]-Record(i,s));top.Buzz=Loud;var first=Costs(road,big,null,true);first[Book.Ads]=AdScale(s);
+        top.Star=Enumerable.Range(0,Skills.Count).Where(i=>top.Scores[i]>0).MaxBy(i=>top.Scores[i]-Record(i,s));top.Buzz=Loud;var first=Costs(road,span,0,big,null,true);first[Book.Ads]=AdScale(s);
         var rows=new List<(Follow What,Model Model,double[] Spent,double Wait)>{(new(Tier.Flagship,Origin.New),top,first,ready)};
         // The second team begins after the reading and makes one model after another. The update needs fresh texts, so it waits.
         foreach(var f in line.OrderBy(f=>f.Kind switch{Origin.Student=>0,Origin.Update=>2,_=>1})){
@@ -86,7 +86,7 @@ public sealed partial class World {
                 if(top.Scores[f.Skill]<=0)continue;
                 m=Ghost(big,Origin.Tuned,Tier.Flagship,null,Rules.Tests(big,Sum(big,bend,1,s.Craft.Points,Lessons(top,f.Skill),Origin.Tuned,0,null,null)));m.Name=Label(family,gen,"",Origin.Tuned,f.Skill);m.Trade=f.Skill;way=Stages(s,Origin.Tuned,big,bend,top);next=Math.Max(next,ready);
             }
-            next+=Span(way,force*.5,hands*.5).Sum();rows.Add((f,m,Costs(way,m.Design,f.Kind==Origin.Student?top:null,f.Kind==Origin.Student),Math.Max(ready,next)));
+            var time=Road(s,way,force*.5,hands*.5,next);var spent=Costs(way,time,next,m.Design,f.Kind==Origin.Student?top:null,f.Kind==Origin.Student);next+=time.Sum();rows.Add((f,m,spent,Math.Max(ready,next)));
         }
         // Every model gets the price that is best next to the others.
         var shelf=rows.Where(r=>r.What.Kind!=Origin.Update).Select(r=>r.Model).ToArray();

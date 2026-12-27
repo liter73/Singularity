@@ -71,7 +71,7 @@ public partial class Main {
         if(need.Memory>g.Room(Us))y=Para($"Модели нужно {Dates.Short(need.Memory)} ТБ видеопамяти, а есть {Dates.Short(g.Room(Us))}. Пока памяти не хватит, обучение стоит.",midX,y,midW,15,gold)+8;
         var full=g.Scores(now,g.Guess(Us),now.Read);Put(bold,"Каких оценок ждём",midX,y+8,16,ink);string beside="рядом разница с лучшей моделью мира";Put(sans,beside,midX+midW-Len(sans,beside,13),y+8,13,dim);int rows_=(full.Count(v=>v>0)+1)/2;ScoreGrid(full,y+36,Math.Clamp((Top+High-88-y-36)/Math.Max(1,rows_),19,28));
         // Money that the work has taken so far, next to the whole way and to the last model of this kind.
-        double whole=Math.Max(now.Book.Made,g.Estimate(Us,now.Stages,now.Book.Spent[Book.Rights]).Sum());var old=Us.Models.Where(x=>x.Own&&x.Kind==now.Kind&&x.Tier==now.Tier&&x.Book.Made>0).MaxBy(x=>x.Made);
+        double whole=now.Book.Made+g.Estimate(Us,now.Stages,0,road).Sum();var old=Us.Models.Where(x=>x.Own&&x.Kind==now.Kind&&x.Tier==now.Tier&&x.Book.Made>0).MaxBy(x=>x.Made);
         Strip(("Уже потрачено",Usd(now.Book.Made),null),("Весь путь",Usd(whole),null),(old==null?"Прошлых ещё нет":"Прошлая стоила",old==null?"—":Usd(old.Book.Made),null),(old==null||old.Book.Took==0?"Идёт месяцев":"Прошлая шла",old==null||old.Book.Took==0?(g.Month-now.Started).ToString():Months(old.Book.Took),null));
         Live(shownSide?"Вторая команда":"Главная команда");
         Rows("",("Инженеров занято",Num((int)Math.Round(Math.Min(hands,now.Now is {} q?q.Labour/q.Months:0)))+" из "+Num((int)Us.Crew.Engineers),null),("Мощность",Petas(Math.Min(power,now.Now is {} z?z.Work/z.Months:0)),null),("Срывов",now.Failures.ToString(),null),("Риск срыва в месяц",need.Risk.ToString("0.#",Ru)+" %",need.Risk>10?peach:null));
