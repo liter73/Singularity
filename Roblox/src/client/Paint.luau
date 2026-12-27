@@ -240,6 +240,15 @@ function Layer:line(o,z)
 		from=to
 	end
 end
+-- Whether a point of the screen is on a line to type in.
+local lines={}
+function Paint.over(x,y)
+	for box in lines do
+		local a,b=box.AbsolutePosition,box.AbsoluteSize
+		if box.Visible and x>=a.X and y>=a.Y and x<a.X+b.X and y<a.Y+b.Y then return true end
+	end
+	return false
+end
 function Layer:entry(o,z)
 	local s=self.scale
 	local it=self.fields[o.name]
@@ -247,6 +256,7 @@ function Layer:entry(o,z)
 		it=make.entry(self)
 		self.fields[o.name]=it
 		local box=it.i
+		lines[box]=true
 		box:GetPropertyChangedSignal("Text"):Connect(function()
 			if it.quiet or not it.op then return end
 			local text=box.Text
