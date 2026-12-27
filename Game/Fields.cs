@@ -17,14 +17,14 @@ public partial class Main {
         Box(x,y,w,h,on?panel:navy,on||hover?copper:edge,8,on?2:1);
         string shown=secret?new string('•',text.Length):text;int size=h>=44?18:16,at=Math.Clamp(caret,0,shown.Length),from=0;float room=w-28,line=y+h/2f+size*.36f;
         // A long line moves under its frame, so that the place of typing stays in sight.
-        if(on)while(from<at&&Len(sans,shown[from..at],size)>room-4)from++;
-        string part=shown[from..];while(part!=""&&Len(sans,part,size)>room)part=part[..^1];
-        if(text==""&&empty!="")Put(sans,Cut(sans,empty,room,size),x+14,line,size,faint);else Put(sans,part,x+14,line,size,enabled?ink:dim);
-        if(on&&((int)(t*2)%2==0||preview))R(x+14+(at>from?Len(sans,shown[from..at],size):0),y+h*.22f,2,h*.56f,copper);
+        if(on)while(from<at&&Len(sans,Raw(shown[from..at]),size)>room-4)from++;
+        string part=shown[from..];while(part!=""&&Len(sans,Raw(part),size)>room)part=part[..^1];
+        if(text==""&&empty!="")Put(sans,Cut(sans,empty,room,size),x+14,line,size,faint);else Put(sans,Raw(part),x+14,line,size,enabled?ink:dim);
+        if(on&&((int)(t*2)%2==0||preview))R(x+14+(at>from?Len(sans,Raw(shown[from..at]),size):0),y+h*.22f,2,h*.56f,copper);
         if(!enabled)return;
         float left=x+14,at0=shift.X,zoom0=zoom;Link(box,name,()=>{
             typing=name;caret=from;float near=(mouse.X-at0)/zoom0-left;
-            while(caret<shown.Length&&Len(sans,shown[from..(caret+1)],size)-Len(sans,shown[caret..(caret+1)],size)/2<near)caret++;
+            while(caret<shown.Length&&Len(sans,Raw(shown[from..(caret+1)]),size)-Len(sans,Raw(shown[caret..(caret+1)]),size)/2<near)caret++;
         });
     }
     // The key goes to the line, if one listens.

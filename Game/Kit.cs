@@ -26,7 +26,7 @@ public partial class Main {
     // The largest size, down to 12, at which the text still fits.
     static int Snug(Font face,string text,float width,int size){while(size>12&&Len(face,text,size)>width)size--;return size;}
     static string Cut(Font face,string text,float width,int size){
-        if(Len(face,text,size)<=width)return text;
+        text=Speak(text);if(Len(face,text,size)<=width)return text;
         while(text.Length>1&&Len(face,text+"…",size)>width)text=text[..^1];
         return text.TrimEnd(' ',',','.')+"…";
     }

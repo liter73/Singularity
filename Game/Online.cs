@@ -121,7 +121,7 @@ public partial class Main {
     }
     void Spoken(Happening h){
         if(party.Place(h.Chair) is var seat&&seat==party.Mine)return;
-        if(Online&&!(hall==PartyHall&&shelf==3))Toast(NickOf(h.Chair),h.Text,seat,3,"click");else if(bells)Signal("click");
+        if(Online&&!(hall==PartyHall&&shelf==3))Toast(NickOf(h.Chair),Raw(Phrase(false,h.Text)),seat,3,"click");else if(bells)Signal("click");
     }
 
     // A command of the player. In a match it is an order that every computer carries out.

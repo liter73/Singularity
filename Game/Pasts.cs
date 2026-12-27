@@ -71,7 +71,7 @@ public partial class Main {
         Panel(PageX,596,PageW,204);int ly=632;Put(bold,"Партия с другом",midX,ly,17,ink);int button=PageX+PageW-24-190;
         void Line_(string title,string say,string text,Action act,bool enabled=true){Put(bold,title,midX,ly,15,ink);Put(sans,say,midX+150,ly,15,dim);Button(text,button,ly-24,190,36,act,false,enabled);}
         ly+=38;string code=CodeOf(mine);Put(mono,code,midX+150,ly,18,ink);Put(bold,"Код мира",midX,ly,15,ink);Put(sans,"Друг введёт его в новой партии и получит такой же мир.",midX+280,ly,15,dim);Button(settled=="код"?"Скопирован":"Скопировать код",button,ly-24,190,36,()=>{DisplayServer.ClipboardSet(code);settled="код";});
-        ly+=46;Line_("Ваш итог","Отправьте его другу, и он увидит обе партии на одном графике.",settled=="итог"?"Скопирован":"Скопировать итог",()=>{DisplayServer.ClipboardSet(Letter(mine));settled="итог";});
+        ly+=46;Line_("Ваш итог","Отправьте его другу, и он увидит обе партии на одном графике.",settled=="итог"?"Скопирован":"Скопировать итог",()=>{DisplayServer.ClipboardSet(Speak(Letter(mine)));settled="итог";});
         ly+=46;Put(bold,"Итог друга",midX,ly,15,ink);Field("Итог друга",midX+150,ly-25,button-midX-162,38,()=>lineDraft,v=>{lineDraft=v;lineSay="";},900,"Вставьте сюда то, что прислал друг",AddFriend);Button("Добавить",button,ly-24,190,36,AddFriend,true,lineDraft!="");
         if(lineSay!="")Put(sans,lineSay,midX+150,ly+27,14,lineSay.StartsWith("Итог студии")?cyan:gold);
     }

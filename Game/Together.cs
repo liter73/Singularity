@@ -71,11 +71,11 @@ public partial class Main {
     void DrawWords(int right){
         if(toasts.Count==0)return;const int x=-108,y=-29,h=44;int w=Math.Min(480,right-14-x);if(w<160)return;
         var (who,text,seat,tab,left)=toasts[0];Panel(x,y,w,h,true);if(seat>=0)Box(x,y+6,4,h-12,FirmTint(seat),FirmTint(seat),2);
-        int more=toasts.Count-1,room=w-32-(more>0?34:0);var lines=Wrap((who==""?"":who+": ")+text,room,14);if(lines.Count>2)lines[1]=Cut(sans,lines[1]+" "+string.Join(" ",lines.Skip(2)),room,14);
+        int more=toasts.Count-1,room=w-32-(more>0?34:0);var lines=Wrap(Raw((who==""?"":who+": ")+Speak(text)),room,14);if(lines.Count>2)lines[1]=Cut(sans,Raw(lines[1]+" "+string.Join(" ",lines.Skip(2))),room,14);
         for(int i=0;i<Math.Min(2,lines.Count);i++){
             float lx=x+16,ly=y+(lines.Count==1?27:19+i*18);string part=lines[i];
-            if(i==0&&who!=""&&part.StartsWith(who+":")){Put(bold,who+":",lx,ly,14,seat>=0?FirmTint(seat):ink);lx+=Len(bold,who+": ",14);part=part[(who.Length+1)..].TrimStart();}
-            Put(sans,part,lx,ly,14,ink);
+            if(i==0&&who!=""&&part.StartsWith(who+":")){Put(bold,Raw(who+":"),lx,ly,14,seat>=0?FirmTint(seat):ink);lx+=Len(bold,Raw(who+": "),14);part=part[(who.Length+1)..].TrimStart();}
+            Put(sans,Raw(part),lx,ly,14,ink);
         }
         if(more>0)Put(bold,"+"+more,x+w-34,y+27,14,copper);
         Link(new Rect2(x,y,w,h),"Новое сообщение",()=>{OpenHall(PartyHall,tab);toasts.RemoveAll(m=>m.Tab==tab);if(tab==1&&Incoming().LastOrDefault(p=>p.From==seat) is {} p)pactAt=p.Id;else if(tab==0&&seat>=0)peopleAt=mateAt=seat;});

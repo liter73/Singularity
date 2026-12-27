@@ -203,7 +203,7 @@ public partial class Main {
     }
     // An explanation next to the pointer.
     void Bubble(string text){
-        overlay=true;int width=Math.Min(330,(int)Len(sans,text,14)+32),lines=1;string line="";
+        overlay=true;int width=Math.Min(330,(int)Len(sans,text,14)+32),lines=1;string line="";text=Speak(text);
         foreach(var word in text.Split(' ')){string longer=line==""?word:line+" "+word;if(line!=""&&Wide(longer,14)>width-30){lines++;line=word;}else line=longer;}
         float x=Math.Clamp(mouse.X+16,-246,1334-width),y=mouse.Y+22+lines*21+18>796?mouse.Y-lines*21-30:mouse.Y+22;
         Box(x,y,width,lines*21+17,night,night,10);Para(text,(int)x+15,(int)y+22,width-30,14,onNight);overlay=false;

@@ -159,13 +159,13 @@ function Main:Field(name,x,y,w,h,get,set,limit,empty,enter,secret,enabled)
 	self:Box(x,y,w,h,if on then Main.panel() else Main.navy(),if on or hover then Main.copper() else Main.edge(),8,if on then 2 else 1)
 	local size=if h>=44 then 18 else 16
 	if not enabled then
-		self:Put("sans",if text~="" then Main.Cut("sans",text,w-28,size) else empty or "",x+14,y+h/2+size*.36,size,if text~="" then Main.dim() else Main.faint())
+		self:Put("sans",if text~="" then Main.Raw(Main.Cut("sans",Main.Raw(text),w-28,size)) else empty or "",x+14,y+h/2+size*.36,size,if text~="" then Main.dim() else Main.faint())
 		return
 	end
 	R.put(self.blanks,name,{Get=get,Set=set,Limit=limit,Enter=enter})
 	self.blankOrder[#self.blankOrder+1]=name
 	local k,s=self.zoom,self.shift
-	self.pane:Entry(name,(x+14)*k+s.X,(y+2)*k+s.Y,(w-24)*k,(h-4)*k,text,Main.Sized(size)*k,if self:Night(x+w/2,y+h/2) then evening(Main.ink()) else Main.ink(),empty or "",Main.faint(),limit,secret,set,enter)
+	self.pane:Entry(name,(x+14)*k+s.X,(y+2)*k+s.Y,(w-24)*k,(h-4)*k,text,Main.Sized(size)*k,if self:Night(x+w/2,y+h/2) then evening(Main.ink()) else Main.ink(),Main.Shown(empty or ""),Main.faint(),limit,secret,set,enter)
 	self:Link(box,name,function() self:Fill(name) end)
 end
 -- The line gets the keys as soon as it is on the screen. On a phone this would bring up the keyboard, there the player touches the line.

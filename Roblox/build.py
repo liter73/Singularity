@@ -2,7 +2,7 @@
 
 python Roblox/build.py           translates the game from C# and builds Roblox/Singularity.rbxl
 python Roblox/build.py --data    only translates, for work with "rojo serve"
-python Roblox/build.py --test    also compares the rules with the PC game and plays the client and the server
+python Roblox/build.py --test    also compares the rules and languages with the PC game and plays the client and the server
 """
 import argparse
 import re
@@ -24,6 +24,9 @@ TESTS = [("game", part) for part in ("solo", "finish", "table", "match", "shop",
 TESTS += [("units", *a.split()) for a in ("codec 0 60", "codec 4 40", "orders", "names", "runner")]
 # Width, height, start, month, seed, presses: every tab and then buttons at random.
 TESTS += [("explore", *a.split()) for a in ("1600 900 0 40 5 60", "844 390 3 20 6 60", "1280 720 4 10 7 60", "844 390 0 70 8 60")]
+# The same in other languages: nothing on the screen may stay in Russian.
+TESTS += [("explore", *a.split()) for a in ("1600 900 2 143 3 60 en", "844 390 1 60 9 60 en", "1280 720 1 100 9 60 es", "844 390 4 30 5 60 es")]
+TESTS += [("tongue",)]
 PARITY = ["solo_0", "solo_1", "solo_2", "solo_3", "solo_4", "match", "texts"]
 
 
@@ -33,6 +36,24 @@ def run(*command, cwd=root):
 
 def translate():
     run("dotnet", "run", "--project", "../Tools/Luau", "-c", "Release", "--", "..", "generated/Rules", "generated/Screens")
+    words()
+
+
+def words():
+    """The table of languages as modules that Studio can open."""
+    folder, pieces, size = root / "generated/Words", [[]], 0
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.luau"):
+        old.unlink()
+    for line in (root.parent / "Languages/words.tsv").read_text(encoding="utf-8").splitlines()[1:]:
+        if size + len(line.encode()) > 180_000:
+            pieces.append([])
+            size = 0
+        pieces[-1].append(line)
+        size += len(line.encode()) + 1
+    for i, lines in enumerate(pieces, 1):
+        (folder / f"Words{i}.luau").write_text("return [==[\n" + "\n".join(lines) + "\n]==]\n", encoding="utf-8")
+    (folder / "Count.luau").write_text(f"return {len(pieces)}\n", encoding="utf-8")
 
 
 def undefined():
@@ -69,6 +90,7 @@ def test():
         game, reference = Path(folder) / "game", Path(folder) / "pc"
         stage(game)
         run("dotnet", "run", "--project", "../Tools/Parity", "-c", "Release", "--", str(reference))
+        run("dotnet", "run", "--project", "../Tools/Words", "-c", "Release", "--", "..", str(game / "Told.luau"))
 
         def play(command):
             started = time.time()
@@ -133,7 +155,8 @@ def place():
     wanted = {"ServerScriptService/Singularity/Main": "Script", player + "Singularity/Main": "LocalScript", player + "PlayerModule": "ModuleScript",
               player + "PlayerScriptsLoader": "LocalScript", player + "RbxCharacterSounds": "LocalScript"}
     for name, folder, at in (("src/server", "", "ServerScriptService/Singularity/"), ("src/shared", "", shared), ("src/client", "", player + "Singularity/"),
-                             ("generated/Rules", "Rules/", shared), ("generated/Screens", "Screens/", player + "Singularity/")):
+                             ("generated/Rules", "Rules/", shared), ("generated/Screens", "Screens/", player + "Singularity/"),
+                             ("generated/Words", "Words/", player + "Singularity/")):
         for file in (root / name).glob("*.luau"):
             if "." not in file.stem:
                 wanted[at + folder + file.stem] = "ModuleScript"

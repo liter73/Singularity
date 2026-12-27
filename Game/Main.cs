@@ -16,7 +16,7 @@ public partial class Main:Node2D {
 
     public override void _Ready(){
         Position=-Canvas.Position;Engine.MaxFps=30;GetTree().AutoAcceptQuit=false;
-        var args=OS.GetCmdlineUserArgs();preview=args.Contains("preview");UseTheme(args.Contains("dark"));OpenSettings();OpenAudio();
+        var args=OS.GetCmdlineUserArgs();preview=args.Contains("preview");UseTheme(args.Contains("dark"));tongue=Math.Max(0,args.Max(a=>Array.IndexOf(TongueCodes,a)));OpenSettings();OpenAudio();
         // The program begins with the menu. The last campaign is already behind it: its servers shine on the map.
         if(!preview){ShowWindow();opening=true;LoadStudio();opening=true;Welcome();return;}
         BeginStudio(World.Create(73));

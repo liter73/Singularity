@@ -19,7 +19,11 @@ return function(link)
 	require(Own.Menus)(D,R,Paint)
 	local S=require(Rules.Shape)
 	local Names=require(Shared.Names)
-	require(Own.Life)(D,R,Paint,{Codec=require(Shared.Codec),S=S,Orders=require(Shared.Orders)(D,S,R),Names=Names,link=link,Party=require(Own.Table)(D,R,link)})
+	require(Own.Life)(D,R,Paint,{Tongue=require(Own.Tongue),Table=function()
+		local all,words={},Own:WaitForChild("Words")
+		for i=1,require(words:WaitForChild("Count")) do all[i]=require(words:WaitForChild("Words"..i)) end
+		return all
+	end,Codec=require(Shared.Codec),S=S,Orders=require(Shared.Orders)(D,S,R),Names=Names,link=link,Party=require(Own.Table)(D,R,link)})
 	D.Main.Texts()
 	return D,R,Paint,Names
 end

@@ -34,7 +34,7 @@ public partial class Main {
     }
     static List<string> Lines(Font face,string text,int size,float width){
         var lines=new List<string>();
-        foreach(var word in text.Split(' '))if(lines.Count>0&&Len(face,lines[^1]+" "+word,size)<=width)lines[^1]+=" "+word;else lines.Add(word);
+        foreach(var word in Speak(text).Split(' '))if(lines.Count>0&&Len(face,lines[^1]+" "+word,size)<=width)lines[^1]+=" "+word;else lines.Add(word);
         return lines;
     }
 

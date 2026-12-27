@@ -16,14 +16,14 @@ def stage(out: Path, generated: Path = root / "generated"):
         shutil.rmtree(out)
     out.mkdir(parents=True)
     places = [("shared", root / "src/shared"), ("client", root / "src/client"), ("server", root / "src/server"),
-              ("Rules", generated / "Rules"), ("Screens", generated / "Screens")]
+              ("Rules", generated / "Rules"), ("Screens", generated / "Screens"), ("Words", generated / "Words")]
     paths = []
     for name, folder in places:
         (out / name).mkdir()
         for file in sorted(folder.glob("*.luau")):
             stem = file.name[:-5]
             text = file.read_text(encoding="utf-8")
-            if name not in ("Rules", "Screens"):
+            if name not in ("Rules", "Screens", "Words"):
                 lines = text.split("\n")
                 at = next(i for i, l in enumerate(lines) if not l.startswith("--"))
                 lines[at] = f'local {NAMES}=require("../Mock").all("{name}/{stem}") ' + lines[at]
@@ -40,7 +40,8 @@ def stage(out: Path, generated: Path = root / "generated"):
     lines.append('local Server=Instance.new("Folder",game:GetService("ServerScriptService")) Server.Name="Singularity"')
     lines.append('local Rules=Instance.new("Folder",Shared) Rules.Name="Rules"')
     lines.append('local Screens=Instance.new("Folder",Client) Screens.Name="Screens"')
-    parents = {"shared": "Shared", "client": "Client", "server": "Server", "Rules": "Rules", "Screens": "Screens"}
+    lines.append('local Words=Instance.new("Folder",Client) Words.Name="Words"')
+    parents = {"shared": "Shared", "client": "Client", "server": "Server", "Rules": "Rules", "Screens": "Screens", "Words": "Words"}
     for name, stem in paths:
         lines.append(f'M.scripts["{name}/{stem}"]=M.module({parents[name]},"{stem.split(".")[0]}","./{name}/{stem.replace(".", "_")}")')
     lines.append("return M\n")

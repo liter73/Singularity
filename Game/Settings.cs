@@ -31,10 +31,10 @@ public partial class Main {
     string KeyOf(Act act)=>KeyName(keys[(int)act]);
 
     void OpenSettings(){
-        var file=new ConfigFile();if(preview||file.Load(SettingsPath)!=Error.Ok)return;
+        if(!preview)tongue=HomeTongue();var file=new ConfigFile();if(preview||file.Load(SettingsPath)!=Error.Ok)return;
         int Number(string shelf,string name,int now,int low,int high)=>Math.Clamp((int)file.GetValue(shelf,name,now),low,high);bool Yes(string shelf,string name,bool now)=>(bool)file.GetValue(shelf,name,now);
         masterLevel=Number("sound","all",masterLevel,0,100);musicLevel=Number("sound","music",musicLevel,0,100);signalLevel=Number("sound","signals",signalLevel,0,100);hush=Yes("sound","hush",hush);ticks=Yes("sound","months",ticks);bells=Yes("sound","match",bells);
-        theme=Number("window","theme",Yes("window","dark",false)?1:0,0,2);look=Number("window","look",Yes("window","full",false)?2:0,0,2);widthAt=Number("window","width",widthAt,0,Widths.Length-1);rate=Number("window","rate",rate,0,120);sync=Yes("window","sync",sync);calm=Yes("window","calm",calm);large=Yes("window","large",large);
+        tongue=Number("window","tongue",tongue,0,Tongues.Length-1);theme=Number("window","theme",Yes("window","dark",false)?1:0,0,2);look=Number("window","look",Yes("window","full",false)?2:0,0,2);widthAt=Number("window","width",widthAt,0,Widths.Length-1);rate=Number("window","rate",rate,0,120);sync=Yes("window","sync",sync);calm=Yes("window","calm",calm);large=Yes("window","large",large);
         halts=Yes("time","halts",halts);for(int i=0;i<stops.Length;i++)stops[i]=Yes("time","stop"+i,stops[i]);
         slot=Number("game","slot",slot,0,Slots-1);firstGear=Number("game","gear",firstGear,1,5);twice=Yes("game","twice",twice);patient=Yes("game","patient",patient);
         for(int i=0;i<keys.Length;i++)keys[i]=(Key)Number("keys",((Act)i).ToString(),(int)keys[i],0,int.MaxValue);
@@ -47,7 +47,7 @@ public partial class Main {
         if(preview)return;
         var file=new ConfigFile();void Put(string shelf,params (string Name,Variant Value)[] all){foreach(var (name,value) in all)file.SetValue(shelf,name,value);}
         Put("sound",("all",masterLevel),("music",musicLevel),("signals",signalLevel),("hush",hush),("months",ticks),("match",bells));
-        Put("window",("theme",theme),("look",look),("width",widthAt),("rate",rate),("sync",sync),("calm",calm),("large",large));
+        Put("window",("tongue",tongue),("theme",theme),("look",look),("width",widthAt),("rate",rate),("sync",sync),("calm",calm),("large",large));
         Put("time",("halts",halts));for(int i=0;i<stops.Length;i++)file.SetValue("time","stop"+i,stops[i]);
         Put("game",("slot",slot),("gear",firstGear),("twice",twice),("patient",patient));for(int i=0;i<keys.Length;i++)file.SetValue("keys",((Act)i).ToString(),(int)keys[i]);
         Put("net",("nick",nick),("door",door),("gate",gate),("shown",shown),("outside",outside),("studio",studioDraft),("home",homeDraft),("rules",JsonSerializer.Serialize(charter)));file.Save(SettingsPath);
@@ -85,6 +85,7 @@ public partial class Main {
     }
     void Kept(Action change){change();KeepSettings();}
     void ScreenRows(){
+        RowOf(Raw("Язык / Language"),"",Tongues,tongue,i=>Kept(()=>tongue=i),360,true,60);
         RowOf("Вид окна","Клавиша "+KeyOf(Act.Wide)+" включает и выключает весь экран.",Windowed,look,i=>Kept(()=>{look=i;ShowWindow();}));
         var room=DisplayServer.ScreenGetUsableRect().Size;var fit=Enumerable.Range(0,Widths.Length).Where(i=>Widths[i]<=Math.Max(1280,room.X)&&HeightOf(Widths[i])<=Math.Max(669,room.Y)).TakeLast(5).ToArray();
         RowOf("Размер окна","Окно можно растянуть и мышью.",fit.Select(i=>Widths[i]+"×"+HeightOf(Widths[i])).ToArray(),Array.IndexOf(fit,widthAt),i=>Kept(()=>{widthAt=fit[i];ShowWindow();}),Math.Max(200,fit.Length*92),look==0);

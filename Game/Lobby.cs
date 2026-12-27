@@ -97,7 +97,7 @@ public partial class Main {
             string state=!c.Here?"ждём":i==room.Host?"":c.Ready?"готов":"выбирает";Put(bold,state,x+w-20-Len(bold,state,15)-(host!=null&&i!=room.Host&&c.Here?86:0),top+31,15,c.Ready?cyan:!c.Here?gold:dim);
             if(host!=null&&i!=room.Host&&c.Here){bool sure=settled=="убрать"+c.Id;Word(sure?"Точно?":"Убрать",x+w-20-(int)Len(bold,sure?"Точно?":"Убрать",14),top+31,14,()=>{if(!sure){settled="убрать"+c.Id;return;}settled="";host.Kick(k);},sure?gold:dim);}
             string land=States.Get(c.Home).Name;
-            if(may){Field("Моя студия",left,top+40,212,32,()=>typing=="Моя студия"?studioDraft:c.Studio,v=>{studioDraft=v;Sit(c with{Studio=v});studioDraft=v;},World.NameLimit);Put(sans,Cut(sans,land,w-292,15),left+224,top+62,15,ink);}
+            if(may){Field("Моя студия",left,top+40,212,32,()=>typing=="Моя студия"?studioDraft:Speak(c.Studio),v=>{studioDraft=v;Sit(c with{Studio=v});studioDraft=v;},World.NameLimit);Put(sans,Cut(sans,land,w-292,15),left+224,top+62,15,ink);}
             else Put(sans,Cut(sans,c.Studio+", "+land,w-60,16),left,top+62,16,ink);
             // The team and a start with more or less money than the others.
             int bx=left;if(room.Rules.Goal==Goal.Teams){for(int s=0;s<2;s++){int side=s;bool on=c.Team==s,able=(may||host!=null&&!room.Fixed)&&!on;var tint=s==0?second:copper;var box=new Rect2(bx,top+77,72,24);Box(bx,top+77,72,24,on?tint:navy,on?tint:edge,6);string name=World.TeamName(s);Put(bold,name,bx+(72-Len(bold,name,13))/2,top+94,13,on?OnFill(tint):dim);if(able)Link(box,$"{c.Nick}: {name}",()=>{if(own)Sit(c with{Team=side});else host.SetTeam(k,side);});bx+=76;}bx+=8;}
@@ -141,16 +141,18 @@ public partial class Main {
         Panel(x,y,w,h);var lines=new List<(string Nick,string Text,int Seat,bool Quiet)>();int room=(h-field-36)/22,wide=w-40;
         // The last lines that fit, long ones are wrapped.
         for(int i=party.Talk.Count-1;i>=0&&lines.Count<room;i--){
-            var s=party.Talk[i];int seat=s.From<0?-1:party.Place(s.From);string who=s.From<0?"":s.Nick+(s.To==Party.Team?" (команде)":s.To>=0?s.From==party.Room.Chairs[party.Mine].Id?" → "+NickOf(s.To):" (вам)":"")+": ";
-            var parts=Wrap(who+s.Text,wide,15);parts.Reverse();foreach(string p in parts)lines.Add(p==parts[^1]?(who,p[Math.Min(who.Length,p.Length)..],seat,s.From<0):("",p,seat,s.From<0));
+            var s=party.Talk[i];int seat=s.From<0?-1:party.Place(s.From);string who=s.From<0?"":s.Nick+Speak(s.To==Party.Team?" (команде)":s.To>=0?s.From==party.Room.Chairs[party.Mine].Id?" → "+NickOf(s.To):" (вам)":"")+": ";
+            var parts=Wrap(Raw(who+Phrase(s.From<0,s.Text)),wide,15);parts.Reverse();foreach(string p in parts)lines.Add(p==parts[^1]?(who,p[Math.Min(who.Length,p.Length)..],seat,s.From<0):("",p,seat,s.From<0));
         }
         if(lines.Count==0)Put(sans,"Здесь можно договориться о правилах. Enter переносит к строке ввода.",x+20,y+34,15,faint);
-        int ly=y+h-field-24;foreach(var l in lines.Take(room)){float lx=x+20;if(l.Nick!=""){Put(bold,l.Nick,lx,ly,15,l.Seat>=0?FirmTint(l.Seat):dim);lx+=Len(bold,l.Nick,15);}Put(sans,l.Text,lx,ly,15,l.Quiet?dim:ink);ly-=22;}
+        int ly=y+h-field-24;foreach(var l in lines.Take(room)){float lx=x+20;if(l.Nick!=""){Put(bold,Raw(l.Nick),lx,ly,15,l.Seat>=0?FirmTint(l.Seat):dim);lx+=Len(bold,Raw(l.Nick),15);}Put(sans,Raw(l.Text),lx,ly,15,l.Quiet?dim:ink);ly-=22;}
         Field("Сообщение",x+14,y+h-field-10,w-28-104,field,()=>talkDraft,v=>talkDraft=v,Party.TextLimit,"Написать всем",SayDraft);Button("Сказать",x+w-14-96,y+h-field-10,96,field,SayDraft,false,talkDraft.Trim()!="");
     }
+    // The words of players are shown as they were written. The ready phrases are known, so everybody reads them in the own language.
+    static string Phrase(bool own,string text)=>own||Quick.Contains(text)?Speak(text):text;
     static List<string> Wrap(string text,int width,int size){
         var all=new List<string>();string line="";
-        foreach(var word in text.Split(' ')){string longer=line==""?word:line+" "+word;if(line!=""&&Len(bold,longer,size)>width){all.Add(line);line=word;}else line=longer;}
+        foreach(var word in Speak(text).Split(' ')){string longer=line==""?word:line+" "+word;if(line!=""&&Len(bold,longer,size)>width){all.Add(line);line=word;}else line=longer;}
         all.Add(line);return all;
     }
     // Rules that the host has changed are told in words.

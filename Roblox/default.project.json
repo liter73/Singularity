@@ -15,7 +15,8 @@
       "StarterPlayerScripts": {
         "Singularity": {
           "$path": "src/client",
-          "Screens": { "$path": "generated/Screens" }
+          "Screens": { "$path": "generated/Screens" },
+          "Words": { "$path": "generated/Words" }
         },
         "$path": "src/quiet"
       }
