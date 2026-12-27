@@ -17,8 +17,11 @@ local Settings=require(Shared:WaitForChild("Settings"))
 -- ---- the screen. The first words stand there before the game itself has been read.
 local gui=Instance.new("ScreenGui")
 gui.Name="Singularity" gui.ResetOnSpawn=false gui.ScreenInsets=Enum.ScreenInsets.None gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+-- Everything stands on one sheet, which moves up when the keyboard of a phone would cover the line that is being typed.
+local sheet=Instance.new("Frame")
+sheet.Name="Sheet" sheet.Size=UDim2.fromScale(1,1) sheet.BackgroundTransparency=1 sheet.BorderSizePixel=0 sheet.Parent=gui
 local back=Instance.new("Frame")
-back.Name="Backing" back.Size=UDim2.fromScale(1,1) back.BackgroundColor3=Color3.fromRGB(28,33,39) back.BorderSizePixel=0 back.ZIndex=0 back.Parent=gui
+back.Name="Backing" back.Size=UDim2.fromScale(1,1) back.BackgroundColor3=Color3.fromRGB(28,33,39) back.BorderSizePixel=0 back.ZIndex=0 back.Parent=sheet
 local function label(size,y,color,face,text)
 	local t=Instance.new("TextLabel")
 	t.BackgroundTransparency=1 t.Size=UDim2.new(1,-40,0,size*2) t.Position=UDim2.new(0,20,.5,y) t.TextSize=size t.TextColor3=color t.FontFace=face t.Text=text t.TextWrapped=true t.Parent=back
@@ -99,7 +102,7 @@ local D,_,Paint=require(script.Parent:WaitForChild("Open"))(link)
 local Main=D.Main
 local main=Main.new()
 main:Start(Settings.Version)
-main:Deck(gui)
+main:Deck(sheet)
 
 -- ---- the talk. The channels of a room are made by the server, their names say who is in them.
 local function mine() local p=main.party return if p and p.Room then p.Room.Chairs[p.Mine+1] else nil end
@@ -193,6 +196,21 @@ Paint.typed=function(name,enter)
 	main:Wake()
 end
 Paint.measure()
+
+local function lift()
+	local up=0
+	pcall(function()
+		local box=Input:GetFocusedTextBox()
+		if box and Input.OnScreenKeyboardVisible then
+			local low=box.AbsolutePosition.Y+box.AbsoluteSize.Y-sheet.AbsolutePosition.Y
+			up=math.max(0,low+14-(Input.OnScreenKeyboardPosition.Y-gui.AbsolutePosition.Y))
+		end
+	end)
+	sheet.Position=UDim2.fromOffset(0,-up)
+end
+for _,name in {"OnScreenKeyboardVisible","OnScreenKeyboardPosition"} do pcall(function() Input:GetPropertyChangedSignal(name):Connect(function() task.defer(lift) end) end) end
+Input.TextBoxFocused:Connect(function() task.delay(.25,lift) end)
+Input.TextBoxFocusReleased:Connect(function() task.defer(lift) end)
 
 -- ---- begin
 local begun=false

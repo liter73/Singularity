@@ -1,6 +1,6 @@
 --!nocheck
 -- The real server and the real client together, one player with a screen and others who only answer: luau game.luau -a <part>.
--- Parts: solo, match, table, shop, storage.
+-- Parts: solo, finish, match, table, shop, storage. A screen of another size: -a <part> <place> <width> <height>.
 local W=require("./World")
 local M=W.M
 local part=(...)
@@ -11,6 +11,8 @@ if part=="shop" then
 	Settings.Patron=11 Settings.Archive=12 Settings.Badges={Finish=21,First=22,Match=23}
 	for i,t in Settings.Tips do t.id=30+i end
 end
+local wide,tall=tonumber((select(3,...))),tonumber((select(4,...)))
+if wide then M.screen=M.Vector2.new(wide,tall) end
 local checks=0
 local function check(good,what) checks+=1 if not good then error("FAILED: "..what,2) end end
 local function same(a,b,what) check(a==b,what..": "..tostring(a).." instead of "..tostring(b)) end
@@ -43,7 +45,9 @@ local function press(name)
 		local pane=q[3] or main.panes.all
 		if q[2]==name and not pane.off then
 			local c=q[1]:GetCenter()
+			if main.phone then main:Keep(pane.name,c.X-pane.w/pane.scale/2,c.Y-pane.h/pane.scale/2) end
 			local x,y=(c.X-pane.left)*pane.scale+pane.x,(c.Y-pane.top)*pane.scale+pane.y
+			x,y=math.clamp(x,pane.x+1,pane.x+pane.w-1),math.clamp(y,pane.y+1,pane.y+pane.h-1)
 			local input={UserInputType=M.Enum.UserInputType.MouseButton1,Position=M.Vector2.new(x,y)}
 			local service=M.game:GetService("UserInputService")
 			service.InputBegan:Fire(input,false) service.InputEnded:Fire(input,false)
@@ -87,6 +91,15 @@ end
 local function stored(name) for k,v in W.store["Worlds_1"] or {} do if k==name then return v end end return nil end
 local profile=function(id) return W.store["Profiles_1"]["u"..id] end
 
+-- luau game.luau -a <part> <place> writes the picture of that place instead of going on.
+local place=select(2,...)
+local function picture(name)
+	if place~=name then return end
+	main.nextDraw=0 main:Wake() run(.1)
+	local lines={} require("./Picture").of(M.game:GetService("Players").LocalPlayer.PlayerGui.Singularity,function(l) lines[#lines+1]=l end)
+	print(table.concat(lines,"\n"))
+	error("-- the picture is ready")
+end
 local parts={}
 function parts.solo()
 	client()
@@ -180,6 +193,7 @@ function parts.table()
 	same(a.talk[1],"Привет","Anna hears") local function lines() local r={} for _,q in main.party.Talk do if q.From>=0 then r[#r+1]=q end end return r end same(#lines(),1,"the own line is seen")
 	main.link.Say("Только Анне",main.party.Room.Chairs[2].Id) run(.5)
 	same(a.talk[2],"Только Анне","a private line") same(#b.talk,1,"Boris does not hear it") same(lines()[2].To,main.party.Room.Chairs[2].Id,"to whom")
+	picture("room")
 	-- The host closes the door and leaves: the next one leads.
 	main.party:SetClosed(true) run(1)
 	local c=guest(3,"Вера")
@@ -188,7 +202,7 @@ function parts.table()
 	check(c.ask("join",id,"","CA"),"a friend may")
 	main.party:Kick(3) run(.5)
 	same(#main.party.Room.Chairs,3,"Vera is gone") same(select(1,c.ask("join",id,"","CA")),false,"and may not come back")
-	press("Выйти из партии") run(1)
+	press("Выйти") press("Точно выйти?") run(1)
 	check(main.party==nil and main.opening,"back in the menu")
 	same(a.last.room[1].Host,0,"Anna leads now") same(#a.last.room[1].Chairs,2,"two are left")
 	W.leave(a.player) run(1) W.leave(b.player) run(2)
@@ -220,6 +234,7 @@ function parts.match()
 	-- A pause belongs to who asked for it.
 	b.wish("halt",true) run(1) same(main.party.Halted,2,"Boris has stopped the clock")
 	local left=main.party.Left run(2) same(main.party.Left,left,"the clock stands")
+	main:OpenHall(8,0) picture("players") main:OpenHall(8,3) picture("talk") main:OpenHall(0) picture("match")
 	b.wish("halt",false) run(.5) same(main.party.Halted,-1,"it goes on")
 	-- Boris loses the connection: all wait for him, then he comes back to the same studio.
 	W.leave(b.player) run(1)
@@ -248,6 +263,7 @@ function parts.shop()
 	same(#main.thanks,1,"the board") same(main.thanks[1].Name,"user55","names of players who are away")
 	press("Магазин")
 	check(main.prices and main.prices[11]==25,"prices are known")
+	picture("shop")
 	press("Купить за 25 R$") check(W.asked and W.asked[2]==12 or W.asked[2]==11,"the window of Roblox")
 	same(main.patron,false,"nothing is given before it is paid")
 	W.market.PromptGamePassPurchaseFinished:Fire(me,12,false) run(.5) same(main.slots,3,"a refused purchase")

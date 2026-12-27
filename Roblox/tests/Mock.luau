@@ -78,7 +78,7 @@ local function new(class)
 	return setmetatable({_methods=false,news=false,hears=false,kicked=false,_class=class,_p={Name=class,Visible=true},_kids={},_events={},_attributes={}},Object)
 end
 M.new=new
-local signals={InputBegan=1,InputChanged=1,InputEnded=1,Focused=1,FocusLost=1,ChildAdded=1,PlayerAdded=1,PlayerRemoving=1,OnServerEvent=1,OnClientEvent=1,Heartbeat=1,RenderStepped=1,Changed=1,
+local signals={TextBoxFocused=1,TextBoxFocusReleased=1,InputBegan=1,InputChanged=1,InputEnded=1,Focused=1,FocusLost=1,ChildAdded=1,PlayerAdded=1,PlayerRemoving=1,OnServerEvent=1,OnClientEvent=1,Heartbeat=1,RenderStepped=1,Changed=1,
 	PromptGamePassPurchaseFinished=1,PromptProductPurchaseFinished=1,MessageReceived=1,Ended=1,TouchPinch=1,LastInputTypeChanged=1,WindowFocusReleased=1,WindowFocused=1,TeleportInitFailed=1,CharacterAdded=1}
 function Object.__index(t,k)
 	local v=rawget(t,"_p")[k]

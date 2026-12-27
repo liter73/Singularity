@@ -21,7 +21,7 @@ function Paint.width(face,text) -- in thousandths of the size
 	local had=lengths[face][text]
 	if had then return had end
 	local w,sum=Widths[face],0
-	for _,c in utf8.codes(text) do sum+=w[c] or 560 end
+	for _,c in utf8.codes(text) do sum+=w[c] or (if c>=0x2000 then 980 else 600) end
 	lengths[face][text]=sum
 	return sum
 end

@@ -18,14 +18,32 @@ function Main:Start(version)
 end
 
 -- ---- the world
+-- Long calculations that the screens repeat for every picture. Between two messages of the server the world stands still, so an answer holds until the next one.
+local known={}
+for _,name in {"Lasts","Forecast","Improve"} do
+	local act=D.World[name]
+	D.World[name]=function(w,a,b,c,d,...)
+		if select("#",...)>0 or w~=known.world then return act(w,a,b,c,d,...) end
+		local at=known[name]
+		if not at then at={} known[name]=at end
+		for _,k in {a==nil and "-" or a,b==nil and "-" or b,c==nil and "-" or c} do local deeper=at[k] if not deeper then deeper={} at[k]=deeper end at=deeper end
+		local key=if d==nil then "-" else d
+		local had=at[key]
+		if not had then had=table.pack(act(w,a,b,c,d)) at[key]=had end
+		return table.unpack(had,1,had.n)
+	end
+end
+local function forget(w) table.clear(known) known.world=w end
 function Main:Heard_world(seq,seat,b)
 	self.reader=Codec.reader(D,S)
 	self.world=self.reader:Apply(b)
 	self.world.Seat=seat
+	forget(self.world)
 	self.seq=seq
 	if self.party then self.party.World=self.world end
 end
 function Main:Heard_patch(seq,b)
+	forget(self.world)
 	if self.reader then self.reader:Apply(b) if self.memos then R.wipe(self.memos) end end
 	self.seq=seq
 end
