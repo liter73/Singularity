@@ -54,6 +54,8 @@ jobs:
         run: '"$GODOT" --headless --path Game --import'
       - name: Run UI scenarios
         run: LOGS=ui-logs Tools/ui-tests.sh
+      - name: Play a match with four copies of the game
+        run: LOGS=ui-logs/match Tools/match-test.sh 4
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

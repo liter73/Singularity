@@ -54,9 +54,16 @@ public static class Tools {
 }
 public sealed partial class World {
     // Part of the budget that one more unit of load would eat.
-    double LoadCost(int niche,Model m)=>m.Load*Market.Niches[niche].Usage/1000*RentPrice()*.6/Market.Niches[niche].Budget;
-    public List<string> BestKit(int niche,Model m)=>Tools.Best(niche,m.Design,m.Scores,Month,LoadCost(niche,m),m.Barred).Select(t=>t.Code).ToList();
+    double LoadCost(int niche,int sort,Model m)=>m.Load*Market.Usage(niche,sort,Month)/1000*RentPrice()*.6/Market.Budget(niche,sort);
+    // The choice does not change within a month, and the market asks for it all the time.
+    readonly Dictionary<(Model,int,int),List<string>> kits=new();int kitted=-1;
+    // Later is the number of months until the sale: by then there are more tools.
+    public List<string> BestKit(int niche,int sort,Model m,int later=0){
+        if(kitted!=Month||kits.Count>40_000){kits.Clear();kitted=Month;}
+        var key=(m,niche*Market.Sorts.Length+sort,later);if(kits.TryGetValue(key,out var kit))return kit;
+        return kits[key]=Tools.Best(niche,m.Design,m.Scores,Month+later,LoadCost(niche,sort,m),m.Barred).Select(t=>t.Code).ToList();
+    }
     public static double KitWorth(int niche,Model m,IEnumerable<string> kit){double sum=1;foreach(var c in kit){var t=Tools.Get(c);sum+=Tools.Worth(t,niche)*Tools.Skill(t,m.Scores);}return sum;}
     public static double KitLoad(IEnumerable<string> kit){double sum=1;foreach(var c in kit)sum+=Tools.Get(c).Load;return sum;}
-    public bool Equip(Model m,string code,bool on){if(on)return m.Barred.Remove(code);if(m.Barred.Contains(code))return false;m.Barred.Add(code);return true;}
+    public bool Equip(Model m,string code,bool on){kits.Clear();if(on)return m.Barred.Remove(code);if(m.Barred.Contains(code))return false;m.Barred.Add(code);return true;}
 }

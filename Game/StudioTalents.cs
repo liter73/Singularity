@@ -13,7 +13,7 @@ public partial class Main {
     string TaskName(int t)=>t<Talent.Count?Talent.Names[t]:Market.Niches[t-Talent.Count].Name;
     double Score(Model m,int t)=>t<Talent.Count?m.Scores[t]:m.Home!=Market.Niches[t-Talent.Count].Home?0:Market.Niches[t-Talent.Count].Needs.Select((v,i)=>v>0&&m.Scores[i]<=0).Any(v=>v)?0:Market.Points(Market.Niches[t-Talent.Count],m.Scores);
     // Firm is -1 for the free models that no studio of the campaign has made.
-    Rated[] RatedBy(int t)=>g.Studios.SelectMany((s,i)=>s.Made.Where(m=>m.Out>=0).Select(m=>new Rated(i,m,i==0?"Вы":s.Name,Score(m,t)))).Concat(g.Commons.Select(m=>new Rated(-1,m,m.Owner,Score(m,t)))).Where(r=>r.Value>0).ToArray();
+    Rated[] RatedBy(int t)=>g.Studios.SelectMany((s,i)=>s.Made.Where(m=>m.Out>=0).Select(m=>new Rated(i,m,Called(i),Score(m,t)))).Concat(g.Commons.Select(m=>new Rated(-1,m,m.Owner,Score(m,t)))).Where(r=>r.Value>0).ToArray();
     static int Shown(Model m)=>m.Owner!=null?m.Opened:m.Out;
     Color Tint(int firm)=>firm<0?(litFirm<0?mark:new Color(mark,.3f)):Shown(firm);
     void StudioTalents(){
@@ -26,16 +26,16 @@ public partial class Main {
         Mid(taskView=="Все задачи"?"Лучшие модели студий":TaskName(task),taskView=="Все задачи"?"Самая сильная модель каждой студии в каждом тесте. Правее значит лучше.":work?"Каждая точка это модель. Черта показывает, сколько нужно покупателям сейчас.":"Каждая точка это одна модель. Ступени показывают мировой рекорд.");
         int y=Chips(new[]{"По годам","Лучшие модели","Все задачи"}.Select(v=>(v,taskView==v,(Action)(()=>taskView=v))),midX,Top+92,midX+midW)+10,bottom=Top+High-44;
         if(taskView=="Все задачи")TalentRows(tests,y,bottom+24);else if(all.Length==0)Para("Пока ни одна модель этого не умеет.",midX,y+30,midW,16,dim);else if(taskView=="Лучшие модели")TalentBars(top,y,bottom);else TalentYears(all,y,bottom);
-        Live("Лучшие у студий");int lx=LiveX+14;
-        foreach(var r in top.GroupBy(r=>r.Firm).Select(q=>q.First()).OrderByDescending(r=>r.Value)){
-            int id=r.Firm;var box=new Rect2(lx,liveY,LiveW-28,46);bool on=id>=0&&litFirm==id,hover=box.HasPoint(pointer);if(on||hover)Box(lx,liveY,LiveW-28,46,on?pick:over,on?copper:over,9);
-            Dot(lx+14,liveY+16,6,id<0?mark:FirmTint(id));Put(id==0?bold:sans,id<0?"Открытые модели мира":r.Author,lx+28,liveY+21,15,ink);Put(sans,Cut(sans,r.Model.Name,LiveW-120,13),lx+28,liveY+39,13,dim);string s=r.Value.ToString("0");Put(mono,s,LiveX+LiveW-26-Len(mono,s,16),liveY+29,16,ink);
-            if(id>=0)Link(box,"Студия: "+r.Author,()=>litFirm=id==0||litFirm==id?-1:id);liveY+=50;
+        Live("Лучшие у студий");int lx=LiveX+14;var bests=top.GroupBy(r=>r.Firm).Select(q=>q.First()).OrderByDescending(r=>r.Value).ToArray();int tall=Math.Min(50,(Top+High-10-liveY)/Math.Max(1,bests.Length));
+        foreach(var r in bests){
+            int id=r.Firm;var box=new Rect2(lx,liveY,LiveW-28,tall-4);bool on=id>=0&&litFirm==id,hover=box.HasPoint(pointer);if(on||hover)Box(lx,liveY,LiveW-28,tall-4,on?pick:over,on?copper:over,9);
+            float line=liveY+tall*.42f;if(id<0)Dot(lx+14,line-5,6,mark);else FirmDot(lx+14,line-5,6,id);string who=id<0?"Открытые модели мира":r.Author;Put(id==ownSeat?bold:sans,who,lx+28,line,Snug(id==ownSeat?bold:sans,who,LiveW-104,15),ink);Put(sans,Cut(sans,r.Model.Name,LiveW-120,13),lx+28,line+Math.Min(18,tall*.36f),13,dim);string s=r.Value.ToString("0");Put(mono,s,LiveX+LiveW-26-Len(mono,s,16),liveY+tall*.58f,16,ink);
+            if(id>=0)Link(box,"Студия: "+r.Author,()=>litFirm=id==ownSeat||litFirm==id?-1:id);liveY+=tall;
         }
         if(top.Length==0)Say("Здесь пока никого нет.");
-        int own=Array.FindIndex(top,r=>r.Firm==0);Foot(own<0?"У вас пока нет модели для этой задачи.":own==0?"Лучшая в мире модель для этой задачи ваша.":$"Ваша лучшая модель на {own+1}-м месте из {top.Length}.",own>=0,("Все модели таблицей",()=>OpenHall(StatsHall,3),true));
+        int own=Array.FindIndex(top,r=>r.Firm==ownSeat);Foot(own<0?"У вас пока нет модели для этой задачи.":own==0?"Лучшая в мире модель для этой задачи ваша.":$"Ваша лучшая модель на {own+1}-м месте из {top.Length}.",own>=0,("Все модели таблицей",()=>OpenHall(StatsHall,CatalogTab),true));
     }
-    void ModelHint(Rated r,int t)=>hint=$"{r.Model.Name}, {(r.Firm==0?"ваша модель":r.Author)}. {TaskName(t)}: {r.Value:0}. {Params(r.Model.Design.Size)} параметров, {In(Shown(r.Model))}.";
+    void ModelHint(Rated r,int t)=>hint=$"{r.Model.Name}, {(r.Firm==ownSeat?"ваша модель":r.Author)}. {TaskName(t)}: {r.Value:0}. {Params(r.Model.Design.Size)} параметров, {In(Shown(r.Model))}.";
     void TalentYears(Rated[] all,int y,int bottom){
         double most=all.Max(r=>r.Value),least=all.Min(r=>r.Value);bool work=task>=Talent.Count;double need=work?g.Floor(task-Talent.Count,g.Month):0;if(work){most=Math.Max(most,need);least=Math.Min(least,need);}
         double step=Nice((most-least)/4+1),low=Math.Max(0,Math.Floor(least/step)*step),high=Math.Max(low+step,Math.Ceiling(most/step)*step);int first=Math.Min(all.Min(r=>Shown(r.Model)),Math.Max(0,g.Month-12))/12*12,last=Math.Max(first+6,g.Month);
@@ -44,17 +44,17 @@ public partial class Main {
         double record=0;float at=left;foreach(var r in all.OrderBy(r=>Shown(r.Model)).ThenBy(r=>r.Value)){if(r.Value<=record)continue;float px=X(Shown(r.Model));if(record>0)DrawLine(new(at,Y(record)),new(px,Y(record)),sand,2);if(record>0)DrawLine(new(px,Y(record)),new(px,Y(r.Value)),sand,2);record=r.Value;at=px;}
         DrawLine(new(at,Y(record)),new(left+width,Y(record)),sand,2);
         if(work){for(float px=left;px<left+width;px+=12)R(px,Y(need),7,2,gold);string s="нужно "+need.ToString("0");Put(sans,s,left+6,Y(need)-7,13,gold);}
-        Rated near=null;float close=13;foreach(var r in all.OrderBy(r=>r.Firm==0?2:r.Firm==litFirm?1:0)){float px=X(Shown(r.Model)),py=Y(r.Value);DrawCircle(new(px,py),r.Firm==0?8.5f:7.5f,panel,true,-1,true);DrawCircle(new(px,py),r.Firm==0?7:6,Tint(r.Firm),true,-1,true);float d=pointer.DistanceTo(new(px,py));if(d<close){close=d;near=r;}}
+        Rated near=null;float close=13;foreach(var r in all.OrderBy(r=>r.Firm==ownSeat?2:r.Firm==litFirm?1:0)){float px=X(Shown(r.Model)),py=Y(r.Value);DrawCircle(new(px,py),r.Firm==ownSeat?8.5f:7.5f,panel,true,-1,true);FirmDot(px,py,r.Firm==ownSeat?7:6,r.Firm,Tint(r.Firm));float d=pointer.DistanceTo(new(px,py));if(d<close){close=d;near=r;}}
         // Only the record of today and the best model of the player get a name.
-        var named_=new List<Rated>{all.MaxBy(r=>r.Value)};var mine=all.Where(r=>r.Firm==0).MaxBy(r=>r.Value);if(mine!=null&&mine!=named_[0]&&Math.Abs(Y(mine.Value)-Y(named_[0].Value))>20)named_.Add(mine);
+        var named_=new List<Rated>{all.MaxBy(r=>r.Value)};var mine=all.Where(r=>r.Firm==ownSeat).MaxBy(r=>r.Value);if(mine!=null&&mine!=named_[0]&&Math.Abs(Y(mine.Value)-Y(named_[0].Value))>20)named_.Add(mine);
         foreach(var r in named_){float len=Len(bold,r.Model.Name,14),px=X(Shown(r.Model));float tx=px+14+len>left+width?px-14-len:px+14,ty=Y(r.Value)-13;Box(tx-5,ty-15,len+10,21,new Color(panel,.88f),new Color(panel,.88f),5);Put(bold,r.Model.Name,tx,ty,14,ink);}
         if(near!=null){DrawArc(new(X(Shown(near.Model)),Y(near.Value)),11,0,Mathf.Tau,24,ink,2,true);ModelHint(near,task);}
     }
     void TalentBars(Rated[] top,int y,int bottom){
-        var rows=top.Take(12).ToList();var mine=top.FirstOrDefault(r=>r.Firm==0);if(mine!=null&&!rows.Contains(mine))rows[^1]=mine;int gap=Math.Min(40,(bottom+24-y)/rows.Count);double most=rows[0].Value,low=Math.Max(0,Math.Floor((rows[^1].Value-(most-rows[^1].Value)*.6-20)/50)*50);float left=midX+226,room=midW-226-60;y+=gap/2;
+        var rows=top.Take(12).ToList();var mine=top.FirstOrDefault(r=>r.Firm==ownSeat);if(mine!=null&&!rows.Contains(mine))rows[^1]=mine;int gap=Math.Min(40,(bottom+24-y)/rows.Count);double most=rows[0].Value,low=Math.Max(0,Math.Floor((rows[^1].Value-(most-rows[^1].Value)*.6-20)/50)*50);float left=midX+226,room=midW-226-60;y+=gap/2;
         foreach(var r in rows){
             var box=new Rect2(midX-6,y-gap/2f,midW+12,gap-2);if(box.HasPoint(pointer)){Box(midX-6,y-gap/2f,midW+12,gap-2,over,over,8);ModelHint(r,task);}
-            string place=(Array.IndexOf(top,r)+1).ToString();Put(sans,place,midX+18-Len(sans,place,14),y+5,14,dim);Put(r.Firm==0?bold:sans,Cut(sans,r.Model.Name,108,15),midX+28,y+5,15,ink);Put(sans,Cut(sans,r.Author,76,13),midX+144,y+5,13,dim);
+            string place=(Array.IndexOf(top,r)+1).ToString();Put(sans,place,midX+18-Len(sans,place,14),y+5,14,dim);Put(r.Firm==ownSeat?bold:sans,Cut(sans,r.Model.Name,108,15),midX+28,y+5,15,ink);Put(sans,Cut(sans,r.Author,76,13),midX+144,y+5,13,dim);
             float len=(float)Math.Max(4,room*(r.Value-low)/(most-low));Box(left,y-gap*.3f,len,gap*.6f,Tint(r.Firm),Tint(r.Firm),5);Put(bold,r.Value.ToString("0"),left+len+8,y+5,15,ink);y+=gap;
         }
         if(low>0)Put(sans,$"Полосы начинаются с {low:0} очков.",left,bottom+30,13,dim);
@@ -67,7 +67,7 @@ public partial class Main {
         Rated near=null;int nearTask=0;float close=12;
         foreach(int t in tests){
             int k=t;float mid=y+gap/2f;var row=new Rect2(midX-6,y,midW+12,gap-1);Put(t==task?bold:sans,Talent.Names[t],midX,mid+5,15,ink);var dots=best[t];if(dots.Length>1){float a=X(dots.Min(r=>r.Value)),z=X(dots.Max(r=>r.Value));R(a,mid-1,z-a,2,edge);}
-            foreach(var r in dots.OrderBy(r=>r.Firm==0?2:r.Firm==litFirm?1:0)){float px=X(r.Value);DrawCircle(new(px,mid),r.Firm==0?9.5f:8,panel,true,-1,true);DrawCircle(new(px,mid),r.Firm==0?8:6.5f,Tint(r.Firm),true,-1,true);float d=pointer.DistanceTo(new(px,mid));if(d<close){close=d;near=r;nearTask=t;}}
+            foreach(var r in dots.OrderBy(r=>r.Firm==ownSeat?2:r.Firm==litFirm?1:0)){float px=X(r.Value);DrawCircle(new(px,mid),r.Firm==ownSeat?9.5f:8,panel,true,-1,true);FirmDot(px,mid,r.Firm==ownSeat?8:6.5f,r.Firm,Tint(r.Firm));float d=pointer.DistanceTo(new(px,mid));if(d<close){close=d;near=r;nearTask=t;}}
             Link(row,"Тест: "+Talent.Names[t],()=>{task=k;taskView="По годам";});y+=gap;
         }
         if(near!=null)ModelHint(near,nearTask);

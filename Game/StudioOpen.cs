@@ -16,20 +16,20 @@ public partial class Main {
             Live("Открыть свою");Say("Можно открыть и свою модель. Её покупателей станет меньше, зато появятся разработчики, доверие и чужие улучшения.");LiveLink("Мои модели  ›",()=>OpenHall(2));return;
         }
         int from=Turn(all.Length,10,ListX+16,Top+High-50);openAt=Math.Clamp(openAt,0,all.Length-1);
-        foreach(int i in Enumerable.Range(0,all.Length).Skip(from).Take(10)){int k=i;var z=all[i];Slim(z.Model.Name,Dates.Short(Math.Round(z.Model.Fans)),i==openAt,()=>openAt=k,z.Studio==Us?glow:cyan,z.Author+". Разработчиков: "+Dates.Short(Math.Round(z.Model.Fans)));}
+        foreach(int i in Enumerable.Range(0,all.Length).Skip(from).Take(10)){int k=i;var z=all[i];Slim(z.Model.Name,Dates.Short(Math.Round(z.Model.Fans)),i==openAt,()=>openAt=k,z.Studio==Us?glow:cyan,Called(z.Author)+". Разработчиков: "+Dates.Short(Math.Round(z.Model.Fans)));}
         var x=all[openAt];var m=x.Model;var deal=Commons.Deals[(int)m.Open];
-        Mid(m.Name,$"{(x.Studio==Us?"Ваша модель":"Автор "+x.Author)}, открыта в {In(m.Opened)}. {Params(m.Design.Size)} параметров, работает {Market.Where[m.Home]}.");
+        Mid(m.Name,$"{(x.Studio==Us?"Ваша модель":"Автор "+Called(x.Author))}, открыта в {In(m.Opened)}. {Params(m.Design.Size)} параметров, работает {Market.Where[m.Home]}.");
         int y=Top+118;Put(bold,"Оценки в тестах",midX,y,17,ink);Put(sans,"черта отмечает лучшую модель в мире",midX+160,y,14,dim);y+=38;
         int many=m.Scores.Count(v=>v>0),each=many>8?20:many>5?25:30;ScoreBars(m.Scores,y,each);Inside(m.Design,y+many*each+12);
         Live("Что с ней можно делать");Rows("",("Лицензия",deal.Name,m.Open==Licence.Free?mint:m.Open==Licence.Study?peach:null),("Разработчиков",Dates.Short(Math.Round(m.Fans)),null),("Чужих улучшений",m.Finds+" из "+Commons.Finds,null));
         Say(deal.About,ink);liveY+=8;
-        var free=Enumerable.Range(0,Market.Niches.Length).Where(i=>g.FreeAt(i).Who?.Model==m&&g.FreePart[i]>.005).OrderByDescending(i=>g.FreePart[i]*g.Size(i,g.Month)).Take(4).ToArray();
-        if(free.Length>0)Rows("Обходятся ею без студий",free.Select(i=>(Market.Niches[i].Name,Pct(g.FreePart[i]),(Color?)null)).ToArray());
+        var free=Enumerable.Range(0,Market.Niches.Length).Where(i=>g.FreeAt(i).Who?.Model==m&&g.Free(i)>.005).OrderByDescending(i=>g.Free(i)*g.Size(i,g.Month)).Take(4).ToArray();
+        if(free.Length>0)Rows("Обходятся ею без студий",free.Select(i=>(Market.Niches[i].Name,Pct(g.Free(i)),(Color?)null)).ToArray());
         string block=g.TakeBlock(Us,x);bool own=x.Studio==Us;
         if(!own&&block=="")Say("Взятая модель сразу готова к продаже, но покупатели ценят её на "+Pct(1-World.Borrowed(new(){Owner="x"}))+" ниже, потому что она есть у всех. Каждое дообучение сокращает разницу."+(m.Open==Licence.Terms?$" Если клиентов в нише станет больше {Dates.Short(Commons.Quiet)}, автор возьмёт {Pct(Commons.Fee)} её дохода.":""));
         bool pupil=g.Teaches(Us,m)&&m.Design.Size>1;
         if(pupil&&Us.Has("distil"))LiveLink("Учить по ней свою модель  ›",()=>TeachPupil(m));else if(pupil&&!own)Say("По ней можно учить маленькие модели, когда лаборатория изучит «"+Science.Get("distil").Name+"».");
-        Foot(own?"Это ваша модель.":block==""?"Можно взять за основу бесплатно.":block+".",own||block=="",own?("Дообучить",()=>{modelAt=Us.Models.IndexOf(m);OpenHall(2);PlanKin(1,m);},!g.Over):("Взять за основу",()=>{if(g.Take(Us,x)){modelAt=Us.Models.Count-1;OpenHall(2);note=$"«{m.Name}» теперь среди ваших моделей. Выпустите её как есть или дообучите, чтобы она отличалась от остальных.";}},block==""));
+        Foot(own?"Это ваша модель.":block==""?"Можно взять за основу бесплатно.":block+".",own||block=="",own?("Дообучить",()=>{modelAt=Us.Models.IndexOf(m);OpenHall(2);PlanKin(1,m);},!g.Over):("Взять за основу",()=>{if(Go(()=>g.Take(Us,x))){modelAt=Us.Models.Count-1;OpenHall(2);note=$"«{m.Name}» теперь среди ваших моделей. Выпустите её как есть или дообучите, чтобы она отличалась от остальных.";}},block==""));
     }
     // What happens when the model of the studio becomes everybody's.
     void StudioRelease(){
@@ -49,6 +49,6 @@ public partial class Main {
         Say(before<=0?"Эта студия пока ничего не продаёт, поэтому терять нечего.":loss<-.25?"Потеря большая. Обычно открывают прошлую модель, когда уже готова новая.":loss<-.02?"Потеря заметна, но слава и разработчики могут её вернуть.":"Доход почти не изменится.");
         Say("Закрыть открытую модель уже нельзя.",peach);
         string block=g.OpenBlock(Us,m,(Licence)licence);
-        Foot(block==""?"Решение необратимо.":block+".",block=="",Firm("open"+licence,"Открыть модель",()=>{bool ok=g.Release(Us,m,(Licence)licence);if(ok)kin=0;return ok;},block),("Назад",()=>kin=0,true));
+        Foot(block==""?"Решение необратимо.":block+".",block=="",Firm("open"+licence,"Открыть модель",()=>g.Release(Us,m,(Licence)licence),block,()=>kin=0),("Назад",()=>kin=0,true));
     }
 }

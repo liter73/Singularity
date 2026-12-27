@@ -71,7 +71,7 @@ public partial class Main {
         }
         if(layer==3)foreach(var s in UsaMap.Shapes){
             var all=g.Studios.Select((q,i)=>(Id:i,MW:q.Closed?0:q.Sites.Where(z=>z.State==s.Code).Sum(z=>z.MW))).Where(q=>q.MW>0).OrderByDescending(q=>q.MW).ToArray();if(all.Length==0)continue;
-            var c=s.Label*k+sheet.Position+new Vector2(-(all.Length-1)*5.5f,12);foreach(var (id,mw) in all){float r=(float)Math.Clamp(3+Math.Sqrt(mw)*.6,3.5,12);DrawCircle(c,r+1.2f,panel,true,-1,true);DrawCircle(c,r,FirmTint(id),true,-1,true);c.X+=11;}
+            var c=s.Label*k+sheet.Position+new Vector2(-(all.Length-1)*5.5f,12);foreach(var (id,mw) in all){float r=(float)Math.Clamp(3+Math.Sqrt(mw)*.6,3.5,12);DrawCircle(c,r+1.2f,panel,true,-1,true);FirmDot(c.X,c.Y,r,id);c.X+=11;}
         }else foreach(var site in Us.Sites.GroupBy(z=>z.State)){
             var c=UsaMap.Shapes.First(s=>s.Code==site.Key).Label*k+sheet.Position+new Vector2(0,13);double mw=site.Sum(z=>z.MW);float r=(float)Math.Clamp(4+Math.Sqrt(mw)*.8,5,15);bool ready=mw>0;
             DrawCircle(c,r+1.6f,panel,true,-1,true);DrawCircle(c,r,ready?copper:panel,true,-1,true);if(site.FirstOrDefault(z=>z.Work!=null)?.Work is {} w)DrawArc(c,r+3.4f,-Mathf.Pi/2,-Mathf.Pi/2+Mathf.Tau*(float)Math.Clamp((g.Month-w.Since+.3)/Math.Max(1,w.Due-w.Since),.05,1),28,copper,2.4f,true);
@@ -81,7 +81,7 @@ public partial class Main {
         if(layer<3){for(int i=0;i<24;i++)R(x+i*5,ly,5,8,coolest.Lerp(warmest,i/23f));Put(sans,from,x,ly-7,12,dim);Put(sans,to,x+128,ly+8,12,dim);}
         else Put(sans,"Размер круга показывает мощность площадок.",x,ly+6,12,dim);
         if(near!=null){
-            var t=States.Get(near);var mine=Us.Sites.Where(z=>z.State==near).Sum(z=>z.MW);string who=string.Join(", ",g.Studios.Skip(1).Where(q=>!q.Closed&&q.Sites.Any(z=>z.State==near&&z.MW>0)).Select(q=>q.Name));
+            var t=States.Get(near);var mine=Us.Sites.Where(z=>z.State==near).Sum(z=>z.MW);string who=string.Join(", ",g.Studios.Where(q=>q!=Us&&!q.Closed&&q.Sites.Any(z=>z.State==near&&z.MW>0)).Select(q=>q.Name));
             hint=$"{t.Name}. {Cents(t.Tariff)} за кВт·ч, {t.Mean.ToString("0.#",Ru)} °C, свободно {Mega(g.Vacant(t))}."+(mine>0?$" Ваши площадки: {Mega(mine)}.":"")+(who!=""?" Здесь работают: "+who+".":"");
         }
         float zoom0=zoom;var at0=shift;hit.Add((sheet,()=>{if(UsaMap.At(((mouse-at0)/zoom0-sheet.Position)/k) is {} code)ShowLand(code);}));
@@ -137,7 +137,7 @@ public partial class Main {
         Choice("Охлаждение",Pipes.Take(newest+1).ToArray(),cool,i=>{pipe=i;confirm="";});
         if(hall_)Rows("",("Аренда в месяц",Usd(mw*1000*World.HallFee),null),("Готово",Wait(2),null),("PUE",Heat(Power.Pue(t,cool)),null),("Свет в месяц",Usd(mw*1000*World.Current(t,cool)),null));
         else{int months=g.BuildMonths(t,mw,Job.Found);long cost=g.BuildCost(t,mw,cool);Rows("",("Стройка",Usd(cost),null),("Платить в месяц",Usd(cost/months),null),("Готово",Dates.Name(g.Month+months),null),("PUE",Heat(Power.Pue(t,cool)),null),("Свет в месяц",Usd(mw*1000*World.Current(t,cool)),null));}
-        bool barred=Us.Policy.Avoid.Contains(t.Code);LiveLink(barred?"Разрешить автоматике":"Запретить автоматике",()=>{if(!Us.Policy.Avoid.Remove(t.Code))Us.Policy.Avoid.Add(t.Code);});
+        bool barred=Us.Policy.Avoid.Contains(t.Code);LiveLink(barred?"Разрешить автоматике":"Запретить автоматике",()=>Rule(p=>{if(!p.Avoid.Remove(t.Code))p.Avoid.Add(t.Code);}));
         Tip(LiveX+14,liveY-36,LiveW-28,28,barred?"Сейчас автоматика не строит в этом штате.":"Автоматика не будет строить в этом штате.");string block=g.FoundBlock(Us,t,kind,mw,cool);
         Foot(block==""?hall_?"Зал чужой: за него платят каждый месяц, зато он готов быстро.":"Свой датацентр строят долго, зато он дешевле и растёт до размеров сети.":block+".",block=="",Firm("found",hall_?"Снять зал":"Начать стройку",()=>g.Found(Us,t,kind,mw,cool),block),(g.Advise(Us,mw,cool) is {} best&&best!=t&&!hall_?"Совет: "+best.Name:null,()=>{var a=g.Advise(Us,mw,cool);if(a!=null){int keep=megaAt;ShowLand(a.Code);siteAt=99;megaAt=keep;}},true));
     }
@@ -153,58 +153,38 @@ public partial class Main {
         var o=Us.Policy;List("Что уже сделано");
         if(Us.Done.Count==0)Para(o.On?"Здесь появятся покупки и стройки, которые сделала автоматика.":"Автоматика выключена. Покупать и строить нужно самому, на карте.",ListX+18,listY+20,ListW-36,15,dim);
         int ly=listY+14;foreach(var n in Enumerable.Reverse(Us.Done)){int need=Lines(n.Text,ListW-36,14)*21+24;if(ly+need>Top+High-8)break;Put(sans,Dates.Name(n.Month),ListX+18,ly,13,faint);ly=Para(n.Text,ListX+18,ly+19,ListW-36,14,ink)+6;}
-        Mid("Автоматизация","Инженеры площадок каждый месяц закупают серверы, строят и обновляют охлаждение по этим правилам. Любую площадку можно вести и вручную, на карте.");
-        Put(bold,o.On?"Включена":"Выключена",midX+midW-56-Len(bold,o.On?"Включена":"Выключена",15),Top+42,15,o.On?cyan:dim);Switch(midX+midW-46,Top+25,o.On,"Автоматизация",()=>o.On=!o.On);
-        int y=Top+128;const int col=270;bool on=o.On;
+        Mid("Автоматизация","Инженеры каждый месяц закупают серверы, строят и торгуют мощностью по этим правилам. Любую площадку можно вести и вручную.");
+        Put(bold,o.On?"Включена":"Выключена",midX+midW-56-Len(bold,o.On?"Включена":"Выключена",15),Top+42,15,o.On?cyan:dim);Switch(midX+midW-46,Top+25,o.On,"Автоматизация",()=>Rule(p=>p.On=!p.On));
+        int y=Top+130;const int col=270;bool on=o.On;
         void Head(string title,string say){Put(bold,title,midX,y,15,on?ink:faint);Put(sans,Cut(sans,say,col-10,13),midX,y+18,13,on?dim:faint);}
         void Line(string title,string say,string value,int min,int max,int now,Action<int> set){
-            Head(title,say);Put(mono,value,midX+midW-Len(mono,value,16),y+9,16,on?ink:faint);int sx=midX+col+10,sw=midW-col-120;if(on)Slider(sx,y+3,sw,min,max,1,now,set);else Box(sx,y,sw,6,edge,edge,3);y+=48;}
-        Line("Тратить в месяц","доля свободных денег",Pct(o.Spend),0,100,(int)Math.Round(o.Spend*100),v=>o.Spend=v/100d);
-        Line("Не трогать запас","столько месяцев расходов",Count(o.Reserve,"месяц","месяца","месяцев"),0,24,o.Reserve,v=>o.Reserve=v);
-        Line("Готовиться к модели","во сколько раз больше прошлой","×"+o.Aim.ToString("0.#",Ru),15,50,(int)Math.Round(o.Aim*10),v=>o.Aim=v/10d);
-        Head("Старые серверы","когда менять их на новые");Segments(midX+col,y-14,midW-col,["Не менять","Через поколение","Сразу"],o.Renew,i=>o.Renew=i,on);y+=48;
-        Head("Где строить","что важнее при выборе штата");Segments(midX+col,y-14,midW-col,["Всё поровну","Дешёвый ток","Быстрая сеть"],o.Taste,i=>o.Taste=i,on);y+=44;
-        R(midX,y-10,midW,1,edge);y+=6;int half=midW/2;
-        (string Name,string Say,bool On,Action Act)[] marks=[("Закупать серверы","на свободное электричество",o.Fill,()=>o.Fill=!o.Fill),("Расширять площадки","когда на них кончается место",o.Expand,()=>o.Expand=!o.Expand),
-            ("Строить в новых штатах","датацентры и залы",o.Found,()=>o.Found=!o.Found),("Менять охлаждение","под серверы нового стандарта",o.Refit,()=>o.Refit=!o.Refit),("Брать облако","если мощности не хватает сегодня",o.Cloud,()=>o.Cloud=!o.Cloud)];
-        for(int i=0;i<marks.Length;i++){var m=marks[i];int x=midX+i%2*half,my=y+i/2*44;Put(bold,m.Name,x+58,my+8,15,on?ink:faint);Put(sans,m.Say,x+58,my+26,13,on?dim:faint);Switch(x,my,m.On,m.Name,on?m.Act:()=>{});}
-        int ax=midX+half,ay=y+88;string ban=o.Avoid.Count==0?"нет":string.Join(", ",o.Avoid);Put(bold,"Запрещённые штаты",ax+2,ay+8,15,on?ink:faint);Put(sans,Cut(sans,ban,half-150,13),ax+2,ay+26,13,dim);var pickLand=new Rect2(ax+half-130,ay-4,130,32);Button("На карте",(int)pickLand.Position.X,(int)pickLand.Position.Y,130,30,()=>OpenHall(3));
+            Head(title,say);Put(mono,value,midX+midW-Len(mono,value,16),y+9,16,on?ink:faint);int sx=midX+col+10,sw=midW-col-120;if(on)Slider(sx,y+3,sw,min,max,1,now,set);else Box(sx,y,sw,6,edge,edge,3);y+=43;}
+        Line("Тратить в месяц","доля свободных денег",Pct(o.Spend),0,100,(int)Math.Round(o.Spend*100),v=>Rule(p=>p.Spend=v/100d));
+        Line("Не трогать запас","столько месяцев расходов",Count(o.Reserve,"месяц","месяца","месяцев"),0,24,o.Reserve,v=>Rule(p=>p.Reserve=v));
+        // The leftmost place of the slider leaves the size to the money of the studio.
+        Line("Готовиться к модели","во сколько раз больше прошлой",o.Aim>0?"×"+o.Aim.ToString("0.#",Ru):"по деньгам",15,50,o.Aim>0?(int)Math.Round(o.Aim*10):15,v=>Rule(p=>p.Aim=v<=15?0:v/10d));
+        Line("Откладывать на неё","доля выручки, если размер по деньгам",Pct(o.Bet),10,80,(int)Math.Round(o.Bet*100),v=>Rule(p=>p.Bet=v/100d));
+        Head("Старые серверы","когда менять их на новые");Segments(midX+col,y-14,midW-col,["Не менять","Через поколение","Сразу"],o.Renew,i=>Rule(p=>p.Renew=i),on);y+=42;
+        Head("Где строить","что важнее при выборе штата");Segments(midX+col,y-14,midW-col,["Всё поровну","Дешёвый ток","Быстрая сеть"],o.Taste,i=>Rule(p=>p.Taste=i),on);y+=40;
+        R(midX,y-10,midW,1,edge);y+=5;int half=midW/2;
+        (string Name,string Say,bool On,Action Act)[] marks=[("Закупать серверы","на свободное электричество",o.Fill,()=>Rule(p=>p.Fill=!p.Fill)),("Расширять площадки","когда на них кончается место",o.Expand,()=>Rule(p=>p.Expand=!p.Expand)),
+            ("Строить в новых штатах","датацентры и залы",o.Found,()=>Rule(p=>p.Found=!p.Found)),("Менять охлаждение","под серверы нового стандарта",o.Refit,()=>Rule(p=>p.Refit=!p.Refit)),("Брать облако","если мощности не хватает сегодня",o.Cloud,()=>Rule(p=>p.Cloud=!p.Cloud)),
+            ("Договоры на срок","когда они дешевле аренды",o.Long,()=>Rule(p=>p.Long=!p.Long)),("Продавать лишнее","свободные часы берут чужие",o.Sell,()=>Rule(p=>p.Sell=!p.Sell))];
+        for(int i=0;i<marks.Length;i++){var m=marks[i];int x=midX+i%2*half,my=y+i/2*39;Put(bold,m.Name,x+58,my+8,15,on?ink:faint);Put(sans,m.Say,x+58,my+26,13,on?dim:faint);Switch(x,my,m.On,m.Name,on?m.Act:()=>{});}
+        int ax=midX+half,ay=y+117;string ban=o.Avoid.Count==0?"нет":string.Join(", ",o.Avoid);Put(bold,"Запрещённые штаты",ax+2,ay+8,15,on?ink:faint);Put(sans,Cut(sans,ban,half-150,13),ax+2,ay+26,13,dim);var pickLand=new Rect2(ax+half-130,ay-4,130,32);Button("На карте",(int)pickLand.Position.X,(int)pickLand.Position.Y,130,30,()=>OpenHall(3));
         var (clients,training)=g.Wanted(Us);double coming=Us.Sites.Sum(x=>x.Coming.Sum(c=>c.Count*Power.Machines[c.Machine].PF)),room=Us.Sites.Sum(x=>x.Free()),build=Us.Sites.Sum(x=>x.Work is {Job:not Job.Refit} w?w.MW:0);
         Live("К чему готовимся");double have=Us.OwnPF()+Us.LeasedPF(),lack=clients+training-have-coming;
-        Rows("Нужно мощности",("Клиентам",Petas(clients),null),("Следующей модели",Petas(training),null),("Есть своей",Petas(have),null),("В пути",Petas(coming),null),(lack>0?"Не хватает":"Запас",Petas(Math.Abs(lack)),lack>0?peach:mint));
-        Rows("Место и деньги",("Свободно на площадках",Mega(room),null),("Строится",Mega(build),null),("Можно потратить сейчас",Usd(g.Spendable(Us)),null),("Расходы в месяц",Usd(g.Running(Us)),null));
+        Rows("Нужно мощности",("Клиентам",Petas(clients),null),("Новой модели",Petas(training),null),("Есть своей",Petas(have),null),("В пути",Petas(coming),null),(lack>0?"Не хватает":"Запас",Petas(Math.Abs(lack)),lack>0?peach:mint));
+        Rows("Место и деньги",("Свободно места",Mega(room),null),("Строится",Mega(build),null),("Можно потратить",Usd(g.Spendable(Us)),null),("Расходы в месяц",Usd(g.Running(Us)),null));
         Say(!on?"Правила не действуют, пока автоматика выключена.":g.Spendable(Us)<=0?"Свободных денег нет: всё в запасе. Автоматика ждёт выручки или инвесторов.":"Правила сработают в конце месяца, после ваших решений.",!on||g.Spendable(Us)<=0?peach:null);
         Foot(Status(),true);
     }
 
-    static double Scale(int at,double limit)=>at==0?0:Math.Round(limit*Math.Pow(at/100d,3),limit<1000?1:0);
-    static int Unscale(double value,double limit)=>(int)Math.Round(Math.Pow(Math.Clamp(value/Math.Max(1e-9,limit),0,1),1/3d)*100);
-    void StudioCloud(){
-        double price=g.RentPrice(),lease=g.Vacant(Us),limit=lease+Us.Rented;int id=Power.Newest(g.Month);var m=Power.Machines[id];
-        List("Договоры");
-        if(Us.Leases.Count==0)Para("Договоров пока нет. Они дешевле аренды, но платить нужно два года.",ListX+18,listY+20,ListW-36,15,dim);
-        foreach(var l in Us.Leases.TakeLast(8))Item(Petas(l.PF),"","до "+From(l.Until)+", "+Usd(l.Monthly)+" в месяц",false,()=>{});
-        Mid("Облако","Аренду можно менять каждый месяц. Договор дешевле на 30 %, но действует два года. Облако одно на всех, поэтому студия получает не больше шестой его части.");
-        double own=(g.Price(id)*.6+m.KW*World.Current(States.Get("TX"),m.Cooling)*24+m.KW/1000*World.Cost(g.Month)*.2)/m.PF;
-        Bars([("Аренда на месяц",price*24,Usd(price*24),true),("Договор на два года",g.LeasePrice(1000)/1000d*24,Usd(g.LeasePrice(1000)/1000d*24),false),("Свой датацентр",own,Usd(own),false)],Top+176,58,210);
-        Put(sans,"Сколько стоит один петафлопс за два года.",midX,Top+134,15,dim);
-        Para("Для своего датацентра посчитаны новые серверы без цены перепродажи, электричество в Техасе и пятая часть здания.",midX,Top+352,midW,14,dim);
-        if(g.Shortage()>1)Para("Серверов не хватает на всех, поэтому аренда сейчас дороже обычного.",midX,Top+420,midW,16,gold);
-        Strip(("Петафлопс в месяц",Usd(price),null),("Ещё дадут вам",Petas(lease),null),("Занято у облаков",Pct(g.Crowding()),null),("Наценка на серверы",Pct(Power.Rise*g.Rush()),g.Rush()>.5?gold:null));
-        Live("Аренда на месяц");bool auto=Us.Policy.On&&Us.Policy.Cloud;
-        SlideCard("Мощность",Petas(Us.Rented),0,100,1,Unscale(Us.Rented,limit),v=>g.Rent(Us,Scale(v,limit)),!auto);
-        Rows("",("Платить в месяц",Usd(Us.Rented*price),null));
-        if(auto){Say("Аренду меняет автоматика.");LiveLink("Правила автоматики  ›",()=>OpenHall(3,1));}
-        double pf=Math.Max(.1,Scale(leaseAt,lease));liveY+=8;Put(bold,"Договор на два года",LiveX+18,liveY+18,17,ink);liveY+=32;
-        SlideCard("Мощность",Petas(pf),1,100,1,leaseAt,v=>{leaseAt=v;confirm="";});
-        Rows("",("Платить в месяц",Usd(g.LeasePrice(pf)),null),("За два года",Usd(g.LeasePrice(pf)*24d),null));
-        LiveButton(Firm("lease","Подписать",()=>g.Sign(Us,pf),lease<=0?"предел":""));
-    }
     // How the pool is divided between the clients and the training.
     void StudioPool(){
         List("Из чего пул");slim=46;var racks=Us.Sites.Where(x=>x.MW>0).SelectMany(x=>x.Racks).GroupBy(b=>b.Machine).OrderByDescending(b=>b.Key).ToArray();
         foreach(var b in racks)Slim(Power.Machines[b.Key].Name,Petas(b.Sum(z=>z.Count)*Power.Machines[b.Key].PF),false,()=>OpenHall(3),ink,"Штук: "+Num(b.Sum(z=>z.Count)));
-        if(Us.LeasedPF()>0)Slim("Договоры с облаком",Petas(Us.LeasedPF()),false,()=>OpenHall(3,2),ink);if(Us.Rented>0)Slim("Аренда на месяц",Petas(Us.Rented),false,()=>OpenHall(3,2),ink);slim=48;
+        if(Us.LeasedPF()>0)Slim("Договоры с облаком",Petas(Us.LeasedPF()),false,()=>OpenHall(3,3),ink);if(Us.Rented>0)Slim("Аренда на месяц",Petas(Us.Rented),false,()=>OpenHall(3,3),ink);slim=48;
         Facts("Всего",("Мощность",Petas(Us.PF())),("Видеопамять",Dates.Short(g.TB(Us))+" ТБ"),("Электричество",$"{Dates.Short(Us.Draw())} из {Mega(Us.Sites.Sum(x=>x.MW))}"));
         Mid("Общий пул: "+Petas(Us.PF()),"Все площадки и облако работают вместе. Клиенты приносят деньги, обучение готовит новые модели. Свободные часы достаются чужим заказчикам по низкой цене.");
         double pf=Math.Max(1e-9,Us.PF()),clients=Math.Min(Us.Busy/pf,1-Us.Train),spare=Math.Max(0,1-Us.Train-clients);float at=midX;int y=Top+142;
@@ -217,11 +197,11 @@ public partial class Main {
         if(Us.Project==null&&Us.Side==null)Para("Сейчас ничего не учится.",midX,py,midW,15,dim);
         var last=Us.Pages.LastOrDefault();Strip(("Своя мощность",Petas(Us.OwnPF()),null),("Облако",Petas(Us.Rented+Us.LeasedPF()),null),("Свет, залы и облако",Usd(last==null?0:-(last.Sums[(int)Costs.Current]+last.Sums[(int)Costs.Rent])),null),("Выручка со свободных часов",Usd(last?.Sums[(int)Costs.Spare]??0),null));
         Live("Разделить пул");
-        Choice("Кто делит",["Автоматика","Вы сами"],Us.Balance?0:1,i=>g.Divide(Us,Us.Keep,i==0),!g.Over);
+        Choice("Кто делит",["Автоматика","Вы сами"],Us.Balance?0:1,i=>Go(()=>g.Divide(Us,Us.Keep,i==0)),!g.Over);
         double share_=g.Share(Us);
         if(Us.Balance)Say("Клиенты получают столько, сколько просят, и небольшой запас на часы пик. Остальное идёт обучению.");
-        else{SlideCard("Обучению",Pct(Us.Keep),0,100,1,(int)Math.Round(Us.Keep*100),v=>g.Divide(Us,v/100d,false));Say("Клиентам останется то, что вы не отдали обучению.");}
+        else{SlideCard("Обучению",Pct(Us.Keep),0,100,1,(int)Math.Round(Us.Keep*100),v=>Go(()=>g.Divide(Us,v/100d,false)));Say("Клиентам останется то, что вы не отдали обучению.");}
         liveY+=8;Rows("",("Обучение может взять",Petas(pf*share_),null),("Клиентам",Petas(have),q>1?peach:null),("Облако для обучения",Petas(Us.Boost),null));
-        LiveLink("Карта датацентров  ›",()=>OpenHall(3));LiveLink("Арендовать мощность  ›",()=>OpenHall(3,2));
+        LiveLink("Карта датацентров  ›",()=>OpenHall(3));LiveLink("Биржа мощности  ›",()=>OpenHall(3,3));
     }
 }

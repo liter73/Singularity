@@ -2,18 +2,25 @@ namespace Singularity;
 
 // Chooses levels one setting after another. It knows only what the studio knows, so a curious player can do better.
 public static class Engineer {
-    // How good a model is for a niche: fit, speed and care against the price of an answer.
-    public static double Value(World w,Design d,double[] scores,Demand n,int niche){
+    // How good a model is for a niche: fit, speed and care against the price of an answer. Mix says which buyers the studio thinks of.
+    // Lead is how many months pass before most of them see the model.
+    public static double Value(World w,Design d,double[] scores,Demand n,int niche,double[] mix,int lead){
         var m=Market.Niches[niche];if(m.Home!=d.Set[Knobs.Home])return -3;
-        // Half a year ahead: the model still has to learn and to sell.
-        double fit=(Market.Points(m,scores)-w.Floor(niche,Math.Max(w.Month+6,w.Dawn(niche))))/m.Span;
-        fit=Math.Min(fit,1.5+.1*(fit-1.5));
-        double ease=Market.Ease(m,Rules.SpeedOf(d,n,w.Month),d.Set[Knobs.Care]);
-        // Tools make a good model worth more, and they need power too.
-        double cost=n.Load*m.Usage/1000*w.RentPrice()*.6/m.Budget;
-        if(fit>0)foreach(var t in Tools.Best(niche,d,scores,w.Month+6,cost)){fit+=fit*Tools.Worth(t,niche)*Tools.Skill(t,scores);cost*=1+t.Load;}
-        return (fit>0?fit*ease:fit)-cost;
+        double ease=Market.Ease(m,Rules.SpeedOf(d,n,w.Month),d.Set[Knobs.Care]),points=Market.Points(m,scores),rent=w.RentPrice()*.6,sum=0;int then=Math.Max(w.Month+lead,w.Dawn(niche));
+        for(int k=0;k<mix.Length;k++){
+            if(mix[k]<=0)continue;var b=Market.Sorts[k];
+            double fit=(points-w.Floor(niche,k,then))/(m.Span*b.Span);fit=Math.Min(fit,b.Cap+.1*(fit-b.Cap));
+            // Tools make a good model worth more, and they need power too.
+            double cost=n.Load*Market.Usage(niche,k,w.Month)/1000*rent/Market.Budget(niche,k);
+            if(fit>0)foreach(var t in Tools.Best(niche,d,scores,w.Month+6,cost)){fit+=fit*Tools.Worth(t,niche)*Tools.Skill(t,scores);cost*=1+t.Load;}
+            sum+=mix[k]*((fit>0?fit*ease:fit)-cost);
+        }
+        return sum;
     }
+    // Months between the first drawing of a large model and the middle of its life on the market.
+    public static int Lead(double size)=>(int)Math.Round(1.7*Rules.Reading(size)+4);
+    // Months from the first drawing to the release in an ordinary campaign.
+    public static double Road(double size)=>2.45*Rules.Reading(size)-3.6;
     public static double Judge(World w,Studio s,Design d,double[] bend,Func<double[],Demand,Design,double> aim,Model teacher=null){var n=w.Needs(s,d,bend,teacher);return aim(w.Scores(s,d,bend,1,teacher),n,d)-.02*n.Risk*(.1+Rules.Setback(d));}
     // The ability a test asks for.
     public static readonly (int Skill,int Knob,int Level)[] Abilities={(Skills.Sight,Knobs.Images,1),(Skills.Docs,Knobs.Images,2),(Skills.Draw,Knobs.Images,3),(Skills.Voice,Knobs.Voice,1),(Skills.Video,Knobs.Video,1),(Skills.Act,Knobs.Act,1)};
@@ -45,12 +52,14 @@ public static class Engineer {
         var rest=Enumerable.Range(0,Market.Niches.Length).Where(k=>k!=niche&&Market.Niches[k].Home==n.Home&&w.Dawn(k)<=w.Month+8&&Abilities.All(a=>Market.Niches[k].Needs[a.Skill]<=0||n.Needs[a.Skill]>0)).OrderByDescending(Money).Take(3).ToArray();
         double all=rest.Sum(Money);return all<=0?[(niche,1)]:[(niche,1-others),..rest.Select(k=>(k,others*Money(k)/all))];
     }
-    public static Design ForNiche(World w,Studio s,Design d,int niche,double months,bool[] locked=null,Model teacher=null,double others=Others){
+    public static Design ForNiche(World w,Studio s,Design d,int niche,double months,bool[] locked=null,Model teacher=null,double others=Others,double cap=double.PositiveInfinity){
         if(locked?[Knobs.Home]!=true)d=d.With(Knobs.Home,Market.Niches[niche].Home);
         // The ability a niche needs is switched on first, otherwise a single step never pays.
         foreach(var (skill,knob,level) in Abilities)
             if(Market.Niches[niche].Needs[skill]>0&&d.Set[knob]<level&&locked?[knob]!=true&&s.Can(knob,level))d=d.With(knob,level);
         var crowd=Crowd(w,s,niche,others);
-        return Tune(w,s,d,months,(t,n,x)=>crowd.Sum(c=>c.Weight*Math.Max(-1,Value(w,x,t,n,c.Niche))),locked,2,teacher);
+        return Tune(w,s,d,months,(t,n,x)=>{
+            var mix=Tiers.Of(teacher==null?Tier.Flagship:World.TierOf(x,teacher)).Mix;int lead=teacher==null?Lead(x.Size):6;double sum=0;
+            foreach(var c in crowd)sum+=c.Weight*Math.Max(-1,Value(w,x,t,n,c.Niche,mix,lead));return sum;},locked,2,teacher,cap);
     }
 }

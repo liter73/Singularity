@@ -22,20 +22,21 @@ public sealed partial class Studio {
     public Crew Crew {get;set;}=new();
 }
 public sealed partial class World {
-    public static double Wages(Studio s,int month)=>(s.Crew.Engineers+s.Crew.Researchers*People.Senior)*People.Wage(month);
+    public static double Wages(Studio s,int month)=>(s.Crew.Engineers+s.Crew.Researchers*People.Senior)*People.Wage(month)*(s.Loyal?Loyalty:1);
     // Sales, support and accounting grow with the business, people at the sites with the servers.
-    public long Payroll(Studio s)=>(long)(Wages(s,Month)+8_000+.12*s.Sales()+s.Draw()*1000*18);
+    public const double Support=.12;
+    public long Payroll(Studio s)=>(long)(Wages(s,Month)+8_000+Support*s.Sales()+s.Draw()*1000*18);
     // Months until the money ends if sales and expenses stay as they are.
     public const double Calm=15,Tight=6;
     public double Runway(Studio s){double burn=Running(s)-s.Sales();return burn<=0?double.PositiveInfinity:s.Purse/burn;}
     // What the studio would hire by itself: enough engineers for the next model and researchers for a part of the sales.
     public (double Researchers,double Engineers) Advice(Studio s){
-        double team=Rules.Team(Math.Max(Tried(s)*s.Policy.Aim,s.Project?.Design.Size??0))*1.25,mind=Math.Max(4,s.Crew.Part*s.Sales()/(People.Wage(Month)*People.Senior));
+        double team=Rules.Team(Math.Max(Closing(s)?.4*Tried(s):Target(s),s.Project?.Design.Size??0))*1.25,mind=Math.Max(4,s.Crew.Part*s.Sales()/(People.Wage(Month)*People.Senior));
         // A studio that loses money looks at how long it will last: first it stops hiring, then it lets people go.
         double left=Runway(s),free=(.9*s.Sales()+Math.Max(0,s.Cash-Tight*Running(s))/Calm-Running(s))/People.Wage(Month);
         team=Math.Min(team,s.Crew.Engineers+Math.Max(0,Math.Floor(free)));mind=Math.Min(mind,s.Crew.Researchers+Math.Max(0,Math.Floor(free/People.Senior)));
         if(left<Tight){team=Math.Min(team,Math.Max(4,s.Crew.Engineers*.8));mind=Math.Min(mind,Math.Max(2,s.Crew.Researchers*.7));}
-        return (Math.Ceiling(Math.Min(mind,5*People.Folk(Month))),Math.Ceiling(team));
+        return Bound(s,Math.Ceiling(Math.Min(mind,5*People.Folk(Month))),Math.Ceiling(team),left<Tight);
     }
     public bool Hire(Studio s,double researchers,double engineers,bool auto){
         if(!Trading(s)||!(researchers>=0&&engineers>=1)||researchers>1e5||engineers>1e5)return false;

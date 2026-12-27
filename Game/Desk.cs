@@ -62,7 +62,7 @@ public partial class Main {
     }
     void R(float x,float y,float width,float height,Color c){
         if(c==panel&&height>70){Panel((int)x,(int)y,(int)width,(int)height);return;}
-        DrawRect(new Rect2(x,y,width,height),Night(x+width/2,y+height/2)?Evening(c):c);
+        DrawRect(new Rect2(x,y,width==1?Hair:width,height==1?Hair:height),Night(x+width/2,y+height/2)?Evening(c):c);
     }
     void Dot(float x,float y,float r,Color c)=>DrawCircle(new(x,y),r,Night(x,y)?Evening(c):c,true,-1,true);
     void T(string text,int x,int y,int size,Color color)=>Put(Pick(text,size),text,x,y,size,color);
@@ -77,7 +77,7 @@ public partial class Main {
     }
     static float Len(Font face,string text,int size)=>face.GetStringSize(text,HorizontalAlignment.Left,-1,Sized(size)).X;
     void Tip(int x,int y,int width,int h,string text){if(new Rect2(x,y,width,h).HasPoint(pointer))hint=text;}
-    void Button(string s,int x,int y,int w,int h,Action a,bool on=false,bool enabled=true){
+    void Button(string s,int x,int y,int w,int h,Action a,bool on=false,bool enabled=true,string name=null){
         Rect2 box=new(x,y,w,h);
         bool hover=enabled&&box.HasPoint(pointer),dark=Night(x+w/2,y+h/2);
         Box(x,y,w,h,!enabled?navy:on?hover?deep:copper:hover?over:panel,on&&enabled?hover?deep:copper:hover?copper:edge,Math.Min(12,h/3));
@@ -86,6 +86,6 @@ public partial class Main {
         while(size>11&&Len(face,s,size)>w-12)size--;
         Color text=!enabled?faint:on?dark&&!hover?Hex(0x181008):white:ink;
         Put(face,s,x+(w-Len(face,s,size))/2,y+h/2+size*.36f,size,text);
-        if(enabled)Link(box,s,a);
+        if(enabled)Link(box,name??s,a);
     }
 }

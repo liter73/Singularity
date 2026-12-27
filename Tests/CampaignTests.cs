@@ -1,6 +1,6 @@
 using Singularity;
 // The rules of the campaign: sites on the map, automation, people, models made in stages, families and buyers.
-static class CampaignTests {
+static partial class CampaignTests {
     static int failed;
     static void Expect(bool good,string what){lock(typeof(CampaignTests))if(!good){failed++;Console.WriteLine("Failed: "+what);}}
     static readonly double[] Flat=new double[Knobs.Count];
@@ -18,7 +18,7 @@ static class CampaignTests {
     static void Pass(World w,int months=1){for(int i=0;i<months;i++){w.Step();w.Studios.RemoveRange(1,w.Studios.Count-1);}}
     // A large studio in some later month that knows everything published by then.
     static (World,Studio) Rich(int month,int seed=5){
-        var w=World.Create(seed);var s=w.Me;w.Month=month;s.Cash=3_000_000_000;s.Policy.On=false;s.Crew.Auto=false;s.Crew.Engineers=s.Crew.WantEngineers=2_000;s.Crew.Researchers=s.Crew.WantResearchers=500;s.Skilled=200;
+        var w=World.Create(seed);var s=w.Me;w.Month=month;w.Bourse=w.Quiet();s.Cash=3_000_000_000;s.Policy.On=false;s.Crew.Auto=false;s.Crew.Engineers=s.Crew.WantEngineers=2_000;s.Crew.Researchers=s.Crew.WantResearchers=500;s.Skilled=200;
         foreach(var x in Science.Studies.Where(x=>x.From<=month)){w.Papers[x.Code]=new(x.From,"");s.Learn(x.Code);}
         int best=Power.Newest(month,2);s.Sites.Add(new(){Kind=Plot.Own,State="TX",MW=200,Cooling=2,Since=month,Racks=[new(best,(int)Math.Ceiling(2400/Power.Machines[best].PF),month,0)]});return (w,s);
     }
@@ -30,7 +30,7 @@ static class CampaignTests {
 
     public static int Run(){
         failed=0;
-        Action[] all=[Land,Building,Servers,Automation,Queue,Team,Stages,Making,Causes,Studying,Families,Selling,Tooling,Openness,Names,Promises,Lending,Saving,Statistics,Beginners,Campaigns];
+        Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Runway,Lending,Books,Crowds,Shelf,Handover,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Deadline,Beginners,Campaigns];
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
         Console.WriteLine(failed==0?"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
         return failed==0?0:1;
@@ -73,13 +73,38 @@ static class CampaignTests {
         Expect(w.FillBlock(s,office,20).Contains("электричества"),"the office is short of current");
         Expect(w.Fill(s,office,2)&&s.PF()==1,"servers do not work before delivery");Pass(w);Expect(s.PF()==3&&Math.Abs(w.TB(s)-.384)<1e-9,"delivery adds power and memory");
         double before=s.PF();Expect(w.Rent(s,10)&&s.PF()==before+10&&!w.Rent(s,-1)&&!w.Rent(s,1e12)&&!w.Rent(s,double.NaN),"rent");
-        long month=(long)(10*w.RentPrice());w.Step();Expect(Math.Abs(-s.Pages[^1].Sums[(int)Costs.Rent]-month)<month*.1+2,"rent is paid monthly");
-        w.Rent(s,0);Expect(w.Sign(s,10)&&s.LeasedPF()==10&&s.Leases[0].Monthly<=10*w.RentPrice()*.71,"a contract is cheaper than rent");
+        w.Step();long month=(long)(10*w.RentPrice());Expect(Math.Abs(-s.Pages[^1].Sums[(int)Costs.Rent]-month)<2,"rent is paid monthly at the price of the month");
+        w.Rent(s,0);Expect(w.Sign(s,10,24)&&s.LeasedPF()==10&&s.Leases[0].Monthly<10*w.RentPrice(),"a long contract is cheaper than rent");
         // Clients are served first, training takes what is left, and the player may divide the pool by hand.
         Expect(!w.Divide(s,1.4,false)&&!w.Divide(s,double.NaN,false)&&w.Divide(s,.7,false)&&s.Keep==.7&&!s.Balance&&w.Divide(s,.7,true),"the pool is divided");
         // Old servers leave, the same electricity gives more.
-        s.Leases.Clear();s.Cash=200_000_000;w.Month=Dates.At(2021,1);double old=office.PF();var plan=w.SwapPlan(s,office,1,1e9);
+        s.Leases.Clear();s.Cash=200_000_000;w.Month=Dates.At(2021,1);w.Bourse=w.Quiet();double old=office.PF();var plan=w.SwapPlan(s,office,1,1e9);
         Expect(plan.In>0&&plan.Out>0&&w.Swap(s,office,1,1e9)&&office.Draw()<=office.MW+1e-9,"old servers are replaced");Pass(w,2);Expect(office.PF()>old&&office.Racks.Any(b=>b.Machine==1),"and the site does more");
+    }
+    // Everybody who buys and sells computing power makes its price.
+    static void Exchange(){
+        var w=World.Create(3);Expect(w.RentPrice()/w.Fair() is >.7 and <1.5,$"a calm start {w.RentPrice()/w.Fair():F2}");
+        var past=new List<double>();while(w.Month<Dates.At(2026,1)){foreach(var x in w.Studios)x.Cash=Math.Max(x.Cash,5_000_000);Bot.Play(w,w.Me);w.Step();past.Add(w.RentPrice()/w.Fair());}
+        double Mean(int year,int from,int count)=>past.Skip(Dates.At(year,from)-1).Take(count).Average();
+        Expect(Mean(2023,4,12)>1.5*Mean(2021,6,12)&&Mean(2025,7,6)<Mean(2023,4,12)*.75,$"the run after the first chat assistants comes and goes {Mean(2021,6,12):F2} {Mean(2023,4,12):F2} {Mean(2025,7,6):F2}");
+        Expect(past.Zip(past.Skip(1)).All(p=>p.Second/p.First is >.6 and <1.6)&&past.Max()/past.Min()>1.8,"the price moves step by step, but it does move");
+        Expect(w.Bourse.Past.Count==w.Month&&w.Bourse.Past.All(q=>q.Price>0&&q.Supply>0&&q.Others>=0&&q.Studios>=0&&q.Studios+q.Others<q.Supply*1.4),"every month is written down");
+        // A rush of the studios makes power dearer for all, and the clouds build more.
+        var a=World.Decode(w.Encode());var b=World.Decode(w.Encode());
+        double Halls(World x)=>x.Bourse.Clouds+x.Bourse.Coming.Sum(h=>h.PF);
+        foreach(var x in new[]{a,b}){foreach(var s in x.Studios){s.Cash=9_000_000_000_000;s.Policy.On=false;}for(int i=0;i<14;i++){foreach(var s in x.Studios)x.Rent(s,x==b?s.Rented+x.Vacant(s):0);x.Step();}}
+        Expect(b.RentPrice()>a.RentPrice()*1.25&&Halls(b)>Halls(a)*1.05,$"a rush {a.RentPrice():F0} {b.RentPrice():F0}, halls {Halls(b)/Halls(a):P0}");
+        // A contract keeps its price. In a shortage the long one is cheaper than the rent, in a glut it is not worth it.
+        var v=Alone();var me=v.Me;me.Cash=90_000_000;double fair=v.Fair();
+        v.Bourse.Price=fair*2;Expect(v.Forward(24)<v.Forward(12)&&v.Forward(12)<v.Forward(6)&&v.Forward(6)<v.RentPrice()&&v.Forward(24)<.6*v.RentPrice(),"a shortage passes, long contracts know it");
+        v.Bourse.Price=fair*.55;Expect(v.Forward(6)>v.RentPrice(),"nobody sells a glut for long");v.Bourse.Price=fair;
+        Expect(!v.Sign(me,5,7)&&!v.Sign(me,-1,12)&&!v.Sign(me,1e9,12)&&!v.Sign(me,double.NaN,12)&&v.Sign(me,5,12),"terms of contracts");long pay=me.Leases[0].Monthly;Expect(Math.Abs(pay-5*v.Forward(12))<2,"the price of the day");
+        double pf=me.PF();Pass(v,3);Expect(me.Leases[0].Monthly==pay&&me.PF()==pf,"three months later it is the same");Pass(v,9);Expect(me.Leases.Count==0&&me.PF()==pf-5,"it ends in time");
+        // A studio can sell what it does not need: by the month to whoever comes or for a term at a known price.
+        me.Sites[0].Racks=[new(0,8,v.Month,0)];Expect(!v.Give(me,8,12)&&!v.Give(me,-1,12)&&v.Give(me,4,12)&&me.PF()==4,"four of eight are given away for a year");
+        Pass(v);long got=me.Pages[^1].Sums[(int)Costs.Spare];me.Policy.Sell=false;Pass(v);long fixed_=me.Pages[^1].Sums[(int)Costs.Spare];Expect(got>fixed_&&fixed_>0,$"spare power is sold only when the studio wants it {got} {fixed_}");
+        // The analysts look a year ahead, and in a calm time they are not far from the truth.
+        var c=World.Create(8);while(c.Month<30){Bot.Play(c,c.Me);c.Step();}var seen=c.Quotes(12);double off=0;for(int i=0;i<12;i++){Bot.Play(c,c.Me);c.Step();off+=Math.Abs(Math.Log(c.RentPrice()/seen[i]))/12;}Expect(seen.Length==12&&off<.35,$"a forecast of the price is wrong by {off:P0}");
     }
     // The people of the studio follow the rules that the player sets, and nothing else.
     static void Automation(){
@@ -108,8 +133,8 @@ static class CampaignTests {
         Expect(w.Fill(s,x,fits)&&w.Fits(s,x,1e15)==0&&w.FillBlock(s,x,1).Contains("продадут"),"the queue ends");
         Expect(w.Price(3)>price&&w.Price(3)<=price*1.5,"a rush makes servers dearer for all");
         w.Step();Expect(w.Fits(s,x,1e15)>0,"the next month opens the queue again");
-        double room=w.Vacant(s);Expect(room>0&&!w.Rent(s,room*1.01)&&w.Rent(s,room)&&w.Vacant(s)<1e-3&&!w.Sign(s,room*.1),"rent and contracts share one part of the cloud");
-        Expect(w.Rent(s,0)&&w.Sign(s,room*.5)&&w.Vacant(s)<room*.51,"a contract takes its part");
+        double room=w.Vacant(s);Expect(room>0&&!w.Rent(s,room*1.01)&&w.Rent(s,room)&&w.Vacant(s)<1e-3&&!w.Sign(s,room*.1,12),"rent and contracts share one part of the cloud");
+        Expect(w.Rent(s,0)&&w.Sign(s,room*.5,12)&&w.Vacant(s)<room*.51,"a contract takes its part");
         // The place counts the last year and not the last month.
         var v=World.Create(6);var a=v.Studios[1];var b=v.Studios[2];foreach(var y in v.Studios)y.Track["share"]=[1];
         a.Track["share"]=[..Enumerable.Repeat(10d,11),0];b.Track["share"]=[..Enumerable.Repeat(1d,11),30];Expect(v.Place(a)==1&&v.Place(b)==2,"one good month does not win");
@@ -152,10 +177,57 @@ static class CampaignTests {
             Expect(way switch{0=>q.Now.Done<.5&&q.Now.Work==work,1=>q.Design.Set[Knobs.Pace]==pace-2&&q.Now.Done<.5,_=>q.Now.Done==.5&&q.Scars==1},"what the way "+way+" costs");
         }
         for(int i=0;i<Knobs.SizeSteps;i++){var a=Rules.Needs(d.With(0,i),Flat);var b=Rules.Needs(d.With(0,i+1),Flat);Expect(b.Memory>a.Memory&&b.Work>a.Work&&b.Texts>a.Texts,"needs grow with size "+i);}
-        Expect(w.Leap(s,w.Tried(s)*2.4)==0&&w.Leap(s,w.Tried(s)*12)>1.9,"a step far beyond the experience is risky");
+        Expect(w.Leap(s,w.Tried(s)*4.4)==0&&w.Leap(s,w.Tried(s)*20)>1.9,"a step far beyond the experience is risky");
         // Trials show where the peak of a setting is.
         var t=Alone();t.Me.Cash=50_000_000;t.Me.Crew.Researchers=t.Me.Crew.WantResearchers=12;double knew=t.Me.Known[Knobs.Depth];Expect(t.Try(t.Me,Knobs.Depth)&&!t.Try(t.Me,Knobs.Depth)&&!t.Try(t.Me,Knobs.Attention),"a trial measures a smooth setting");
         Pass(t,3);Expect(t.Me.Known[Knobs.Depth]>knew+.3&&t.Me.Trial.Count==0,"a trial teaches");var doubt=t.Doubt(t.Me,Knobs.Depth);double truth=t.Guess(t.Me)[Knobs.Depth]/t.Me.Known[Knobs.Depth];Expect(doubt.Low<=truth+1e-9&&truth<=doubt.High+1e-9&&doubt.High-doubt.Low<1.4,"the peak is inside the doubt");
+    }
+    // Every next generation is a longer and a heavier work than the one before it.
+    static readonly (double Size,int Year)[] Eras=[(1.5,2019),(10,2020),(100,2022),(700,2024),(3_000,2026),(9_000,2028)];
+    static void Heavier(){
+        var spans=new List<double>();var works=new List<double>();var teams=new List<double>();
+        foreach(var (size,year) in Eras){
+            var (w,s)=Rich(Dates.At(year,6));s.Skilled=size/4;
+            var d=Design.Basic(Knobs.StepOf(size)).With(Knobs.Raters,year<2022?0:5).With(Knobs.Tasks,year<2024?0:6).With(Knobs.Thinking,year<2024?0:5).With(Knobs.Act,year<2026?0:2);
+            var stages=w.Stages(s,Origin.New,d,Flat);spans.Add(World.Span(stages,1e12,1e12).Sum());works.Add(w.Needs(s,d,Flat).Work);teams.Add(Rules.Team(size));
+        }
+        string said=string.Join(" ",spans.Select(m=>m.ToString("F1")));
+        Expect(spans.Zip(spans.Skip(1)).All(p=>p.Second>p.First+.8),"every generation takes longer: "+said);
+        Expect(spans[0] is >6 and <9&&spans[^1] is >24 and <32,"from eight months to two years and a half: "+said);
+        Expect(works.Zip(works.Skip(1)).All(p=>p.Second>p.First*3)&&teams.Zip(teams.Skip(1)).All(p=>p.Second>p.First*1.4),"more power and more people every time");
+    }
+    // One large model of a generation and smaller ones made of it. They come out together and each has its own buyers.
+    static void Lineup(){
+        Expect(Tiers.All.Length==7&&Tiers.All.All(t=>t.About.EndsWith('.')&&t.Name.Length<=20)&&Tiers.All.Select(t=>t.Suffix).Distinct().Count()==7,"seven places in a generation");
+        var (w,s)=Rich(Dates.At(2025,1));w.Studios.RemoveRange(1,w.Studios.Count-1);s.Skilled=400;var big=Engineer.ForNiche(w,s,Design.Basic(),6,8);
+        Expect(w.Start(s,big,"Север",null,[new(Tier.Middle),new(Tier.Small),new(Tier.Phone)]),"a generation "+w.TrainBlock(s,big));var p=s.Project;Expect(w.NextGen(s,"Север")==2&&w.NextGen(s,"Юг")==1,"a plan made meanwhile is about the next generation");
+        // The second team begins as soon as the large model has read its texts.
+        p.Stages[0].Done=1;w.Step();Expect(s.Side==null&&p.Now.Kind==Phase.Read,"nothing to copy yet");p.Stages[1].Done=1;w.Step();
+        Expect(s.Side is {Tier:Tier.Middle}&&s.Side.Family=="Север"&&s.Project==p,"the middle one starts from the base "+s.Side?.Name);
+        Complete(w,s,true);var middle=s.Models[^1];Expect(middle.Tier==Tier.Middle&&middle.Out<0&&middle.Gen==1,"it waits for the large one");
+        Expect(w.LaunchBlock(s,middle,0,0).Contains("флагман"),"a generation begins with its flagship: "+w.LaunchBlock(s,middle,0,0));
+        while(s.Project!=null){foreach(var t in p.Stages)t.Done=1;w.Step();}var flagship=s.Models.Find(m=>m.Tier==Tier.Flagship);
+        Expect(w.Launch(s,flagship)&&middle.Live,"the flagship brings the ready ones along");
+        while(s.Side!=null||s.Line.Any(f=>f.Kind!=Origin.Update)){foreach(var t in s.Side?.Stages??[])t.Done=1;w.Step();}
+        var small=s.Models.Find(m=>m.Tier==Tier.Small);var phone=s.Models.Find(m=>m.Tier==Tier.Phone);
+        Expect(small is {Live:true}&&phone is {Live:true,Home:4},"the rest comes out by itself");
+        Expect(flagship.Design.Size/middle.Design.Size is >4 and <9&&flagship.Design.Size/small.Design.Size is >25 and <60,$"sizes {flagship.Design.Size:F0} {middle.Design.Size:F0} {small.Design.Size:F1}");
+        double Mark(Model m)=>m.Scores.Take(5).Average();Expect(Mark(flagship)>Mark(middle)+25&&Mark(middle)>Mark(small)+25&&flagship.Load>middle.Load*2&&middle.Load>small.Load*2,$"weaker and cheaper: {Mark(flagship):F0} {Mark(middle):F0} {Mark(small):F0}, {flagship.Load:F2} {middle.Load:F2} {small.Load:F2}");
+        Expect(small.Design.Size>0&&s.Models.All(m=>m.Gen==1&&m.Family=="Север"),"one number for all of them");
+    }
+    // A month without money does not cancel the smaller models of a generation: they wait for their turn.
+    static void Patience(){
+        var (w,s)=Rich(Dates.At(2025,1));w.Studios.RemoveRange(1,w.Studios.Count-1);s.Skilled=400;s.Helper=s.Policy.Sell=false;var big=Engineer.ForNiche(w,s,Design.Basic(),6,8);
+        Expect(w.Pause(s)=="","an empty line waits for nothing");Expect(w.Start(s,big,"Север",null,[new(Tier.Middle),new(Tier.Small),new(Tier.Flagship,Origin.Update)]),"a generation");var p=s.Project;
+        Expect(w.Pause(s).Contains("прочитает"),"the second team waits for the base: "+w.Pause(s));p.Stages[0].Done=p.Stages[1].Done=1;long purse=s.Cash;s.Cash=-1_000_000;w.Step();
+        Expect(s.Side==null&&p.Line.Count==3&&w.Pause(s).Contains("денег"),$"no money, the line of {p.Line.Count} stays: "+w.Pause(s));
+        while(s.Project!=null){foreach(var t in p.Stages)t.Done=1;s.Cash=-1_000_000;w.Step();}
+        Expect(s.Side==null&&s.Line.Count(f=>f.Kind==Origin.Student)==2,"it stays after the release too: "+string.Join(", ",s.Line.Select(f=>f.Kind+" "+f.Tier)));
+        s.Cash=purse;w.Step();Expect(s.Side is {Tier:Tier.Middle}&&s.Line.Count==2&&w.Pause(s)=="","with money the work goes on "+s.Side?.Name);
+        Complete(w,s,true);Expect(s.Side is {Tier:Tier.Small},"and the next one follows");Complete(w,s,true);
+        Expect(s.Side==null&&s.Line.Count==1&&w.Pause(s).Contains("свежие тексты"),"an update waits for new texts: "+w.Pause(s));
+        // What can never be made leaves the line.
+        s.Line.Insert(0,new(Tier.Middle,Origin.Student,0,"Нет такой"));w.Step();Expect(s.Line.Count(f=>f.Base=="Нет такой")==0,"no teacher, no pupil");
     }
     // Every setting has to matter, and buyers have to want different models.
     static void Making(){
@@ -217,8 +289,8 @@ static class CampaignTests {
     // One large model of a generation, and everything the second team makes of it.
     static void Families(){
         var (w,s)=Rich(Dates.At(2024,6));w.Studios.RemoveRange(1,w.Studios.Count-1);s.Skilled=400;var big=Engineer.ForNiche(w,s,Design.Basic(),6,4);
-        Expect(w.Start(s,big,"Север",null,[new(Origin.Student,0,0),new(Origin.Tuned,0,Skills.Code)]),"a teacher "+w.TrainBlock(s,big));Complete(w,s);var teacher=s.Models[^1];
-        Expect(teacher.Name=="Север"&&teacher.Gen==1&&s.Side?.Kind==Origin.Student&&s.Side.Parent=="Север","the second team takes the first model of the line");
+        Expect(w.Start(s,big,"Север",null,[new(Tier.Small),new(Tier.Flagship,Origin.Tuned,Skills.Code)]),"a teacher "+w.TrainBlock(s,big));Complete(w,s);var teacher=s.Models[^1];
+        Expect(teacher.Name=="Север"&&teacher.Gen==1&&s.Side?.Kind==Origin.Student&&s.Side.Parent=="Север","the second team takes the first model of the line");Expect(w.Launch(s,teacher),"the large model comes first");
         Complete(w,s,true);var pupil=s.Models[^1];Expect(pupil.Family=="Север"&&pupil.Gen==1&&pupil.Design.Size<=teacher.Design.Size/2&&pupil.Load<teacher.Load&&pupil.Out>=0,"a small model of the family is on sale");
         Expect(s.Side?.Kind==Origin.Tuned,"then the next one");Complete(w,s,true);var tuned=s.Models[^1];
         Expect(tuned.Scores[Skills.Code]>teacher.Scores[Skills.Code]&&tuned.Scores[Skills.Talk]<=teacher.Scores[Skills.Talk]&&tuned.Name=="Север Код","lessons for one trade "+tuned.Name);
@@ -238,13 +310,32 @@ static class CampaignTests {
         Expect(World.FamilyBlock(" ")!=""&&World.FamilyBlock(new string('а',17))!=""&&World.FamilyBlock("Юг")=="","names of families");
         var b=World.Decode(w.Encode());Expect(b.Encode()==w.Encode(),"families are saved");
     }
+    // Buyers are not alike: the same models please one sort of them and leave another cold.
+    static void Buyers(){
+        Expect(Market.Sorts.Length==3&&Math.Abs(Market.Sorts.Sum(b=>b.Heads)-1)<1e-9&&Market.Sorts.All(b=>b.About.EndsWith('.')),"three sorts of buyers");
+        double money=Market.Sorts.Sum(b=>b.Heads*b.Budget);Expect(money is >.8 and <1.2&&Market.Money.All(v=>v is >.2 and <.5),$"together they pay as much as an ordinary buyer, and every sort matters {money:F2}");
+        var (w,s)=Rich(Dates.At(2025,1));w.Studios.RemoveRange(1,w.Studios.Count-1);s.Skilled=400;s.Trust=.7;
+        s.Sites[^1].Racks.Add(new(Power.Newest(w.Month,2),40_000,w.Month,0));
+        var big=Engineer.ForNiche(w,s,Design.Basic(),6,8);Expect(w.Start(s,big,"Север",null,[new(Tier.Middle),new(Tier.Small)]),"a generation");
+        while(s.Project!=null){foreach(var t in s.Project.Stages.Concat(s.Side?.Stages??[]))t.Done=1;w.Step();}var top=s.Models.Find(m=>m.Tier==Tier.Flagship);w.Launch(s,top);
+        while(s.Side!=null||s.Line.Any(f=>f.Kind==Origin.Student)){foreach(var t in s.Side?.Stages??[])t.Done=1;w.Step();}
+        for(int i=0;i<12;i++){w.Step();w.Studios.RemoveRange(1,w.Studios.Count-1);}
+        double Income(Tier t,int sort)=>s.Offers.Where(o=>s.Models[o.Model].Tier==t&&o.Sort==sort).Sum(o=>o.Income);double Of(Tier t)=>Enumerable.Range(0,3).Sum(k=>Income(t,k));double all=Of(Tier.Flagship)+Of(Tier.Middle)+Of(Tier.Small);
+        string said=string.Join(", ",new[]{Tier.Flagship,Tier.Middle,Tier.Small}.Select(t=>$"{t} {Of(t)/all:P0} ({string.Join("/",Enumerable.Range(0,3).Select(k=>(Income(t,k)/all).ToString("P0")))})"));Console.WriteLine("Money of a generation: "+said);
+        foreach(var t in new[]{Tier.Flagship,Tier.Middle,Tier.Small})Expect(Of(t)>.04*all&&s.Models.Find(m=>m.Tier==t).Book is var b&&b.Income.Sum()-b.Costs.Sum()>2*b.Made,$"every model of a generation earns more than it has cost: {said}");
+        Expect(Income(Tier.Flagship,Market.Keen)>.6*Enumerable.Range(0,3).Sum(t=>Income((Tier)t,Market.Keen)),"demanding buyers take the flagship: "+said);
+        Expect(Income(Tier.Small,Market.Thrifty)+Income(Tier.Middle,Market.Thrifty)>.9*Enumerable.Range(0,3).Sum(t=>Income((Tier)t,Market.Thrifty)),"thrifty ones take a cheap model: "+said);
+        // Together they bring more than the large one alone, whatever its price.
+        double whole=w.Outlook(s,w.OnSale(s)).Sum(l=>l.Later*l.Pick.Pay);var price=top.Price;top.Price=w.Prices(new Studio{Name=s.Name,Trust=s.Trust,Models=[top]},top,[true,true,true,false]);
+        double lonely=w.Outlook(s,[top]).Sum(l=>l.Later*l.Pick.Pay);top.Price=price;Expect(whole>lonely*1.1,$"a generation earns more than its flagship alone {whole/lonely:P0}");
+    }
     static void Selling(){
         var w=Alone();var s=w.Me;var m=Ready(Design.Basic());s.Models.Add(m);w.Step();
         Expect(s.Offers.Count==0&&w.Outlook(s,w.OnSale(s)).Count==0,"nothing is sold before the release");
         Expect(!w.Launch(s,m)&&!w.Charge(s,m,[0,0,0,5])&&!w.Charge(s,m,[-1,0,0,0])&&!w.Charge(s,m,[0,0,2,0])&&w.Charge(s,m,[0,20,0,0]),"prices");
         Expect(w.Launch(s,m)&&!w.Launch(s,m)&&m.Live&&s.Offers.Count>0,"a release sells everywhere at once");
         foreach(int i in Enumerable.Range(0,Market.Niches.Length))Expect(s.Offers.Any(o=>o.Niche==i)==(w.Dawn(i)<=w.Month&&w.Worth(i,m,s.Trust)>0),"a model goes where it is good enough: "+Market.Niches[i].Name);
-        Pass(w,6);Expect(s.Offers[0].Clients>0&&s.Pages[^1].Income>0&&s.Offers[0].Price==20*Market.Niches[0].Usage,"the first niche pays in 2019");
+        Pass(w,6);Expect(s.Offers[0].Clients>0&&s.Pages[^1].Income>0&&s.Offers[0].Price==20*Market.Usage(0,s.Offers[0].Sort),"the first niche pays in 2019");
         double clients=s.Offers[0].Clients;Expect(s.Busy>0,"clients take power");
         s.Sites[0].Racks.Clear();w.Step();Expect(s.Offers.Count==0||s.Offers[0].Clients<clients*.5,"without power clients leave");
         Expect(w.Withdraw(s,m,true),"off the shelf");w.Step();Expect(s.Offers.Count==0,"a model off the shelf is not sold");
@@ -263,6 +354,9 @@ static class CampaignTests {
         Expect(p.Came is [>0,>0]&&p.Verdict.Length>10&&p.Came[1]/p.Hoped[1] is >.7 and <1.4,$"the forecast comes true: {p.Came?[1]/p.Hoped?[1]:P0}");
         for(int k=0;k<Market.Niches.Length;k++){var n=Market.Niches[k];Expect(n.Needs.Length==Skills.Count&&Math.Abs(n.Needs.Sum()-1)<1e-9,"needs of "+n.Name);for(int t=n.From;t<Dates.Last;t++)Expect(w.Size(k,t+1)>=w.Size(k,t)&&w.Size(k,t)<=n.Peak,"size of "+n.Name);}
         w=Alone();w.Me.Models.Add(m);Expect(w.Raise(w.Me,.1)&&!w.Raise(w.Me,.1)&&w.Me.Owned==.9,"one round at a time");
+        // A round takes a part of the studio and nothing else: the price of the whole stays, whichever round it is.
+        w=World.Create(7);while(w.Month<30){Bot.Play(w,w.Me);w.Step();}
+        for(int round=0;round<5;round++){long was=w.Valuation(w.Me);w.Me.LastRound=-99;Expect(w.Raise(w.Me,.1)&&w.Valuation(w.Me)==was,$"round {w.Me.Rounds} changes the price of the studio from {was} to {w.Valuation(w.Me)}");}
     }
     static void Tooling(){
         Expect(Tools.All.Select(t=>t.Code).Distinct().Count()==Tools.All.Length,"codes of tools");
@@ -273,11 +367,11 @@ static class CampaignTests {
         }
         var (w,s)=Rich(Dates.At(2025,1));
         var d=Design.Basic(150).With(Knobs.Act,1).With(Knobs.Context,8).With(Knobs.Books,8).With(Knobs.Voice,2).With(Knobs.Images,2).With(Knobs.Raters,6);int chat=Array.FindIndex(Market.Niches,n=>n.Name=="Чат-помощник");
-        Expect(w.BestKit(chat,Ready(Design.Basic(150),"Простая")).All(c=>Tools.Get(c).Set.Length==0),"a plain model keeps plain tools");
-        var m=Sell(w,s,d,"Помощник");var o=s.Offers.Find(x=>x.Niche==chat);if(o==null){Expect(false,"a helper for the chat");return;}
+        Expect(w.BestKit(chat,Market.Plain,Ready(Design.Basic(150),"Простая")).All(c=>Tools.Get(c).Set.Length==0),"a plain model keeps plain tools");
+        var m=Sell(w,s,d,"Помощник");var o=s.At(chat,Market.Plain);if(o==null){Expect(false,"a helper for the chat");return;}
         Expect(o.Kit.Count>0&&o.Kit.Count<=Tools.Room(d),"the engineer picks tools");string first=o.Kit[0];
-        Expect(w.Equip(m,first,false)&&!w.Equip(m,first,false),"a release without a tool");w.Step();Expect(!s.Offers.Find(x=>x.Niche==chat).Kit.Contains(first),"the choice of the player stays");
-        Expect(w.Equip(m,first,true),"back to the engineer");w.Step();Expect(s.Offers.Find(x=>x.Niche==chat).Kit.Contains(first),"a tool returns");
+        Expect(w.Equip(m,first,false)&&!w.Equip(m,first,false),"a release without a tool");w.Step();Expect(!s.At(chat,Market.Plain).Kit.Contains(first),"the choice of the player stays");
+        Expect(w.Equip(m,first,true),"back to the engineer");w.Step();Expect(s.At(chat,Market.Plain).Kit.Contains(first),"a tool returns");
     }
     static void Openness(){
         foreach(var g in Commons.Gifts){var d=Commons.Plan(g);Expect(d.Set.Length==Knobs.Count&&d.Set.Where((v,k)=>v<0||v>=Knobs.All[k].Levels.Length).Count()==0&&Math.Abs(Math.Log(d.Size/g.Size))<.05,"design of "+g.Name);Expect(Rules.Needs(d,Flat).Device<=Rules.DeviceRoom(g.Home,g.From),"fits its place: "+g.Name);}
@@ -296,14 +390,26 @@ static class CampaignTests {
     }
     // The numbers shown before a decision come true if nobody else moves.
     static void Promises(){
-        var w=Alone();var s=w.Me;w.Rent(s,40);s.Cash=50_000_000;s.Helper=false;var m=Sell(w,s,Design.Basic(),"М",0,12,0,0);
-        var first=w.Outlook(s,[m]).First(l=>l.Niche==0);long cash=w.Forecast(s)-s.Cash,had=s.Cash;w.Step();w.Studios.RemoveRange(1,w.Studios.Count-1);
-        Expect(Near(s.Offers[0].Clients,first.Soon,.04),$"clients in a month {first.Soon} and {s.Offers[0].Clients}");Expect(Near(s.Cash-had,cash,.08),$"cash in a month {cash} and {s.Cash-had}");
-        Pass(w,11);Expect(Near(s.Offers[0].Clients,first.Later,.12),$"clients in a year {first.Later} and {s.Offers[0].Clients}");
-        m.Price=[0,900,0,0];Expect(w.Outlook(s,[m]).First(l=>l.Niche==0).Later<s.Offers[0].Clients*.06,"a mad price drives everybody away");
+        var w=Alone();var s=w.Me;Expect(w.Rent(s,20),"power for a year");s.Cash=50_000_000;s.Helper=false;var m=Sell(w,s,Design.Basic(),"М",0,12,0,0);
+        double[] Look()=>[w.Outlook(s,[m]).Where(l=>l.Niche==0).Sum(l=>l.Soon),w.Outlook(s,[m]).Where(l=>l.Niche==0).Sum(l=>l.Later)];var first=Look();long cash=w.Forecast(s)-s.Cash,had=s.Cash;w.Step();w.Studios.RemoveRange(1,w.Studios.Count-1);
+        Expect(Near(s.Clients(0),first[0],.04),$"clients in a month {first[0]} and {s.Clients(0)}");Expect(Near(s.Cash-had,cash,.08),$"cash in a month {cash} and {s.Cash-had}");
+        Pass(w,11);Expect(Near(s.Clients(0),first[1],.12),$"clients in a year {first[1]} and {s.Clients(0)}");
+        m.Price=[0,900,0,0];Expect(Look()[1]<s.Clients(0)*.06,"a mad price drives everybody away");
         // The cloud for one training ends with it.
         w=Alone();s=w.Me;s.Cash=50_000_000;s.Crew.Engineers=s.Crew.WantEngineers=40;var d=Design.Basic(60);double room=w.Room(s);Expect(w.Lend(s,3)&&!w.Lend(s,1e9)&&w.Room(s)>room,"cloud for one training");
         Expect(w.Start(s,d,"Своя мощность"),"a training in the cloud "+w.TrainBlock(s,d));double plan=w.Ahead(s,s.Project).Sum();int months=0;while(s.Project!=null&&months<40){Pass(w);months++;}Expect(Math.Abs(months-Math.Ceiling(plan))<=1&&s.Boost==0&&s.Models[^1].Out<0,$"the cloud is given back and the model waits for its release {months} {plan:F1}");
+    }
+    // The forecast of the purse knows when a building is paid for, and it never promises more than there will be.
+    static void Runway(){
+        var w=Alone();var s=w.Me;var land=States.Get("TX");s.Cash=500_000_000;int months=w.BuildMonths(land,20,Job.Found);long each=w.BuildCost(land,20,0)/months,rest=s.Cash-w.Forecast(s);
+        Expect(w.Found(s,land,Plot.Own,20,0),"a site to pay for");long all=s.Cash=each*months+rest*(months+10);double lasts=w.Lasts(s),promise=w.CashIn(s,months+4);var twin=World.Decode(w.Encode());
+        Pass(twin,months+4);Expect(Near(all-promise,all-twin.Me.Cash,.01),$"the purse after the building {promise:F0} and {twin.Me.Cash}, it was {all}");int lived=0;while(s.Cash>=0){Pass(w);lived++;}
+        Expect(Near(lasts,lived,.12),$"money for {lasts:F1} months, it was there for {lived}");
+        foreach(int seed in new[]{1,2}){
+            w=World.Create(seed,World.NoName,2_500_000);s=w.Me;int idle=0;while(true){Press(w,0,ref idle);if(s.Models.Any(m=>m.Out>=0))break;w.Step();}
+            double had=s.Cash;promise=w.CashIn(s,14);lasts=w.Lasts(s);Expect(w.Lasts(s,had)<=1,"an expense that takes everything");for(int i=0;i<14;i++){w.Step();Press(w,0,ref idle);}
+            Expect(promise>.5*had&&promise<=had&&s.Cash>.8*promise&&lasts>14,$"money after the first release: had {had:F0}, promised {promise:F0}, came {s.Cash}, lasts {lasts:F1}");
+        }
     }
     static void Saving(){
         var a=World.Create(9);for(int i=0;i<40;i++){Bot.Play(a,a.Me);a.Step();}
@@ -322,7 +428,7 @@ static class CampaignTests {
         // A studio in debt can still sell its model and find investors.
         var m=Ready(Design.Basic());s.Models.Add(m);m.Price=w.Prices(s,m,World.Usual(s,0));Expect(w.Launch(s,m)&&w.RoundBlock(s)==""&&w.FillBlock(s,s.Sites[0],1)!="","a quiet release costs nothing, servers wait");
         var other=World.Decode(w.Encode());Expect(w.Raise(s,.2),"a round in debt");Pass(w);Expect(s.Owes<0&&s.Limit==0&&s.Cash>0,"the debt is returned");
-        for(int i=0;i<20&&!other.Me.Closed;i++){other.Me.Cash=Math.Min(other.Me.Cash,-10_000);Pass(other);}Expect(other.Me.Closed&&other.Month==since+World.Grace,$"half a year and no longer: {other.Month-since}");
+        other.Withdraw(other.Me,other.Me.Models[0],true);for(int i=0;i<20&&!other.Me.Closed;i++){other.Me.Cash=-10_000;Pass(other);}Expect(other.Me.Closed&&other.Month==since+World.Grace,$"half a year and no longer: {other.Month-since}");
         var deep=Alone();deep.Me.Cash=-1;Pass(deep);Expect(!deep.Me.Closed,"debt begins");deep.Me.Cash=-deep.Me.Limit;Pass(deep);Expect(deep.Me.Closed,"no more than the limit");
         // The books of the first saves of these rules are one line shorter.
         var a=World.Create(4);Pass(a,3);foreach(var x in a.Studios){x.Open=x.Open[..9];for(int i=0;i<x.Pages.Count;i++)x.Pages[i]=x.Pages[i] with{Sums=x.Pages[i].Sums[..9]};}
@@ -336,31 +442,57 @@ static class CampaignTests {
         if(s.Project!=null||++rest<2)return;
         rest=0;var plan=Design.Basic();plan=plan.With(Knobs.Size,Math.Max(0,w.LargestSize(s,plan,6)));var marks=w.Scores(s,plan,w.Guess(s));
         int aim=Enumerable.Range(0,Market.Niches.Length).Where(i=>Market.Niches[i].Home==0&&w.Dawn(i)<=w.Month+3&&Engineer.Abilities.All(a=>Market.Niches[i].Needs[a.Skill]<=0||s.Can(a.Knob,a.Level))).MaxBy(i=>w.Size(i,w.Month+18)*Market.Niches[i].Budget*Math.Max(.01,w.Fit(i,marks,w.Month+10)));
-        w.Start(s,Engineer.ForNiche(w,s,plan,aim,6),"Моя");
+        if(w.Closing(s))return;double size=w.Target(s);var big=Engineer.ForNiche(w,s,plan,aim,w.Reads(s,size),null,null,Engineer.Others,size);w.Start(s,big,"Моя",null,w.Lineup(s,big,"Моя"));
     }
     static World Person(int seed,long cash,int investors,int months){var w=World.Create(seed,World.NoName,cash);int rest=0;while(w.Month<months&&!w.Over){Press(w,investors,ref rest);w.Step();}return w;}
     static void Beginners(){
         const int games=6;World[] Play(long cash,int investors,int months)=>Enumerable.Range(1,games).AsParallel().AsOrdered().Select(seed=>Person(seed,cash,investors,months)).ToArray();
         // Nobody closes on the second model, even with the smallest purse and without investors.
         foreach(long cash in new[]{1_600_000L,2_500_000}){
-            var alone=Play(cash,0,36);Expect(alone.All(w=>!w.Me.Closed&&w.Me.Models.Count(m=>m.Kind==Origin.New)>=3),$"{cash}: three years without investors, closed {alone.Count(w=>w.Me.Closed)}, models {string.Join(" ",alone.Select(w=>w.Me.Models.Count))}");
+            var alone=Play(cash,0,36);Expect(alone.All(w=>!w.Me.Closed&&w.Me.Models.Count(m=>m.Kind==Origin.New)>=2),$"{cash}: three years without investors, closed {alone.Count(w=>w.Me.Closed)}, models {string.Join(" ",alone.Select(w=>w.Me.Models.Count))}");
             var asks=Play(cash,1,72);Expect(asks.All(w=>!w.Me.Closed),$"{cash}: investors in time save a studio, closed {asks.Count(w=>w.Me.Closed)}");
         }
+        var lost=Play(2_500_000,0,84);int[] Took(World w)=>w.Me.Made.Where(m=>m.Kind==Origin.New).Select(m=>m.Book.Took).ToArray();
+        // The first model is made in a hurry, and every generation is more work than the one before.
+        Expect(lost.All(w=>Took(w) is var a&&a[0]<=11&&a.Zip(a.Skip(1)).All(p=>p.Second>=p.First-1)&&a[^1]>=1.6*a[0]),"generations take longer and longer: "+string.Join(" ",lost.Select(w=>string.Join("/",Took(w)))));
         // Whoever closes has been told long before, and the forecast of a release is worth something.
-        var lost=Play(2_500_000,0,84);foreach(var w in lost.Where(w=>w.Me.Closed))Expect(w.Notes.Any(n=>n.Text.StartsWith("Денег хватит")&&w.Month-n.Month>=9),"months to act before the end");
-        var came=lost.SelectMany(w=>w.Me.Models.Where(m=>m.Came!=null&&m.Hoped[1]>0)).Select(m=>m.Came[1]/m.Hoped[1]).ToArray();Expect(came.Average() is >.65 and <1.35,$"forecasts of releases come true: {came.Average():P0}");
+        foreach(var w in lost.Where(w=>w.Me.Closed))Expect(w.Notes.Any(n=>n.Text.StartsWith("Денег хватит")&&w.Month-n.Month>=9),"months to act before the end");
+        var came=lost.SelectMany(w=>w.Me.Models.Where(m=>m.Came!=null&&m.Hoped[1]>0)).Select(m=>m.Came[1]/m.Hoped[1]).Order().ToArray();double Of(double part)=>came[(int)(came.Length*part)];
+        Expect(came.Length>30&&Of(.5) is >.8 and <1.25&&Of(.2)>.6&&Of(.8)<1.8,$"forecasts of releases come true: {Of(.2):P0}, {Of(.5):P0} and {Of(.8):P0}");
     }
     static void Statistics(){
         var w=World.Create(7);while(w.Month<72&&!w.Over){Bot.Play(w,w.Me);w.Step();}
+        string Named(string text)=>text[text.IndexOf('«')..(text.IndexOf('»')+1)];var told=w.Notes.Where(n=>n.Studio==w.Me.Name&&n.Text.Contains(" выпускает ")).GroupBy(n=>(n.Month,Named(n.Text))).ToArray();
+        Expect(told.Length>5&&told.All(g=>g.Count()==1),"a release is told once: "+string.Join(" ",told.Where(g=>g.Count()>1).Select(g=>g.Key.Item2)));
+        Model Rival(string name,double score)=>new(){Name=name,Scores=[score]};
+        Expect(World.Newcomers([Rival("GPT 6",700)])=="За это время вышла «GPT 6», и часть покупателей ушла к ней."&&World.Newcomers([Rival("Claude 4",690),Rival("GPT 6",700)]).Contains("«GPT 6» и другие"),"a verdict names the strongest newcomer");
         Expect(Measures.All.Select(m=>m.Code).Distinct().Count()==Measures.All.Length&&Measures.All.All(m=>Measures.Groups.Contains(m.Group)),"codes and groups of figures");
         foreach(var s in w.Studios)foreach(var m in Measures.All){
             double now=m.Read(w,s);var past=s.History(m);Expect(double.IsFinite(now)&&Measures.Say(m.Unit,now)!="",$"{s.Name}: {m.Code} is {now}");
             Expect(past.Zip(past.Skip(1)).All(p=>p.Second.Month==p.First.Month+1),$"{s.Name}: {m.Code} has a gap");
         }
         foreach(var s in w.Studios)foreach(var m in s.Models)foreach(var f in Measures.Models){double v=f.Read(w,s,m);Expect(!double.IsInfinity(v)&&Measures.Say(f,v)!="",$"{m.Name}: {f.Code} is {v}");}
+        // Money of every model: what it has cost, what it brings and when it has paid for itself.
+        var sold=w.Studios.SelectMany(s=>s.Made.Where(m=>m.Out>=0&&m.Book.Income.Count>0).Select(m=>(s,m))).ToArray();double Of(string code,(Studio s,Model m) x)=>Measures.Of(code).Read(w,x.s,x.m);
+        Expect(sold.Length>10&&sold.All(x=>Of("cost",x)==x.m.Book.Made&&Of("total",x)==x.m.Book.Profit&&(x.m.Off||Of("gain",x)==x.m.Book.Income[^1]-x.m.Book.Costs[^1])&&Of("score",x)==w.Judge(x.s,x.m).Score),"the money of models");
+        Expect(sold.Any(x=>Of("back",x)>0)&&sold.All(x=>x.m.Book.Back>0?Of("back",x)==x.m.Book.Back:double.IsNaN(Of("back",x))),"payback of models");
+        foreach(var code in new[]{"unit","halo","reign","grade"})Expect(w.Studios.Any(s=>Measures.Find(code).Read(w,s)>0),"a figure for "+code);
         Expect(w.Studios.All(s=>s.Models.Sum(m=>Measures.Of("clients").Read(w,s,m))==Measures.Find("clients").Read(w,s)),"clients of models add up to clients of a studio");
         Expect(Math.Abs(w.Studios.Sum(s=>Measures.Find("part").Read(w,s))-100)<1e-6,"shares of the market make a whole");
         string save=w.Encode();var x=World.Decode(save);Expect(x.Me.History(Measures.Find("pf")).SequenceEqual(w.Me.History(Measures.Find("pf"))),"history is saved");Expect(save.Length<3_000_000,"a save takes "+save.Length/1024+" KB");
+    }
+    // The campaign ends with 2030. Nobody begins what would come out later, and the very first model comes sooner than the second one.
+    static void Deadline(){
+        var (w,s)=Rich(Dates.At(2026,1));s.Skilled=300;Expect(!w.Closing(s)&&w.Timely()>10*s.Skilled,"far from the end the time does not limit a model");
+        w.Month=Dates.Last-28;double size=w.Target(s);Expect(!w.Closing(s)&&size<=w.Timely()&&w.Timely()<5*s.Skilled,$"the last generation is as large as it can be finished: {size:F0} of {w.Timely():F0}");
+        var big=Engineer.ForNiche(w,s,Design.Basic(),6,w.Reads(s,size),null,null,Engineer.Others,size);var line=w.Lineup(s,big,"Проба");var all=w.Foresee(s,big,"Проба",line).Berths;
+        Expect(all.All(b=>w.Month+b.Wait<Dates.Last),"the whole generation comes out in time: "+string.Join(" ",all.Select(b=>b.Wait.ToString("F1"))));
+        Expect(w.Start(s,big,"Проба",null,line),"the last flagship "+w.TrainBlock(s,big));Complete(w,s);var top=s.Models.Find(m=>m.Kind==Origin.New);Expect(w.Launch(s,top),"it is sold");
+        w.Month=Dates.Last-10;s.Side=null;Expect(w.Closing(s)&&w.MakeBlock(s,top,new(Tier.Middle))=="","ten months are too few for a generation and enough for a small model: "+w.MakeBlock(s,top,new(Tier.Middle)));
+        w.Month=Dates.Last-2;s.Side=null;Expect(w.MakeBlock(s,top,new(Tier.Middle)).Contains("до конца партии")&&w.TuneBlock(s,top,Skills.Code).Contains("до конца партии"),"two months are too few for anything");
+        // Whoever presses the buttons of the engineer gets the last generation out as well.
+        foreach(var end in Enumerable.Range(1,4).AsParallel().Select(seed=>Person(seed,2_500_000,0,Dates.Last)))
+            Expect(end.Me.Project==null&&end.Me.Models.Where(m=>m.Kind==Origin.New).All(m=>m.Out>=0),$"no flagship is lost at the end: {end.Me.Project?.Name} {end.Me.Project?.Part():P0}, the last one came out in {Dates.Name(end.Me.Made.Where(m=>m.Kind==Origin.New).Max(m=>m.Out))}");
     }
     // Whole campaigns that play themselves.
     static void Campaigns(){
@@ -370,11 +502,11 @@ static class CampaignTests {
                 foreach(var s in w.Studios)Expect(s.Train+s.Serve<=1+1e-9&&s.PF()>=0&&double.IsFinite(s.PF())&&s.Offers.All(o=>double.IsFinite(o.Clients)&&o.Clients>=0)&&s.Sites.All(x=>x.Draw()<=x.MW+1e-6),"numbers stay sound");}
             foreach(var t in States.All)Expect(w.Studios.Where(s=>!s.Closed).Sum(s=>s.Sites.Where(x=>x.State==t.Code).Sum(x=>x.Claim()))<=States.Grid(t,w.Month)+1e-6,"the grid of "+t.Name);
             double grown=sales.Zip(sales.Skip(1)).Count(p=>p.Second>p.First)/(sales.Count-1d);
-            var alive=w.Studios.Where(s=>!s.Closed).ToArray();return (Mine:!w.Me.Closed,Grown:grown,Rivals:alive.Count(s=>s!=w.Me),Large:alive.Average(s=>s.Made.Count(m=>m.Kind==Origin.New)/((w.Month-(Bot.Of(s)?.From??0))/12d)),States:w.Studios.SelectMany(s=>s.Sites.Where(x=>x.Kind==Plot.Own).Select(x=>x.State)).Distinct().Count(),Place:w.Place(w.Me));
+            var alive=w.Studios.Where(s=>!s.Closed).ToArray();return (Mine:!w.Me.Closed,Grown:grown,Rivals:alive.Count(s=>s!=w.Me),Large:alive.Average(s=>s.Made.Count(m=>m.Kind==Origin.New)/((w.Month-(Bot.Of(s)?.From??0))/12d)),States:w.Studios.SelectMany(s=>s.Sites.Where(x=>x.Kind==Plot.Own).Select(x=>x.State)).Distinct().Count(),Place:w.Place(w.Me),Lost:alive.Count(s=>s.Project!=null));
         }).ToArray();
         Console.WriteLine($"Survived {runs.Count(r=>r.Mine)} of {games}, rivals at the end {runs.Average(r=>r.Rivals):F1}, growth in {runs.Average(r=>r.Grown):P0} of two-year steps, {runs.Average(r=>r.Large):F1} large models a year, states with data centers {runs.Average(r=>r.States):F0}, places {string.Join(" ",runs.Select(r=>r.Place))}");
         Expect(runs.All(r=>r.Mine),"a careful player survives");Expect(runs.Average(r=>r.Rivals)>=5,"rivals remain");Expect(runs.Average(r=>r.Grown)>=.75,"the business keeps growing");
-        Expect(runs.Average(r=>r.Large) is >.7 and <1.8,"a large model is a work of a year");Expect(runs.Average(r=>r.States)>=5,"studios build in different states");
+        Expect(runs.Average(r=>r.Large) is >.4 and <.8,"a large model is a work of a year and more");Expect(runs.Average(r=>r.States)>=5,"studios build in different states");Expect(runs.Average(r=>r.Lost)<=1,$"flagships that never came out {runs.Average(r=>r.Lost):F1}");
     }
 
     // Long reports for balancing.
