@@ -32,7 +32,7 @@ static partial class CampaignTests {
     public static int Run(params string[] only){
         failed=0;
         Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Runway,Lending,Books,Crowds,Shelf,Handover,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Deadline,Beginners,Campaigns,
-            Entries,Alone_];
+            Entries,Alone_,Afterwards];
         if(only.Length>0)all=all.Where(t=>only.Contains(t.Method.Name)).ToArray();
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
         Console.WriteLine(failed==0?only.Length>0?$"{all.Length} checks: True":"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
@@ -447,7 +447,7 @@ static partial class CampaignTests {
         int aim=Enumerable.Range(0,Market.Niches.Length).Where(i=>Market.Niches[i].Home==0&&w.Dawn(i)<=w.Month+3&&Engineer.Abilities.All(a=>Market.Niches[i].Needs[a.Skill]<=0||s.Can(a.Knob,a.Level))).MaxBy(i=>w.Size(i,w.Month+18)*Market.Niches[i].Budget*Math.Max(.01,w.Fit(i,marks,w.Month+10)));
         if(w.Closing(s))return;double size=w.Target(s);var big=Engineer.ForNiche(w,s,plan,aim,w.Reads(s,size),null,null,Engineer.Others,size);w.Start(s,big,"Моя",null,w.Lineup(s,big,"Моя"));
     }
-    static World Person(int seed,long cash,int investors,int months){var w=World.Create(seed,World.NoName,cash);int rest=0;while(w.Month<months&&!w.Over){Press(w,investors,ref rest);w.Step();}return w;}
+    static World Person(int seed,long cash,int investors,int months,Mode mode=Mode.Usual){var w=World.Create(seed,World.NoName,cash,"CA",mode);int rest=0;while(w.Month<months&&!w.Over){Press(w,investors,ref rest);w.Step();}return w;}
     static void Beginners(){
         const int games=6;World[] Play(long cash,int investors,int months)=>Enumerable.Range(1,games).AsParallel().AsOrdered().Select(seed=>Person(seed,cash,investors,months)).ToArray();
         // Nobody closes on the second model, even with the smallest purse and without investors.
@@ -524,20 +524,21 @@ static partial class CampaignTests {
         foreach(var l in pages.SelectMany(p=>p))Console.WriteLine(l);
     }
     // Different ways to play the same campaigns. None of them should always win, and careless ones should lose.
-    public static void Tactics(int seeds=8){
+    public static void Tactics(Mode mode,int seeds=8){
+        var purses=Starts.Of(mode).Purses;long usual=purses[1];
         var ways=new (string Name,long Cash,Action<World> Before)[]{
-            ("обычная",2_500_000,w=>{}),("бедное начало",1_600_000,w=>{}),("богатое начало",6_000_000,w=>{}),
-            ("рывок по размеру",2_500_000,w=>w.Me.Policy.Aim=4),("маленькие шаги",2_500_000,w=>w.Me.Policy.Aim=1.6),
-            ("много учёных",2_500_000,w=>w.Me.Crew.Part=.3),("мало учёных",2_500_000,w=>w.Me.Crew.Part=.03),
-            ("только облако",2_500_000,w=>w.Me.Policy.Found=w.Me.Policy.Expand=false),("щедрая закупка",2_500_000,w=>w.Me.Policy.Spend=.95),("скупая закупка",2_500_000,w=>w.Me.Policy.Spend=.25),
-            ("без семейства",2_500_000,w=>{w.Me.Line.Clear();w.Me.Project?.Line.Clear();})};
+            ("обычная",usual,w=>{}),("бедное начало",purses[0],w=>{}),("богатое начало",purses[2],w=>{}),
+            ("рывок по размеру",usual,w=>w.Me.Policy.Aim=4),("маленькие шаги",usual,w=>w.Me.Policy.Aim=1.6),
+            ("много учёных",usual,w=>w.Me.Crew.Part=.3),("мало учёных",usual,w=>w.Me.Crew.Part=.03),
+            ("только облако",usual,w=>w.Me.Policy.Found=w.Me.Policy.Expand=false),("щедрая закупка",usual,w=>w.Me.Policy.Spend=.95),("скупая закупка",usual,w=>w.Me.Policy.Spend=.25),
+            ("без семейства",usual,w=>{w.Me.Line.Clear();w.Me.Project?.Line.Clear();})};
         foreach(var r in ways.AsParallel().AsOrdered().Select(way=>{
             var places=new List<int>();var cash=new List<double>();int gone=0;
-            for(int seed=1;seed<=seeds;seed++){var w=World.Create(seed,World.NoName,way.Cash);while(!w.Over){way.Before(w);Bot.Play(w,w.Me);way.Before(w);w.Step();}if(w.Me.Closed)gone++;else{places.Add(w.Place(w.Me));cash.Add(w.Stake(w.Me));}}
+            for(int seed=1;seed<=seeds;seed++){var w=World.Create(seed,World.NoName,way.Cash,"CA",mode);while(!w.Over){way.Before(w);Bot.Play(w,w.Me);way.Before(w);w.Step();}if(w.Me.Closed)gone++;else{places.Add(w.Place(w.Me));cash.Add(w.Stake(w.Me));}}
             return $"{way.Name,-18} побед {places.Count(p=>p==1)} из {seeds}, места {string.Join(" ",places)}, закрыта {gone}, доля {Dates.Short(cash.DefaultIfEmpty(0).Average())}";}))Console.WriteLine(r);
         string[] asks=["никогда","при нужде","всегда"];
         foreach(var r in Enumerable.Range(0,9).AsParallel().AsOrdered().Select(at=>{
-            long start=new[]{1_600_000L,2_500_000,6_000_000}[at/3];var all=Enumerable.Range(1,seeds).Select(seed=>Person(seed,start,at%3,Dates.Last)).ToArray();
+            long start=purses[at/3];var all=Enumerable.Range(1,seeds).Select(seed=>Person(seed,start,at%3,Dates.Last,mode)).ToArray();
             return $"по кнопкам, {Dates.Short(start)}, инвесторы {asks[at%3],-9} закрыта {all.Count(w=>w.Me.Closed)} из {seeds}, лет {string.Join(" ",all.Select(w=>w.Month/12))}, места {string.Join(" ",all.Where(w=>!w.Me.Closed).Select(w=>w.Place(w.Me)))}";}))Console.WriteLine(r);
     }
 }

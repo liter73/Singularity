@@ -21,4 +21,19 @@ static partial class CampaignTests {
         // Rivals live as before.
         w=World.Create(3,World.NoName,1_600_000,"CA",Mode.Alone);while(w.Month<40){Bot.Play(w,w.Me);w.Step();}Expect(!w.Me.Closed&&w.Me.Owned==1&&w.Studios.Skip(1).Any(x=>x.Owned<1),"rivals still find investors");
     }
+    // The rivals have lived for almost four years when the player comes with people, a hall and servers.
+    static void Afterwards(){
+        var w=World.Create(5,"Маяк",120_000_000,"TN",Mode.Late);var s=w.Me;var others=w.Studios.Skip(1).ToArray();
+        Expect(w.Month==Dates.At(2022,11)&&s.Name=="Маяк"&&s.Human&&!s.Closed&&!w.Over,"the campaign begins in "+Dates.Name(w.Month));
+        Expect(others.Count(x=>!x.Closed)>=4&&others.Any(x=>x.Clients(6)>0||x.Sales()>1_000_000)&&others.All(x=>!x.Human),"rivals already have buyers");
+        Expect(w.Papers.Count>15&&w.Papers.Keys.All(s.Has),"the studio has read everything that is published");
+        Expect(s.Crew.Engineers>=15&&s.Crew.Researchers>=10&&s.Sites.Count==2&&s.Sites.All(x=>x.State=="TN")&&s.OwnPF()>20,$"people {s.Crew.Engineers}+{s.Crew.Researchers}, a hall and {s.OwnPF():F0} PF");
+        Expect(s.Cash is >60_000_000 and <120_000_000&&s.Skilled>1&&s.Owned==1,"most of the money is still there "+s.Cash);
+        // The world before the player does not depend on the player.
+        var x=World.Create(5,"Другая студия",60_000_000,"CA",Mode.Late);string All(World v)=>string.Join("",v.Studios.Skip(1).Select(o=>System.Text.Json.JsonSerializer.Serialize(o)));Expect(All(w)==All(x),"the same rivals for everybody");
+        Expect(World.Create(6,"Маяк",120_000_000,"TN",Mode.Late).Studios[1].Cash!=w.Studios[1].Cash,"another world has other rivals");
+        for(int i=0;i<20;i++){Bot.Play(w,s);w.Step();}
+        Expect(!s.Closed&&s.Made.Any(m=>m.Out>=0)&&s.Track["pf"].Count==20&&s.History(Measures.Find("pf"))[0].Month==Dates.At(2022,11),"the studio sells its first model and has a history of its own");
+        var y=World.Decode(w.Encode());for(int i=0;i<4;i++){w.Step();y.Step();}Expect(w.Encode()==y.Encode(),"a loaded campaign goes the same way");
+    }
 }

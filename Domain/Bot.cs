@@ -108,20 +108,22 @@ public static class Bot {
     static double Aim(World w,Studio s,Persona p)=>p.Reach>=1?0:Math.Clamp(w.Studios.Where(x=>!x.Closed).Max(w.Tried)*Step*p.Reach/w.Tried(s),1.6,Math.Max(1.6,w.Affords(s)));
 }
 public sealed partial class World {
+    // What new people have seen where they worked before: half of what the studios of the world have tried.
+    double Learning()=>.5*Studios.Where(x=>!x.Closed).Select(Tried).DefaultIfEmpty(1).Average();
+    // Studios that come late are born rich, with people, a hall and servers of their own.
+    void Furnish(Studio s,string home){
+        s.Crew.Researchers=Math.Round(People.Folk(Month));s.Crew.Engineers=Math.Round(Rules.Team(s.Skilled*2));
+        int best=Power.Newest(Month,1);long price=Power.Price(best,Month);int count=(int)Math.Min(HallMost*1000/Power.Machines[best].KW,s.Cash*.3/price);
+        var hall=new Site{Kind=Plot.Hall,State=home,MW=HallMost,Cooling=Power.Machines[best].Cooling,Since=Month};s.Sites.Add(hall);
+        if(count>0){hall.Racks.Add(new(best,count,Month,price*count));Pay(s,-(long)count*price,Costs.Machines);}
+    }
     void Arrive(){
         foreach(var p in Bot.All.Where(p=>p.From==Month)){
             // People who found a studio later bring their experience along.
-            var s=new Studio{Name=p.Name,Cash=p.Cash,Skilled=Studios.Where(x=>!x.Closed).Select(Tried).DefaultIfEmpty(1).Average()*(p.From==0?1:.5),Sites=[Start(States.Get(p.Home))]};Studios.Add(s);Study(s);
+            var s=new Studio{Name=p.Name,Cash=p.Cash,Skilled=Learning()*(p.From==0?2:1),Sites=[Start(States.Get(p.Home))]};Studios.Add(s);Study(s);
             s.Policy.Taste=s.Name.Length%3;s.Policy.Reserve=4+s.Name.Length%4;
-            // Late studios are born rich and come with people, a hall and servers of their own.
-            if(p.From>24){
-                s.Crew.Researchers=Math.Round(People.Folk(Month));s.Crew.Engineers=Math.Round(Rules.Team(s.Skilled*2));
-                int best=Power.Newest(Month,1);long price=Power.Price(best,Month);int count=(int)Math.Min(HallMost*1000/Power.Machines[best].KW,p.Cash*.3/price);
-                var hall=new Site{Kind=Plot.Hall,State=p.Home,MW=HallMost,Cooling=Power.Machines[best].Cooling,Since=Month};s.Sites.Add(hall);
-                if(count>0){hall.Racks.Add(new(best,count,Month,price*count));Pay(s,-(long)count*price,Costs.Machines);}
-            }
-            // They have been working in silence for half a year.
-            if(p.From>24){Bot.Learn(this,s,p.Brand,p.Taste);if(s.Project!=null)foreach(var t in s.Project.Stages)if(t.Kind==Phase.Prepare)t.Done=1;else if(t.Kind==Phase.Read)t.Done=.6;}
+            // Late studios have been working in silence for half a year.
+            if(p.From>24){Furnish(s,p.Home);Bot.Learn(this,s,p.Brand,p.Taste);if(s.Project!=null)foreach(var t in s.Project.Stages)if(t.Kind==Phase.Prepare)t.Done=1;else if(t.Kind==Phase.Read)t.Done=.6;}
             Tell(s,p.From==0?$"{p.Name} уже работает рядом.":$"На рынок выходит {p.Name}.",false,Topic.Release);
         }
     }

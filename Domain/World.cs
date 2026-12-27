@@ -33,7 +33,7 @@ public sealed partial class World {
     public List<Studio> Studios {get;set;}=new();
     public List<Note> Notes {get;set;}=new();
     [JsonIgnore] public Studio Me=>Studios[0];
-    [JsonIgnore] public bool Over=>Me.Closed||Month>=Dates.Last;
+    [JsonIgnore] public bool Over=>Me is {Human:true,Closed:true}||Month>=Dates.Last;
     [JsonIgnore] public int Left=>Dates.Last-Month;
     public bool Trading(Studio s)=>!s.Closed&&Month<Dates.Last;
     public const int Now=6; // saves of other rules stay with their version of the game
@@ -42,9 +42,13 @@ public sealed partial class World {
     public static World Create(int seed,string name=NoName,long cash=2_500_000,string home="CA",Mode mode=Mode.Usual){
         var w=new World{Seed=seed,Edition=Now,Mode=mode};
         w.Bourse=w.Quiet();
-        w.Studios.Add(new(){Name=name,Human=true,Cash=cash,Sites=[w.Start(States.Get(home))]});
-        w.Tell(w.Me,"Студия открыта. Первая задача: собрать свою модель и выпустить её.");
-        w.Arrive();w.Suggest(w.Me,null,0);return w;
+        // Whoever comes later finds a world that has lived without him.
+        int from=Starts.Of(mode).From;if(from>0){w.Arrive();while(w.Month<from)w.Step();}
+        var me=new Studio{Name=name,Human=true,Cash=cash,Sites=[w.Start(States.Get(home))]};
+        if(from>0){me.Skilled=w.Learning();w.Study(me);w.Furnish(me,home);}
+        w.Studios.Insert(0,me);
+        w.Tell(me,"Студия открыта. Первая задача: собрать свою модель и выпустить её.");
+        if(from==0)w.Arrive();w.Suggest(me,null,0);return w;
     }
     public string Encode()=>JsonSerializer.Serialize(this);
     public static World Decode(string json)=>JsonSerializer.Deserialize<World>(json) is {Studios.Count:>0,Edition:Now} w?Widen(w):throw new FormatException();
