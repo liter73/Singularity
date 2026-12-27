@@ -68,3 +68,26 @@ for month=1,144 do
 end
 assert(w.over and w.month==c.Last and not w.firms[1].closed and w.firms[1].projects>0)
 print("four studios",w.month,w.firms[1].projects)
+
+-- A transfer can only be claimed by the recipient, exactly once. No money minted.
+local match=C.new(0,2,4,{"First","Second","Third"})
+local a,b=match.firms[1],match.firms[2]
+a.sales={10000}
+local before=a.cash+b.cash
+C.command(match,1,"Offer",2,1000000)
+assert(not a.offer)
+C.command(match,1,"Offer",2,5000)
+local offer=a.offer.id
+C.command(match,3,"Agree",1,offer)
+assert(a.offer)
+C.command(match,2,"Agree",1,offer)
+C.command(match,2,"Agree",1,offer)
+assert(not a.offer and b.cash==2505000 and a.cash+b.cash==before)
+train(match,1)
+C.command(match,1,"Hurryup")
+assert(a.project.left>0)
+C.step(match)
+C.step(match)
+C.command(match,1,"Hurryup")
+assert(a.project.left==0 and a.project.done<1)
+print("agreement, replay protection, partial training OK")

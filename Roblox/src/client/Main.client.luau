@@ -69,6 +69,7 @@ local function menu()
     adjust("Штат",c.States[home].Name.."  ·  "..c.States[home].Tariff.." ¢/кВт·ч",function(d) home=wrap(home+d,#c.States) draw() end)
     line("Общий рынок   /   2–4 игрока","title")
     line("Матч с игроками на этом сервере. Месяц длится до 40 секунд. Пока вас нет, студию ведёт автоматика. Матч живёт до выхода последнего участника.","muted")
+    if state.resume then button("Вернуться в матч",function() send("Resume") end,true) return end
     button(state.queue and "Идёт поиск   ·   Выйти из очереди" or "Найти соперников",function() send("Queue") end,true)
     style()
 end
@@ -91,8 +92,12 @@ local function dashboard(s)
             button(#s.models==0 and "Собрать первую модель   →" or "Новое поколение   →",function() go(2) end,true)
         elseif p.left>0 then
             meter("Обучение   ·   осталось "..p.left.." мес.",1-p.left/p.months)
+            if 1-p.left/p.months>=.2-1e-9 then
+                button("Завершить раньше со снижением качества",function() send("Hurryup") end)
+            end
             line("Нажмите «Месяц» или запустите часы. Пока идёт обучение, можно изучать технологии и наращивать мощность.","muted")
         else
+            line("Модель готова   /   знания "..p.scores[1].."    ·    тексты "..p.scores[2].."    ·    код "..p.scores[4])
             button("Выпустить тихо",function() send("Launch",false) end,true)
             button("Показ   ·   "..cash(25000*math.exp(.3*state.month/12)+s.income*.5),function() send("Launch",true) end)
         end
@@ -145,7 +150,7 @@ local function models(s)
         local m=s.models[i]
         line(m.name.."   ·   "..date(m.out).."   /   "..(m.off and "снята с продажи" or m.open and "открытая" or c.Where[m.home+1]))
         line("Клиенты   "..number(m.clients).."     /     В месяц   "..cash(m.income).."\nВсего продаж   "..cash(m.total),"muted")
-        if not m.off then
+        if m.off then button("Вернуть в продажу",function() send("Withdraw",i,false) end) else
             local pct=math.floor(m.prices[1]/(m.open and 8.4 or 12)*100+.5)
             adjust("Уровень цен",pct.." %",function(d) send("Charge",i,math.clamp(pct+10*d,10,500)) end)
             if not m.open then button("Открыть веса   /   поддержка и лицензии",function() send("Release",i) end) end
@@ -199,6 +204,22 @@ local function finance(s)
     if state.mode~=3 then button("Привлечь инвестиции   /   продать 12 %",function() send("Raise",12) end) end
     adjust("Инженеры",tostring(s.engineers),function(d) send("Hire",math.max(1,s.engineers+d),s.researchers) end)
     adjust("Исследователи",tostring(s.researchers),function(d) send("Hire",s.engineers,math.max(1,s.researchers+d)) end)
+    if state.multi then
+        line("Помощь другим студиям","title")
+        for _,o in ipairs(state.inbox) do
+            button("Принять "..cash(o.cash).." от «"..o.name.."»",function() send("Agree",o.from,o.id) end)
+            button("Отклонить",function() send("Decline",o.from,o.id) end)
+        end
+        if s.offer then
+            button("Отменить предложение на "..cash(s.offer.cash),function() send("Undo",s.offer.id) end)
+        elseif state.aid>0 and (s.nextAid or 0)<=state.month then
+            for _,f in ipairs(state.ranks) do
+                if f.id<=state.people and not f.own and not f.closed then
+                    button("Предложить "..cash(state.aid).."   /   "..f.name,function() send("Offer",f.id,state.aid) end)
+                end
+            end
+        else line("Помощь можно предложить раз в год при наличии выручки.","muted") end
+    end
     line("Выручка за год","title")
     local peak=math.max(1,table.unpack(s.sales))
     for j=#s.sales,math.max(1,#s.sales-11),-1 do

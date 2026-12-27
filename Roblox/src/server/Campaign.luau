@@ -69,7 +69,7 @@ local function preview(w,s,a)
     local scale=c.Sizes[a[1]+1]
     local power=(s.pf+s.rent+s.lease)*s.train
     local months=math.ceil(max(1,scale.Read+1,(need.Work+need.Drill)*work/power,scale.Team/max(1,s.engineers)))
-    return {design=a,scores=scores,cost=math.ceil(need.Money+scale.Size*9000),speed=need.Speed,
+    return {design=a,gift=gift,scores=scores,cost=math.ceil(need.Money+scale.Size*9000),speed=need.Speed,
         home=a[31],load=need.Load*load,risk=need.Risk*risk,memory=need.Memory*memory,care=a[28],
         texts=need.Texts,library=40*math.exp(.7*w.month/12)*library,months=months,left=months}
 end
@@ -134,6 +134,13 @@ function C.command(w,id,op,x,y)
         if p.cost>s.cash then return "Недостаточно денег на обучение" end
         s.cash,s.project=s.cash-p.cost,p
         return "Обучение началось"
+    elseif op=="Hurryup" and s.project then
+        local p=s.project
+        local done=1-p.left/p.months
+        if done<.2-1e-9 or p.left==0 then return "Нужно выполнить не менее 20 % работы" end
+        local _,scores=model(c,p.design,nil,done,p.gift)
+        p.scores,p.done,p.left=scores,done,0
+        return "Обучение прервано. Проверьте характеристики перед выпуском"
     elseif op=="Launch" then return launch(w,s,x==true)
     elseif op=="Fill" and int(x,1,#c.Machines) then return buy(w,s,x)
     elseif op=="Expand" and not s.build then
@@ -163,10 +170,29 @@ function C.command(w,id,op,x,y)
     elseif op=="Charge" and int(x,1,#s.models) and int(y,10,500) then
         local m=s.models[x]
         m.prices=prices(y,m.open)
-    elseif op=="Withdraw" and int(x,1,#s.models) then s.models[x].off=true
+    elseif op=="Withdraw" and int(x,1,#s.models) then s.models[x].off=y~=false
     elseif op=="Release" and int(x,1,#s.models) then
         local m=s.models[x]
         m.open=true m.prices=prices(100,true)
+    elseif op=="Offer" and w.people>1 and int(x,1,w.people) and x~=id and not s.offer then
+        local to=w.firms[x]
+        local limit=floor(average(s.sales,12)*1.2)
+        if to.closed or w.month<(s.nextAid or 0) or not int(y,1,min(limit,s.cash)) then
+            return "Проверьте доступную сумму и срок помощи"
+        end
+        w.serial=(w.serial or 0)+1
+        s.offer={to=x,cash=y,id=w.serial,untilMonth=w.month+3}
+    elseif op=="Undo" and s.offer and s.offer.id==x then s.offer=nil
+    elseif (op=="Agree" or op=="Decline") and int(x,1,w.people) then
+        local from=w.firms[x]
+        local o=from.offer
+        if not o or o.id~=y or o.to~=id or from.closed then return "Предложение недействительно" end
+        from.offer=nil
+        if op=="Agree" then
+            if from.cash<o.cash then return "Не хватает средств у отправителя" end
+            from.cash,s.cash=from.cash-o.cash,s.cash+o.cash
+            from.nextAid=w.month+12
+        end
     elseif op=="Direct" then s.auto=x==true
     else return "Сейчас это действие недоступно" end
     return "Выполнено"
@@ -235,6 +261,7 @@ function C.step(w)
     local stats=c.Months[month+1]
     local rented=0
     for _,s in ipairs(w.firms) do
+        if s.offer and (s.offer.untilMonth<=month or s.closed) then s.offer=nil end
         if not s.closed then
             if s.build and s.build<=month then s.capacity=s.capacity*4 s.build=nil end
             if s.study then

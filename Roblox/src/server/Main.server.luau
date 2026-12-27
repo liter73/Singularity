@@ -34,6 +34,9 @@ local function send(a,note)
     local msg={note=note,status=a.profile.status,slots={},queue=waiting[a]~=nil}
     for key,w in pairs(a.profile.slots) do msg.slots[key]={month=w.month,mode=w.mode,over=w.over} end
     local room=a.room
+    if not room then
+        for r in pairs(rooms) do if r.members[a.player.UserId] and not r.w.over then msg.resume=true end end
+    end
     if room then
         local w,id=room.w,a.id
         local s=w.firms[id]
@@ -47,7 +50,15 @@ local function send(a,note)
         msg.month,msg.over,msg.mode,msg.quote=w.month,w.over,w.mode,w.quote
         msg.speed,msg.multi,msg.ready=room.speed,w.people>1,room.ready[id]==true
         msg.ranks={}
+        msg.inbox={}
+        local recent=0
+        for j=math.max(1,#s.sales-11),#s.sales do recent=recent+s.sales[j] end
+        msg.aid=math.floor(math.min(s.cash,1.2*recent/math.max(1,math.min(12,#s.sales))))
+        msg.people=w.people
         for i,f in ipairs(w.firms) do
+            if f.offer and f.offer.to==id and not f.closed then
+                table.insert(msg.inbox,{id=f.offer.id,from=i,cash=f.offer.cash,name=f.name})
+            end
             table.insert(msg.ranks,{id=i,name=f.name,own=i==id,standing=f.standing,closed=f.closed,away=f.away,clients=f.clients})
         end
         table.sort(msg.ranks,function(x,y) return x.standing>y.standing end)
@@ -107,7 +118,20 @@ local function receive(player,op,x,y,z,h)
     if op=="Menu" then leave(a) send(a) task.spawn(saves.flush,a.profile) return end
     local room=a.room
     if not room then
+        if op=="Resume" then
+            for r in pairs(rooms) do
+                local id=r.members[player.UserId]
+                if id and not r.w.over then
+                    waiting[a]=nil a.room,a.id=r,id
+                    r.w.firms[id].away=false broadcast(r) return
+                end
+            end
+            send(a) return
+        end
         if op=="Queue" then
+            for r in pairs(rooms) do
+                if r.members[player.UserId] and not r.w.over then send(a) return end
+            end
             if waiting[a] then waiting[a]=nil else waiting[a]=now end
             send(a) return
         end
@@ -136,6 +160,9 @@ local function receive(player,op,x,y,z,h)
     end
     local response=C.command(w,a.id,op,x,y)
     changed(a) send(a,response)
+    if op=="Offer" or op=="Agree" or op=="Decline" or op=="Undo" then
+        for _,b in pairs(sessions) do if b~=a and b.room==room then send(b) end end
+    end
 end
 remote.OnServerEvent:Connect(receive)
 remote.Parent=shared
@@ -171,7 +198,7 @@ while task.wait(.25) do
                 local s=w.firms[i]
                 if not s.away and not s.closed and not room.ready[i] then ready=false end
             end
-            if ready or room.elapsed>=(w.people>1 and config.MatchSeconds or config.SoloSeconds) then step(room) end
+            if (ready and room.elapsed>=1) or room.elapsed>=(w.people>1 and config.MatchSeconds or config.SoloSeconds) then step(room) end
         end
     end
     last=now
