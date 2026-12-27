@@ -42,6 +42,9 @@ local function send(a,note)
         local s=w.firms[id]
         msg.me=table.clone(s)
         msg.me.models={}
+        msg.me.echo=nil
+        msg.vote=w.vote
+        msg.turnover=w.turnover or {}
         for i,m in ipairs(s.models) do
             local item=table.clone(m)
             item.shares=nil
@@ -68,7 +71,7 @@ local function send(a,note)
                     end
                 end
             end
-            table.insert(msg.ranks,{id=i,name=f.name,own=i==id,standing=f.standing,closed=f.closed,away=f.away,clients=f.clients})
+            table.insert(msg.ranks,{id=i,name=f.name,team=f.team,engineers=f.engineers,researchers=f.researchers,income=f.income,own=i==id,standing=f.standing,closed=f.closed,away=f.away,clients=f.clients})
         end
         table.sort(msg.ranks,function(x,y) return x.standing>y.standing end)
         msg.plan=C.suggest(w,s,w.mode==2 and 32 or 1)
@@ -169,7 +172,7 @@ local function receive(player,op,x,y,z,h)
     end
     local response=C.command(w,a.id,op,x,y,z,h)
     changed(a) send(a,response)
-    if op=="Offer" or op=="Agree" or op=="Decline" or op=="Undo" then
+    if w.people>1 then
         for _,b in pairs(sessions) do if b~=a and b.room==room then send(b) end end
     end
 end

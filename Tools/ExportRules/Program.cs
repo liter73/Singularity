@@ -25,7 +25,7 @@ void Emit(string name,object value){
 }
 var months=Enumerable.Range(0,Dates.Last+1);
 Emit("Catalog",new {
-    Schema=1,Dates.Last,World.Final,Rules.Chain,Rules.Smallest,Rules.Largest,Power.Hours,People.Senior,World.Support,
+    Schema=1,Dates.Last,World.Final,Rules.Chain,Rules.Smallest,Rules.Largest,Power.Hours,World.HallFee,People.Senior,World.Support,
     Kits=Singularity.Tools.All,Commons.Fee,Commons.Quiet,States=States.All,Starts=Starts.All,Rivals=Bot.All,Power.Machines,Power.Standards,Market.Niches,Market.Sorts,Market.Where,
     SkillNames=Skills.Names,Rules.Asks,Rules.Exams,Knobs.Groups,Knobs.Layers,Knobs.Fed,Knobs.Made,Knobs.SizeSteps,
     Curves=Enumerable.Range(0,Traits.Count).Select(i=>new {
@@ -33,6 +33,7 @@ Emit("Catalog",new {
         Diet=Enumerable.Range(0,Knobs.Sources.Length).Select(k=>Rules.Diet(i,k))
     }),
     Months=months.Select(m=>new {
+        Construction=World.Cost(m),Grid=States.All.Select(s=>States.Grid(s,m)),Wait=States.All.Select(s=>States.Wait(s,m)),
         Room=Enumerable.Range(1,4).Select(h=>Rules.DeviceRoom(h,m)),Wage=People.Wage(m),Folk=People.Folk(m),Output=Power.Output(m),Habit=Market.Habit(m),
         Prices=Enumerable.Range(0,Power.Machines.Length).Select(k=>Power.Price(k,m))
     }),

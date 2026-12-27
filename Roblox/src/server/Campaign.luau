@@ -1,9 +1,13 @@
 -- Native monthly simulation. No services, clocks or purchases here.
+local Sites=if script then require(script.Parent.Sites) else require("./Sites")
+local Rivalry=if script then require(script.Parent.Rivalry) else require("./Rivalry")
 local Workshop=if script then require(script.Parent.Workshop) else require("./Workshop")
 return function(c,settings,studies,model,market)
 local C={}
 local min,max,floor=math.min,math.max,math.floor
 local function int(n,a,b) return type(n)=="number" and n>=a and n<=b and n%1==0 end
+local sites,rivalry=Sites(c,int),Rivalry(c,int,model)
+local function power(s) return max(.001,s.pf+s.rent+s.lease-(s.given or 0)+(s.import or 0)-(s.export or 0)) end
 local function average(t,last)
     local v=0
     for i=max(1,#t-last+1),#t do v=v+t[i] end
@@ -37,7 +41,7 @@ function C.suggest(w,s,target)
     local a={}
     for i,k in ipairs(settings) do a[i]=k.Start end
     local aim=c.Niches[target] or c.Niches[1]
-    local power=s.pf+s.rent+s.lease
+    local power=power(s)+(s.boost or 0)
     a[1]=math.clamp(40+floor(13*math.log(max(1,power))),0,c.SizeSteps)
     a[2]=min(8,6+floor((a[1]-40)/25))
     a[6]=min(6,2+floor((a[1]-40)/45))
@@ -75,9 +79,9 @@ local function preview(w,s,a)
     end
     local _,scores,need=model(c,a,w.bends,1,gift)
     local scale=c.Sizes[a[1]+1]
-    local power=(s.pf+s.rent+s.lease)*s.train
+    local power=power(s)*s.train+(s.boost or 0)
     local months=math.ceil(max(1,scale.Read+1,(need.Work+need.Drill)*work/power,scale.Team/max(1,s.engineers)))
-    return {design=a,gift=gift,scores=scores,cost=math.ceil(need.Money+scale.Size*9000),device=need.Device,
+    return {work=need.Work,basePower=power,minimum=max(1,scale.Read+1,math.ceil(scale.Team/max(1,s.engineers))),design=a,gift=gift,scores=scores,cost=math.ceil(need.Money+scale.Size*9000),device=need.Device,
         speed=a[31]==0 and need.Speed or min(140,(a[30]==1 and 40 or 26)*c.Months[w.month+1].Room[a[31]]/max(.01,need.Device)),
         home=a[31],load=need.Load*load,risk=need.Risk*risk,memory=need.Memory*memory,care=a[28],
         texts=need.Texts,library=40*math.exp(.7*w.month/12)*library,months=months,left=months}
@@ -144,6 +148,9 @@ function C.command(w,id,op,x,y,z,h)
     if w.over or not s or s.bot or s.closed then return "Студия недоступна" end
     local response=workshop.command(w,id,s,op,x,y,z,h)
     if response then return response end
+    response=sites.command(w,s,op,x,y,z,h) or rivalry.command(w,id,s,op,x,y)
+    if response then return response end
+    if (s.curb or 0)>w.month and (op=="Rent" or op=="Sign") and int(x,5001,10000) then return "На время проверки доступно до 5000 ПФ" end
     if op=="Start" and not s.project then
         local p=C.preview(w,s,x)
         if not p then return "Проверьте настройки и открытые исследования" end
@@ -296,6 +303,7 @@ function C.step(w)
     local month=w.month
     local stats=c.Months[month+1]
     local rented=0
+    rivalry.month(w)
     for _,s in ipairs(w.firms) do
         if s.offer and (s.offer.untilMonth<=month or s.closed) then s.offer=nil end
         if not s.closed then
@@ -303,9 +311,21 @@ function C.step(w)
             workshop.research(w,s,stats)
             workshop.step(w,s)
             if s.auto or s.bot or s.away then automate(w,s) end
-            if s.project and s.project.left>0 then s.project.left=s.project.left-1 end
-            rented=rented+s.rent+s.lease
-            s.serve=(s.pf+s.rent+s.lease)*(((s.project and s.project.left>0) or (s.side and s.side.left>0)) and 1-s.train or 1)
+            local p=s.project
+            s.boostBill=0
+            if p and p.left>0 then
+                local boost=s.boost or 0
+                local rate=1
+                if not (s.auto or s.bot or s.away) and p.basePower then
+                    rate=min(p.months/p.minimum,(power(s)*s.train+boost)/p.basePower)
+                end
+                p.elapsed=(p.elapsed or (p.months-p.left))+rate
+                p.left=max(0,math.ceil(p.months-p.elapsed-1e-8))
+                s.boostBill=boost*w.quote
+                if p.left==0 then s.boost=0 end
+            end
+            rented=rented+s.rent+s.lease+s.boostBill/w.quote
+            s.serve=power(s)*(((s.project and s.project.left>0) or (s.side and s.side.left>0)) and 1-s.train or 1)
         end
     end
     w.scale=math.clamp((#w.firms/8)^.9,w.people>1 and .25 or 1,1.6)
@@ -316,8 +336,10 @@ function C.step(w)
             local state,standard=c.States[s.home],c.Standards[s.cooling]
             local pue=standard.Base+standard.Slope*max(0,state.Mean-4)
             local power=s.kw*pue*c.Hours*state.Tariff/100
-            local wages=(s.engineers+c.Senior*s.researchers)*stats.Wage
-            s.expense=floor(wages+8000+c.Support*average(s.sales,3)+power+s.rent*w.quote+s.lease*s.rate+max(0,-s.cash)*.02)
+            local wages=(s.engineers+c.Senior*s.researchers)*stats.Wage*(s.loyal and 1.12 or 1)*(s.guard and 1.05 or 1)
+            s.places=sites.cost(w,s)
+            s.promotions=rivalry.bill(w,s)
+            s.expense=floor(wages+s.boostBill+s.places+s.promotions+8000+c.Support*average(s.sales,3)+power+s.rent*w.quote+s.lease*s.rate+max(0,-s.cash)*.02)
             s.cash=s.cash+s.income-s.expense
             if month>=s.untilMonth then s.lease=0 end
             s.late=s.cash<0 and s.late+1 or 0

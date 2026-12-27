@@ -36,6 +36,7 @@ function Market.clear(c,w)
     local month=w.month
     local habit=c.Months[month+1].Habit
     local shops={}
+    w.turnover={}
     for _,s in ipairs(w.firms) do
         s.income,s.clients,s.busy=0,0,0
         if not s.closed then
@@ -76,6 +77,7 @@ function Market.clear(c,w)
                                 end
                                 if pay>0 then
                                     local g=gain/budget+math.log(math.clamp(fit/.3,.001,1))*b.Heat
+                                    if s.drives and s.drives[tostring(i)] then g=g+.12 end
                                     if g>top then top,buzz=g,m.buzz end
                                     table.insert(own,{m=m,extra=extra,g=g,pay=pay,was=m.shares[key] or 0})
                                 else m.shares[key]=nil end
@@ -105,6 +107,7 @@ function Market.clear(c,w)
                         local count=math.floor(part*shop.crowd)
                         m.clients=m.clients+count
                         m.income=m.income+count*q.pay
+                        w.turnover[tostring(i)]=(w.turnover[tostring(i)] or 0)+count*q.pay
                         shop.s.busy=shop.s.busy+count*m.load*q.extra*usage/1000
                     end
                 end

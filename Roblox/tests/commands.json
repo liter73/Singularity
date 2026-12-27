@@ -35,9 +35,7 @@
     "Second",
     "Queue",
     "Wish",
-    "Sell"
-  ],
-  "deferred": [
+    "Sell",
     "Found",
     "Abandon",
     "Leave",
@@ -50,5 +48,6 @@
     "Push",
     "Halt",
     "Accuse"
-  ]
+  ],
+  "deferred": []
 }
