@@ -164,7 +164,7 @@ function C.command(w,id,op,x,y,z,h)
         return "Обучение началось"
     elseif op=="Hurryup" and s.project then
         local p=s.project
-        local done=1-p.left/p.months
+        local done=math.clamp((p.elapsed or (p.months-p.left))/p.months,0,1)
         if done<.2-1e-9 or p.left==0 then return "Нужно выполнить не менее 20 % работы" end
         local _,scores=model(c,p.design,w.bends,done,p.gift)
         p.scores,p.done,p.left=scores,done,0

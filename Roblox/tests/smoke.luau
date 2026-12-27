@@ -1,5 +1,6 @@
 -- Runs the actual entry points with a tiny in-process Roblox service double.
 -- Validates event wiring and rendered choices, not pixels, engine API permissions or persistence.
+math.randomseed(73)
 local function signal()
     return {Connect=function(self,f) self.fire=f end}
 end
@@ -91,6 +92,12 @@ click("Выпустить тихо")
 click("Месяц")
 assert(last.me.clients>0)
 for _,tab in ipairs({"Модели","Рынок","Наука","Мощность","Финансы","Настройки"}) do click(tab) end
+click("Площадки")
+click("Арендовать зал")
+assert(last.me.sites[1].work)
+click("Остановить работы")
+assert(#last.me.sites==0)
+click("Игроки")
 click("Лаборатория")
 click("Начать опыт")
 assert(#last.me.trials==1)

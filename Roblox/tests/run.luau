@@ -98,7 +98,7 @@ local sim=C.new(0,3,4,{"Orchid","Pine","Oak"})
 local one,two,three=sim.firms[1],sim.firms[2],sim.firms[3]
 local function act(op,...) return C.command(sim,1,op,...) end
 local function tick(n) for _=1,n do C.step(sim) end end
-one.cash=1000000000
+one.cash,two.cash=1000000000,1000000000
 act("Rename",1)
 assert(one.name=="Орбита")
 act("Hire",25,20)
@@ -171,8 +171,8 @@ assert(one.project.auto and one.project.prices[3]==.4)
 tick(one.project.left+1)
 local first=one.models[1]
 assert(first and first.licence==2 and first.prices[1]==9)
-C.command(sim,2,"Take",1,1)
-assert(two.models[1].owner==1 and two.models[1].gift~=first.gift)
+local taken=C.command(sim,2,"Take",1,1)
+assert(two.models[1] and two.models[1].owner==1 and two.models[1].gift~=first.gift,taken)
 C.command(sim,2,"Take",1,1)
 assert(#two.models==1)
 act("Equip",1,1,false)
@@ -210,7 +210,8 @@ act("Raise",10)
 assert(one.owned==.9)
 act("Shield",true,true)
 assert(one.guard and one.loyal)
-two.closed=false two.cash=1000000000 two.engineers=10
+assert(not two.closed)
+two.engineers=10
 act("Poach",2,false)
 assert(two.engineers==8)
 act("Push",1)

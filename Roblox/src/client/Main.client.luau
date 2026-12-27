@@ -228,8 +228,9 @@ local function finance(s)
     end
 end
 local workshop,experiments=require(script.Parent:WaitForChild("WorkshopView"))(ui,c,settings,studies,send,function() draw() end,cash)
-local tabs={"Обзор","Релиз","Модели","Рынок","Наука","Мощность","Финансы","Настройки","Мастерская","Лаборатория"}
-local pages={dashboard,maker,models,markets,lab,machines,finance,style,workshop,experiments}
+local sites,players=require(script.Parent:WaitForChild("Operations"))(ui,c,send,function() draw() end,cash,date)
+local tabs={"Обзор","Релиз","Модели","Рынок","Наука","Мощность","Финансы","Настройки","Мастерская","Лаборатория","Площадки","Игроки"}
+local pages={dashboard,maker,models,markets,lab,machines,finance,style,workshop,experiments,sites,players}
 draw=function(reset)
     ui.begin(dark,gold and player:GetAttribute("SingularityGold"),reset)
     if not state then line("Singularity   /   Подключение…","title") return end
