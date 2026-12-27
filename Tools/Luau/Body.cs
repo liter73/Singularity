@@ -247,7 +247,7 @@ sealed partial class Body(Writer w){
     }
     void Store(ExpressionSyntax x,Ex v){
         assigned++;
-        if(x is ElementAccessExpressionSyntax a&&T(a.Expression) is INamedTypeSymbol {Name:"Dictionary" or "SortedDictionary"}){var e=Seq(()=>Value(a.Expression),()=>Value(a.ArgumentList.Arguments[0].Expression));o.Add($"R.put({e[0]},{e[1]},{v})");return;}
+        if(x is ElementAccessExpressionSyntax a&&T(a.Expression) is INamedTypeSymbol {Name:"Dictionary" or "SortedDictionary"}){var e=Seq(()=>Value(a.Expression),()=>Keyed(Value(a.ArgumentList.Arguments[0].Expression),T(a.ArgumentList.Arguments[0].Expression)));o.Add($"R.put({e[0]},{e[1]},{v})");return;}
         o.Add($"{Place(x)}={v}");
     }
     Ex Assign(AssignmentExpressionSyntax a){
@@ -255,7 +255,7 @@ sealed partial class Body(Writer w){
         if(kind==SyntaxKind.SimpleAssignmentExpression){
             if(a.Left is IdentifierNameSyntax {Identifier.Text:"_"}&&M(a.Left).GetSymbolInfo(a.Left).Symbol is null or IDiscardSymbol){Effect(a.Right);return new("nil");}
             if(a.Left is ElementAccessExpressionSyntax d&&T(d.Expression) is INamedTypeSymbol {Name:"Dictionary" or "SortedDictionary"}){
-                var e=Seq(()=>Value(d.Expression),()=>Value(d.ArgumentList.Arguments[0].Expression),()=>Value(a.Right,T(a.Left)));assigned++;var held=a.Parent is ExpressionStatementSyntax?e[2]:Hold(e[2]);o.Add($"R.put({e[0]},{e[1]},{held})");return held;}
+                var e=Seq(()=>Value(d.Expression),()=>Keyed(Value(d.ArgumentList.Arguments[0].Expression),T(d.ArgumentList.Arguments[0].Expression)),()=>Value(a.Right,T(a.Left)));assigned++;var held=a.Parent is ExpressionStatementSyntax?e[2]:Hold(e[2]);o.Add($"R.put({e[0]},{e[1]},{held})");return held;}
             var v=Value(a.Right,T(a.Left));if(a.Parent is not (ExpressionStatementSyntax or ArrowExpressionClauseSyntax or ForStatementSyntax))v=Hold(v);Store(a.Left,v);return v;
         }
         if(kind==SyntaxKind.CoalesceAssignmentExpression){

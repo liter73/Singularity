@@ -172,6 +172,13 @@ end
 function R.dict() return {m={},o={}} end
 function R.put(d,k,v) if d.m[k]==nil then d.o[#d.o+1]=k end d.m[k]=v end
 function R.drop(d,k) if d.m[k]==nil then return false end d.m[k]=nil table.remove(d.o,table.find(d.o,k)) return true end
+-- A tuple as a key: objects are known by their numbers.
+local marks,marked=setmetatable({},{__mode="k"}),0
+function R.key(t)
+	local r=table.create(#t)
+	for i,x in t do if type(x)=="table" then local n=marks[x] if not n then marked+=1 n=marked marks[x]=n end r[i]="#"..n else r[i]=x end end
+	return table.concat(r,",")
+end
 function R.wipe(d) table.clear(d.m) table.clear(d.o) end
 function R.values(d) local r=table.create(#d.o) for i,k in d.o do r[i]=d.m[k] end return r end
 function R.sorted(d) local r=table.clone(d.o) table.sort(r) return r end
@@ -180,6 +187,14 @@ function R.deep(x)
 	if type(x)~="table" then return x end
 	local r=table.clone(x)
 	for k,v in r do if type(v)=="table" then r[k]=R.deep(v) end end
+	return r
+end
+
+-- The same value without classes, as it goes over the wire.
+function R.bare(x)
+	if type(x)~="table" then return x end
+	local r={}
+	for k,v in x do if type(v)~="function" then r[k]=R.bare(v) end end
 	return r
 end
 
@@ -211,21 +226,181 @@ local function fixed(v,digits)
 	local s=string.format("%."..digits.."f",n/p)
 	return if v<0 and n>0 then "-"..s else s
 end
-function R.format(v,f)
-	if f=="0" or f=="F0" then return fixed(v,0)
-	elseif f=="00" then return string.format("%02d",v)
-	elseif f=="P0" then return fixed(v*100,0).." %"
-	elseif f=="0.#" or f=="0.##" then
-		-- Only prices and sizes are written with decimals, always the Russian way.
-		local s=fixed(v,#f-2)
-		return (string.gsub(string.gsub(string.gsub(s,"0+$",""),"%.$",""),"%.",","))
+-- Numbers as the game writes them: "0.##" drops empty decimals, "#,0" sets thousands apart, "+0;−0;0" has its own look for each sign.
+local looks={}
+local function look(f)
+	local had=looks[f]
+	if had then return had end
+	local all={}
+	for i,part in string.split(f,";") do
+		local before,core,after=string.match(part,"^([^#0]*)([#0,%.]*)(.*)$")
+		local whole,rest=string.match(core,"^([^%.]*)%.?(.*)$")
+		all[i]={before=before,after=after,least=select(2,string.gsub(rest,"0","")),most=#rest,groups=string.find(whole,",",1,true)~=nil,pad=select(2,string.gsub(whole,"0","")),percent=string.find(part,"%",1,true)~=nil,none=core==""}
 	end
-	error("Unknown format "..f)
+	looks[f]=all
+	return all
+end
+function R.format(v,f)
+	if v~=v then return "—" end
+	local kind=string.match(f,"^([FNP])%d$")
+	if kind then local n=tonumber(string.sub(f,2)) f=if kind=="N" then "#,0" elseif kind=="P" then "0"..(if n>0 then "."..string.rep("0",n) else "").." %" else "0"..(if n>0 then "."..string.rep("0",n) else "") end
+	local all=look(f)
+	local part=all[1]
+	local signed=#all>1
+	if signed then
+		if v<0 then part=all[2] elseif v==0 and all[3] then part=all[3] end
+		-- What rounds to nothing is written as nothing.
+		if part~=all[3] and all[3] and tonumber(fixed(abs(v)*(if part.percent then 100 else 1),part.most))==0 then part=all[3] end
+	end
+	if part.none then return part.before..part.after end
+	local x=if signed then abs(v) else v
+	local s=fixed(if part.percent then x*100 else x,part.most)
+	if part.most>part.least then
+		for _=1,part.most-part.least do if string.sub(s,-1)=="0" then s=string.sub(s,1,-2) else break end end
+		if string.sub(s,-1)=="." then s=string.sub(s,1,-2) end
+	end
+	local minus=string.sub(s,1,1)=="-"
+	if minus then s=string.sub(s,2) end
+	local whole,rest=string.match(s,"^(%d+)%.?(%d*)$")
+	if whole==nil then return s end
+	if #whole<part.pad then whole=string.rep("0",part.pad-#whole)..whole end
+	if part.groups then whole=string.reverse((string.gsub(string.reverse(whole),"(%d%d%d)","%1 "))) whole=string.gsub(string.match(whole,"^%s*(.*)$")," ","\u{A0}") end
+	return (if minus then "-" else "")..part.before..whole..(if rest~="" then ","..rest else "")..part.after
+end
+function R.upperChar(c)
+	if c>=97 and c<=122 or c>=0x430 and c<=0x44F then return c-32 end
+	return if c==0x451 then 0x401 else c
+end
+function R.isUpper(c) return R.lowerChar(c)~=c end
+function R.upper(s) local r={} for _,c in utf8.codes(s) do r[#r+1]=utf8.char(R.upperChar(c)) end return table.concat(r) end
+local function plain(x) return (string.gsub(x,"%p","%%%0")) end
+function R.replace(s,x,y) return (string.gsub(s,plain(x),(string.gsub(y,"%%","%%%%")))) end
+function R.trimStart(s) return string.match(s,"^%s*(.*)$") end
+function R.trimEnd(s,...)
+	local cut={...}
+	while s~="" do
+		local at=utf8.offset(s,-1)
+		if not table.find(cut,utf8.codepoint(s,at)) then break end
+		s=string.sub(s,1,at-1)
+	end
+	return s
+end
+function R.indexOf(s,x) local at=string.find(s,x,1,true) return if at then utf8.len(s,1,at)-1 else -1 end
+-- Puts another word in place of a whole word, but not inside the quotes of a name.
+function R.swapWord(s,x,y)
+	local out,from={},1
+	local function letter(c) return c~=nil and (c==95 or c>=48 and c<=57 or R.lowerChar(c)~=c or R.isLower(c)) end
+	while true do
+		local a,b=string.find(s,x,from,true)
+		if not a then break end
+		local before=if a>1 then utf8.codepoint(s,utf8.offset(s,-1,a)) else nil
+		local after=if b<#s then utf8.codepoint(s,b+1) else nil
+		out[#out+1]=string.sub(s,from,a-1)
+		out[#out+1]=if before==0xAB or letter(before) or after==0xBB or letter(after) then x else y
+		from=b+1
+	end
+	out[#out+1]=string.sub(s,from)
+	return table.concat(out)
+end
+-- A text that is the same for equal values.
+function R.mark(x)
+	if type(x)~="table" then return tostring(x) end
+	local keys={}
+	for k in x do keys[#keys+1]=k end
+	table.sort(keys,function(a,b) return tostring(a)<tostring(b) end)
+	for i,k in keys do keys[i]=tostring(k).."="..R.mark(x[k]) end
+	return "{"..table.concat(keys,",").."}"
+end
+
+-- ---- more lists, for the screens
+function R.removeSame(t,x) local i=R.find(t,x) if i>0 then table.remove(t,i) end return i>0 end
+function R.insert(t,at,list) for i,x in list do table.insert(t,at+i,x) end end
+function R.turned(t) local n=#t local r=table.create(n) for i,x in t do r[n+1-i]=x end return r end
+function R.turn(t) local n=#t for i=1,n//2 do t[i],t[n+1-i]=t[n+1-i],t[i] end end
+function R.set(list) local d=R.dict() for _,x in list do R.put(d,x,true) end return d end
+function R.join(d,x) if d.m[x] then return false end R.put(d,x,true) return true end
+function R.dropWhere(d,f) local gone=0 for i=#d.o,1,-1 do local k=d.o[i] if f(k) then d.m[k]=nil table.remove(d.o,i) gone+=1 end end return gone end
+function R.room(n) return table.create(n) end
+-- Sorts further what is already sorted. The sort before it is remembered only while somebody asks for it.
+R.recall=nil
+local sortOnce=R.orderBy
+function R.orderBy(list,...)
+	local r=sortOnce(list,...)
+	if R.recall then R.recall[r]={list,...} end
+	return r
+end
+function R.thenBy(sorted,f,down)
+	local how=R.recall[sorted]
+	local all=table.clone(how)
+	all[#all+1]=f all[#all+1]=down
+	return R.orderBy(table.unpack(all))
+end
+-- The one who leads a match, or nothing.
+function R.host(party) return if party~=nil and party.Leads then party else nil end
+
+-- ---- points, rectangles and colours
+local Point={}
+Point.__index=Point
+local function v2(x,y) return setmetatable({X=x,Y=y},Point) end
+R.v2=v2
+function Point.__add(a,b) return v2(a.X+b.X,a.Y+b.Y) end
+function Point.__sub(a,b) return v2(a.X-b.X,a.Y-b.Y) end
+function Point.__unm(a) return v2(-a.X,-a.Y) end
+function Point.__mul(a,b)
+	if type(a)=="number" then return v2(a*b.X,a*b.Y) elseif type(b)=="number" then return v2(a.X*b,a.Y*b) end
+	return v2(a.X*b.X,a.Y*b.Y)
+end
+function Point.__div(a,b) return if type(b)=="number" then v2(a.X/b,a.Y/b) else v2(a.X/b.X,a.Y/b.Y) end
+function Point.__eq(a,b) return a.X==b.X and a.Y==b.Y end
+function Point:Length() return math.sqrt(self.X*self.X+self.Y*self.Y) end
+function Point:DistanceTo(b) return (self-b):Length() end
+function Point:DistanceSquaredTo(b) local x,y=self.X-b.X,self.Y-b.Y return x*x+y*y end
+function Point:Lerp(b,k) return v2(self.X+(b.X-self.X)*k,self.Y+(b.Y-self.Y)*k) end
+R.Vector2_Zero=v2(0,0)
+local Rect={}
+Rect.__index=Rect
+function R.rect(x,y,w,h) return setmetatable({Position=v2(x,y),Size=v2(w,h)},Rect) end
+function R.rectOf(p,s) return R.rect(p.X,p.Y,s.X,s.Y) end
+function R.rectAt(p,w,h) return R.rect(p.X,p.Y,w,h) end
+function R.rectTo(x,y,s) return R.rect(x,y,s.X,s.Y) end
+function Rect:HasPoint(p) local a,s=self.Position,self.Size return p.X>=a.X and p.Y>=a.Y and p.X<a.X+s.X and p.Y<a.Y+s.Y end
+function Rect:GetCenter() return v2(self.Position.X+self.Size.X/2,self.Position.Y+self.Size.Y/2) end
+function Rect:End() return self.Position+self.Size end
+function Rect:Intersects(b) local p,s,q,z=self.Position,self.Size,b.Position,b.Size return p.X<q.X+z.X and q.X<p.X+s.X and p.Y<q.Y+z.Y and q.Y<p.Y+s.Y end
+function Rect:Expand(p)
+	local a,e=self.Position,self:End()
+	local x,y=math.min(a.X,p.X),math.min(a.Y,p.Y)
+	return R.rect(x,y,math.max(e.X,p.X)-x,math.max(e.Y,p.Y)-y)
+end
+-- Every colour exists once, so colours can be compared and used as keys.
+local Color={}
+Color.__index=Color
+local colors={}
+function R.color(r,g,b,a)
+	a=a or 1
+	local function part(x) return floor(math.clamp(x,0,1)*255+.5) end
+	local x,y,z,w=part(r),part(g),part(b),floor(math.clamp(a,0,1)*1000+.5)
+	local key=((x*256+y)*256+z)*1001+w
+	local had=colors[key]
+	if not had then had=setmetatable({R=x/255,G=y/255,B=z/255,A=w/1000},Color) colors[key]=had end
+	return had
+end
+function R.veil(c,a) return R.color(c.R,c.G,c.B,a) end
+function Color:Lerp(b,k) return R.color(self.R+(b.R-self.R)*k,self.G+(b.G-self.G)*k,self.B+(b.B-self.B)*k,self.A+(b.A-self.A)*k) end
+-- Is a point inside of an outline?
+function R.within(p,ring)
+	local inside,j=false,#ring
+	for i,a in ring do
+		local b=ring[j]
+		if (a.Y>p.Y)~=(b.Y>p.Y) and p.X<(b.X-a.X)*(p.Y-a.Y)/(b.Y-a.Y)+a.X then inside=not inside end
+		j=i
+	end
+	return inside
 end
 
 -- Builds the rules: every class gets its table, then the files fill them, then the values are computed.
-function R.build(index,load)
-	local D={}
+function R.build(index,load,D)
+	D=D or {}
 	for _,name in index.Classes do D[name]={} end
 	for _,file in index.Files do load(file)(D,R) end
 	load("Values")(D,R)

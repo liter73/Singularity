@@ -440,7 +440,7 @@ sealed partial class Body {
             case "Dictionary.Clear":return new($"R.wipe({self()})",10,true);
             case "Dictionary.Remove" or "SortedDictionary.Remove":{var v=V(self);return new($"R.drop({v[0]},{v[1]})",10,true);}
             case "Dictionary.TryGetValue" or "SortedDictionary.TryGetValue":{
-                var v=Seq(self,()=>Value(given[0].Expression));var x=given[1].Expression;string name;
+                var v=Seq(self,()=>Keyed(Value(given[0].Expression),T(given[0].Expression)));var x=given[1].Expression;string name;
                 if(x is DeclarationExpressionSyntax {Designation:SingleVariableDesignationSyntax d}){name=Local(M(d).GetDeclaredSymbol(d)!);Hoist(name);}else if(x is DeclarationExpressionSyntax or IdentifierNameSyntax{Identifier.Text:"_"})return new($"{v[0].At(10)}.m[{v[1]}]~=nil",Ex.Compare);else name=Place(x);
                 o.Add($"{name}={v[0].At(10)}.m[{v[1]}]");string zero=w.Zero(s.Parameters[1].Type);if(zero=="nil")return new($"{name}~=nil",Ex.Compare);
                 string h=Temp();o.Add($"local {h}={name}~=nil");o.Add($"if not {h} then {name}={zero} end");return new(h);}
@@ -458,5 +458,7 @@ sealed partial class Body {
         }
         return new($"self:{s.Name}({string.Join(",",parts)})",10,true);
     }
+    // Equal tuples have to find the same place of a dictionary, so they become a text.
+    static Ex Keyed(Ex e,ITypeSymbol t)=>Bare(t) is INamedTypeSymbol {IsTupleType:true}?new($"R.key({e})"):e;
     static Ex Shifted(string s)=>new(s+"-1",Ex.Add);
 }
