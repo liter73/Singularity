@@ -78,9 +78,9 @@ public partial class Main {
         void Type(string text){foreach(char c in text)_Input(new InputEventKey{Unicode=c,Pressed=true});}
         void Hit(Key key)=>_Input(new InputEventKey{Keycode=key,PhysicalKeycode=key,Pressed=true});
         g=null;Welcome();SaveStudio();Expect(!LoadStudio()&&opening&&page==Page.Home,"nothing to load at the first start");
-        await Press("Начать первую партию");Expect(page==Page.Solo&&Filling&&typing!="","a form for the first campaign");await Press("Обычный");Type("OpenAI");Hit(Key.Enter);Expect(opening,"a rival's name is refused");for(int i=0;i<6;i++)Hit(Key.Backspace);
-        Type("Дальний  свет");await Press("Скромный");preview=false;Hit(Key.Enter);
-        Expect(!opening&&Us.Name=="Дальний  свет"&&Us.Cash==Starts[0].Cash&&FileAccess.FileExists(StudioPath),"a campaign begins and is saved");preview=true;
+        await Press("Начать первую партию");Expect(page==Page.Solo&&Filling&&typing!="","a form for the first campaign");await Press("Обычный старт");await Press("Название студии");Type("OpenAI");Hit(Key.Enter);Expect(opening,"a rival's name is refused");for(int i=0;i<6;i++)Hit(Key.Backspace);
+        Type("Дальний  свет");await Press("Деньги: "+Usd(1_600_000));preview=false;Hit(Key.Enter);
+        Expect(!opening&&Us.Name=="Дальний  свет"&&Us.Cash==1_600_000&&FileAccess.FileExists(StudioPath),"a campaign begins and is saved");preview=true;
         Hit(Key.M);Expect(g.Month==1,"M goes to the next month");Hit(Key.Space);Expect(pace>0,"time runs");Hit(Key.F1);Expect(guide&&pace==0,"help stops the time");await Sees("");Hit(Key.Escape);Expect(!guide,"help closed");
         await Press("Меню");await Press("Название:");for(int i=0;i<20;i++)Hit(Key.Backspace);Type("Маяк");Hit(Key.Space);Expect(pace==0,"keys go to the text");await Press("Сохранить");
         Expect(Us.Name=="Маяк"&&g.Notes.Any(n=>n.Studio=="Маяк")&&g.Notes.All(n=>n.Studio!="Дальний  свет"),"a new name reaches the news");

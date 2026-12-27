@@ -19,7 +19,8 @@ public static class Codes {
         long body=Stir((long)Rules<<26|(long)key.Mode<<23|(long)key.Purse<<20|(uint)key.Seed),all=body<<10|Check(body);
         return string.Concat(Enumerable.Range(0,8).Select(i=>(i==4?"-":"")+Signs[(int)(all>>35-5*i&31)]));
     }
-    public static string Of(World w)=>Write(new(w.Mode,w.Purse,w.Seed));
+    // The world of a match belongs to its host, nobody can begin it again alone.
+    public static string Of(World w)=>w.Match!=null?"":Write(new(w.Mode,w.Purse,w.Seed));
     // People type small letters, spaces and letters of the other keyboard that look the same.
     static string Clean(string text){
         const string other="АВСЕНКМРТХУ",same="ABCEHKMPTXY";

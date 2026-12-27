@@ -208,11 +208,12 @@ public partial class Main {
     }
     void StudioMenu(){
         overlay=true;hit.Clear();named.Clear();hint="";
-        Veil();Panel(364,166,344,410);
-        T("Меню",392,212,26,ink);int y=232;
+        Veil();Panel(364,138,344,Online?410:466);
+        T("Меню",392,184,26,ink);int y=204;
         void Row(string text,Action act,bool on=false){Button(text,392,y,288,46,()=>{menu=false;act();},on);y+=56;}
         Row("Продолжить",()=>{},true);Row("Помощь  "+KeyOf(Act.Help),()=>guide=true);Row("Настройки",()=>settings=true);
         Row(Us.Name==World.NoName?"Назвать студию":"Название: "+Us.Name,()=>Ask("Как назвать студию?",Us.Name==World.NoName?"":Us.Name,World.NameLimit,"Название видно в статистике и новостях. Сменить его можно в любой момент.",World.NameBlock,s=>{if(Go(()=>g.Rename(Us,s)))note=$"Теперь ваша студия называется «{Us.Name}».";}));
+        if(Codes.Of(g) is {Length:>0} code)Row("Код мира: "+code,()=>{DisplayServer.ClipboardSet(code);note="Код мира скопирован. Друг введёт его в новой партии и получит такой же мир.";});
         Row("В главное меню",()=>Welcome());
         Row("Сохранить и выйти",Quit);
     }

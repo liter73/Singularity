@@ -80,7 +80,7 @@ public partial class Main {
         Put(bold,Cut(bold,tip.What,x+w-side-14-tx,14),tx,y+86,14,ink);Put(bold,gain,x+w-side,y+86,14,on?deep:copper);Tip((int)way.Position.X,(int)way.Position.Y,(int)way.Size.X,32,tip.How);Link(way,"Лучший совет",()=>{modelView=1;ShowModel(at);});
     }
     // Models that can be released today. The small ones wait for their flagship.
-    IEnumerable<Model> Ready()=>Us.Models.Where(m=>m.Out<0&&!World.Waits(Us,m));
+    IEnumerable<Model> Ready()=>Us.Models.Where(m=>m.Fresh&&!World.Waits(Us,m));
     // News for the home screen: the world, own affairs and what the rivals bring to the market. Deliveries are routine.
     bool Matters(Note n)=>g.Heard(n)&&(n.Studio==""?!n.Quiet:n.Studio==Us.Name?!Routine(n):n.About==Topic.Release||n.Text.StartsWith("На рынок выходит"));
     static bool Routine(Note n)=>n.About==Topic.Servers&&n.Quiet;

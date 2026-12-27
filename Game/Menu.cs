@@ -13,8 +13,8 @@ public partial class Main {
     bool opening,within; // the menu is on the screen, a campaign waits behind it
     float opened; // when the page came up
     void ShowPage(Page p){
-        page=p;typing="";binding=-1;settled="";netTrouble="";scroll=0;opened=t;blanks.Clear();blankOrder.Clear();
-        if(p==Page.Solo&&Filling)Fill("Название студии");if(p!=Page.Net)StopScout();
+        page=p;pastAt=-1;typing="";binding=-1;settled="";netTrouble="";scroll=0;opened=t;blanks.Clear();blankOrder.Clear();
+        if(p==Page.Solo&&Filling)Form();if(p!=Page.Net)StopScout();
     }
     // The menu over a campaign or instead of it.
     void Welcome(Page first=Page.Home){
@@ -22,14 +22,14 @@ public partial class Main {
         nameDraft=g==null||g.Me.Name==World.NoName?"":g.Me.Name;ShowPage(first);
     }
     // A new campaign goes to an empty place while there is one.
-    void Anew(){Welcome(Page.Solo);int free=Array.IndexOf(cards,null);if(free>=0)slotAt=free;else fresh=true;Fill("Название студии");}
+    void Anew(){Welcome(Page.Solo);int free=Array.IndexOf(cards,null);if(free>=0)slotAt=free;else fresh=true;Form();}
     bool Resumable=>cards[slot] is {Month:>=0};
     void Carry(){if(g!=null&&Resumable){opening=false;typing="";if(!within)pace=0;KeepSettings();}else{ShowPage(Page.Solo);}}
     void WelcomeKey(InputEventKey key){
         if(!key.Pressed)return;
         if(party!=null){RoomKey(key);return;}
         if(TypeKey(key))return;
-        if(key.Keycode==Key.Escape){if(page==Page.Solo&&fresh)fresh=false;else if(page!=Page.Home)ShowPage(Page.Home);else if(within)opening=false;}
+        if(key.Keycode==Key.Escape){if(page==Page.Solo&&fresh)fresh=false;else if(page==Page.Past&&pastAt>=0)pastAt=-1;else if(page!=Page.Home)ShowPage(Page.Home);else if(within)opening=false;}
         else if(key.Keycode is Key.Up or Key.Down){int n=MenuPages.Length+1,at=page==Page.Home?0:Array.FindIndex(MenuPages,p=>p.Page==page)+1;at=(at+(key.Keycode==Key.Down?1:n-1))%n;ShowPage(at==0?Page.Home:MenuPages[at-1].Page);typing="";}
         else if(key.Keycode is Key.Enter or Key.KpEnter){if(page==Page.Home)Carry();else if(page==Page.Solo){if(Filling)StartCampaign();else ContinueCampaign();}}
     }
@@ -107,56 +107,58 @@ public partial class Main {
 
     // Three places for campaigns of one player.
     void DrawSolo(){
-        PageHead("Одиночная игра","Семь соперников, двенадцать лет. Игра сама записывает каждый ваш шаг.");const int w=344;
+        PageHead("Одиночная игра","Девять соперников и пять разных начал. Игра сама записывает каждый ваш шаг.");const int w=344;
         for(int i=0;i<Slots;i++){
             int k=i,y=150+i*112;var c=cards[i];var box=new Rect2(PageX,y,w,100);bool on=slotAt==i,hover=box.HasPoint(pointer);
             Box(PageX,y,w,100,on?pick:hover?over:panel,on||hover?copper:edge,10,on?2:1);if(on)Box(PageX,y+14,4,72,copper,copper,2);
             Put(bold,c==null?"Свободное место":Cut(bold,c.Name,w-44,18),PageX+22,y+34,18,c==null?dim:ink);
             Put(sans,c==null?"Новая партия":c.Month<0?"Сохранение другой версии":c.Closed?"Студия закрылась":c.Over?"Партия завершена":Capital(Dates.Name(c.Month)),PageX+22,y+60,15,dim);
             if(c is {Month:>=0,Closed:false})Put(sans,$"{c.Place}-е место из {c.Of}",PageX+22,y+83,15,copper);
-            Link(box,"Партия "+(i+1),()=>{slotAt=k;fresh=false;settled="";if(cards[k]==null)Fill("Название студии");else typing="";});
+            Link(box,"Партия "+(i+1),()=>{slotAt=k;fresh=false;settled="";if(cards[k]==null)Form();else typing="";});
         }
         const int x=PageX+w+24,wide=PageW-w-24;Panel(x,150,wide,650);if(Filling)DrawForm(x+32,150,wide-64,650);else DrawSaved(x+32,150,wide-64,650,cards[slotAt]);
     }
+    // Everything a campaign begins with: the name, the start, the purse and the world.
     void DrawForm(int x,int y,int w,int h){
-        Put(bold,"Новая партия",x,y+50,26,ink);Put(bold,"Название студии",x,y+92,16,ink);
-        Field("Название студии",x,y+104,w,50,()=>nameDraft,v=>nameDraft=v,World.NameLimit,"Можно придумать позже",StartCampaign);
-        string wrong=nameDraft==""?"":World.NameBlock(nameDraft);if(wrong!="")Put(sans,wrong+".",x,y+178,15,gold);
-        Put(bold,"Деньги на старте",x,y+218,16,ink);int part=(w-24)/3;
-        for(int i=0;i<Starts.Length;i++){
-            int k=i,cx=x+i*(part+12);var s=Starts[i];var box=new Rect2(cx,y+232,part,150);bool on=startAt==i,hover=box.HasPoint(pointer);
-            Box(cx,y+232,part,150,on?pick:hover?over:panel,on||hover?copper:edge,10,on?2:1);
-            Put(bold,s.Name,cx+18,y+262,17,ink);Put(mono,Usd(s.Cash),cx+18,y+292,19,on?copper:ink);Para(s.About,cx+18,y+320,part-32,15,dim);Link(box,s.Name,()=>startAt=k);
+        const int list=272,gap=24;int rx=x+list+gap,rw=w-list-gap;bool busy=brew!=null;var start=Starts.Of(startMode);
+        Put(bold,"Новая партия",x,y+46,26,ink);
+        Put(bold,"Название студии",x,y+82,15,ink);Field("Название студии",x,y+92,list,46,()=>nameDraft,v=>nameDraft=v,World.NameLimit,"Можно придумать позже",StartCampaign,enabled:!busy);
+        string wrong=nameDraft==""?"":World.NameBlock(nameDraft);if(wrong!="")Put(sans,wrong+".",x,y+160,14,gold);
+        // The code follows every choice below, and a code of a friend makes the choices.
+        Put(bold,"Код мира",rx,y+82,15,ink);Field("Код мира",rx,y+92,160,46,()=>codeDraft,TypeCode,12,"",StartCampaign,enabled:!busy);
+        Button("Скопировать",rx+170,y+96,130,38,()=>{DisplayServer.ClipboardSet(codeDraft);settled="код";},false,!busy&&Codes.Fault(codeDraft)=="");Button("Другой мир",rx+310,y+96,rw-310,38,NewSeed,false,!busy);
+        string bad=Codes.Fault(codeDraft);Para(bad!=""?bad+".":settled=="код"?"Код скопирован, его можно отправить другу.":"Друг введёт этот код и получит такой же мир: тех же соперников и те же цены.",rx,y+160,rw,14,bad!=""?gold:dim);
+        Put(bold,"Начало партии",x,y+214,15,ink);
+        for(int i=0;i<Starts.All.Length;i++){
+            var s=Starts.All[i];int ry=y+226+i*50;var box=new Rect2(x,ry,list,44);bool on=s.Mode==startMode,hover=!busy&&!on&&box.HasPoint(pointer);
+            Box(x,ry,list,44,on?pick:hover?over:panel,on||hover?copper:edge,8,on?2:1);if(on)Box(x,ry+9,4,26,copper,copper,2);
+            string best=BestPlace(s.Mode) is {} place?place+"-е место":"";int size=Snug(bold,s.Name,list-36-(best==""?0:Len(sans,best,13)+8),16);Put(bold,s.Name,x+18,ry+28,size,ink);
+            if(best!="")Put(sans,best,x+list-14-Len(sans,best,13),ry+28,13,best[0]=='1'&&best[1]=='-'?copper:dim);
+            if(!busy)Link(box,s.Name,()=>PickStart(s.Mode));
         }
-        var old=cards[slotAt];if(old!=null)Para($"Партия «{old.Name}» исчезнет с этого места, когда вы начнёте новую.",x,y+h-104,w-240,15,gold);
-        else if(!preview&&cards.All(c=>c==null)&&Enumerable.Range(2,3).Any(v=>FileAccess.FileExists($"user://studio-v{v}.json")))Para("Прежняя партия осталась на диске, но правила с тех пор изменились. Доиграть её можно в прошлой версии игры.",x,y+h-104,w-240,15,dim);
-        if(old!=null)Button("Отмена",x,y+h-70,130,46,()=>{fresh=false;typing="";});
-        Button("Начать",x+w-200,y+h-70,200,46,StartCampaign,true,nameDraft==""||World.NameBlock(nameDraft)=="");
+        Box(rx,y+226,rw,244,navy,edge,10);int line=y+258;Put(bold,start.Name,rx+20,line,19,ink);
+        Put(sans,$"С {From(start.From)} года, {(start.From==0?"от полутора до двух часов":"чуть больше часа")}",rx+20,line+24,14,dim);
+        line=Para(start.About,rx+20,line+56,rw-40,16,ink);int end=Para(start.Rule,rx+34,line+8,rw-54,15,dim);R(rx+20,line-6,3,end-line-7,copper);
+        var past=pasts.Where(p=>Solo(p)&&p.Mode==startMode).OrderBy(p=>p.Closed).ThenByDescending(p=>p.Stake).FirstOrDefault();
+        Put(sans,past==null?"Такую партию вы ещё не доигрывали.":past.Closed?"В прошлый раз студия закрылась.":$"Ваш рекорд: {past.Place}-е место, {Usd(past.Stake)}.",rx+20,y+452,14,past==null?dim:copper);
+        Put(bold,"Деньги на старте",x,y+504,15,ink);Para(Wallets[startAt],x,y+526,list,14,dim);
+        Answers("Деньги",rx,y+484,rw,40,start.Purses.Select(v=>Usd(v)).ToArray(),startAt,i=>{startAt=i;TellCode();},!busy);
+        var old=cards[slotAt];if(busy){}else if(old!=null)Para($"Партия «{old.Name}» исчезнет с этого места, когда вы начнёте новую.",x+146,y+h-52,w-370,14,gold);
+        else if(!preview&&cards.All(c=>c==null)&&Enumerable.Range(2,3).Any(v=>FileAccess.FileExists($"user://studio-v{v}.json")))Para("Прежняя партия осталась на диске, но правила с тех пор изменились. Доиграть её можно в прошлой версии игры.",x,y+h-60,w-230,14,dim);
+        if(old!=null)Button("Отмена",x,y+h-70,130,46,()=>{fresh=false;typing="";},false,!busy);
+        if(busy)Put(sans,"Соперники проживают годы до вашего прихода…",x+w-216-Len(sans,"Соперники проживают годы до вашего прихода…",14),y+h-42,14,copper);else if(settled=="мир")Put(sans,"Не получилось создать мир. Попробуйте другой код.",x+146,y+h-42,14,gold);
+        Button(busy?"Готовим мир":"Начать",x+w-200,y+h-70,200,46,StartCampaign,true,!busy&&FormBlock()=="");
     }
     void DrawSaved(int x,int y,int w,int h,Saved c){
-        void Anew_(int at)=>Button("Новая партия здесь",at,y+h-70,210,46,()=>{fresh=true;Fill("Название студии");});
+        void Anew_(int at)=>Button("Новая партия здесь",at,y+h-70,210,46,()=>{fresh=true;Form();});
         if(c.Month<0){Put(bold,"Сохранение другой версии",x,y+50,26,ink);Para("Правила с тех пор изменились. Эту партию можно доиграть в той версии игры, которая её записала.",x,y+84,w,16,dim);Anew_(x);return;}
         Put(bold,Cut(bold,c.Name,w,28),x,y+52,28,ink);
-        Put(sans,c.Closed?"Деньги закончились в "+In(c.Month)+".":c.Over?"Партия завершена, можно посмотреть итоги.":$"{Capital(Dates.Name(c.Month))}. До конца партии {Count(Dates.Last-c.Month,"месяц","месяца","месяцев")}.",x,y+82,16,dim);
+        string kind=c.Mode==Mode.Usual?"":Starts.Of(c.Mode).Name+". ";
+        Put(sans,kind+(c.Closed?"Деньги закончились в "+In(c.Month)+".":c.Over?"Партия завершена, можно посмотреть итоги.":$"{Capital(Dates.Name(c.Month))}. До конца партии {Count(Dates.Last-c.Month,"месяц","месяца","месяцев")}."),x,y+82,16,dim);
         Panel(x,y+104,w,372,true);const float k=.5f;var at=new Vector2(x+w-UsaMap.Sheet.X*k-14,y+134);Country(at,k,landNight,lineNight);Lights(at,k,c.Lamps,c.Seat,9,Math.Max(1,c.Month),false);
         int fy=y+140;foreach(var (name,value) in new[]{("Место",c.Closed?"—":$"{c.Place}-е из {c.Of}"),("Деньги",Usd(c.Cash)),("Моделей",Num(c.Models)),("Площадок",Num(c.Lamps.Count(l=>l.Studio==c.Seat))),("Мощность",Mega(c.Lamps.Where(l=>l.Studio==c.Seat).Sum(l=>l.MW)))}){Put(sans,name,x+22,fy,14,dim);Put(mono,value,x+22,fy+24,19,ink);fy+=66;}
+        if(c.Code!=""){Put(sans,"Код мира",x,y+513,15,dim);Put(mono,c.Code,x+78,y+514,18,ink);Word(settled=="код"?"Скопирован":"Скопировать",x+200,y+513,15,()=>{DisplayServer.ClipboardSet(c.Code);settled="код";});Put(sans,"Друг с этим кодом получит такой же мир.",x+318,y+513,14,dim);}
         Button(c.Over?"Посмотреть итоги":"Продолжить",x+w-200,y+h-70,200,46,ContinueCampaign,true);Anew_(x);
         bool sure=settled=="слот"+slotAt;Word(sure?"Нажмите ещё раз, партия исчезнет":"Удалить партию",x+232,y+h-41,15,()=>{if(!sure){settled="слот"+slotAt;return;}settled="";Erase(slotAt);},sure?gold:dim);
-    }
-
-    // Finished campaigns and matches.
-    int pastKind;
-    void DrawPasts(){
-        PageHead("Итоги партий","Лучшие сверху. Место считают по доле основателей за последний год.");
-        var all=pasts.Where(p=>pastKind==0||pastKind==1==string.IsNullOrEmpty(p.With)).OrderBy(p=>p.Closed).ThenByDescending(p=>p.Stake).ToArray();Panel(PageX,150,PageW,650);midX=PageX+28;midW=PageW-56;
-        Answers("Показать",PageX+PageW-388,166,360,38,["Все","Одиночные","Сетевые"],pastKind,i=>{pastKind=i;scroll=0;});
-        if(all.Length==0){Put(bold,pasts.Count==0?"Законченных партий пока нет":"Таких партий пока нет",midX,238,20,ink);Para("Партия попадёт сюда, когда закончится 2030 год или когда студия закроется.",midX,268,620,16,dim);return;}
-        const int per=11;int first=Turn(all.Length,per,midX,168),y=238;
-        Heads(y,("Место",0,false),("Студия",70,false),("С кем",330,false),("Моделей",676,true),("Крупнейшая",812,true),("Доля основателей",978,true),("Когда",midW,true));
-        foreach(var p in all.Skip(first).Take(per)){
-            y+=46;string with=string.IsNullOrEmpty(p.With)?"в одиночку":p.With;
-            Put(bold,p.Closed?"—":p.Won&&p.With!=""?"1":p.Place.ToString(),midX+4,y,19,p.Won||p.Place==1&&!p.Closed&&string.IsNullOrEmpty(p.With)?copper:ink);Cell(p.Name,70,y,false,null,true,244);Cell(with,330,y,false,dim,false,Len(sans,with,16)>250?250:270);
-            Cell(Num(p.Models),676,y,true);Cell(p.Largest>0?Params(p.Largest):"—",812,y,true);Cell(p.Closed?"закрылась":Usd(p.Stake),978,y,true,p.Closed?dim:null);Cell(p.Day,midW,y,true,dim);R(midX,y+16,midW,1,rule);
-        }
     }
 }
