@@ -167,7 +167,10 @@ public partial class Main {
         foreach(bool dark in new[]{true,false}){
             UseTheme(dark);
             foreach(var (name,text,back) in new[]{("ink on a panel",ink,panel),("ink on paper",ink,paper),("ink on the chosen row",ink,pick),("notes on a panel",dim,panel),("notes on the bar",dim,bar),("notes on the chosen row",dim,pick),
-                ("good",cyan,panel),("bad",gold,panel),("a button",white,copper),("a link",copper,panel)})Expect(Contrast(text,back)>=4.5,$"{(dark?"dark":"light")}: {name} {Contrast(text,back):F1}");
+                ("good",cyan,panel),("bad",gold,panel),("a button",onAccent,copper),("tooltip",onNight,night),("hover link",onNight,Hex(0x232b32)),("disabled",faint,navy),("a link",copper,panel)})Expect(Contrast(text,back)>=4.5,$"{(dark?"dark":"light")}: {name} {Contrast(text,back):F1}");
+            foreach(var bg in Series.Concat(BranchInk).Concat(new[]{mark,second,deep,leaf,edge,Evening(copper),night,coal,panel})
+                    .Concat(Enumerable.Range(0,101).Select(n=>coolest.Lerp(warmest,n/100f))))
+                Expect(Contrast(OnFill(bg),bg)>=4.5,$"label on {bg.ToHtml(false)}");
             foreach(var tint in Series.Append(second).Append(mark))Expect(Contrast(tint,panel)>=3,$"{(dark?"dark":"light")}: line {tint.ToHtml(false)} {Contrast(tint,panel):F1}");
         }
         preview=false;theme=1;KeepSettings();theme=0;UseTheme(false);OpenSettings();Expect(dusk,"the theme is kept");preview=true;

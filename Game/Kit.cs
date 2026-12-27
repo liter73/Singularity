@@ -135,7 +135,7 @@ public partial class Main {
     }
     void LiveLink(string text,Action act){
         var box=new Rect2(LiveX+14,liveY-4,Len(bold,text,15)+12,28);
-        Put(bold,text,LiveX+18,liveY+15,15,box.HasPoint(pointer)?white:glow);Link(box,text,act);liveY+=32;
+        Put(bold,text,LiveX+18,liveY+15,15,box.HasPoint(pointer)?onNight:glow);Link(box,text,act);liveY+=32;
     }
     void LiveButton((string Text,Action Act,bool On) b){Button(b.Text,LiveX+18,liveY,LiveW-36,38,b.Act,false,b.On);liveY+=46;}
     void Say(string text,Color? tint=null){liveY=Para(text,LiveX+18,liveY+14,LiveW-36,14,tint??dim)-4;}

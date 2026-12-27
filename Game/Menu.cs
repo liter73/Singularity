@@ -51,7 +51,7 @@ public partial class Main {
         Para("Своя студия искусственного интеллекта, 2019–2030 годы",40,116,250,15,dim);
         // What most people come for.
         bool first=!Resumable;var go=new Rect2(24,168,288,74);bool over_=go.HasPoint(pointer);Box(24,168,288,74,over_?deep:copper,over_?deep:copper,10);
-        Put(bold,first?"Начать первую партию":"Продолжить",44,first?212:198,first?18:19,white);if(!first){var c=cards[slot];Put(sans,Cut(sans,c.Name+(c.Over?", партия завершена":", "+Dates.Name(c.Month)),248,15),44,224,15,white);}
+        Put(bold,first?"Начать первую партию":"Продолжить",44,first?212:198,first?18:19,OnFill(over_?deep:copper));if(!first){var c=cards[slot];Put(sans,Cut(sans,c.Name+(c.Over?", партия завершена":", "+Dates.Name(c.Month)),248,15),44,224,15,OnFill(over_?deep:copper));}
         Link(go,first?"Начать первую партию":"Продолжить",Carry);
         for(int i=0;i<MenuPages.Length;i++){
             var (p,name)=MenuPages[i];int y=268+i*54;var box=new Rect2(0,y,NavW,48);bool on=p==page,hover=box.HasPoint(pointer);

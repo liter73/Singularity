@@ -167,8 +167,8 @@ public partial class Main {
             int k=i;bool on=i==shelf,can=i<=open,done=i<open;var box=new Rect2(x,y,w-6,35);bool hover=can&&box.HasPoint(pointer);
             if(on||hover)Box(x,y+1,w-6,33,on?pick:over,on?copper:over,10);
             var tint=on?copper:done?leaf:can?mark:edge;DrawCircle(new(x+21,y+17.5f),11,tint,true,-1,true);
-            if(done&&!on){DrawLine(new(x+16,y+18),new(x+20,y+22),white,2.2f,true);DrawLine(new(x+20,y+22),new(x+27,y+13),white,2.2f,true);}
-            else{string n=(i+1).ToString();Put(bold,n,x+21-Len(bold,n,14)/2,y+22.5f,14,can?white:dim);}
+            if(done&&!on){DrawLine(new(x+16,y+18),new(x+20,y+22),OnFill(tint),2.2f,true);DrawLine(new(x+20,y+22),new(x+27,y+13),OnFill(tint),2.2f,true);}
+            else{string n=(i+1).ToString();Put(bold,n,x+21-Len(bold,n,14)/2,y+22.5f,14,OnFill(tint));}
             Put(on?bold:sans,names[i],x+40,y+23,16,can?ink:faint);if(i<names.Length-1)Put(sans,"›",x+w-20,y+23,16,faint);
             if(can)Link(box,names[i],()=>{if(k!=shelf)GoStep(k);});else Tip(x,y,w-6,35,$"Сначала закончите этап «{names[open]}» и нажмите «Дальше».");x+=w;
         }

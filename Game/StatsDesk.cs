@@ -280,7 +280,7 @@ public partial class Main {
         Heads(Top+114,names.Select((n,k)=>(Cut(sans,n,step-10,14),left+(k+1)*step-14,true)).Prepend(("Ниша",0,false)).ToArray());
         foreach(var (name,values,open) in rows){
             double all=values.Sum(),most=Math.Max(.4*all,values.Max());RowBox(y,h,name,open);Cell(name,0,y+h/2+6,false,null,true,left-10);
-            for(int k=0;k<values.Length;k++){if(values[k]<=0)continue;var tint=coolest.Lerp(warmest,(float)(values[k]/most));Box(midX+left+k*step+3,y+3,step-6,h-7,tint,tint,7);Cell(say(values[k]),left+(k+1)*step-14,y+h/2+6,true,Contrast(ink,tint)>=Contrast(white,tint)?ink:white,k==mine);}
+            for(int k=0;k<values.Length;k++){if(values[k]<=0)continue;var tint=coolest.Lerp(warmest,(float)(values[k]/most));Box(midX+left+k*step+3,y+3,step-6,h-7,tint,tint,7);Cell(say(values[k]),left+(k+1)*step-14,y+h/2+6,true,OnFill(tint),k==mine);}
             y+=h;
         }
     }

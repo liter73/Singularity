@@ -14,7 +14,7 @@ public partial class Main {
         bool free=on||block=="";var box=new Rect2(midX-8,y,midW+16,h);bool hover=free&&box.HasPoint(pointer);
         if(on||hover)Box(midX-8,y+1,midW+16,h-2,on?pick:over,on?copper:over,8);
         float mid=y+h/2f;Box(midX+4,mid-8,16,16,on?copper:panel,on?copper:free?mark:edge,5,2);
-        if(on){DrawLine(new(midX+8,mid),new(midX+11,mid+4),white,2,true);DrawLine(new(midX+11,mid+4),new(midX+17,mid-4),white,2,true);}
+        if(on){DrawLine(new(midX+8,mid),new(midX+11,mid+4),onAccent,2,true);DrawLine(new(midX+11,mid+4),new(midX+17,mid-4),onAccent,2,true);}
         int line=(int)mid+6;Cell(name,32,line,false,free?ink:faint,on,250);
         if(free){Cell(first,midW-270,line,true,dim);Cell(second,midW-130,line,true,cyan);Cell(third,midW-6,line,true,dim);}
         else{string why=Cut(sans,block,midW-300,14);Put(sans,why,midX+midW-6-Len(sans,why,14),line,14,faint);}

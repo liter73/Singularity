@@ -119,7 +119,7 @@ public partial class Main {
             Put(r.Id==g.Seat?bold:sans,Cut(sans,Called(r.Id),side-12,15),midX,y+h/2f+2,15,r.Studio.Closed?faint:ink);R(midX,y+h-3,midW,1,rule);
             for(int i=0;i<r.Gens.Length;i++){
                 var (x,mark_)=r.Gens[i];string key=Key(r.Id,x);float x0=X(Born(x)),x1=i+1<r.Gens.Length?X(Born(r.Gens[i+1].Gen))-2:X(r.Studio.Closed?r.Studio.Pages[^1].Month:g.Month)-1;x1=Math.Max(x1,x0+3);bool on=key==raceAt;
-                var fill=coolest.Lerp(warmest,mark_.Score/100f);var text=Contrast(ink,fill)>=Contrast(white,fill)?ink:white;Box(x0,y+barY,x1-x0,barH,fill,on?ink:fill,5,2);
+                var fill=coolest.Lerp(warmest,mark_.Score/100f);var text=OnFill(fill);Box(x0,y+barY,x1-x0,barH,fill,on?ink:fill,5,2);
                 string label=$"{GenName(x)}, {mark_.Score}",brief=mark_.Score.ToString();if(Len(bold,label,13)>x1-x0-10)label=Len(bold,brief,13)<=x1-x0-6?brief:"";if(label!="")Put(bold,label,x0+5,y+barY+barH/2f+5,13,text);
                 foreach(var m in x.Models)if(m.Kind!=Origin.New&&m.Out>=first)Dot(X(m.Out),y+dotY,2.6f,mark);
                 var box=new Rect2(x0,y+2,x1-x0,h-8);Link(box,"Поколение: "+GenName(x),()=>raceAt=key);if(box.HasPoint(pointer))hint=$"{GenName(x)}, {(g.Match==null?r.Studio.Name:Called(r.Studio))}. {Head(x.Flagship)} {Params(x.Flagship.Design.Size)}, {(x.Flagship.Mentor?"первая модель вышла":"вышел")} в {In(Born(x))}. {mark_.Word}, {mark_.Score} из 100."+(x.Flagship.Book.Reign>0?$" Сильнейшая модель мира: {Months(x.Flagship.Book.Reign)}.":"");

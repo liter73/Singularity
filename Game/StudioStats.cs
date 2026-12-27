@@ -70,7 +70,7 @@ public partial class Main {
                 var s=g.Studios[ids[k]];bool known=Knows(ids[k],code),opened=g.Papers.GetValueOrDefault(code)?.Studio==s.Name,now=!known&&s.Queue.FirstOrDefault()==code&&(ids[k]==g.Seat||g.Published(code));
                 string text=known?s.LearnedAt.TryGetValue(code,out int at)?$"{at%12+1:00}.{Dates.Year(at)%100:00}":"да":now?"учит":"—";
                 float len=Len(opened?bold:sans,text,14),px=midX+left+(k+1)*step-len;if(opened)Box(px-6,mid-12,len+12,24,copper,copper,7);
-                Put(opened?bold:sans,text,px,mid+5,14,opened?white:known?ink:now?cyan:faint);
+                Put(opened?bold:sans,text,px,mid+5,14,opened?onAccent:known?ink:now?cyan:faint);
             }
             Link(box,"Работа: "+x.Name,()=>study=code);y+=h;
         }

@@ -73,7 +73,7 @@ public partial class Main {
         string state=known?Us.Firsts.Contains(x.Code)?"вы первые":"изучено":place==0?"идёт, "+Pct(part):place>0?"в очереди: "+(place+1):!free?"закрыто":open?"опубликовано":x.From<=g.Month+18?"будьте первым":"ещё рано";
         Put(sans,Cut(sans,state,w-20,13),px+10,py+h-9,13,known?cyan:place>=0||free&&!open?copper:dim);
         if(!known&&part>.01){Box(px+10,py+h-5,w-20,3,edge,edge,1);Box(px+10,py+h-5,(float)Math.Max(2,(w-20)*part),3,copper,copper,1);}
-        if(advised){DrawCircle(new(px+w-4,py+4),9,copper,true,-1,true);Put(bold,"!",px+w-6,py+9,13,white);}
+        if(advised){DrawCircle(new(px+w-4,py+4),9,copper,true,-1,true);Put(bold,"!",px+w-6,py+9,13,onAccent);}
         Link(box,x.Name,()=>study=x.Code);Tip(px,py,w,h,(advised?"Совет инженера. ":"")+x.About);
     }
     // Everything a study gives, in the words of the maker.

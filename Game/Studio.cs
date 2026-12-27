@@ -159,7 +159,7 @@ public partial class Main {
         for(int i=0;i<Rail.Length;i++){
             int k=Rail[i],y=36+i*step;var box=new Rect2(x+6,y,w-12,step-6);bool on=k==hall,hover=box.HasPoint(pointer);
             if(on||hover)Box(x+6,y,w-12,step-6,on?copper:over,on?copper:over,13);
-            int low=step>82?0:5;Icon(Halls[k].Icon,x+w/2f,y+34-low,1.25f,on?white:k==ReleaseHall?copper:dim,1.8f);var face=k==ReleaseHall?bold:sans;Put(face,Halls[k].Name,x+(w-Len(face,Halls[k].Name,15))/2,y+73-low*2,15,on?white:ink);
+            int low=step>82?0:5;Icon(Halls[k].Icon,x+w/2f,y+34-low,1.25f,on?onAccent:k==ReleaseHall?copper:dim,1.8f);var face=k==ReleaseHall?bold:sans;Put(face,Halls[k].Name,x+(w-Len(face,Halls[k].Name,15))/2,y+73-low*2,15,on?onAccent:ink);
             if(!on&&Alarm(k)){DrawCircle(new(x+w-22,y+16),6,panel,true,-1,true);DrawCircle(new(x+w-22,y+16),4.6f,gold,true,-1,true);}
             Link(box,Halls[k].Name,()=>GoHall(k));if(hover)hint=$"{Halls[k].About}. Клавиша {i+1}.";
         }
@@ -206,7 +206,7 @@ public partial class Main {
         overlay=true;int width=Math.Min(330,(int)Len(sans,text,14)+32),lines=1;string line="";
         foreach(var word in text.Split(' ')){string longer=line==""?word:line+" "+word;if(line!=""&&Wide(longer,14)>width-30){lines++;line=word;}else line=longer;}
         float x=Math.Clamp(mouse.X+16,-246,1334-width),y=mouse.Y+22+lines*21+18>796?mouse.Y-lines*21-30:mouse.Y+22;
-        Box(x,y,width,lines*21+17,night,night,10);Para(text,(int)x+15,(int)y+22,width-30,14,white);overlay=false;
+        Box(x,y,width,lines*21+17,night,night,10);Para(text,(int)x+15,(int)y+22,width-30,14,onNight);overlay=false;
     }
     void StudioMenu(){
         overlay=true;hit.Clear();named.Clear();hint="";

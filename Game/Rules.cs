@@ -62,7 +62,7 @@ public partial class Main {
         rowY+=34;int part=(w-10)/2;
         for(int i=0;i<Bot.All.Length;i++){
             var p=Bot.All[i];bool on=c.Rivals.Contains(p.Name);int bx=x+i%2*(part+10),by=rowY+i/2*58;var box=new Rect2(bx,by,part,50);bool hover=may&&box.HasPoint(pointer);
-            Box(bx,by,part,50,on?panel:navy,hover?copper:edge,8);Box(bx+12,by+16,18,18,on?may?copper:mark:panel,on?may?copper:mark:edge,4);if(on){DrawLine(new(bx+16,by+25),new(bx+20,by+30),white,2,true);DrawLine(new(bx+20,by+30),new(bx+27,by+20),white,2,true);}
+            Box(bx,by,part,50,on?panel:navy,hover?copper:edge,8);Box(bx+12,by+16,18,18,on?may?copper:mark:panel,on?may?copper:mark:edge,4);if(on){DrawLine(new(bx+16,by+25),new(bx+20,by+30),OnFill(may?copper:mark),2,true);DrawLine(new(bx+20,by+30),new(bx+27,by+20),OnFill(may?copper:mark),2,true);}
             Put(bold,p.Name,bx+40,by+22,15,on?ink:dim);Put(sans,p.From==0?"с самого начала":"с "+From(p.From),bx+40,by+40,13,dim);
             if(may)Link(box,"Соперник: "+p.Name,()=>set(c with{Rivals=Bot.All.Select(b=>b.Name).Where(n=>n==p.Name?!on:c.Rivals.Contains(n)).ToArray()}));
         }

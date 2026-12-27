@@ -68,7 +68,7 @@ public partial class Main {
         for(int i=0;i<ways.Length;i++){
             int k=ways[i],x=midX+i*(w+14);double v=m.Price[k];bool on=v>0;Box(x,y,w,158,on?coal:navy,on?copper:edge,13);
             var top=new Rect2(x,y,w,40);bool hover=top.HasPoint(pointer);Box(x+14,y+13,18,18,on?copper:panel,on||hover?copper:mark,5,2);
-            if(on){DrawLine(new(x+18,y+22),new(x+22,y+27),white,2.2f,true);DrawLine(new(x+22,y+27),new(x+28,y+17),white,2.2f,true);}
+            if(on){DrawLine(new(x+18,y+22),new(x+22,y+27),onAccent,2.2f,true);DrawLine(new(x+22,y+27),new(x+28,y+17),onAccent,2.2f,true);}
             Put(bold,Market.Ways[k].Name,x+42,y+28,16,on?ink:dim);
             Link(top,"Способ: "+Market.Ways[k].Name,()=>{
                 var price=(double[])m.Price.Clone();if(on&&price.Count(p=>p>0)<2){note="Нужен хотя бы один способ продажи.";return;}

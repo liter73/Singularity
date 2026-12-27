@@ -11,7 +11,7 @@ public partial class Main {
     // Text and lines.
     static Color ink=>Of(Hex(0x1d2329),Hex(0xe8edf1));
     static Color dim=>Of(Hex(0x59646e),Hex(0xa5b1bb));
-    static Color faint=>Of(Hex(0x97a1aa),Hex(0x717d87)); // switched off
+    static Color faint=>Of(Hex(0x646e77),Hex(0xa1adb8)); // switched off
     static Color edge=>Of(Hex(0xd2d8dd),Hex(0x38434c));
     static Color rule=>Of(Hex(0xe2e6ea),Hex(0x2a333b)); // between rows and behind charts
     // Surfaces.
@@ -27,7 +27,15 @@ public partial class Main {
     // The accent and the text on top of it.
     static Color copper=>Of(Hex(0xa9643a),Hex(0xd08a5c));
     static Color deep=>Of(Hex(0x8c4f2b),Hex(0xe3a378));
-    static Color white=>Of(Hex(0xfefefe),Hex(0x181008));
+    // Foreground follows the actual surface. A tooltip stays dark in BOTH themes.
+    static Color OnFill(Color fill){
+        var light=Hex(0xffffff);
+        if(Contrast(light,fill)>=4.5)return light;
+        var dark=Hex(0x181008);
+        return Contrast(dark,fill)>=4.5?dark:Hex(0x000000);
+    }
+    static Color onAccent=>OnFill(copper);
+    static Color onNight=>OnFill(night);
     // Good and bad figures. The names come from the first interface.
     static Color cyan=>Of(Hex(0x2f7a4f),Hex(0x8fd3a6));
     static Color gold=>Of(Hex(0xb0472f),Hex(0xffb08f));
@@ -54,7 +62,7 @@ public partial class Main {
 
     // The light theme keeps one dark panel. Everything drawn inside it changes its colour here.
     static readonly Dictionary<Color,Color> evening=new(){[Hex(0x1d2329)]=Hex(0xe8edf1),[Hex(0x59646e)]=Hex(0xb4bfc8),[Hex(0x2f7a4f)]=mint,[Hex(0xb0472f)]=peach,[Hex(0xeef1f3)]=Hex(0x1a2026),[Hex(0xffffff)]=Hex(0x232b32),[Hex(0xf5f7f8)]=Hex(0x222a31),
-        [Hex(0xd2d8dd)]=Hex(0x3d4852),[Hex(0xa9643a)]=glow,[Hex(0xf5e9e0)]=Hex(0x4d3829),[Hex(0xf0f3f5)]=Hex(0x2f3942),[Hex(0x7a8690)]=Hex(0x94a1ad),[Hex(0x97a1aa)]=Hex(0x76828c),[Hex(0xe2e6ea)]=Hex(0x323c45),[Hex(0xdde2e7)]=Hex(0x3d4852)};
+        [Hex(0xd2d8dd)]=Hex(0x3d4852),[Hex(0xa9643a)]=glow,[Hex(0xf5e9e0)]=Hex(0x4d3829),[Hex(0xf0f3f5)]=Hex(0x2f3942),[Hex(0x7a8690)]=Hex(0x94a1ad),[Hex(0x646e77)]=Hex(0xa1adb8),[Hex(0xe2e6ea)]=Hex(0x323c45),[Hex(0xdde2e7)]=Hex(0x3d4852)};
     static Main(){for(int i=1;i<SeriesDay.Length;i++)evening[SeriesDay[i]]=SeriesNight[i];}
     static Color Evening(Color c)=>evening.TryGetValue(c,out var v)?v:c;
     void UseTheme(bool dark){dusk=dark;}

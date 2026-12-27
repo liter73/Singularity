@@ -64,7 +64,7 @@ public partial class Main {
             if(on)Box(box.Position.X,box.Position.Y,box.Size.X,box.Size.Y,enabled?copper:pick,enabled?copper:pick,6);
             else if(hover)Box(box.Position.X,box.Position.Y,box.Size.X,box.Size.Y,over,over,6);
             if(i>0&&i!=now&&i-1!=now)R(box.Position.X,y+9,1,h-18,edge);
-            var face=on?bold:sans;var color=on?enabled?dusk||!Night(x+w/2f,y+h/2f)?white:Hex(0x181008):ink:enabled?hover?ink:dim:faint;
+            var face=on?bold:sans;var color=on?enabled?OnFill(Night(box.GetCenter().X,box.GetCenter().Y)?Evening(copper):copper):ink:enabled?hover?ink:dim:faint;
             Put(face,answers[i],box.Position.X+(part-Len(face,answers[i],size))/2,y+h/2f+size*.36f,size,color);
             if(say!=null&&say(i) is {Length:>0} about)Tip((int)box.Position.X,y,(int)part,h,about);
             if(enabled)Link(box,name+": "+answers[i],()=>set(k));

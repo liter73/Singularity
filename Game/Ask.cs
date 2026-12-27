@@ -29,7 +29,7 @@ public partial class Main {
         Box(360,318,560,50,navy,cyan);
         T(askText,376,351,22,ink);
         if((int)(t*2)%2==0||preview)R(378+Wide(askText,22),330,2,26,cyan);
-        if(askText==""){DrawString(bold,new(384,351),"Введите название",HorizontalAlignment.Left,-1,20,faint);}
+        if(askText==""){Put(bold,"Введите название",384,351,20,faint);}
         string wrong=askText==""?"":askWrong(askText);
         Fit(wrong!=""?wrong+".":askHint,361,398,560,15,wrong!=""?gold:dim);
         Button("Отмена",360,424,150,50,()=>askDone=null);

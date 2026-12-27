@@ -84,7 +84,8 @@ public partial class Main {
         Hint(box,s);
         int size=h>=45?16:15;var face=on||h>=45?bold:sans;
         while(size>11&&Len(face,s,size)>w-12)size--;
-        Color text=!enabled?faint:on?dark&&!hover?Hex(0x181008):white:ink;
+        Color fill=hover?deep:copper;
+        Color text=!enabled?faint:on?OnFill(dark?Evening(fill):fill):ink;
         Put(face,s,x+(w-Len(face,s,size))/2,y+h/2+size*.36f,size,text);
         if(enabled)Link(box,name??s,a);
     }

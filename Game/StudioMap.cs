@@ -144,7 +144,7 @@ public partial class Main {
 
     // The rules that the people at the sites follow every month.
     void Switch(int x,int y,bool on,string name,Action act){
-        var box=new Rect2(x,y,46,24);var c=on?leaf:track;Dot(x+12,y+12,12,c);Dot(x+34,y+12,12,c);R(x+12,y,22,24,c);Dot(on?x+34:x+12,y+12,8.5f,on?white:mark);Link(box,name,act);
+        var box=new Rect2(x,y,46,24);var c=on?leaf:track;Dot(x+12,y+12,12,c);Dot(x+34,y+12,12,c);R(x+12,y,22,24,c);Dot(on?x+34:x+12,y+12,8.5f,on?OnFill(leaf):mark);Link(box,name,act);
     }
     void Segments(int x,int y,int w,string[] names,int now,Action<int> set,bool on=true){
         int part=(w-(names.Length-1)*6)/names.Length;for(int i=0;i<names.Length;i++){int k=i;Button(names[i],x+i*(part+6),y,part,32,()=>set(k),k==now,on);}
@@ -189,7 +189,7 @@ public partial class Main {
         Mid("Общий пул: "+Petas(Us.PF()),"Все площадки и облако работают вместе. Клиенты приносят деньги, обучение готовит новые модели. Свободные часы достаются чужим заказчикам по низкой цене.");
         double pf=Math.Max(1e-9,Us.PF()),clients=Math.Min(Us.Busy/pf,1-Us.Train),spare=Math.Max(0,1-Us.Train-clients);float at=midX;int y=Top+142;
         foreach(var (name,share,color) in new[]{("Обучение",Us.Train,copper),("Клиенты",clients,leaf),("Свободно",spare,mark)}){
-            float w=(float)(midW*share);if(w>6)Box(at,y,w-3,56,color,color,6);string text=name+" "+Pct(share);if(w>Len(bold,text,15)+20)Put(bold,text,at+12,y+34,15,white);else if(w>10)Tip((int)at,y,(int)w,56,text);at+=w;}
+            float w=(float)(midW*share);if(w>6)Box(at,y,w-3,56,color,color,6);string text=name+" "+Pct(share);if(w>Len(bold,text,15)+20)Put(bold,text,at+12,y+34,15,OnFill(color));else if(w>10)Tip((int)at,y,(int)w,56,text);at+=w;}
         double have=pf*Us.Serve,q=Queue();
         Level("Клиентам нужно",$"{Petas(Us.Busy)} из {Petas(have)}",Us.Busy/Math.Max(1e-9,have),y+104,q<=1,"Если мощности меньше, чем нужно, ответы замедляются и часть клиентов уходит.");
         Para(q>1?"Мощности не хватает: клиенты ждут ответов и уходят, доверие падает.":Us.Busy==0?"Клиентов пока нет.":q>.85?"Почти всё занято. Новым клиентам может не хватить.":"Запаса хватает.",midX,y+148,midW,15,q>1?gold:dim);
