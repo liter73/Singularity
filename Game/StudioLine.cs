@@ -42,6 +42,8 @@ public partial class Main {
         return first>g.Month+2*Rules.Reading(plan.Size)?("Первые покупатели придут в "+In(first),""):("Флагман для этого слишком мал","");
     }
     string LineName(Follow f)=>f.Kind switch{Origin.Student=>Tiers.Of(f.Tier).Name,Origin.Update=>"Обновление",_=>"Дообучить: "+Talent.Names[f.Skill].ToLower()};
+    // The name that a model of the line will get.
+    string NextName(Follow f,string family,int gen)=>World.Label(family,gen,f.Kind==Origin.Tuned?"":Tiers.Word(Us.Name,f.Tier),f.Kind,f.Skill);
     string LineSay(Follow f)=>f.Kind switch{Origin.Student=>Tiers.Of(f.Tier).About,Origin.Update=>$"Та же модель со свежими текстами и новыми уроками. Выходит не раньше чем через {World.Ripe} месяцев после флагмана.",_=>"Уроки одного дела: оно растёт, остальное немного забывается."};
     // Two numbers of months: what a model costs against what it adds to the profit of the whole generation.
     static double Return(Preview with,Preview without){double cost=with.Cost-without.Cost,gain=with.Profit-without.Profit;return gain<=0?double.PositiveInfinity:cost/gain;}
@@ -51,7 +53,7 @@ public partial class Main {
         LineUp();if(mentor!=null){LinePupil();return;}
         string name=World.Label(FamilyName(),g.NextGen(Us,FamilyName()));var now=Foreseen(planLine);
         List("Поколение «"+name+"»");
-        Item("Как советует инженер","","Всё, что окупится за год",lineAuto,()=>lineAuto=true);
+        int lead=listY;Item("Как советует инженер","","Успеет выйти и окупиться",lineAuto,()=>lineAuto=true);Tip(ListX+14,lead,ListW-28,62,"Инженер берёт модель, если она выйдет не позже чем через год после флагмана и вернёт свою цену за год продаж.");
         Item("Только флагман","","Одна модель на все кошельки",!lineAuto&&planLine.Count==0,()=>{lineAuto=false;SetLine([]);});
         Item("Всё, что возможно","","Займёт вторую команду надолго",!lineAuto&&planLine.Count==LineOptions().Length,()=>{lineAuto=false;SetLine(LineOptions());});
         LineOrder(now);
@@ -69,8 +71,10 @@ public partial class Main {
         void Head(string text){Put(bold,text,midX,y+18,13,copper);y+=25;}
         void Option(Follow f){
             bool on=planLine.Contains(f);var with=Foreseen(With(f));var without=Foreseen(Without(f));var b=with?.Berths.Find(x=>x.What==f);double back=with==null||without==null?0:Return(with,without);
+            // A model that earns well may still come too late, and then the engineer leaves it out.
+            string late=b==null?"":b.Wait>=g.Left?" До конца партии она не выйдет.":!on&&b.Wait>with.Berths[0].Wait+12?" Инженер её не берёт: она выйдет больше чем через год после флагмана, а второй команде пора заняться следующим поколением.":"";
             Row(LineName(f),b!=null&&f.Kind==Origin.Student?Params(b.Design.Size):"",f,with==null||without==null?null:b,on,Returned(back),back<=12?cyan:back>24?gold:null,
-                (b==null?"":$"«{b.Name}». ")+LineSay(f)+(with==null||without==null?"":$" Прибыль всего поколения {(with.Profit>=without.Profit?"вырастет":"упадёт")} на {Usd(Math.Abs(with.Profit-without.Profit))} в месяц: часть покупателей такая модель забирает у других ваших моделей."),g.Over?null:()=>Toggle(f));
+                (b==null?"":$"«{b.Name}». ")+LineSay(f)+(with==null||without==null?"":$" Прибыль всего поколения {(with.Profit>=without.Profit?"вырастет":"упадёт")} на {Usd(Math.Abs(with.Profit-without.Profit))} в месяц: часть покупателей такая модель забирает у других ваших моделей."+late),g.Over?null:()=>Toggle(f));
         }
         Head("Меньшие модели и модели для устройств");
         foreach(var t in Enum.GetValues<Tier>().Skip(1)){

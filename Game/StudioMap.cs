@@ -174,8 +174,8 @@ public partial class Main {
         int ax=midX+half,ay=y+117;string ban=o.Avoid.Count==0?"нет":string.Join(", ",o.Avoid);Put(bold,"Запрещённые штаты",ax+2,ay+8,15,on?ink:faint);Put(sans,Cut(sans,ban,half-150,13),ax+2,ay+26,13,dim);var pickLand=new Rect2(ax+half-130,ay-4,130,32);Button("На карте",(int)pickLand.Position.X,(int)pickLand.Position.Y,130,30,()=>OpenHall(3));
         var (clients,training)=g.Wanted(Us);double coming=Us.Sites.Sum(x=>x.Coming.Sum(c=>c.Count*Power.Machines[c.Machine].PF)),room=Us.Sites.Sum(x=>x.Free()),build=Us.Sites.Sum(x=>x.Work is {Job:not Job.Refit} w?w.MW:0);
         Live("К чему готовимся");double have=Us.OwnPF()+Us.LeasedPF(),lack=clients+training-have-coming;
-        Rows("Нужно мощности",("Клиентам",Petas(clients),null),("Следующей модели",Petas(training),null),("Есть своей",Petas(have),null),("В пути",Petas(coming),null),(lack>0?"Не хватает":"Запас",Petas(Math.Abs(lack)),lack>0?peach:mint));
-        Rows("Место и деньги",("Свободно на площадках",Mega(room),null),("Строится",Mega(build),null),("Можно потратить сейчас",Usd(g.Spendable(Us)),null),("Расходы в месяц",Usd(g.Running(Us)),null));
+        Rows("Нужно мощности",("Клиентам",Petas(clients),null),("Новой модели",Petas(training),null),("Есть своей",Petas(have),null),("В пути",Petas(coming),null),(lack>0?"Не хватает":"Запас",Petas(Math.Abs(lack)),lack>0?peach:mint));
+        Rows("Место и деньги",("Свободно места",Mega(room),null),("Строится",Mega(build),null),("Можно потратить",Usd(g.Spendable(Us)),null),("Расходы в месяц",Usd(g.Running(Us)),null));
         Say(!on?"Правила не действуют, пока автоматика выключена.":g.Spendable(Us)<=0?"Свободных денег нет: всё в запасе. Автоматика ждёт выручки или инвесторов.":"Правила сработают в конце месяца, после ваших решений.",!on||g.Spendable(Us)<=0?peach:null);
         Foot(Status(),true);
     }

@@ -79,7 +79,7 @@ static class MatchTests {
         // Engineers hold up a model once and hurry the other one.
         var t=Table(2);var (o,v)=(t.Studios[0],t.Studios[1]);foreach(var q in new[]{o,v}){q.Cash=100_000_000;q.Crew.Auto=false;q.Crew.Engineers=q.Crew.WantEngineers=30;if(q.Project==null)t.Start(q,Design.Basic(5),"Проба");}
         double Rest(Studio q)=>q.Project.Stages.Sum(z=>(1-z.Done)*z.Months);double mine=Rest(o),theirs=Rest(v);var plan=t.PoachPlan(o,v,false);double usual=t.Advice(o).Engineers;
-        Expect(t.Poach(o,v,false)&&Math.Abs(Rest(v)-theirs-World.Lag)<1e-6&&Math.Abs(mine-Rest(o)-plan.Early)<1e-6&&plan.Early>0,"their model is later, the own one earlier");Expect(t.PoachPlan(o,v,false).Late==0,"one model is held up once");
+        Expect(t.Poach(o,v,false)&&Math.Abs(Rest(v)-theirs-World.Lag)<1e-6&&Math.Abs(mine-Rest(o)-plan.Early)<1e-6&&plan.Early>0,"their model is later, the own one earlier");Expect(t.PoachPlan(o,v,false).Late==0,"one model is held up once");Expect(t.PoachPlan(o,t.Studios[2],false).Early==0,"and hurried once");
         Expect(t.Advice(o).Engineers==usual+plan.Count,$"new people stay: {t.Advice(o).Engineers} instead of {usual}");
         Expect(!w.Poach(a,w.Studios[3],true),"rivals are left alone");var calm=Table(2);calm=World.Gather(5,new(),People(2));Expect(calm.PoachBlock(calm.Studios[0],calm.Studios[1],true).Contains("Мирный"),"the first year is peaceful");
     }

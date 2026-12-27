@@ -23,7 +23,7 @@ public partial class Main {
             Tip(ListX+14,top,ListW-28,62,saves>=0?$"Сейчас этот договор выгоднее рынка на {Usd(saves)} в месяц.":$"Рынок теперь выгоднее этого договора на {Usd(-saves)} в месяц. Подождите до конца срока.");
         }
         double paid=Us.Leases.Where(l=>!l.Out).Sum(l=>l.Monthly)+(Us.Rented+Us.Boost)*price,got=g.Aside(Us);
-        listY=Top+High-182;Facts("Сейчас",("Аренда клиентам",Petas(Us.Rented)),("Аренда обучению",Petas(Us.Boost)),("Платите в месяц",Usd(paid)),("Получаете за своё",Usd(got)));
+        listY=Top+High-182;Facts("Сейчас",("Взято для ответов",Petas(Us.Rented)),("Взято для обучения",Petas(Us.Boost)),("Платите в месяц",Usd(paid)),("Получаете за своё",Usd(got)));
 
         Mid("Биржа мощности","Облака, студии и остальной мир торгуют одной мощностью. Не хватает её на всех, и цена растёт. Облака достроили серверы, и цена падает.");
         int right=midX+midW;for(int i=PriceSpans.Length-1;i>=0;i--){int k=i,w=(int)Len(sans,PriceSpans[i].Name,14)+24;right-=w;Button(PriceSpans[i].Name,right,Top+113,w,30,()=>priceSpan=k,k==priceSpan);right-=5;}

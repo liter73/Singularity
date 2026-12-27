@@ -21,6 +21,8 @@ public partial class Main {
         if(Len(bold,title,size)>w-26-side||Len(sans,sub,14)>w-26)Tip(x,listY,w,h,sub==""?title:title+". "+sub);
         listY+=h+8;
     }
+    // The thickness of a thin line: always whole pixels of the screen. In a small window a line of one point could fall between two of them and vanish.
+    float Hair{get{float k=zoom*GetViewport().GetFinalTransform().Scale.X;return Math.Max(1,MathF.Round(k))/k;}}
     // The largest size, down to 12, at which the text still fits.
     static int Snug(Font face,string text,float width,int size){while(size>12&&Len(face,text,size)>width)size--;return size;}
     static string Cut(Font face,string text,float width,int size){

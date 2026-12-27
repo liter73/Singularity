@@ -5,7 +5,7 @@ namespace Singularity;
 public enum Strike{Poach,Distil,Push,Accuse}
 // Until is the month when it ends or becomes known. To is the studio it is aimed at, Niche the field of an advance, Model the pupil that listens.
 // Known: the other side knows about it. Settled: the secret lessons have had their effect. Minds: those who were won over are researchers.
-public sealed record Deed(Strike Kind,int From,int To,int Month,int Until,int Niche=-1,string Pupil=null,string Model=null,int Count=0,bool Known=false,bool Settled=false,bool Minds=false);
+public sealed record Deed(Strike Kind,int From,int To,int Month,int Until,int Niche=-1,string Pupil=null,string Model=null,int Count=0,bool Known=false,bool Settled=false,bool Minds=false,string Sped=null);
 public sealed partial class Match {
     public List<Deed> Deeds {get;set;}=new();
     public int Accused {get;set;}=-1; // the studio that a complaint is being written about
@@ -38,10 +38,10 @@ public sealed partial class World {
     }
     // A fifth of the researchers or of the engineers changes sides. Researchers bring a part of a secret along.
     static double Group(Studio x,bool minds)=>minds?x.Crew.Researchers:x.Crew.Engineers;
-    // One model is held up only once. Count is what the one who pays may hope for: whether the people are kept is known only afterwards. Late and Early are months for the models of both studios.
+    // One model is held up only once and hurried only once, or a constant attack would replace the training. Count is what the one who pays may hope for: whether the people are kept is known only afterwards. Late and Early are months for the models of both studios.
     public (int Count,long Cost,double Late,double Early) PoachPlan(Studio s,Studio x,bool minds){
         int count=(int)Math.Max(1,Math.Round(Group(x,minds)*Lure));double own=Math.Max(1,Group(s,minds)*Lure);
-        return (count,(long)(count*People.Wage(Month)*(minds?People.Senior:1)*Bounty+Reward*x.Sales()),minds||Handwork(x.Project)==null||Match.Deeds.Any(d=>d.Kind==Strike.Poach&&d.To==Id(x)&&d.Pupil==x.Project.Name)?0:Lag,minds||Handwork(s.Project) is not {} t?0:Math.Min(Lead*Math.Min(1,count/own),.5*(1-t.Done)*t.Months));
+        return (count,(long)(count*People.Wage(Month)*(minds?People.Senior:1)*Bounty+Reward*x.Sales()),minds||Handwork(x.Project)==null||Match.Deeds.Any(d=>d.Kind==Strike.Poach&&d.To==Id(x)&&d.Pupil==x.Project.Name)?0:Lag,minds||Handwork(s.Project) is not {} t||Match.Deeds.Any(d=>d.Kind==Strike.Poach&&d.From==Id(s)&&d.Sped==s.Project.Name)?0:Math.Min(Lead*Math.Min(1,count/own),.5*(1-t.Done)*t.Months));
     }
     // The next work on a model that is done by people and not by servers.
     static Stage Handwork(Project p)=>p?.Stages.Find(t=>t.Done<1&&t.Kind!=Phase.Read);
@@ -63,7 +63,7 @@ public sealed partial class World {
         }
         if(minds&&count>0)for(int k=0;k<Knobs.Count;k++)s.Known[k]+=Hearsay*part*Math.Max(0,x.Known[k]-s.Known[k]);
         if(minds&&count>0&&x.Secrets.Where(c=>StudyBlock(s,Science.Get(c))==""&&s.Reached.GetValueOrDefault(c)<.5).OrderByDescending(c=>Science.Get(c).Cost).ThenBy(c=>c,StringComparer.Ordinal).FirstOrDefault() is {} code){s.Reached[code]=.5;told=$" Вместе с ними пришла половина секрета «{Science.Get(code).Name}».";}
-        Match.Deeds.Add(new(Strike.Poach,Id(s),Id(x),Month,Month,Pupil:late>0&&count>0?x.Project.Name:null,Count:count,Known:true,Minds:minds));
+        Match.Deeds.Add(new(Strike.Poach,Id(s),Id(x),Month,Month,Pupil:late>0&&count>0?x.Project.Name:null,Count:count,Known:true,Minds:minds,Sped:early>0&&count>0?s.Project.Name:null));
         Tell(s,count==0?$"{x.Name} удерживает своих людей: к вам никто не перешёл.":$"{x.Name} теряет людей, к вам перешли {who}: {count}.{told}",false);
         Tell(x,count==0?$"{s.Name} зовёт к себе ваших людей, но никто не ушёл.":$"{s.Name} переманивает ваших людей, ушли {who}: {count}.{lost}"+(x.Loyal?" Удержание сберегло остальных.":" Удержание в разделе «Игроки» сбережёт остальных."),false);
         return true;
