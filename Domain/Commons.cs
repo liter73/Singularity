@@ -98,7 +98,7 @@ public sealed partial class World {
     public bool Take(Studio s,Shared x){
         if(TakeBlock(s,x)!="")return false;
         var m=x.Model;var n=Needs(s,m.Design,Bends);
-        s.Models.Add(new(){Name=$"{m.Name} · {s.Name}",Family=m.Family,Gen=m.Gen,Minds=(double[])m.Minds.Clone(),Design=m.Design,Made=Month,Done=m.Done,Scores=(double[])m.Scores.Clone(),Load=n.Load,Speed=Rules.SpeedOf(m.Design,n,Month),Kind=Origin.Recast,Parent=m.Name,Gift=m.Gift,Lift=m.Lift,Scars=m.Scars,Fixes=m.Fixes,Owner=x.Author});s.Models[^1].Price=Prices(s,s.Models[^1],Usual(s,m.Home));
+        s.Models.Add(new(){Name=$"{m.Name} · {s.Name}",Family=m.Family,Gen=m.Gen,Minds=(double[])m.Minds.Clone(),Design=m.Design,Made=Month,Done=m.Done,Scores=(double[])m.Scores.Clone(),Load=n.Load,Speed=Rules.SpeedOf(m.Design,n,Month),Kind=Origin.Recast,Parent=m.Name,Gift=m.Gift,Lift=m.Lift,Scars=m.Scars,Fixes=m.Fixes,Owner=x.Author,Off=m.Home==0&&Bound(s,Mode.Devices)});s.Models[^1].Price=Prices(s,s.Models[^1],Usual(s,m.Home));
         Tell(s,$"Вы взяли за основу модель «{m.Name}», автор {x.Author}.",true);return true;
     }
     // Anybody can sell an open model, so its author gets less for it. A stranger's model is worth less until the studio has taught it something.

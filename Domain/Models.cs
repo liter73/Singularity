@@ -59,6 +59,7 @@ public sealed class Project {
     public Book Book {get;set;}=new(); // what the work has cost so far
     public List<string> Barred {get;set;}=new();
     public List<Follow> Line {get;set;}=new(); // models that the second team makes of this one
+    public bool Mentor {get;set;} // nobody will buy it, it only teaches the smaller ones
     [System.Text.Json.Serialization.JsonIgnore] public bool Long=>Kind is Origin.New or Origin.Student or Origin.Update;
     [System.Text.Json.Serialization.JsonIgnore] public Stage Now=>Stages.Find(x=>x.Done<1-1e-9);
     // Part of the whole way, counted in months.
@@ -214,7 +215,8 @@ public sealed partial class World {
     void Begin(Studio s,Project p,bool side,double rights=0){
         p.Book.Spent[Book.Rights]+=rights;
         if(side)s.Side=p;else s.Project=p;
-        p.Price??=Usual(s,p.Design.Set[Knobs.Home]).Select(on=>on?1.0:0).ToArray();
+        p.Mentor=Bound(s,Mode.Devices)&&p.Design.Set[Knobs.Home]==0;
+        p.Price??=Usual(s,p.Design.Set[Knobs.Home]).Select(on=>on&&!p.Mentor?1.0:0).ToArray();
     }
     // Ways to sell that suit most models of this kind.
     public static bool[] Usual(Studio s,int home)=>home>0?[false,false,false,true]:[true,true,s.Trust>=.4,false];
@@ -259,7 +261,7 @@ public sealed partial class World {
         Parent=m.Own?m.Name:m.Parent,Owner=m.Owner,Fixes=m.Fixes,Read=m.Done,Scars=m.Scars,Tunes=m.Tunes,Trade=m.Trade,Gift=m.Gift,Lift=m.Lift};
     public bool Tune(Studio s,Model m,int skill){
         if(TuneBlock(s,m,skill)!="")return false;
-        var p=From(s,m,Origin.Tuned,m.Design,Label(m.Family,m.Gen,"",Origin.Tuned,skill));p.Tunes++;p.Trade=skill;p.Lift=Lessons(m,skill);Begin(s,p,true);return true;
+        var p=From(s,m,Origin.Tuned,m.Design,Label(m.Family,m.Gen,m.Tier==Tier.Flagship?"":Tiers.Word(s.Name,m.Tier),Origin.Tuned,skill));p.Tunes++;p.Trade=skill;p.Lift=Lessons(m,skill);Begin(s,p,true);return true;
     }
     // The same model in another form: compression, a helper for speed, another place of work.
     public Design Recut(Model m,int squeeze,int draft,int home)=>m.Design.With(Knobs.Squeeze,squeeze).With(Knobs.Draft,draft).With(Knobs.Home,home);
@@ -298,7 +300,7 @@ public sealed partial class World {
     // The model as it would be if the work ended today. The second team learns from it before the last check.
     public Model Draft(Studio s,Project p){
         var n=Needs(s,p.Design,Bends);var minds=Minds(p,Bends,p.Read).Select(v=>Math.Round(v)).ToArray();
-        return new(){Name=p.Name,Family=p.Family,Gen=p.Gen,Design=p.Design,Made=Month,Done=p.Read,Minds=minds,Scores=Rules.Tests(p.Design,minds),Load=n.Load,Speed=Rules.SpeedOf(p.Design,n,Month),Kind=p.Kind,Tier=p.Tier,Parent=p.Parent,Gift=p.Gift,Lift=p.Lift,Tunes=p.Tunes,Scars=p.Scars,Owner=p.Owner,Fixes=p.Fixes,Price=p.Price,Auto=p.Auto,Wish=p.Open,Barred=p.Barred,Repute=s.Kin(p.Family)?.Repute??0,Book=p.Book,Trade=p.Trade};
+        return new(){Name=p.Name,Family=p.Family,Gen=p.Gen,Design=p.Design,Made=Month,Done=p.Read,Minds=minds,Scores=Rules.Tests(p.Design,minds),Load=n.Load,Speed=Rules.SpeedOf(p.Design,n,Month),Kind=p.Kind,Tier=p.Tier,Parent=p.Parent,Gift=p.Gift,Lift=p.Lift,Tunes=p.Tunes,Scars=p.Scars,Owner=p.Owner,Fixes=p.Fixes,Price=p.Price,Auto=p.Auto,Wish=p.Open,Barred=p.Barred,Repute=s.Kin(p.Family)?.Repute??0,Book=p.Book,Trade=p.Trade,Off=p.Mentor};
     }
     // A finished model teaches a little about every setting.
     void Finish(Studio s,Project p){
@@ -311,8 +313,8 @@ public sealed partial class World {
             s.Line.RemoveAll(f=>s.Models.Find(x=>x.Name==f.Base) is {} old&&old.Family==p.Family);
             s.Line.AddRange(p.Line.Select(f=>f with{Base=p.Name}));
         }
-        bool ship=side&&s.Ship&&s.Human&&!Waits(s,m);
-        if(!ship)Tell(s,side&&Waits(s,m)?$"Модель «{p.Name}» готова и ждёт флагмана.":$"Модель «{p.Name}» готова к выпуску.",side&&Waits(s,m),Topic.Model);
+        bool ship=side&&s.Ship&&s.Human&&!m.Mentor&&!Waits(s,m);
+        if(!ship)Tell(s,m.Mentor?$"Учитель «{p.Name}» готов. Маленькие модели теперь можно делать из него.":side&&Waits(s,m)?$"Модель «{p.Name}» готова и ждёт флагмана.":$"Модель «{p.Name}» готова к выпуску.",side&&Waits(s,m),Topic.Model);
         if(ship)Launch(s,m,0,Array.IndexOf(m.Scores,m.Scores.Max()));
     }
     void RunTraining(Studio s){
@@ -349,8 +351,8 @@ public sealed partial class World {
         t.Done*=1-Rules.Setback(p.Design);return true;
     }
 
-    // A generation begins with its large model: the smaller ones wait for it and come out together with it.
-    public static bool Waits(Studio s,Model m)=>m.Kind!=Origin.New&&m.Own&&(s.Project is {Kind:Origin.New} p&&p.Family==m.Family&&p.Gen==m.Gen||s.Models.Any(x=>x.Kind==Origin.New&&x.Out<0&&x.Family==m.Family&&x.Gen==m.Gen));
+    // A generation begins with its large model: the smaller ones wait for it and come out together with it. Nobody waits for a mentor.
+    public static bool Waits(Studio s,Model m)=>m.Kind!=Origin.New&&m.Own&&(s.Project is {Kind:Origin.New,Mentor:false} p&&p.Family==m.Family&&p.Gen==m.Gen||s.Models.Any(x=>x.Kind==Origin.New&&x.Fresh&&x.Family==m.Family&&x.Gen==m.Gen));
     // The second team takes the next model of the line. A small model gets its design from the engineer.
     void Continue(Studio s){
         if(!Trading(s))return;
@@ -363,10 +365,14 @@ public sealed partial class World {
             var from=s.Models.Find(m=>m.Name==next.Base);
             // Everything else goes before an update, which waits for new texts.
             if(from!=null&&Early(from,next))continue;
+            // A version for a trade waits for the model it is made of.
+            if(from!=null&&Source(s,from,next)==null&&s.Line.Any(f=>f.Kind==Origin.Student&&f.Tier==next.Tier&&f.Base==next.Base))continue;
             if(from!=null&&Make(s,from,next)){s.Line.Remove(next);return;}
             if(from==null||Lacks(s,from,next)<=s.Purse)s.Line.Remove(next);
         }
     }
+    // Extra lessons go to the model that stands on this place of the generation.
+    static Model Source(Studio s,Model from,Follow f)=>f.Kind!=Origin.Tuned||f.Tier==Tier.Flagship||f.Tier==from.Tier?from:s.Models.FindLast(m=>m.Own&&m.Family==from.Family&&m.Gen==from.Gen&&m.Tier==f.Tier&&m.Kind==Origin.Student);
     static Project Copied(Studio s)=>s.Project is {Kind:Origin.New,Now.Kind:>Phase.Read} p&&p.Design.Set[Knobs.Home]==0?p:null;
     bool Early(Model from,Follow f)=>f.Kind==Origin.Update&&Month-from.Made<Ripe;
     // Money for the start of a smaller model, zero when it cannot be made at all. A shortage of money passes, so such a model stays in the line.
@@ -381,10 +387,10 @@ public sealed partial class World {
         string Short(Model from,Follow f)=>Lacks(s,from,f) is var need&&need>s.Purse?$"Ждёт денег: на людей и права нужно {Dates.Short(need)} $.":"Возьмётся за очередь в конце месяца.";
     }
     public string MakeBlock(Studio s,Model from,Follow f)=>f.Kind switch{
-        Origin.Update=>UpdateBlock(s,from),Origin.Tuned=>TuneBlock(s,from,f.Skill),
+        Origin.Update=>UpdateBlock(s,from),Origin.Tuned=>Source(s,from,f) is {} own?TuneBlock(s,own,f.Skill):$"Сначала нужна сама модель: {Tiers.Of(f.Tier).Name.ToLower()}",
         _=>!Trading(s)?"Партия завершена":Late(s,from,Origin.Student)?Tardy:!s.Has("distil")?$"Сначала нужно исследование «{Science.Get("distil").Name}»":!s.Can(Knobs.Home,Tiers.Of(f.Tier).Home)?$"Сначала нужно исследование «{Science.Studies[Science.Gate(Knobs.Home,Tiers.Of(f.Tier).Home)].Name}»":from.Home!=0?"Учить может только облачная модель":s.Side!=null?"Вторая команда занята":Small(s,from,f.Tier)==null?"Не хватает памяти или мощности":""};
     public bool Make(Studio s,Model from,Follow f)=>f.Kind switch{
-        Origin.Update=>Update(s,from),Origin.Tuned=>Tune(s,from,f.Skill),
+        Origin.Update=>Update(s,from),Origin.Tuned=>Source(s,from,f) is {} own&&Tune(s,own,f.Skill),
         _=>MakeBlock(s,from,f)==""&&Small(s,from,f.Tier) is {} d&&Start(s,d,from.Family,from)};
     // A pupil for its place in the generation: the clients that pay most there decide what it should be good at.
     public Design Small(Studio s,Model from,Tier tier){

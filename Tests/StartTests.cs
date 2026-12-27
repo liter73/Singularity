@@ -72,4 +72,59 @@ static partial class CampaignTests {
         // Rivals open what they like.
         Expect(w.Bound(s,Mode.Open)&&!w.Bound(new Studio{Name="OpenAI"},Mode.Open),"the rule binds only the player");
     }
+    // The device studio sells nothing from the cloud: its large models only teach the small ones.
+    static void Gadgets(){
+        var w=Other(Mode.Devices,30_000_000);var s=w.Me;int[] all=Enumerable.Range(0,Market.Niches.Length).ToArray();
+        Expect(new[]{"distil","llama","pocket"}.All(s.Has)&&Enumerable.Range(0,5).All(h=>s.Can(Knobs.Home,h))&&!s.Ship,"the studio works without a cloud from the first day, and the player releases its models");
+        // Buyers of devices that other campaigns do not have.
+        int[] own=all.Where(i=>Market.Niches[i].Only!=null).ToArray();var usual=Other(Mode.Usual);
+        Expect(own.Length==7&&own.All(i=>Market.Niches[i].Only==Mode.Devices&&Market.Niches[i].Home>0&&w.Exists(i)&&w.Dawn(i)==Market.Niches[i].From)&&own.Count(i=>w.Dawn(i)==0)==2,"niches of its own");
+        Expect(own.All(i=>!usual.Exists(i)&&!usual.Near(usual.Me,i)&&usual.Size(i,Dates.Last)==0)&&all.Except(own).All(usual.Exists),"nobody else has them");
+        // Everybody who would buy a model for a device buys it more readily here, the more so the later it is.
+        Expect(w.Size(21,Dates.At(2024,6))<1.3*usual.Size(21,Dates.At(2024,6))&&w.Size(21,Dates.At(2030,1))>2*usual.Size(21,Dates.At(2030,1))&&w.Size(6,Dates.At(2030,1))==usual.Size(6,Dates.At(2030,1)),"phones and clouds");
+        var json=System.Text.Json.Nodes.JsonNode.Parse(usual.Encode()).AsObject();foreach(var (list,left) in new[]{("Dawns",31),("FreePart",93)}){var row=json[list].AsArray();while(row.Count>left)row.RemoveAt(left);}
+        var past=World.Decode(json.ToJsonString());past.Step();Expect(past.Dawns.Length==all.Length&&own.All(i=>!past.Exists(i))&&past.FreePart.Length==all.Length*3,"a save with fewer niches");
+        // A large model is a teacher. The small ones are made of it as soon as it has read its texts, and they do not wait for it.
+        var d=Engineer.Teacher(w,s,Design.Basic(),6);Expect(d.Set[Knobs.Home]==0&&w.TrainBlock(s,d)=="","a teacher lives in the cloud: "+w.TrainBlock(s,d));
+        Expect(w.Options(s,d).Count>=3&&w.Options(s,d).All(f=>f.Kind is Origin.Student or Origin.Tuned&&Tiers.Of(f.Tier).Home>0),"only models for devices: "+string.Join(", ",w.Options(s,d)));
+        var plan=w.Foresee(s,d,"Компас",[new(Tier.Phone),new(Tier.Server)]);Expect(plan.Berths[0] is {Income:0,Cost:>0}&&plan.Berths[1].Income>0&&plan.Berths[1].Wait<plan.Berths[0].Wait+2.5,$"the forecast: the teacher costs {plan.Berths[0].Cost:F0}, the phone brings {plan.Berths[1].Income:F0} after {plan.Berths[1].Wait:F1} months of {plan.Berths[0].Wait:F1}");
+        w.Start(s,d,"Компас",null,[new(Tier.Phone),new(Tier.Server)]);s.Project.Stages[^1].Months=8;while(s.Models.Count==0&&w.Month<30&&!w.Over)w.Step();
+        var phone=s.Models[0];Expect(phone.Home==4&&s.Project!=null&&phone.Fresh&&!World.Waits(s,phone)&&w.LaunchBlock(s,phone,0,0)=="","the phone comes first "+phone.Name);
+        w.Launch(s,phone);w.Step();Expect(s.Offers.Count>0&&s.Offers.All(o=>Market.Niches[o.Niche].Home==4)&&s.Sales()>0,"phones bring money while the teacher still learns");
+        while(s.Project!=null&&w.Month<30&&!w.Over)w.Step();var teacher=s.Models.Find(m=>m.Kind==Origin.New);
+        Expect(teacher.Mentor&&!teacher.Live&&!teacher.Fresh&&w.LaunchBlock(s,teacher,0,0).Contains("учит")&&!w.Launch(s,teacher)&&!w.Withdraw(s,teacher,false),"nobody can buy the teacher");
+        Expect(w.TrainBlock(s,d)==""&&w.MakeBlock(s,teacher,new(Tier.Laptop))=="","the main team is free, and the teacher goes on teaching: "+w.MakeBlock(s,teacher,new(Tier.Laptop)));
+        // The price of the teacher belongs to its generation.
+        var gen=w.Generations(s).Single();Expect(gen.Models.Contains(teacher)&&gen.Made>teacher.Book.Made&&gen.From==phone.Out&&gen.Front==phone&&w.Judge(s,gen).Score>0&&gen.Sum().Income.Count==phone.Book.Income.Count,"the generation");
+        // A model may also be made for a device at once, and an open model of a stranger teaches too.
+        var direct=Engineer.ForNiche(w,s,Design.Basic(),own[0],4);Expect(direct.Set[Knobs.Home]==Market.Niches[own[0]].Home&&w.Start(s,direct,"Искра")&&!s.Project.Mentor,"a model of the main team for a device");
+        var gift=World.Create(5);while(gift.Month<Dates.At(2021,7)){Bot.Play(gift,gift.Me);gift.Step();}var x=gift.Library().First(m=>m.Model.Name=="GPT-J");Expect(w.Take(s,x)&&s.Models[^1].Mentor,"a model of a stranger teaches");
+        // Rivals are not bound.
+        Expect(w.Studios.Skip(1).All(r=>!r.Has("pocket")),"rivals learn it in their own time");
+    }
+    // Every device also gets a version for the trade its buyers pay for most. It is made of the model for that device.
+    static void Specials(){
+        var w=Other(Mode.Devices,30_000_000);var s=w.Me;var d=Engineer.Teacher(w,s,Design.Basic(),6);var ways=w.Options(s,d);var extra=ways.Where(f=>f.Kind==Origin.Tuned).ToArray();
+        Expect(extra.Length>=3&&extra.All(f=>ways.Any(x=>x.Kind==Origin.Student&&x.Tier==f.Tier))&&extra.First(f=>f.Tier==Tier.Laptop).Skill==Skills.Code&&extra.First(f=>f.Tier==Tier.Phone).Skill==Skills.Text,"versions for a trade: "+string.Join(", ",extra.Select(f=>f.Tier+" "+Skills.Names[f.Skill])));
+        Follow code=new(Tier.Laptop,Origin.Tuned,Skills.Code);var plan=w.Foresee(s,d,"Компас",[new(Tier.Laptop),code]).Berths;
+        Expect(plan.Count==3&&plan[2].Name=="Компас Лайт Код"&&plan[2].Design.Set[Knobs.Home]==3&&plan[2].Scores[Skills.Code]>plan[1].Scores[Skills.Code]+20&&plan[2].Wait>plan[1].Wait,"the forecast of a version: "+string.Join(", ",plan.Select(b=>$"{b.Name} {b.Scores[Skills.Code]:F0} {b.Wait:F1}")));
+        Expect(w.Foresee(s,d,"Компас",[code]).Berths.Count==1,"without the model itself there is nothing to teach");
+        w.Start(s,d,"Компас",null,[code,new(Tier.Laptop)]);while(w.Month<40&&s.Models.Count<3&&!w.Over)w.Step();
+        var teacher=s.Models.Find(m=>m.Mentor);var own=s.Models.Find(m=>m.Kind==Origin.Student);var best=s.Models.Find(m=>m.Kind==Origin.Tuned);
+        Expect(best is {Tier:Tier.Laptop,Home:3,Fresh:true,Name:"Компас Лайт Код"}&&best.Trade==Skills.Code&&best.Parent==own.Name&&best.Scores[Skills.Code]>own.Scores[Skills.Code]+20&&s.Line.Count==0,"the version itself "+best?.Name);
+        // The queue puts the model before its version and forgets a version of nothing.
+        Follow text=new(Tier.Phone,Origin.Tuned,Skills.Text,teacher.Name);Expect(w.MakeBlock(s,teacher,text)!=""&&w.MakeBlock(s,teacher,code)=="","blocks: "+w.MakeBlock(s,teacher,text));
+        s.Line.AddRange([text,new(Tier.Phone,Origin.Student,0,teacher.Name)]);w.Step();Expect(s.Side is {Kind:Origin.Student,Tier:Tier.Phone}&&s.Line.SequenceEqual([text]),"the model comes first");
+        s.Side=null;w.Step();Expect(s.Side==null&&s.Line.Count==0,"a version of nothing");
+        // Other studios keep the short names of what they make of a flagship.
+        var usual=Other(Mode.Usual);var m=Sell(usual,usual.Me,Design.Basic(),"Север");m.Family="Север";usual.Tune(usual.Me,m,Skills.Code);Expect(usual.Me.Side.Name=="Север Код","the name of a version "+usual.Me.Side.Name);
+    }
+    // Years of the device studio.
+    static void Pocketful(){
+        var w=World.Create(2,World.NoName,2_500_000,"CA",Mode.Devices);var s=w.Me;while(w.Month<72&&!w.Over){Bot.Play(w,s);w.Step();}
+        Expect(!s.Closed&&s.Offers.Count>0&&s.Offers.All(o=>Market.Niches[o.Niche].Home>0)&&s.Offers.Select(o=>Market.Niches[o.Niche].Home).Distinct().Count()>=3,"it lives on devices alone");
+        Expect(s.Made.Count(m=>m.Mentor)>=3&&s.Made.All(m=>m.Home>0||m.Out<0)&&s.Made.Count(m=>m.Home>0&&m.Out>=0)>=8,$"{s.Made.Count(m=>m.Mentor)} teachers and {s.Made.Count(m=>m.Home>0)} models for devices");
+        Expect(s.Busy<1e-6&&s.Sales()>1_000_000,$"answers take no servers, sales {s.Sales()}");
+        var y=World.Decode(w.Encode());for(int i=0;i<3;i++){w.Step();y.Step();}Expect(w.Encode()==y.Encode(),"a loaded campaign goes the same way");
+    }
 }

@@ -40,22 +40,26 @@ public sealed partial class World {
     public const string NoName="Ваша студия";
     public const int NameLimit=20;
     public static World Create(int seed,string name=NoName,long cash=2_500_000,string home="CA",Mode mode=Mode.Usual){
-        var w=new World{Seed=seed,Edition=Now,Mode=mode};
+        var w=new World{Seed=seed,Edition=Now,Mode=mode,Dawns=Opening(mode)};
         w.Bourse=w.Quiet();
         // Whoever comes later finds a world that has lived without him.
         int from=Starts.Of(mode).From;if(from>0){w.Arrive();while(w.Month<from)w.Step();}
         var me=new Studio{Name=name,Human=true,Cash=cash,Sites=[w.Start(States.Get(home))]};
         if(from>0){me.Skilled=w.Learning();w.Study(me);w.Furnish(me,home);me.Crew.Engineers=Math.Max(me.Crew.Engineers,Math.Ceiling(Rules.Team(w.Target(me))));me.Primed=true;}
+        // Models without a cloud are the trade of the device studio, the others will learn it years later.
+        if(mode==Mode.Devices){foreach(var code in new[]{"distil","llama","pocket"})me.Learn(code,0);me.Ship=false;}
         w.Studios.Insert(0,me);
         w.Tell(me,"Студия открыта. Первая задача: собрать свою модель и выпустить её.");
         if(from==0)w.Arrive();w.Suggest(me,null,0);return w;
     }
     public string Encode()=>JsonSerializer.Serialize(this);
     public static World Decode(string json)=>JsonSerializer.Deserialize<World>(json) is {Studios.Count:>0,Edition:Now} w?Widen(w):throw new FormatException();
-    // Older saves have shorter books.
+    // Older saves have shorter books and fewer niches.
     static World Widen(World w){
         static long[] Full(long[] sums)=>sums.Length>=Studio.Kinds?sums:[..sums,..new long[Studio.Kinds-sums.Length]];
         foreach(var s in w.Studios){s.Open=Full(s.Open);for(int i=0;i<s.Pages.Count;i++)if(s.Pages[i].Sums.Length<Studio.Kinds)s.Pages[i]=s.Pages[i] with{Sums=Full(s.Pages[i].Sums)};}
+        if(w.Dawns.Length<Market.Niches.Length)w.Dawns=[..w.Dawns,..Opening(w.Mode)[w.Dawns.Length..]];
+        int parts=Market.Niches.Length*Market.Sorts.Length;if(w.FreePart.Length<parts)w.FreePart=[..w.FreePart,..new double[parts-w.FreePart.Length]];
         return w;
     }
     // The world already uses these names for studios and for authors of open models.

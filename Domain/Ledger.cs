@@ -40,7 +40,9 @@ public sealed partial class Model {
 // All models of one number. The large one opens a generation, the others live on it.
 public sealed record Generation(string Family,int Gen,List<Model> Models){
     public Model Flagship=>Models.Find(m=>m.Kind==Origin.New)??Models[0];
-    public int From=>Models.Min(m=>m.Out);
+    // The model that buyers judge the generation by: a mentor stays at home, and its best pupil speaks for it.
+    public Model Front=>Flagship.Mentor?Models.Where(m=>m.Out>=0).MaxBy(m=>m.Book.Income.Sum())??Flagship:Flagship;
+    public int From=>Models.Where(m=>m.Out>=0).Min(m=>m.Out);
     public double Made=>Models.Sum(m=>m.Book.Made);
     public double Income=>Models.Sum(m=>m.Book.Income.Sum());
     public double Costs=>Models.Sum(m=>m.Book.Costs.Sum());
@@ -50,7 +52,7 @@ public sealed record Generation(string Family,int Gen,List<Model> Models){
         var b=new Book();int from=From;
         foreach(var m in Models){
             for(int i=0;i<4;i++)b.Spent[i]+=m.Book.Spent[i];
-            int off=m.Out-from;while(b.Income.Count<off+m.Book.Income.Count){b.Income.Add(0);b.Costs.Add(0);b.Clients.Add(0);}
+            int off=Math.Max(0,m.Out-from);while(b.Income.Count<off+m.Book.Income.Count){b.Income.Add(0);b.Costs.Add(0);b.Clients.Add(0);}
             for(int i=0;i<m.Book.Income.Count;i++){b.Income[off+i]+=m.Book.Income[i];b.Costs[off+i]+=m.Book.Costs[i];b.Clients[off+i]+=m.Book.Clients[i];}
         }
         return b;
@@ -146,14 +148,14 @@ public sealed partial class World {
         var hope=new Bar("Ожидания",part<0?0:Cut(70*part),part>=0?$"Через {Check} мес. приносила {part:P0} от прогноза.":m.Hoped==null?"Что обещал прогноз, неизвестно.":"Прогноз проверится через три месяца после выхода.");
         return Total(early,(force,.3),(pull,.3),(Money(b),.25),(hope,part<0?1e-9:.15));
     }
-    public List<Generation> Generations(Studio s)=>s.Made.Where(m=>m.Out>=0).GroupBy(m=>(m.Family,m.Gen)).Select(g=>new Generation(g.Key.Family,g.Key.Gen,g.OrderBy(m=>m.Tier).ThenBy(m=>m.Out).ToList())).OrderBy(g=>g.From).ToList();
+    public List<Generation> Generations(Studio s)=>s.Made.Where(m=>!m.Fresh).GroupBy(m=>(m.Family,m.Gen)).Where(g=>g.Any(m=>m.Out>=0)).Select(g=>new Generation(g.Key.Family,g.Key.Gen,g.OrderBy(m=>m.Tier).ThenBy(m=>m.Out).ToList())).OrderBy(g=>g.From).ToList();
     // A generation is judged by its flagship, by its part of the whole market, by its money and by how many of its models really earn.
     public Grade Judge(Studio s,Generation g){
         var b=g.Sum();int from=g.From;double best=0;
         for(int i=0;i<b.Income.Count;i++){double all=Studios.Sum(x=>x.Pages.Find(p=>p.Month==from+i) is {} p?p.Income:0);if(all>0)best=Math.Max(best,b.Income[i]/all);}
         int rivals=Studios.Count(x=>x!=s&&x.Made.Any(m=>m.Out>=0));double[] parts=g.Models.Select(m=>m.Book.Income.Sum()).ToArray();double sum=parts.Sum(),even=sum<=0?0:1/parts.Sum(v=>v/sum*(v/sum));int earn=parts.Count(v=>v>.05*sum);
         var line=new Bar("Линейка",Cut(sum<=0?0:25+37*(Math.Min(even,3)-1)),sum<=0?"Модели ещё ничего не принесли.":earn<2?"Почти все деньги приносит одна модель.":$"Доход делят {earn switch{2=>"две модели",3=>"три модели",4=>"четыре модели",_=>earn+" моделей"}}.");
-        return Total(b.Income.Count<Check,(Judge(s,g.Flagship).Bars[0],.25),(new("Спрос",Cut(50*best*(1+rivals)),best<.005?"Покупателей пока нет.":$"Забирала до {best:P0} всего рынка."),.3),(Money(b),.3),(line,.15));
+        return Total(b.Income.Count<Check,(Judge(s,g.Front).Bars[0],.25),(new("Спрос",Cut(50*best*(1+rivals)),best<.005?"Покупателей пока нет.":$"Забирала до {best:P0} всего рынка."),.3),(Money(b),.3),(line,.15));
     }
 
     // Every sort of buyers in every open niche, once the habits have settled. Rivals and their prices stay as they are.

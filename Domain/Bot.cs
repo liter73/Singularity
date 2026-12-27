@@ -36,8 +36,8 @@ public static class Bot {
     static double Lean(World w,Studio s,int salt)=>.85+.3*new Random(unchecked(w.Seed*397+s.Name.Sum(c=>c)*31+salt)).NextDouble();
     // Releases what is ready, keeps prices fresh and takes old models off the shelf.
     public static void Trade(World w,Studio s,double greed,bool loud=true){
-        foreach(var m in s.Models.Where(m=>m.Out<0&&!World.Waits(s,m)).ToArray()){
-            if(m.Out>=0)continue; // it has come out together with the large one
+        foreach(var m in s.Models.Where(m=>m.Fresh&&!World.Waits(s,m)).ToArray()){
+            if(!m.Fresh)continue; // it has come out together with the large one
             w.Charge(s,m,w.Prices(s,m,World.Usual(s,m.Home)),true);
             int star=Enumerable.Range(0,Skills.Count).Where(i=>m.Scores[i]>0).MaxBy(i=>m.Scores[i]-w.Record(i,s));
             w.Launch(s,m,loud&&m.Kind==Origin.New&&m.Scores[star]>w.Record(star,s)-40?(long)Math.Min(s.Cash*.06,w.AdScale(s)):0,star);
@@ -47,6 +47,7 @@ public static class Bot {
     }
     // The next large model: the niches that pay most for the taste of the studio decide what it should be good at.
     public static Design Plan(World w,Studio s,double[] taste,double alarm=0){
+        if(w.Bound(s,Mode.Devices))return Engineer.Teacher(w,s,s.Made.LastOrDefault(m=>m.Kind==Origin.New)?.Design??Design.Basic(),w.Reads(s,w.Target(s)),null,w.Target(s),1);
         int soon=w.Month+8;var dice=new Random(unchecked(w.Seed*53+s.Name.Sum(c=>c)*7+s.Models.Count*101));
         double Pays(int k,double power)=>Market.Niches[k].Needs.Select((v,i)=>v*taste[i]).Sum()*Math.Pow(Math.Max(Market.Niches[k].Crowd,w.Size(k,soon))*Market.Niches[k].Budget,power);
         var aims=Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==0&&w.Near(s,k)).
@@ -83,13 +84,13 @@ public static class Bot {
         w.Lend(s,Math.Min(Math.Min(lack,w.Vacant(s)),purse/(months*w.RentPrice())));
     }
     public static void Learn(World w,Studio s,string brand,double[] taste,double devices=.4,double alarm=0){
-        if(s.Project!=null||s.Models.Any(m=>m.Out<0)||w.Closing(s))return;
+        if(s.Project!=null||s.Models.Any(m=>m.Fresh)||w.Closing(s))return;
         Borrow(w,s);
         var design=Plan(w,s,taste,alarm);if(design==null)return;
         // A model no better than the last one of its kind is not worth the wait.
         var last=s.Made.LastOrDefault(m=>m.Kind==Origin.New);
         if(last!=null&&w.Month-last.Made<8&&w.Scores(s,design,w.Guess(s)).Zip(last.Scores).Max(p=>p.First-p.Second)<18)return;
-        w.Start(s,design,brand,null,Family(w,s,taste,devices));
+        w.Start(s,design,brand,null,w.Bound(s,Mode.Devices)?w.Options(s,design):Family(w,s,taste,devices));
     }
     // A careful player for the tests and the pictures: trains one model after another and leaves the rest to the rules of its studio.
     public static void Play(World w,Studio s,double[] taste=null,string brand="Атлас"){
