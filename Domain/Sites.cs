@@ -32,6 +32,7 @@ public sealed class Policy {
     public int Reserve {get;set;}=6; // months of expenses that stay untouched
     public double Aim {get;set;} // how much larger the next model will be, nothing when the money of the studio decides it
     public double Bet {get;set;}=.4; // the part of the sales that goes into the next large model
+    public double Ahead {get;set;}=1; // power next to what clients and trainings ask for
     public int Renew {get;set;}=1; // old servers: never, two generations later, at once
     public bool Fill {get;set;}=true;
     public bool Expand {get;set;}=true;
@@ -199,8 +200,12 @@ public sealed partial class World {
     public double Growth(Studio s,double size)=>Grown(s,1+Rules.Reading(size)*.5);
     double Grown(Studio s,double months){
         double coming=s.Sites.Sum(x=>x.Coming.Sum(c=>c.Count*Power.Machines[c.Machine].PF));
-        if(s.Policy.On&&s.Policy.Fill&&s.Sales()>0){int best=Power.Newest(Month,1);coming+=Math.Min(Output()*Power.Part*months,(Spendable(s)+s.Sales()*.4*months)/(Price(best)/Power.Machines[best].PF));}
-        return Math.Clamp(1+coming*.7/Math.Max(1,Force(s)),1,7);
+        if(s.Policy.On&&s.Policy.Fill&&s.Sales()>0){
+            // Servers of the later months are better, the factories make more of them, and the sales grow with the market by a twentieth in a month.
+            int best=Power.Newest(Month,1),mid=Month+(int)Math.Round(months*.5);double price=Price(best)/Power.Machines[best].PF*Math.Pow(Fair(mid)/Fair(),.75),made=Output()*Power.Output(mid)/Power.Output(Month);
+            coming+=Math.Min(made*Power.Part*months,(Spendable(s)+s.Sales()*.4*months*Math.Pow(1.05,months*.5))/price);
+        }
+        return Math.Clamp(1+coming*.7/Math.Max(1,Force(s)),1,10);
     }
     // Where to build. Dollars a year for a megawatt: a tenth of the building and the electricity; waiting costs money too.
     public double Rate(State t,int cooling,int taste){
@@ -215,7 +220,7 @@ public sealed partial class World {
     // The same people serve the player and the rivals: they renew, fill, refit and build as the rules say.
     void Manage(Studio s){
         var o=s.Policy;if(!o.On||!Trading(s))return;
-        double purse=Spendable(s);var (clients,training)=Wanted(s);double want=(clients+training)*1.1;int newest=Power.Newest(Month);
+        double purse=Spendable(s);var (clients,training)=Wanted(s);double want=(clients+training)*1.1*o.Ahead;int newest=Power.Newest(Month);
         void Say(string text){s.Done.Add(new(Month,s.Name,text));if(s.Done.Count>24)s.Done.RemoveAt(0);}
         // New standards first: without them the newest servers do not work.
         int next=Power.Machines[newest].Cooling;bool busy=s.Sites.Any(x=>x.Work?.Job==Job.Refit);

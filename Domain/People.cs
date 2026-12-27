@@ -30,8 +30,10 @@ public sealed partial class World {
     public const double Calm=15,Tight=6;
     public double Runway(Studio s){double burn=Running(s)-s.Sales();return burn<=0?double.PositiveInfinity:s.Purse/burn;}
     // What the studio would hire by itself: enough engineers for the next model and researchers for a part of the sales.
+    // Two teams work at once, and a model that comes out sooner pays for more people than the first team needs. Rivals save on them.
+    const double Both=1.75;
     public (double Researchers,double Engineers) Advice(Studio s){
-        double team=Rules.Team(Math.Max(Closing(s)?.4*Tried(s):Target(s),s.Project?.Design.Size??0))*1.25,mind=Math.Max(4,s.Crew.Part*Income()/(People.Wage(Month)*People.Senior));
+        double team=Rules.Team(Math.Max(Closing(s)?.4*Tried(s):Target(s),s.Project?.Design.Size??0))*(s.Human?Both:1.25),mind=Math.Max(4,s.Crew.Part*Income()/(People.Wage(Month)*People.Senior));
         // A studio that has not sold anything yet lives on its purse: three years of it count as sales.
         double Income()=>s.Made.Any(m=>m.Out>=0)?s.Sales():s.Purse/36d;
         // A studio that loses money looks at how long it will last: first it stops hiring, then it lets people go.

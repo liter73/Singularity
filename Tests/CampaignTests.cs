@@ -32,7 +32,7 @@ static partial class CampaignTests {
     public static int Run(params string[] only){
         failed=0;
         Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Runway,Lending,Books,Crowds,Shelf,Handover,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Deadline,Beginners,Campaigns,
-            Entries,Alone_,Afterwards];
+            Entries,Alone_,Afterwards,Newcomers];
         if(only.Length>0)all=all.Where(t=>only.Contains(t.Method.Name)).ToArray();
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
         Console.WriteLine(failed==0?only.Length>0?$"{all.Length} checks: True":"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
@@ -378,7 +378,7 @@ static partial class CampaignTests {
     }
     static void Openness(){
         foreach(var g in Commons.Gifts){var d=Commons.Plan(g);Expect(d.Set.Length==Knobs.Count&&d.Set.Where((v,k)=>v<0||v>=Knobs.All[k].Levels.Length).Count()==0&&Math.Abs(Math.Log(d.Size/g.Size))<.05,"design of "+g.Name);Expect(Rules.Needs(d,Flat).Device<=Rules.DeviceRoom(g.Home,g.From),"fits its place: "+g.Name);}
-        var (w,s)=Rich(Dates.At(2021,5));s.Cash=900_000_000_000;while(w.Month<Dates.At(2024,6))w.Step();var llama=w.Library().First(x=>x.Model.Name=="Llama 3");var strict=w.Library().First(x=>x.Model.Name=="LLaMA");
+        var (w,s)=Rich(Dates.At(2021,5));s.Cash=900_000_000_000;while(w.Month<Dates.At(2024,6))w.Step();var llama=w.Library().First(x=>x.Author=="Meta"&&x.Model.Open==Licence.Terms);var strict=w.Library().First(x=>x.Model.Name=="LLaMA");
         Expect(!w.Take(s,strict)&&w.TakeBlock(s,strict)!="","a licence for science is no base");Expect(w.Take(s,llama)&&!w.Take(s,llama),"a base is taken once");
         var m=s.Models[^1];Expect(m.Owner=="Meta"&&!m.Own&&w.OpenBlock(s,m,Licence.Free)!=""&&!w.Teaches(s,m),"a stranger's model stays a stranger's");
         var own=Sell(w,s,Design.Basic(170).With(Knobs.Books,8),"Своя");var cost=w.OpenCost(s,own,Licence.Free);Expect(cost.After<=cost.Before&&own.Open==Licence.Closed,$"an open model sells worse {cost}");

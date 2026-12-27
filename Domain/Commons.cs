@@ -132,7 +132,8 @@ public sealed partial class World {
     public double Free(int niche){double sum=0;for(int k=0;k<Market.Sorts.Length;k++)sum+=Market.Sorts[k].Heads*FreePart[niche*Market.Sorts.Length+k];return sum;}
 
     void RunCommons(){
-        foreach(var g in Singularity.Commons.Gifts.Where(g=>g.From==Month))Arrive(g);
+        // A laboratory that has become a studio of this world makes its models itself.
+        foreach(var g in Singularity.Commons.Gifts.Where(g=>g.From==Month&&Studios.All(s=>s.Name!=g.Author)))Arrive(g);
         var all=Library().ToArray();if(all.Length==0)return;
         double makers=Singularity.Commons.Makers(Month);
         var top=all.GroupBy(x=>x.Model.Home).ToDictionary(x=>x.Key,x=>x.Max(y=>Appeal(y.Model)));

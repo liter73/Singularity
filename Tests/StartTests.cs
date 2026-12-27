@@ -41,4 +41,20 @@ static partial class CampaignTests {
         Expect(!s.Closed&&s.Track["pf"].Count==20&&s.History(Measures.Find("pf"))[0].Month==Dates.At(2022,11),"the studio sells its first model and has a history of its own");
         var y=World.Decode(w.Encode());for(int i=0;i<4;i++){w.Step();y.Step();}Expect(w.Encode()==y.Encode(),"a loaded campaign goes the same way");
     }
+    // Two more rivals come in 2023: one gives its models away, the other builds power before anything else.
+    static void Newcomers(){
+        Expect(Bot.All.Select(p=>p.Name).SequenceEqual(["OpenAI","Google","AI21","Cohere","Anthropic","Mistral AI","DeepSeek","Meta","xAI"])&&World.NameBlock("xai")!="","the rivals, new ones at the end");
+        var w=World.Create(4);while(w.Month<Dates.At(2025,6)){Bot.Play(w,w.Me);w.Step();if(w.Month==Dates.At(2023,8)){
+            Expect(w.Studios.Any(s=>s.Name=="Meta")&&w.Studios.Any(s=>s.Name=="xAI")&&w.Notes.Any(n=>n.Month==Dates.At(2023,2)&&n.Text.Contains("На рынок выходит Meta")),"they come in time");}}
+        var meta=w.Studios.Find(s=>s.Name=="Meta");var x=w.Studios.Find(s=>s.Name=="xAI");
+        Expect(meta.Made.First(m=>m.Kind==Origin.New).Name.StartsWith("Llama 2")&&meta.Made.Where(m=>m.Out>=0&&m.Out<w.Month-4).All(m=>m.Open>=Licence.Terms),"Meta opens what it makes: "+string.Join(", ",meta.Made.Select(m=>m.Name+" "+m.Open)));
+        Expect(w.Commons.Count(m=>m.Owner=="Meta")==1&&w.Commons.Any(m=>m.Name=="LLaMA"),"its later models are its own work and no gifts");
+        Expect(x.Sites.Any(s=>s.State=="TN"&&s.MW>0)&&x.Made.First(m=>m.Kind==Origin.New).Name.StartsWith("Grok"),"xAI works in Tennessee");
+        // Ten studios have more buyers than eight.
+        double all=w.Size(6,w.Month);var ten=w.Studios.ToArray();w.Studios.RemoveRange(8,2);double less=w.Size(6,w.Month);w.Studios.Clear();w.Studios.AddRange(ten);Expect(all>1.15*less&&all<1.3*less,$"buyers of ten studios next to those of eight {all/less:F2}");
+        double Hoard(Studio s)=>s.PF()/Math.Max(1,s.Sales());Expect(w.Studios.Where(s=>!s.Closed).MaxBy(Hoard)==x,"nobody has as much power next to the sales as xAI: "+string.Join(" ",w.Studios.Select(s=>$"{s.Name} {Hoard(s)*1e6:F0}")));
+        // A campaign that is already past their month goes on without them, and a player who bears such a name keeps it.
+        var old=World.Create(4,"Маяк");old.Month=Dates.At(2023,3);for(int i=0;i<6;i++){Bot.Play(old,old.Me);old.Step();}Expect(old.Studios.All(s=>s.Name!="Meta")&&old.Commons.Any(m=>m.Name=="Llama 2"),"an older campaign keeps the gifts");
+        old=World.Create(4,"xAI");old.Month=Dates.At(2023,6);old.Me.Cash=900_000_000;old.Step();Expect(old.Studios.Count(s=>s.Name=="xAI")==1,"nobody comes twice");
+    }
 }

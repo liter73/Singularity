@@ -3,7 +3,8 @@ namespace Singularity;
 // Taste is the order of tests a studio cares about. Appetite is the share of money it dares to spend.
 // Lab is the share of the sales for studies, Dare how often they run ahead of the world, Open how often they are published.
 // First is the number of its first model in the campaign, Reach the size of its large models next to those of the boldest studios.
-public record Persona(string Name,string Brand,int From,long Cash,double[] Taste,double Appetite,double Price,string Home,double Devices=.4,double Lab=.12,double Dare=.3,double Open=.6,int First=1,double Reach=1);
+// Site is how it chooses places for data centers: balance, cheap electricity or quick connection. Ahead is its power next to what it needs.
+public record Persona(string Name,string Brand,int From,long Cash,double[] Taste,double Appetite,double Price,string Home,double Devices=.4,double Lab=.12,double Dare=.3,double Open=.6,int First=1,double Reach=1,int Site=-1,double Ahead=1);
 public static class Bot {
     public static Persona Of(Studio s)=>Array.Find(All,x=>x.Name==s.Name);
     public static readonly Persona[] All={
@@ -13,16 +14,23 @@ public static class Bot {
         new("Cohere","Command",Dates.At(2020,3),8_000_000,[1.4,.8,1.8,.5,.7,.6,1.8,.2,.7,.1,.8],.6,1.1,"NY",.4,.1,.15,.6,1,.5),
         new("Anthropic","Claude",Dates.At(2021,5),70_000_000,[.9,.8,1,2,1.8,.7,1.3,.2,.3,.1,2],.75,1.1,"IN",.3,.15,.4,.5),
         new("Mistral AI","Mistral",Dates.At(2023,6),250_000_000,[.9,1,1,1.4,.9,.7,1.4,.3,.9,.1,.8],.7,.65,"IL",.8,.12,.25,.9,1,.5),
-        new("DeepSeek","DeepSeek",Dates.At(2023,9),400_000_000,[.8,.6,.7,1.7,1.9,.4,.9,.3,.2,.1,1.2],.7,.55,"IA",.6,.2,.6,1,1,.65)};
+        new("DeepSeek","DeepSeek",Dates.At(2023,9),400_000_000,[.8,.6,.7,1.7,1.9,.4,.9,.3,.2,.1,1.2],.7,.55,"IA",.6,.2,.6,1,1,.65),
+        // The first LLaMA of February 2023 is a gift to scholars, so Meta goes on with the second one.
+        new("Meta","Llama",Dates.At(2023,2),250_000_000,[1.1,1.2,1.5,.8,.7,1.4,.6,1.1,1.1,1,.5],.7,.8,"OH",.6,.08,.3,.95,2,.7),
+        new("xAI","Grok",Dates.At(2023,7),1_000_000_000,[1.2,.7,1.1,1.1,1.5,.9,.6,1,.7,1.1,1.2],.95,.9,"TN",.1,.13,.35,.25,1,1.2,2,1.8)};
     // When a studio opens its models: the licence, the wait after the training and the first month. Devices are easier to share.
-    static (Licence Deal,int Wait,int From) Habit(string name,bool device)=>name switch{
+    static (Licence Deal,int Wait,int From) Habit(string name,bool device,int month)=>name switch{
+        // Since the spring of 2026 Meta keeps its large models for itself.
+        "Meta" when device||month<Dates.At(2026,4)=>(Licence.Terms,1,Dates.At(2023,7)),"xAI"=>(Licence.Terms,14,Dates.At(2024,3)),
         "Mistral AI"=>(Licence.Free,device?1:8,Dates.At(2023,9)),"DeepSeek"=>(Licence.Free,device?1:3,Dates.At(2023,11)),
         "Google" when device=>(Licence.Terms,3,Dates.At(2024,2)),"OpenAI"=>(Licence.Free,device?6:16,Dates.At(2025,8)),
         "Cohere"=>(Licence.Study,5,Dates.At(2024,3)),_=>(Licence.Closed,0,0)};
     static void Share(World w,Studio s){
-        var ripe=s.Made.Where(m=>m.Open==Licence.Closed&&m.Done>=1&&Habit(s.Name,m.Home>0) is var h&&h.Deal!=Licence.Closed&&w.Month>=h.From&&w.Month-m.Made>=h.Wait).MaxBy(m=>m.Made);
+        // Meta opens everything it makes, the others one model at a time.
+        if(s.Name=="Meta"){foreach(var m in s.Made.Where(m=>m.Open==Licence.Closed&&m.Out>=0&&Habit(s.Name,m.Home>0,w.Month) is var h&&h.Deal!=Licence.Closed&&w.Month>=h.From&&w.Month-m.Made>=h.Wait).ToArray())w.Release(s,m,Habit(s.Name,m.Home>0,w.Month).Deal);return;}
+        var ripe=s.Made.Where(m=>m.Open==Licence.Closed&&m.Done>=1&&Habit(s.Name,m.Home>0,w.Month) is var h&&h.Deal!=Licence.Closed&&w.Month>=h.From&&w.Month-m.Made>=h.Wait).MaxBy(m=>m.Made);
         if(ripe==null||s.Made.Any(m=>m.Home==ripe.Home&&m.Open!=Licence.Closed&&(m.Made>=ripe.Made||w.Month-m.Opened<5)))return;
-        w.Release(s,ripe,Habit(s.Name,ripe.Home>0).Deal);
+        w.Release(s,ripe,Habit(s.Name,ripe.Home>0,w.Month).Deal);
     }
     const double Spare=.25;
     static double Lean(World w,Studio s,int salt)=>.85+.3*new Random(unchecked(w.Seed*397+s.Name.Sum(c=>c)*31+salt)).NextDouble();
@@ -103,9 +111,9 @@ public static class Bot {
         Trade(w,s,p.Price*(1-.2*alarm));Learn(w,s,p.Brand,p.Taste,p.Devices,alarm);
         w.Suggest(s,p.Taste,p.Dare);Share(w,s);
     }
-    // How much larger the next model is. A studio that sells cheap answers keeps its distance from the largest models of the world.
+    // How much larger the next model is. A studio that sells cheap answers keeps its distance from the largest models of the world, and one that builds power first wants to pass them.
     public const double Step=3;
-    static double Aim(World w,Studio s,Persona p)=>p.Reach>=1?0:Math.Clamp(w.Studios.Where(x=>!x.Closed).Max(w.Tried)*Step*p.Reach/w.Tried(s),1.6,Math.Max(1.6,w.Affords(s)));
+    static double Aim(World w,Studio s,Persona p)=>p.Reach==1?0:Math.Clamp(w.Studios.Where(x=>!x.Closed).Max(w.Tried)*Step*p.Reach/w.Tried(s),1.6,Math.Max(1.6,w.Affords(s)*Math.Max(1,p.Reach)));
 }
 public sealed partial class World {
     // What new people have seen where they worked before: half of what the studios of the world have tried.
@@ -118,10 +126,11 @@ public sealed partial class World {
         if(count>0){hall.Racks.Add(new(best,count,Month,price*count));Pay(s,-(long)count*price,Costs.Machines);}
     }
     void Arrive(){
-        foreach(var p in Bot.All.Where(p=>p.From==Month)){
+        // In an older campaign the player may already bear one of these names.
+        foreach(var p in Bot.All.Where(p=>p.From==Month&&Studios.All(x=>!x.Name.Equals(p.Name,StringComparison.OrdinalIgnoreCase)))){
             // People who found a studio later bring their experience along.
             var s=new Studio{Name=p.Name,Cash=p.Cash,Skilled=Learning()*(p.From==0?2:1),Sites=[Start(States.Get(p.Home))]};Studios.Add(s);Study(s);
-            s.Policy.Taste=s.Name.Length%3;s.Policy.Reserve=4+s.Name.Length%4;
+            s.Policy.Taste=p.Site<0?s.Name.Length%3:p.Site;s.Policy.Ahead=p.Ahead;s.Policy.Reserve=4+s.Name.Length%4;
             // Late studios have been working in silence for half a year.
             if(p.From>24){Furnish(s,p.Home);Bot.Learn(this,s,p.Brand,p.Taste);if(s.Project!=null)foreach(var t in s.Project.Stages)if(t.Kind==Phase.Prepare)t.Done=1;else if(t.Kind==Phase.Read)t.Done=.6;}
             Tell(s,p.From==0?$"{p.Name} уже работает рядом.":$"На рынок выходит {p.Name}.",false,Topic.Release);

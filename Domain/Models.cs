@@ -166,13 +166,14 @@ public sealed partial class World {
         return p==s.Side?(power-first,hands-crew):(Math.Max(power*.75,power-b.Work/b.Months),Math.Max(hands*.7,hands-b.Labour/b.Months));
     }
     public double[] Ahead(Studio s,Project p){var (power,hands)=Team(s,p);return Span(p.Stages,power,hands);}
-    // The same when the power grows the way the rules of the studio plan it: a late stage finds more servers than an early one.
+    // The same when the power grows the way the rules of the studio plan it: a late stage finds more servers than an early one, and more people if the studio is hiring.
     public double[] Road(Studio s,Project p){var (power,hands)=Team(s,p);return Road(s,p.Stages,power,hands);}
     public double[] Road(Studio s,IReadOnlyList<Stage> stages,double power,double hands,double from=0){
         var road=new double[stages.Count];
-        for(int i=0;i<road.Length;i++){var x=stages[i];if(x.Done>=1)continue;road[i]=Span([x],power*Grown(s,Math.Min(Turn*2,from+x.Months*(1-x.Done)*.5)),hands)[0];from+=road[i];}
+        for(int i=0;i<road.Length;i++){var x=stages[i];if(x.Done>=1)continue;double then=Math.Min(Turn*2,from+x.Months*(1-x.Done)*.5);road[i]=Span([x],power*Grown(s,then),hands*Hired(s,then))[0];from+=road[i];}
         return road;
     }
+    static double Hired(Studio s,double months)=>Math.Clamp(s.Crew.WantEngineers/Math.Max(1,s.Crew.Engineers),1,Math.Pow(1+People.Grow,months));
     // Power and memory of the next training: a part of the pool and the cloud rented for it.
     public double Force(Studio s)=>s.PF()*Share(s)+s.Boost;
     public double Room(Studio s)=>TB(s)+s.Boost*Density(Month);

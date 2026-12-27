@@ -132,8 +132,10 @@ public sealed partial class World {
     public double Size(int niche,int month){
         var n=Market.Niches[niche];if(month<Dawns[niche])return 0;
         double years=(month-Dawns[niche])/12d;
-        return n.Crowd*n.Peak/(n.Crowd+(n.Peak-n.Crowd)*Math.Exp(-1.15*years));
+        return n.Crowd*n.Peak/(n.Crowd+(n.Peak-n.Crowd)*Math.Exp(-1.15*years))*Math.Max(1,Fill(Studios.Count));
     }
+    // The market feeds eight studios. The ninth and the tenth bring buyers of their own, or there would be too little for everybody.
+    static double Fill(int studios)=>Math.Pow(studios/8.0,.9);
     public double Floor(int niche,int month)=>Market.Niches[niche].Floor+Market.Niches[niche].Rise*Math.Max(0,month-Dawns[niche])/12;
     public double Size(int niche,int sort,int month)=>Size(niche,month)*Market.Sorts[sort].Heads;
     public double Floor(int niche,int sort,int month)=>Floor(niche,month)+Market.Sorts[sort].Shift*Market.Niches[niche].Span;
