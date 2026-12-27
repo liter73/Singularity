@@ -36,6 +36,11 @@ public static class Rules {
     static readonly double[] ripe=[1,.5,.6,1.1,1.7,1,.8,.8,1,1.4,1.3];
     static readonly (double Peak,double Height)[] deepest=[(-.15,22),(-.3,18),(-.35,16),(.15,32),(.35,46),(.05,22),(-.1,22),(-.3,20),(-.2,24),(.2,26),(0,20)];
     static readonly (double Peak,double Height)[] washed=[(6.5,.55),(5,.35),(3.5,.3),(6,.4),(6.5,.45),(5,.3),(5.5,.4),(4,.3),(4.5,.4),(5.5,.35),(7,.6)];
+    // Numeric inputs for other presentations and rule conformance tests.
+    public static (double Peak,double Height) DepthCurve(int trait)=>deepest[trait];
+    public static (double Peak,double Height) CleanCurve(int trait)=>washed[trait];
+    public static double Diet(int trait,int source)=>diet[trait][source];
+    public static double Ripeness(int trait)=>ripe[trait];
     // Every next page of the same kind says less that is new.
     static double Taken(double share)=>.2*Math.Pow(share/.2,.65);
     // Doublings of useful reading into points: hunger hurts more than plenty helps.

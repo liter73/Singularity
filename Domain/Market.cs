@@ -111,9 +111,11 @@ public static class Market {
     // How well every way suits the buyers: subscription, API, contract. Devices have only their copy.
     static readonly double[][] taste=[[.5,1,.9],[.7,1,.3],[.8,1,.6],[1,.8,.5],[.3,1,1],[1,.9,.5],[1,.25,0],[1,.4,.4],[.8,1,.9],[.5,.9,1],[.3,.9,1],[.4,1,.8],[1,.8,.4],[.6,1,.7],[.3,.8,1],[.3,.8,1],[1,.5,.2],[.9,1,.6],
         [],[],[],[],[.5,1,.8],[1,.5,.1],[1,.6,.2],[1,.3,0],[],[],[.2,.8,1],[.8,1,.7],[0,.6,1]];
+    public static double Preference(int niche,Way way)=>Niches[niche].Home>0||way==Way.Copy?
+        (Niches[niche].Home>0&&way==Way.Copy?1:0):taste[niche][(int)way];
     public static double Suit(int niche,int sort,Way way,double trust,int month=0){
         var n=Niches[niche];if(n.Home>0||way==Way.Copy)return n.Home>0&&way==Way.Copy?1:0;
-        double t=taste[niche][(int)way];return way switch{Way.Plan=>t*Math.Min(1,Included/Usage(niche,sort,month)),Way.Deal=>t*Math.Clamp(.5+.7*trust,0,1.1),_=>t};
+        double t=Preference(niche,way);return way switch{Way.Plan=>t*Math.Min(1,Included/Usage(niche,sort,month)),Way.Deal=>t*Math.Clamp(.5+.7*trust,0,1.1),_=>t};
     }
     // What a client pays in a month. Worth is what the model is worth to this client.
     public static double Pay(int niche,int sort,Way way,double price,double worth,int month=0)=>way switch{Way.Api=>price*Usage(niche,sort,month),Way.Deal=>price*worth,_=>price};

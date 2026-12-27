@@ -1,0 +1,26 @@
+{
+  "name": "Singularity",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Singularity": {
+        "$path": "src/shared",
+        "Data": {
+          "$path": "generated"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "Singularity": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Singularity": {
+          "$path": "src/client"
+        }
+      }
+    }
+  }
+}
