@@ -85,7 +85,7 @@ public partial class Main {
     }
     void Kept(Action change){change();KeepSettings();}
     void ScreenRows(){
-        RowOf(Raw("Язык / Language"),"",Tongues,tongue,i=>Kept(()=>tongue=i),360,true,60);
+        RowOf("Язык / Language","",Tongues,tongue,i=>Kept(()=>tongue=i),360,true,60);
         RowOf("Вид окна","Клавиша "+KeyOf(Act.Wide)+" включает и выключает весь экран.",Windowed,look,i=>Kept(()=>{look=i;ShowWindow();}));
         var room=DisplayServer.ScreenGetUsableRect().Size;var fit=Enumerable.Range(0,Widths.Length).Where(i=>Widths[i]<=Math.Max(1280,room.X)&&HeightOf(Widths[i])<=Math.Max(669,room.Y)).TakeLast(5).ToArray();
         RowOf("Размер окна","Окно можно растянуть и мышью.",fit.Select(i=>Widths[i]+"×"+HeightOf(Widths[i])).ToArray(),Array.IndexOf(fit,widthAt),i=>Kept(()=>{widthAt=fit[i];ShowWindow();}),Math.Max(200,fit.Length*92),look==0);

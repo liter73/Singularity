@@ -10,7 +10,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 // Tests, scenarios and names of letters are not shown to players.
 HashSet<string> apart=["Scenarios","Friends","Evening","Talk","Tongue"];
-HashSet<string> letters=["АВСЕНКМРТХУ","OОILUАВЕЗКМНРСТХУ","Язык / Language","{0} ч{1}"];
+HashSet<string> letters=["АВСЕНКМРТХУ","OОILUАВЕЗКМНРСТХУ","{0} ч{1}"];
 var faults=new List<string>();var table=new Dictionary<string,string[]>();
 foreach(string line in Tongue.Table().Skip(1)){
     var cells=line.Split('\t');

@@ -15,7 +15,7 @@ do
 		if not seen[t] then
 			seen[t]=true
 			if string.find(t,"…$") then cut[#cut+1]=t end
-			if locale~="ru" and string.find(t,"[\208\209]") and t~="Русский" and t~="Язык / Language" then russian[#russian+1]=t end
+			if locale~="ru" and string.find(t,"[\208\209]") and t~="Русский" then russian[#russian+1]=t end
 		end
 		return text(self,face,t,...)
 	end
