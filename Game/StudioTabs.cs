@@ -104,7 +104,7 @@ public partial class Main {
         else if(buyers<0){
             int[] at=[304,382,512];double[] most=Enumerable.Range(0,3).Select(k=>g.Studios.Max(s=>s.Share(id,k))).ToArray();
             Heads(y,[("Студия и модель",20,false),..Enumerable.Range(0,3).Select(k=>(Market.Sorts[k].Name,at[k],true)),("Доля",570,true),("Доход",midW,true)]);
-            foreach(var r in firms){
+            foreach(var r in firms.Where(r=>r.Studio==Us||r.Clients>=.005*all)){
                 y+=step;var main=r.Studio.Offers.Where(o=>o.Niche==id).MaxBy(o=>o.Income);Who(r.Studio,r.Id,y,r.Studio.Models[main.Model].Name,224);
                 for(int k=0;k<3;k++){double part=r.Studio.Share(id,k);bool top=part>0&&part>=most[k]-1e-9;Cell(part<.005?"—":Pct(part),at[k],y,true,part<.005?faint:top?cyan:null,top);}
                 Cell(Pct(r.Clients/all),570,y,true,dim);Cell(Usd(r.Income),midW,y,true);

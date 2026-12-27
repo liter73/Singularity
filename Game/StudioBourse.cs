@@ -44,7 +44,7 @@ public partial class Main {
         const int h=41;int x=LiveX+18,w=LiveW-36;Box(x,liveY,w,h*offers.Length+8,coal,edge,12);int y=liveY+4;
         for(int i=0;i<offers.Length;i++){
             int k=i;var o=offers[i];bool on=k==dealTerm;var box=new Rect2(x+4,y,w-8,h-2);bool hover=box.HasPoint(pointer);if(on||hover)Box(x+4,y,w-8,h-2,panel,on?copper:edge,9,on?2:1);
-            Put(bold,Terms[i],x+14,y+17,15,on?ink:dim);string v=o.Price<=0?"—":Usd(o.Price)+" за ПФ";Put(mono,v,x+w-14-Len(mono,v,15),y+17,15,ink);Put(sans,Cut(sans,o.Say,w-28,13),x+14,y+33,13,o.Good?mint:peach);Link(box,"Срок: "+Terms[i],()=>{dealTerm=k;confirm="";});y+=h;
+            Put(bold,Terms[i],x+14,y+17,15,on?ink:dim);string v=o.Price<=0?"—":Usd(o.Price);if(o.Price>0&&Len(bold,Terms[i],15)+Len(mono,v+" за ПФ",15)<w-36)v+=" за ПФ";Put(mono,v,x+w-14-Len(mono,v,15),y+17,15,ink);Put(sans,Cut(sans,o.Say,w-28,13),x+14,y+33,13,o.Good?mint:peach);Link(box,"Срок: "+Terms[i],()=>{dealTerm=k;confirm="";});y+=h;
         }
         liveY+=h*offers.Length+20;
     }

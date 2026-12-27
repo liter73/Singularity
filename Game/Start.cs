@@ -9,7 +9,7 @@ using System.Collections.Generic;
 public partial class Main {
     const int Slots=3;
     const string PastPath="user://finished.json";
-    static string SlotPath(int i)=>i==0?"user://studio-v4.json":$"user://studio-v4-{i+1}.json";
+    static string SlotPath(int i)=>i==0?"user://studio-v5.json":$"user://studio-v5-{i+1}.json";
     string StudioPath=>SlotPath(slot);
     int slot,slotAt; // the place of the campaign in play and the one chosen on the first screen
     bool opening,fresh,trophies;

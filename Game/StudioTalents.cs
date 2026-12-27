@@ -29,7 +29,7 @@ public partial class Main {
         Live("Лучшие у студий");int lx=LiveX+14;
         foreach(var r in top.GroupBy(r=>r.Firm).Select(q=>q.First()).OrderByDescending(r=>r.Value)){
             int id=r.Firm;var box=new Rect2(lx,liveY,LiveW-28,46);bool on=id>=0&&litFirm==id,hover=box.HasPoint(pointer);if(on||hover)Box(lx,liveY,LiveW-28,46,on?pick:over,on?copper:over,9);
-            Dot(lx+14,liveY+16,6,id<0?mark:FirmTint(id));Put(id==0?bold:sans,id<0?"Открытые модели мира":r.Author,lx+28,liveY+21,15,ink);Put(sans,Cut(sans,r.Model.Name,LiveW-120,13),lx+28,liveY+39,13,dim);string s=r.Value.ToString("0");Put(mono,s,LiveX+LiveW-26-Len(mono,s,16),liveY+29,16,ink);
+            Dot(lx+14,liveY+16,6,id<0?mark:FirmTint(id));string who=id<0?"Открытые модели мира":r.Author;Put(id==0?bold:sans,who,lx+28,liveY+21,Snug(id==0?bold:sans,who,LiveW-104,15),ink);Put(sans,Cut(sans,r.Model.Name,LiveW-120,13),lx+28,liveY+39,13,dim);string s=r.Value.ToString("0");Put(mono,s,LiveX+LiveW-26-Len(mono,s,16),liveY+29,16,ink);
             if(id>=0)Link(box,"Студия: "+r.Author,()=>litFirm=id==0||litFirm==id?-1:id);liveY+=50;
         }
         if(top.Length==0)Say("Здесь пока никого нет.");
