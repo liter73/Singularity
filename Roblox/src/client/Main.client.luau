@@ -70,7 +70,7 @@ local function menu()
     line("Общий рынок   /   2–4 игрока","title")
     line("Матч с игроками на этом сервере. Месяц длится до 40 секунд. Пока вас нет, студию ведёт автоматика. Матч живёт до выхода последнего участника.","muted")
     if state.resume then button("Вернуться в матч",function() send("Resume") end,true) return end
-    button(state.queue and "Идёт поиск   ·   Выйти из очереди" or "Найти соперников",function() send("Queue") end,true)
+    button(state.queue and "Идёт поиск   ·   Выйти из очереди" or "Найти соперников",function() send("JoinQueue") end,true)
     style()
 end
 local function scoreboard()

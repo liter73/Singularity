@@ -30,7 +30,8 @@ if __name__ == "__main__":
         declared = coverage["adapted"] + coverage["deferred"]
         source_cs = (root.parent / "Domain/Orders.cs").read_text(encoding="utf-8").split("static readonly Dictionary")[0]
         desktop = re.findall(r"nameof\(World\.(\w+)\)",source_cs)
-        native = (root / "src/server/Campaign.luau").read_text(encoding="utf-8")
+        native = "\n".join((root / "src/server" / name).read_text(encoding="utf-8")
+                           for name in ("Campaign.luau","Workshop.luau"))
         handled = re.findall(r'op=="(\w+)"',native)
         if sorted(desktop)!=sorted(declared) or sorted(set(handled))!=sorted(coverage["adapted"]):
             raise SystemExit("Update tests/commands.json and verify the corresponding server handler")
@@ -42,7 +43,7 @@ if __name__ == "__main__":
             return (root / "src" / (p + ".luau")).read_text(encoding="utf-8")
         modules = "\n".join(
             f"script.Parent.{p.split('/')[-1]}=(function()\n{source(p)}\nend)()"
-            for p in ["server/Config","server/Campaign","server/Supporter","server/Saves","client/View"]
+            for p in ["server/Config","server/Workshop","server/Campaign","server/Supporter","server/Saves","client/View"]
         )
         script = template.replace("-- MODULES",modules).replace("-- SERVER",source("server/Main.server")).replace("-- CLIENT",source("client/Main.client"))
         with tempfile.NamedTemporaryFile(dir=root / "tests",suffix=".luau",delete=False) as t:

@@ -1,4 +1,5 @@
 -- Native monthly simulation. No services, clocks or purchases here.
+local Workshop=if script then require(script.Parent.Workshop) else require("./Workshop")
 return function(c,settings,studies,model,market)
 local C={}
 local min,max,floor=math.min,math.max,math.floor
@@ -54,6 +55,13 @@ function C.suggest(w,s,target)
     try(31,aim.Home)
     if w.mode==2 and not s.bot and a[31]==0 then a[31]=4 end
     for i,v in ipairs(a) do if not C.allowed(s,i,v) then a[i]=settings[i].Start end end
+    if s.insight and w.bends then
+        for key,confidence in pairs(s.insight) do
+            local k=tonumber(key)
+            local level=math.clamp(a[k]+math.round(2*w.bends[k]*confidence),0,#settings[k].Levels-1)
+            if C.allowed(s,k,level) then a[k]=level end
+        end
+    end
     return a
 end
 local function preview(w,s,a)
@@ -65,11 +73,12 @@ local function preview(w,s,a)
             for _,p in ipairs(x.Gain) do gift[p.Item1+1]=gift[p.Item1+1]+p.Item2 end
         end
     end
-    local _,scores,need=model(c,a,nil,1,gift)
+    local _,scores,need=model(c,a,w.bends,1,gift)
     local scale=c.Sizes[a[1]+1]
     local power=(s.pf+s.rent+s.lease)*s.train
     local months=math.ceil(max(1,scale.Read+1,(need.Work+need.Drill)*work/power,scale.Team/max(1,s.engineers)))
-    return {design=a,gift=gift,scores=scores,cost=math.ceil(need.Money+scale.Size*9000),speed=need.Speed,
+    return {design=a,gift=gift,scores=scores,cost=math.ceil(need.Money+scale.Size*9000),device=need.Device,
+        speed=a[31]==0 and need.Speed or min(140,(a[30]==1 and 40 or 26)*c.Months[w.month+1].Room[a[31]]/max(.01,need.Device)),
         home=a[31],load=need.Load*load,risk=need.Risk*risk,memory=need.Memory*memory,care=a[28],
         texts=need.Texts,library=40*math.exp(.7*w.month/12)*library,months=months,left=months}
 end
@@ -88,20 +97,28 @@ local function prices(pay,open)
     local x=pay/100*(open and .7 or 1)
     return {12*x,8*x,min(.9,.58*x),5*x}
 end
-local function launch(w,s,loud)
-    local p=s.project
+local function launch(w,s,loud,side)
+    local p=if side then s.side else s.project
     if not p or p.left>0 then return "Обучение ещё не завершено" end
     local spend=loud and floor(25000*math.exp(.3*w.month/12)+s.income*.5) or 0
     if spend>0 and s.cash<spend then return "Недостаточно денег на показ" end
     s.cash=s.cash-spend
     p.buzz=loud and 1 or 0
-    p.open=w.mode==1 and not s.bot or false
-    p.prices=prices(s.bot and c.Rivals[s.bot].Price*100 or 100,p.open)
+    p.licence=if w.mode==1 and not s.bot and not p.owner then 3 else p.licence or 0
+    p.open=p.licence>0
+    p.prices=p.prices or prices(s.bot and c.Rivals[s.bot].Price*100 or 100,p.open)
     p.shares,p.total,p.clients,p.income,p.out={},0,0,0,w.month
     s.projects=s.projects+1
     p.name=(s.bot and c.Rivals[s.bot].Brand or "Атлас").." "..s.projects
     table.insert(s.models,p)
-    s.project=nil
+    if side then s.side=nil else
+        s.project=nil s.boost=0
+        for _,old in ipairs(s.models) do
+            if old.wish and not old.owner and old.wish>(old.licence or 0) then
+                old.licence,old.open,old.wish=old.wish,true,nil
+            end
+        end
+    end
     return "Выпущена модель «"..p.name.."»"
 end
 local function value(s)
@@ -121,13 +138,17 @@ local function buy(w,s,i)
     s.cash,s.kw,s.pf,s.tb=s.cash-price,s.kw+m.KW,s.pf+m.PF,s.tb+m.TB
     return "Сервер подключён"
 end
-function C.command(w,id,op,x,y)
+local workshop=Workshop(c,settings,studies,C,preview,launch,model,int)
+function C.command(w,id,op,x,y,z,h)
     local s=w.firms[id]
     if w.over or not s or s.bot or s.closed then return "Студия недоступна" end
+    local response=workshop.command(w,id,s,op,x,y,z,h)
+    if response then return response end
     if op=="Start" and not s.project then
         local p=C.preview(w,s,x)
         if not p then return "Проверьте настройки и открытые исследования" end
         if w.mode==2 and p.home==0 then return "Выберите устройство" end
+        if p.device>(c.Months[w.month+1].Room[p.home] or math.huge) then return "Не помещается в устройство" end
         if p.memory>s.tb+.12*(s.rent+s.lease) then return "Не хватает видеопамяти" end
         if p.texts>p.library then return "Не хватает текстов" end
         if p.months+w.month>=c.Last then return "Не успеете до финала" end
@@ -138,10 +159,10 @@ function C.command(w,id,op,x,y)
         local p=s.project
         local done=1-p.left/p.months
         if done<.2-1e-9 or p.left==0 then return "Нужно выполнить не менее 20 % работы" end
-        local _,scores=model(c,p.design,nil,done,p.gift)
+        local _,scores=model(c,p.design,w.bends,done,p.gift)
         p.scores,p.done,p.left=scores,done,0
         return "Обучение прервано. Проверьте характеристики перед выпуском"
-    elseif op=="Launch" then return launch(w,s,x==true)
+    elseif op=="Launch" then return launch(w,s,x==true,y==2)
     elseif op=="Fill" and int(x,1,#c.Machines) then return buy(w,s,x)
     elseif op=="Expand" and not s.build then
         local state=c.States[s.home]
@@ -173,7 +194,10 @@ function C.command(w,id,op,x,y)
     elseif op=="Withdraw" and int(x,1,#s.models) then s.models[x].off=y~=false
     elseif op=="Release" and int(x,1,#s.models) then
         local m=s.models[x]
-        m.open=true m.prices=prices(100,true)
+        if m.owner then return "Права на модель принадлежат автору" end
+        local licence=int(y,1,3) and y or 3
+        if licence<=(m.licence or 0) then return "Лицензию нельзя отозвать" end
+        m.licence=licence m.open=true m.prices=prices(100,true)
     elseif op=="Offer" and w.people>1 and int(x,1,w.people) and x~=id and not s.offer then
         local to=w.firms[x]
         local limit=floor(average(s.sales,12)*1.2)
@@ -244,6 +268,8 @@ function C.new(mode,purse,home,names)
     assert(int(mode,0,#c.Starts-1) and int(purse,1,3) and int(home,1,#c.States) and #names>=1 and #names<=4)
     local start=c.Starts[mode+1]
     local w={schema=c.Schema,month=start.From,mode=mode,people=#names,firms={},active={},quote=9000,scale=1,over=false}
+    w.bends={}
+    for i,k in ipairs(settings) do w.bends[i]=k.Smooth and (math.random()-.5)*.8 or 0 end
     for _,name in ipairs(names) do
         local s=addFirm(w,name,start.Purses[purse],home)
         if mode==4 then
@@ -264,18 +290,12 @@ function C.step(w)
         if s.offer and (s.offer.untilMonth<=month or s.closed) then s.offer=nil end
         if not s.closed then
             if s.build and s.build<=month then s.capacity=s.capacity*4 s.build=nil end
-            if s.study then
-                local x=studies[s.study]
-                s.progress=s.progress+s.researchers/(stats.Folk*6*x.Cost)
-                if s.progress>=1 or month>=x.From then
-                    s.known[x.Code]=true s.study=nil s.fame=s.fame+1
-                end
-            end
-            for _,x in ipairs(studies) do if x.From<=month then s.known[x.Code]=true end end
+            workshop.research(w,s,stats)
+            workshop.step(w,s)
             if s.auto or s.bot or s.away then automate(w,s) end
             if s.project and s.project.left>0 then s.project.left=s.project.left-1 end
             rented=rented+s.rent+s.lease
-            s.serve=(s.pf+s.rent+s.lease)*(s.project and s.project.left>0 and 1-s.train or 1)
+            s.serve=(s.pf+s.rent+s.lease)*(((s.project and s.project.left>0) or (s.side and s.side.left>0)) and 1-s.train or 1)
         end
     end
     w.scale=math.clamp((#w.firms/8)^.9,w.people>1 and .25 or 1,1.6)

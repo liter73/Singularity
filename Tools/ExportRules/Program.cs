@@ -26,14 +26,14 @@ void Emit(string name,object value){
 var months=Enumerable.Range(0,Dates.Last+1);
 Emit("Catalog",new {
     Schema=1,Dates.Last,World.Final,Rules.Chain,Rules.Smallest,Rules.Largest,Power.Hours,People.Senior,World.Support,
-    States=States.All,Starts=Starts.All,Rivals=Bot.All,Power.Machines,Power.Standards,Market.Niches,Market.Sorts,Market.Where,
+    Kits=Singularity.Tools.All,Commons.Fee,Commons.Quiet,States=States.All,Starts=Starts.All,Rivals=Bot.All,Power.Machines,Power.Standards,Market.Niches,Market.Sorts,Market.Where,
     SkillNames=Skills.Names,Rules.Asks,Rules.Exams,Knobs.Groups,Knobs.Layers,Knobs.Fed,Knobs.Made,Knobs.SizeSteps,
     Curves=Enumerable.Range(0,Traits.Count).Select(i=>new {
         Depth=Rules.DepthCurve(i),Clean=Rules.CleanCurve(i),Ripe=Rules.Ripeness(i),
         Diet=Enumerable.Range(0,Knobs.Sources.Length).Select(k=>Rules.Diet(i,k))
     }),
     Months=months.Select(m=>new {
-        Wage=People.Wage(m),Folk=People.Folk(m),Output=Power.Output(m),Habit=Market.Habit(m),
+        Room=Enumerable.Range(1,4).Select(h=>Rules.DeviceRoom(h,m)),Wage=People.Wage(m),Folk=People.Folk(m),Output=Power.Output(m),Habit=Market.Habit(m),
         Prices=Enumerable.Range(0,Power.Machines.Length).Select(k=>Power.Price(k,m))
     }),
     Sizes=Enumerable.Range(0,Knobs.SizeSteps+1).Select(i=>{
@@ -47,7 +47,7 @@ Emit("Catalog",new {
 });
 Emit("Research",Science.Studies);
 Emit("Settings",Knobs.All.Select((k,i)=>new {
-    k.Name,k.About,k.Group,k.Start,k.Levels,Gates=k.Levels.Select((_,j)=>Science.Gate(i,j))
+    k.Name,k.Smooth,k.About,k.Group,k.Start,k.Levels,Gates=k.Levels.Select((_,j)=>Science.Gate(i,j))
 }));
 
 // Fixtures stay outside the place. Include non-zero bends, edge levels and incomplete training.

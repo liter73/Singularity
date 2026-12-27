@@ -50,6 +50,8 @@ local function send(a,note)
         msg.month,msg.over,msg.mode,msg.quote=w.month,w.over,w.mode,w.quote
         msg.speed,msg.multi,msg.ready=room.speed,w.people>1,room.ready[id]==true
         msg.ranks={}
+        msg.public=w.public or {}
+        msg.library={}
         msg.inbox={}
         local recent=0
         for j=math.max(1,#s.sales-11),#s.sales do recent=recent+s.sales[j] end
@@ -58,6 +60,13 @@ local function send(a,note)
         for i,f in ipairs(w.firms) do
             if f.offer and f.offer.to==id and not f.closed then
                 table.insert(msg.inbox,{id=f.offer.id,from=i,cash=f.offer.cash,name=f.name})
+            end
+            if i~=id and not f.closed then
+                for index,m in ipairs(f.models) do
+                    if not m.owner and (m.open or (not m.off and m.home==0 and i<=w.people)) then
+                        table.insert(msg.library,{author=i,index=index,studio=f.name,name=m.name,licence=m.licence or (m.open and 3 or 0)})
+                    end
+                end
             end
             table.insert(msg.ranks,{id=i,name=f.name,own=i==id,standing=f.standing,closed=f.closed,away=f.away,clients=f.clients})
         end
@@ -128,7 +137,7 @@ local function receive(player,op,x,y,z,h)
             end
             send(a) return
         end
-        if op=="Queue" then
+        if op=="JoinQueue" then
             for r in pairs(rooms) do
                 if r.members[player.UserId] and not r.w.over then send(a) return end
             end
@@ -158,7 +167,7 @@ local function receive(player,op,x,y,z,h)
     elseif op=="Suggest" and valid(x,#c.Niches) then
         remote:FireClient(player,{design=C.suggest(w,w.firms[a.id],x)}) return
     end
-    local response=C.command(w,a.id,op,x,y)
+    local response=C.command(w,a.id,op,x,y,z,h)
     changed(a) send(a,response)
     if op=="Offer" or op=="Agree" or op=="Decline" or op=="Undo" then
         for _,b in pairs(sessions) do if b~=a and b.room==room then send(b) end end

@@ -10,6 +10,27 @@ function Market.demand(n,b,month,scores,scale)
     return size,math.clamp((points-n.Floor-n.Rise*years-b.Shift*n.Span)/(n.Span*b.Span),0,b.Cap)
 end
 
+-- Pick the best affordable tools for this segment, after the cost of inference.
+local function kit(c,w,m,i,usage,budget)
+    local options={}
+    for _,t in ipairs(c.Kits) do
+        if t.From>w.month or (m.barred and m.barred[t.Code]) or m.design[5]<t.Memory then continue end
+        local ok=true
+        for _,p in ipairs(t.Set) do if m.design[p.Item1+1]<p.Item2 then ok=false break end end
+        if not ok then continue end
+        for _,p in ipairs(t.For) do
+            if p.Item1+1==i then
+                local value=p.Item2*math.clamp((m.scores[t.Skill+1]-t.Level)/220+.35,0,1.2)
+                local gain=value-t.Load*m.load*usage/1000*w.quote*.6/budget-.004
+                if gain>0 then table.insert(options,{gain,value,t.Load}) end
+            end
+        end
+    end
+    table.sort(options,function(a,b) return a[1]>b[1] end)
+    local value,load=1,1
+    for j=1,min(#options,2+2*m.design[10]) do value=value+options[j][2] load=load+options[j][3] end
+    return value,load
+end
 -- Buyers first choose a studio, then split between its models. All seats see the same clearing.
 function Market.clear(c,w)
     local month=w.month
@@ -41,7 +62,9 @@ function Market.clear(c,w)
                             crowd=size
                             if fit>0 then
                                 local ease=(1-n.Haste*max(0,1-m.speed/45))*(1.1-.0042*(m.care-6)^2)
-                                local worth=budget*fit*ease*(.8+.4*s.trust)
+                                local tools,extra=kit(c,w,m,i,usage,budget)
+                                local multiplier=m.owner and .78+.07*min(3,m.tunes or 0) or (m.licence or 0)>=2 and .86 or 1
+                                local worth=budget*fit*ease*(.8+.4*s.trust)*tools*multiplier
                                 local gain,pay=-math.huge,0
                                 for way,price in ipairs(m.prices) do
                                     local suit=c.Suit[i][way]
@@ -54,7 +77,7 @@ function Market.clear(c,w)
                                 if pay>0 then
                                     local g=gain/budget+math.log(math.clamp(fit/.3,.001,1))*b.Heat
                                     if g>top then top,buzz=g,m.buzz end
-                                    table.insert(own,{m=m,g=g,pay=pay,was=m.shares[key] or 0})
+                                    table.insert(own,{m=m,extra=extra,g=g,pay=pay,was=m.shares[key] or 0})
                                 else m.shares[key]=nil end
                             else m.shares[key]=nil end
                         end
@@ -82,7 +105,7 @@ function Market.clear(c,w)
                         local count=math.floor(part*shop.crowd)
                         m.clients=m.clients+count
                         m.income=m.income+count*q.pay
-                        shop.s.busy=shop.s.busy+count*m.load*usage/1000
+                        shop.s.busy=shop.s.busy+count*m.load*q.extra*usage/1000
                     end
                 end
             end
@@ -93,6 +116,13 @@ function Market.clear(c,w)
         for _,m in ipairs(s.models) do
             m.clients=math.floor(m.clients*service)
             m.income=math.floor(m.income*service)
+            if m.owner and m.clients>c.Quiet then
+                local author=w.firms[m.owner]
+                if not author.closed and author.models[m.parent].licence==2 then
+                    local fee=math.floor(m.income*c.Fee)
+                    author.income=author.income+fee m.income=m.income-fee
+                end
+            end
             m.total=m.total+m.income
             s.income,s.clients=s.income+m.income,s.clients+m.clients
             if service<1 then for key,v in pairs(m.shares) do m.shares[key]=v*(.5+.5*service) end end

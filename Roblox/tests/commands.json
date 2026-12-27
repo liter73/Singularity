@@ -20,9 +20,7 @@
     "Undo",
     "Agree",
     "Decline",
-    "Direct"
-  ],
-  "deferred": [
+    "Direct",
     "Make",
     "Tune",
     "Recast",
@@ -31,6 +29,15 @@
     "Take",
     "Publish",
     "Rename",
+    "Equip",
+    "Fund",
+    "Lab",
+    "Second",
+    "Queue",
+    "Wish",
+    "Sell"
+  ],
+  "deferred": [
     "Found",
     "Abandon",
     "Leave",
@@ -42,13 +49,6 @@
     "Distil",
     "Push",
     "Halt",
-    "Accuse",
-    "Equip",
-    "Fund",
-    "Lab",
-    "Second",
-    "Queue",
-    "Wish",
-    "Sell"
+    "Accuse"
   ]
 }
