@@ -76,6 +76,11 @@ static class MatchTests {
         Expect(w.Poach(a,b,true)&&a.Crew.Researchers==had+20&&b.Crew.Researchers==80&&a.Reached.Values.Any(v=>v==.5),"a fifth of them and half of a secret "+b.Crew.Researchers);
         Expect(w.PoachBlock(c,b,true).Contains("Недавно")&&w.PoachBlock(a,c,false).Contains("заняты"),"the victim is safe for half a year");
         w.Shield(c,true,false);c.Crew.Engineers=100;Expect(w.Poach(b,c,false)&&c.Crew.Engineers==94,"people who are kept stay "+c.Crew.Engineers);
+        // Engineers hold up a model once and hurry the other one.
+        var t=Table(2);var (o,v)=(t.Studios[0],t.Studios[1]);foreach(var q in new[]{o,v}){q.Cash=100_000_000;q.Crew.Auto=false;q.Crew.Engineers=q.Crew.WantEngineers=30;if(q.Project==null)t.Start(q,Design.Basic(5),"Проба");}
+        double Rest(Studio q)=>q.Project.Stages.Sum(z=>(1-z.Done)*z.Months);double mine=Rest(o),theirs=Rest(v);var plan=t.PoachPlan(o,v,false);double usual=t.Advice(o).Engineers;
+        Expect(t.Poach(o,v,false)&&Math.Abs(Rest(v)-theirs-World.Lag)<1e-6&&Math.Abs(mine-Rest(o)-plan.Early)<1e-6&&plan.Early>0,"their model is later, the own one earlier");Expect(t.PoachPlan(o,v,false).Late==0,"one model is held up once");
+        Expect(t.Advice(o).Engineers==usual+plan.Count,$"new people stay: {t.Advice(o).Engineers} instead of {usual}");
         Expect(!w.Poach(a,w.Studios[3],true),"rivals are left alone");var calm=Table(2);calm=World.Gather(5,new(),People(2));Expect(calm.PoachBlock(calm.Studios[0],calm.Studios[1],true).Contains("Мирный"),"the first year is peaceful");
     }
     static void Listening(){
@@ -166,11 +171,14 @@ static class MatchTests {
             var end=new double[seeds][];int done=0;
             Parallel.For(0,seeds,i=>{var c=new Charter{Peace=0};var w=World.Gather(i+1,rules?.Invoke(c)??c,People(3));int n=0;Play(w,int.MaxValue,x=>{if(trick==null)return;int had=x.Match.Numbers+x.Match.Deeds.Count;trick(x,x.Studios[0],x.Studios[1],x.Studios[2]);if(x.Match.Numbers+x.Match.Deeds.Count>had)n++;});end[i]=w.Players.Select(w.Standing).Append(w.Studios.Skip(3).Max(w.Standing)).ToArray();Interlocked.Add(ref done,n);});
             if(trick==null)plain=end;
-            string Part(int k)=>$"{Math.Exp(Enumerable.Range(0,seeds).Average(i=>Math.Log(Math.Max(1,end[i][k])/Math.Max(1,plain[i][k])))):0.00}";
-            Console.WriteLine($"{name,-44} первый ×{Part(0)}  второй ×{Part(1)}  третий ×{Part(2)}  соперник ×{Part(3)}  раз {done/(double)seeds:0.#}");
+            // Any small change makes the robots decide differently later on, so every number stands with its error. The last one is what the first two have together.
+            string Part(int k){var logs=Enumerable.Range(0,seeds).Select(i=>Math.Log(Math.Max(1,end[i][k])/Math.Max(1,plain[i][k]))).ToArray();double mean=logs.Average(),error=Math.Sqrt(logs.Sum(v=>(v-mean)*(v-mean))/Math.Max(1,seeds-1)/seeds);return $"×{Math.Exp(mean):0.00} ±{error*100,2:0} %";}
+            double both=Enumerable.Range(0,seeds).Sum(i=>end[i][0]+end[i][1])/Enumerable.Range(0,seeds).Sum(i=>plain[i][0]+plain[i][1]);
+            Console.WriteLine($"{name,-40} первый {Part(0)}  второй {Part(1)}  третий {Part(2)}  соперник {Part(3)}  вместе ×{both:0.00}  раз {done/(double)seeds:0.#}");
         }
         void Deal(World w,Studio a,Studio b,Terms give,Terms take,int months=12){if(w.OfferBlock(a,b,give,take,months,false)==""&&w.Offer(a,b,give,take,months,false)&&!w.Agree(b,w.Match.Numbers))w.Decline(a,w.Match.Numbers);}
         Row("Честная игра",null);
+        Row("Сто долларов в начале",(w,a,b,c)=>{if(w.Month==3)Deal(w,b,a,new(100),new());});
         Row("Второй дарит первому деньги",(w,a,b,c)=>{if(w.Month%6==0)Deal(w,b,a,new((long)Math.Min(b.Purse*.8,w.AidLeft(b)*.95)),new());});
         Row("Второй дарит первому доли",(w,a,b,c)=>{if(w.Month%6==0)Deal(w,b,a,new(Share:Math.Round(Math.Min(.2,Math.Min(b.Owned-.21,w.AidLeft(b)/w.Valuation(b)*.95)),4)),new());});
         Row("Второй дарит без предела",(w,a,b,c)=>{if(w.Month%3==0)Deal(w,b,a,new((long)(b.Purse*.8)),new());},c=>c with{Aid=-1});
@@ -178,8 +186,11 @@ static class MatchTests {
         Row("Меняются открытиями",(w,a,b,c)=>{foreach(var (x,y) in new[]{(a,b),(b,c),(a,c)}){string[] New(Studio s,Studio t)=>s.Learned.Where(k=>w.StudyBlock(t,Science.Get(k))==""&&t.Reached.GetValueOrDefault(k)<.6).Take(2).ToArray();var g=New(x,y);var h=New(y,x);if(g.Length>0&&h.Length>0)Deal(w,x,y,new(Studies:g),new(Studies:h));}});
         Row("Меняются лицензиями",(w,a,b,c)=>{if(w.Month%4!=0)return;foreach(var (x,y) in new[]{(a,b),(b,a)})if(x.Made.Where(m=>m.Live&&m.Home==0).MaxBy(m=>m.Scores.Max()) is {} m)Deal(w,x,y,new(Model:m.Name,Fee:.3),new());});
         Row("Второй и третий дают первому мощность",(w,a,b,c)=>{foreach(var x in new[]{b,c})if(w.PactsOf(x).Count()==0){double pf=w.Lendable(x)*.5;if(pf>1)Deal(w,x,a,new(PF:pf),new(Monthly:(long)(pf*w.RentPrice()*.55)));}});
-        Row("Первый переманивает у обоих",(w,a,b,c)=>{foreach(var x in new[]{b,c})if(!w.Poach(a,x,true))w.Poach(a,x,false);});
-        Row("Второй и третий бьют первого",(w,a,b,c)=>{foreach(var x in new[]{b,c})if(!w.Poach(x,a,true))w.Poach(x,a,false);});
+        void Lure(World w,Studio s,Studio x){if(s.Project?.Stages.Any(t=>t.Done<1&&t.Kind!=Phase.Read)!=true||!w.Poach(s,x,false))w.Poach(s,x,true);}
+        Row("Первый переманивает у обоих",(w,a,b,c)=>{foreach(var x in new[]{b,c})Lure(w,a,x);});
+        Row("Первый переманивает, а их удерживают",(w,a,b,c)=>{foreach(var x in new[]{b,c}){if(!x.Loyal)w.Shield(x,true,false);Lure(w,a,x);}});
+        Row("Все переманивают у всех",(w,a,b,c)=>{Lure(w,a,b);Lure(w,b,c);Lure(w,c,a);});
+        Row("Второй и третий бьют первого",(w,a,b,c)=>{foreach(var x in new[]{b,c})Lure(w,x,a);});
         Row("Первый учится по чужим ответам",(w,a,b,c)=>{foreach(var x in new[]{b,c})if(x.Made.Where(m=>m.Live&&m.Home==0).MaxBy(m=>m.Scores.Max()) is {} m)w.Distil(a,x,m);});
         Row("Первый всегда наступает",(w,a,b,c)=>{foreach(int i in Enumerable.Range(0,Market.Niches.Length).OrderByDescending(a.Income).Take(2))w.Push(a,i);});
         Row("Наступают все трое",(w,a,b,c)=>{foreach(var x in new[]{a,b,c})foreach(int i in Enumerable.Range(0,Market.Niches.Length).OrderByDescending(x.Income).Take(2))w.Push(x,i);});
@@ -187,25 +198,26 @@ static class MatchTests {
     }
     // One decision at a time: the same world with it and without it, some months later.
     public static void Moves(string[] args){
-        int seeds=args.Length>1?int.Parse(args[1]):6;
+        int seeds=args.Length>1?int.Parse(args[1]):6;string only=args.Length>2?args[2]:"";
         var worlds=new System.Collections.Concurrent.ConcurrentBag<(int Month,string World)>();
         Parallel.For(0,seeds,i=>{var w=World.Gather(i+1,new(){Peace=0},People(3));foreach(int month in new[]{36,60,84,108}){Play(w,month);worlds.Add((month,w.Encode()));}});
         void Row(string name,Func<World,Studio,Studio,bool> act,int wait=9){
+            if(!name.Contains(only))return;
             var got=new System.Collections.Concurrent.ConcurrentBag<(int Month,double Cash,double Stake,double Other,double Income)>();
             Parallel.ForEach(worlds,x=>{
                 var a=World.Decode(x.World);var b=World.Decode(x.World);if(!act(b,b.Studios[0],b.Studios[1]))return;Play(a,x.Month+wait);Play(b,x.Month+wait);
                 double income=a.Studios[0].Sales(12)*12.0;got.Add((x.Month,(b.Me.Cash-a.Me.Cash)/income,b.Stake(b.Me)/a.Stake(a.Me)-1,b.Stake(b.Studios[1])/a.Stake(a.Studios[1])-1,income));
             });
             if(got.IsEmpty){Console.WriteLine(name+": ни разу");return;}
-            Console.WriteLine($"{name,-40} раз {got.Count,3}  деньги {got.Average(g=>g.Cash)*100:+0.0;-0.0} % годовой выручки  доля {Middle(got.Select(g=>g.Stake))*100:+0.0;-0.0} %  другой {Middle(got.Select(g=>g.Other))*100:+0.0;-0.0} %   по годам {string.Join(" ",got.GroupBy(g=>g.Month).OrderBy(g=>g.Key).Select(g=>$"{Dates.Year(g.Key)}: {Middle(g.Select(x=>x.Stake))*100:+0;-0}"))}");
+            Console.WriteLine($"{name,-40} раз {got.Count,3}  деньги {Middle(got.Select(g=>g.Cash))*100:+0.0;-0.0} % годовой выручки  доля {Middle(got.Select(g=>g.Stake))*100:+0.0;-0.0} %  другой {Middle(got.Select(g=>g.Other))*100:+0.0;-0.0} %   по годам {string.Join(" ",got.GroupBy(g=>g.Month).OrderBy(g=>g.Key).Select(g=>$"{Dates.Year(g.Key)}: {Middle(g.Select(x=>x.Stake))*100:+0;-0}"))}");
         }
         static double Middle(IEnumerable<double> v){var a=v.Order().ToArray();return (a[(a.Length-1)/2]+a[a.Length/2])/2;}
         static int[] Mine(Studio s)=>Enumerable.Range(0,Market.Niches.Length).Where(i=>s.Income(i)>0).OrderByDescending(s.Income).ToArray();
         Row("Наступление в главной нише",(w,a,b)=>Mine(a) is {Length:>0} m&&w.Push(a,m[0]));
         Row("Наступление в третьей нише",(w,a,b)=>Mine(a) is {Length:>2} m&&w.Push(a,m[2]));
-        Row("Переманить исследователей",(w,a,b)=>w.Poach(a,b,true),12);
-        Row("Переманить инженеров",(w,a,b)=>w.Poach(a,b,false),12);
-        Row("Переманить, удержание включено",(w,a,b)=>w.Shield(b,true,false)&&w.Poach(a,b,true),12);
+        Row("Переманить исследователей",(w,a,b)=>w.Poach(a,b,true),18);
+        Row("Переманить инженеров",(w,a,b)=>w.Poach(a,b,false),18);
+        Row("Переманить инженеров, удержание включено",(w,a,b)=>w.Shield(b,true,false)&&w.Poach(a,b,false),18);
         Row("Удержание включено год",(w,a,b)=>w.Shield(a,true,false),12);
         Row("Защита ответов включена год",(w,a,b)=>w.Shield(a,false,true),12);
         Row("Учиться по чужим ответам",(w,a,b)=>b.Made.Where(m=>m.Live&&m.Home==0).MaxBy(m=>m.Scores.Max()) is {} m&&w.Distil(a,b,m),14);

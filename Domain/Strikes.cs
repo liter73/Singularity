@@ -4,8 +4,8 @@ namespace Singularity;
 // What a player can do against others. Every way costs money, has an answer and leaves a trace.
 public enum Strike{Poach,Distil,Push,Accuse}
 // Until is the month when it ends or becomes known. To is the studio it is aimed at, Niche the field of an advance, Model the pupil that listens.
-// Known: the other side knows about it. Settled: the secret lessons have had their effect.
-public sealed record Deed(Strike Kind,int From,int To,int Month,int Until,int Niche=-1,string Pupil=null,string Model=null,int Count=0,bool Known=false,bool Settled=false);
+// Known: the other side knows about it. Settled: the secret lessons have had their effect. Minds: those who were won over are researchers.
+public sealed record Deed(Strike Kind,int From,int To,int Month,int Until,int Niche=-1,string Pupil=null,string Model=null,int Count=0,bool Known=false,bool Settled=false,bool Minds=false);
 public sealed partial class Match {
     public List<Deed> Deeds {get;set;}=new();
     public int Accused {get;set;}=-1; // the studio that a complaint is being written about
@@ -18,8 +18,10 @@ public sealed partial class Studio {
     public int Curbed {get;set;}=-1; // until this month the officials keep an eye on it
 }
 public sealed partial class World {
-    public const double Lure=.2,Loyalty=1.12,Watching=1.05;
-    public const int Bounty=8,Rested=6,Siege=6;
+    public const double Lure=.2,Loose=.3,Loyalty=1.12,Watching=1.05;
+    // Months that a model loses with its engineers and that it gains with new ones, what researchers tell about the settings, the reward next to the sales of the other studio.
+    public const double Lag=1,Lead=.5,Hearsay=.33,Reward=.25;
+    public const int Bounty=8,Rested=6,Siege=6,Bond=12;
     public bool Shield(Studio s,bool loyal,bool guard){if(Match==null||!Trading(s))return false;s.Loyal=loyal;s.Guard=guard;return true;}
     IEnumerable<Deed> Lately(Strike kind,int months)=>Match.Deeds.Where(d=>d.Kind==kind&&Month-d.Month<months);
     // Reasons that are the same for everything that is aimed at somebody.
@@ -28,24 +30,42 @@ public sealed partial class World {
     static readonly string[] genitive={"января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"};
     static string In(int month)=>genitive[month%12]+" "+Dates.Year(month);
 
+    // Those who have been won over stay for a year, even if the studio would not hire so many by itself.
+    (double Researchers,double Engineers) Bound(Studio s,double minds,double hands,bool poor){
+        if(Match==null||poor)return (minds,hands);
+        double Won(bool m)=>Lately(Strike.Poach,Bond).Where(d=>d.From==Id(s)&&d.Minds==m).Sum(d=>d.Count);
+        return (Math.Max(minds,Math.Min(s.Crew.Researchers,minds+Won(true))),Math.Max(hands,Math.Min(s.Crew.Engineers,hands+Won(false))));
+    }
     // A fifth of the researchers or of the engineers changes sides. Researchers bring a part of a secret along.
     static double Group(Studio x,bool minds)=>minds?x.Crew.Researchers:x.Crew.Engineers;
-    public (int Count,long Cost) PoachPlan(Studio x,bool minds){
-        int count=(int)Math.Max(1,Math.Round(Group(x,minds)*Lure));return (x.Loyal?(int)Math.Floor(count*.3):count,(long)(count*People.Wage(Month)*(minds?People.Senior:1)*Bounty));
+    // One model is held up only once. Count is what the one who pays may hope for: whether the people are kept is known only afterwards. Late and Early are months for the models of both studios.
+    public (int Count,long Cost,double Late,double Early) PoachPlan(Studio s,Studio x,bool minds){
+        int count=(int)Math.Max(1,Math.Round(Group(x,minds)*Lure));double own=Math.Max(1,Group(s,minds)*Lure);
+        return (count,(long)(count*People.Wage(Month)*(minds?People.Senior:1)*Bounty+Reward*x.Sales()),minds||Handwork(x.Project)==null||Match.Deeds.Any(d=>d.Kind==Strike.Poach&&d.To==Id(x)&&d.Pupil==x.Project.Name)?0:Lag,minds||Handwork(s.Project) is not {} t?0:Math.Min(Lead*Math.Min(1,count/own),.5*(1-t.Done)*t.Months));
     }
+    // The next work on a model that is done by people and not by servers.
+    static Stage Handwork(Project p)=>p?.Stages.Find(t=>t.Done<1&&t.Kind!=Phase.Read);
+    // So many months in words, to the nearest half.
+    public static string About(double months){double v=Math.Max(.5,Math.Round(months*2)/2);return v==.5?"полмесяца":v==1?"месяц":v%1==0?Span((int)v):$"{(int)v},5 месяца";}
+    static void Shift(Stage t,double months){double left=(1-t.Done)*t.Months;t.Months*=(left+months)/left;}
     public string PoachBlock(Studio s,Studio x,bool minds)=>Hostile(s,x,Match?.Charter.Poach==true) is {Length:>0} no?no:!x.Human?"Соперники держат своих людей крепко":Group(x,minds)<5?"Там слишком мало людей":
         Lately(Strike.Poach,Rested).Where(d=>d.To==Id(x)).Select(d=>d.Month).DefaultIfEmpty(-1).Max() is >=0 and var last?$"Недавно у них уже переманивали, снова можно с {In(last+Rested)}":Lately(Strike.Poach,3).Any(d=>d.From==Id(s))?"Ваши вербовщики заняты, подождите месяц или два":
-        PoachPlan(x,minds).Cost>s.Purse?"Не хватает денег":"";
+        PoachPlan(s,x,minds).Cost>s.Purse?"Не хватает денег":"";
     public bool Poach(Studio s,Studio x,bool minds){
         if(PoachBlock(s,x,minds)!="")return false;
-        var (count,cost)=PoachPlan(x,minds);Pay(s,-cost,Costs.People);string who=minds?"исследователи":"инженеры";
+        var (hoped,cost,late,early)=PoachPlan(s,x,minds);double part=x.Loyal?Loose:1;int count=(int)Math.Floor(hoped*part);Pay(s,-cost,Costs.People);string who=minds?"исследователи":"инженеры";
         if(minds){x.Crew.Researchers-=count;s.Crew.Researchers+=count;s.Crew.WantResearchers+=count;x.Crew.WantResearchers=Math.Max(0,x.Crew.WantResearchers-count);}
         else{x.Crew.Engineers-=count;s.Crew.Engineers+=count;s.Crew.WantEngineers+=count;x.Crew.WantEngineers=Math.Max(1,x.Crew.WantEngineers-count);}
-        string told="";
+        string told="",lost="";
+        if(!minds&&count>0){
+            if(late>0){Shift(Handwork(x.Project),late*part);lost=$" «{x.Project.Name}» выйдет позже примерно на {About(late*part)}.";}
+            if(early>0){Shift(Handwork(s.Project),-early*part);told=$" «{s.Project.Name}» выйдет раньше примерно на {About(early*part)}.";}
+        }
+        if(minds&&count>0)for(int k=0;k<Knobs.Count;k++)s.Known[k]+=Hearsay*part*Math.Max(0,x.Known[k]-s.Known[k]);
         if(minds&&count>0&&x.Secrets.Where(c=>StudyBlock(s,Science.Get(c))==""&&s.Reached.GetValueOrDefault(c)<.5).OrderByDescending(c=>Science.Get(c).Cost).ThenBy(c=>c,StringComparer.Ordinal).FirstOrDefault() is {} code){s.Reached[code]=.5;told=$" Вместе с ними пришла половина секрета «{Science.Get(code).Name}».";}
-        Match.Deeds.Add(new(Strike.Poach,Id(s),Id(x),Month,Month,Count:count,Known:true));
+        Match.Deeds.Add(new(Strike.Poach,Id(s),Id(x),Month,Month,Pupil:late>0&&count>0?x.Project.Name:null,Count:count,Known:true,Minds:minds));
         Tell(s,count==0?$"{x.Name} удерживает своих людей: к вам никто не перешёл.":$"{x.Name} теряет людей, к вам перешли {who}: {count}.{told}",false);
-        Tell(x,count==0?$"{s.Name} зовёт к себе ваших людей, но никто не ушёл.":$"{s.Name} переманивает ваших людей, ушли {who}: {count}. Удержание в разделе «Игроки» не даст этому повториться.",false);
+        Tell(x,count==0?$"{s.Name} зовёт к себе ваших людей, но никто не ушёл.":$"{s.Name} переманивает ваших людей, ушли {who}: {count}.{lost}"+(x.Loyal?" Удержание сберегло остальных.":" Удержание в разделе «Игроки» сбережёт остальных."),false);
         return true;
     }
 

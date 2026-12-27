@@ -36,7 +36,7 @@ public sealed partial class World {
         double left=Runway(s),free=(.9*s.Sales()+Math.Max(0,s.Cash-Tight*Running(s))/Calm-Running(s))/People.Wage(Month);
         team=Math.Min(team,s.Crew.Engineers+Math.Max(0,Math.Floor(free)));mind=Math.Min(mind,s.Crew.Researchers+Math.Max(0,Math.Floor(free/People.Senior)));
         if(left<Tight){team=Math.Min(team,Math.Max(4,s.Crew.Engineers*.8));mind=Math.Min(mind,Math.Max(2,s.Crew.Researchers*.7));}
-        return (Math.Ceiling(Math.Min(mind,5*People.Folk(Month))),Math.Ceiling(team));
+        return Bound(s,Math.Ceiling(Math.Min(mind,5*People.Folk(Month))),Math.Ceiling(team),left<Tight);
     }
     public bool Hire(Studio s,double researchers,double engineers,bool auto){
         if(!Trading(s)||!(researchers>=0&&engineers>=1)||researchers>1e5||engineers>1e5)return false;

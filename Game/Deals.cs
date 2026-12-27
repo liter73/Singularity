@@ -181,9 +181,11 @@ public partial class Main {
     void PoachDesk(){
         var x=Mate();int y=Prey(Mid("Переманить людей","Часть чужой команды переходит к вам: новые люди работают с первого дня.")+14,"У кого",Others().Select(i=>g.Studios[i]).ToArray(),x,s=>mateAt=g.Id(s));
         Put(sans,"Кого",midX,y+10,15,dim);Answers("Кого",midX+100,y-14,midW-100,38,["Исследователей","Инженеров"],minds_?0:1,i=>{minds_=i==0;confirm="";});y+=66;
-        Steps(y,("Сколько","Пятая часть исследователей или инженеров той студии. Каждому платят сразу восемь зарплат."),("Секрет","С исследователями может прийти половина открытия, о котором мир ещё не знает."),("Ответ","Удержание: люди получают на 12 % больше, и уходит втрое меньше. Деньги за вербовку при этом тратятся все."),("Как часто","Одну студию можно трогать раз в полгода, вы можете переманивать раз в три месяца."));
-        bool who=minds_;double all=who?x.Crew.Researchers:x.Crew.Engineers;int count=(int)Math.Max(1,Math.Round(all*World.Lure));long cost=g.PoachPlan(x,who).Cost;
-        Live("Если начать сейчас");Rows("",("Придут",$"до {Num(count)}",mint),("Стоит",Usd(cost),cost>Us.Purse?peach:null),("Останется денег",Usd(Us.Cash-cost),null));string no=g.PoachBlock(Us,x,who);
+        bool who=minds_;Steps(y,who?("Что придёт","Пятая часть исследователей. Они расскажут половину открытия, о котором мир ещё не знает, и треть того, что та студия лучше вас знает о настройках."):("Что придёт",$"Пятая часть инженеров. Модель, которую они бросят, выйдет примерно на {World.About(World.Lag)} позже, но каждую модель так задерживают только раз. Ваша выйдет раньше, самое большее на {World.About(World.Lead)}."),
+            ("Цена",$"Восемь зарплат каждому и премия: {Pct(World.Reward)} месячной выручки той студии."),("Ответ","Удержание: люди получают на 12 % больше, и всё это действует втрое слабее. Заплатить придётся столько же."),("Как часто","Одну студию можно трогать раз в полгода, вы можете переманивать раз в три месяца. Новые люди останутся не меньше чем на год."));
+        var (count,cost,late,early)=g.PoachPlan(Us,x,who);string Sooner(double m)=>m<=0?"нет":World.About(m);
+        Live("Если начать сейчас");Rows("",("Придут",$"до {Num(count)}",mint),("Стоит",Usd(cost),cost>Us.Purse?peach:null),("Останется денег",Usd(Us.Cash-cost),null));
+        if(!who)Rows("Сроки моделей",("Ваша раньше на",Sooner(early),early>0?mint:null),("Их позже на",g.Match.Charter.Open?Sooner(late):"не видно",g.Match.Charter.Open&&late>0?mint:null));string no=g.PoachBlock(Us,x,who);
         Foot(no==""?"Вторая сторона узнает об этом сразу.":no+".",no=="",Firm("poach","Переманить за "+Usd(cost),()=>g.Poach(Us,x,who),no));
     }
     void DistilDesk(){
