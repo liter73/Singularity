@@ -54,7 +54,15 @@ public partial class Main {
         int cell=wide/cells.Length;Box(left,y,wide,58,coal,edge,12);for(int i=0;i<cells.Length;i++){if(i>0)R(left+i*cell,y+1,1,56,edge);Put(sans,cells[i].Item1,left+i*cell+13,y+23,13,dim);Put(mono,Cut(mono,cells[i].Item2,cell-18,16),left+i*cell+13,y+45,16,cells[i].Item3);}
         Tip(left+2*cell,y,3*cell,58,"Прогноз на третий месяц продаж"+(crew.Length>0?" для всего поколения":"")+". Окупаемость считается от всех затрат на создание и рекламу.");
         // The money of every model that comes out today.
-        if(crew.Length>0)Put(sans,Cut(sans,"Из них "+string.Join(", ",crew.Prepend(m).Zip(will.Parts,(x,v)=>$"«{x.Name}» {Usd(v)}")),wide,14),left,y+78,14,dim);
+        if(crew.Length>0){
+            // Debut.Parts follows the flagship, then Crew. Luau's Zip only produces pairs.
+            var shares=new List<string>();
+            for(int i=0;i<Math.Min(crew.Length+1,will.Parts.Length);i++){
+                var model=i==0?m:crew[i-1];
+                shares.Add($"«{model.Name}» {Usd(will.Parts[i])}");
+            }
+            Put(sans,Cut(sans,"Из них "+string.Join(", ",shares),wide,14),left,y+78,14,dim);
+        }
         string how=string.Join(", ",Enumerable.Range(0,4).Where(k=>m.Price[k]>0).Select(k=>Tariff(k,m.Price[k])));
         // The forecast counts everybody who wants the model. Without power for them it will not come true.
         double need=will.Power,have=Us.PF()*Us.Serve;bool auto=Us.Policy.On&&Us.Policy.Cloud;

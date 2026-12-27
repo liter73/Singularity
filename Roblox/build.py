@@ -26,7 +26,7 @@ TESTS += [("units", *a.split()) for a in ("codec 0 60", "codec 4 40", "orders", 
 TESTS += [("explore", *a.split()) for a in ("1600 900 0 40 5 60", "844 390 3 20 6 60", "1280 720 4 10 7 60", "844 390 0 70 8 60")]
 # The same in other languages: nothing on the screen may stay in Russian.
 TESTS += [("explore", *a.split()) for a in ("1600 900 2 143 3 60 en", "844 390 1 60 9 60 en", "1280 720 1 100 9 60 es", "844 390 4 30 5 60 es")]
-TESTS += [("tongue",)]
+TESTS += [("tongue",), ("launch",)]
 PARITY = ["solo_0", "solo_1", "solo_2", "solo_3", "solo_4", "match", "texts"]
 
 
