@@ -23,5 +23,22 @@ if __name__ == "__main__":
         for path in sorted((root / "src").rglob("*.luau")):
             subprocess.run(["luau-compile",str(path)],stdout=subprocess.DEVNULL,check=True)
         run("luau","tests/run.luau")
+        # Bundle entry points with test services in a temporary script, outside the place.
+        template = (root / "tests/smoke.luau").read_text(encoding="utf-8")
+        def source(p):
+            return (root / "src" / (p + ".luau")).read_text(encoding="utf-8")
+        modules = "\n".join(
+            f"script.Parent.{p.split('/')[-1]}=(function()\n{source(p)}\nend)()"
+            for p in ["server/Config","server/Campaign","server/Supporter","server/Saves","client/View"]
+        )
+        script = template.replace("-- MODULES",modules).replace("-- SERVER",source("server/Main.server")).replace("-- CLIENT",source("client/Main.client"))
+        with tempfile.NamedTemporaryFile(dir=root / "tests",suffix=".luau",delete=False) as t:
+            smoke = Path(t.name)
+        try:
+            for w,h in [(390,844),(1440,800)]:
+                smoke.write_text(f"local WIDTH,HEIGHT={w},{h}\n"+script,encoding="utf-8")
+                run("luau",str(smoke))
+        finally:
+            smoke.unlink()
     if not args.data_only:
         run("rojo","build","default.project.json","-o","Singularity.rbxlx")

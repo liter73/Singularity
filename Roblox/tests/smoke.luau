@@ -1,0 +1,99 @@
+-- Runs the actual entry points with a tiny in-process Roblox service double.
+-- Validates event wiring and rendered choices, not pixels, engine API permissions or persistence.
+local function signal()
+    return {Connect=function(self,f) self.fire=f end}
+end
+local function obj()
+    return {WaitForChild=function(self,k) return assert(self[k],k) end}
+end
+local function same(x) return x end
+local UDim,UDim2,Vector2,Color3={new=same},{new=same,fromOffset=same,fromScale=same},{zero=0},{fromHex=same}
+local Enum=setmetatable({},{__index=function() return setmetatable({},{__index=function(_,k) return k end}) end})
+local task={spawn=function(f,...) f(...) end,wait=function() return false end}
+local time=0
+local os={clock=function() time=time+1 return time end}
+local player=obj()
+player.UserId=73
+player.PlayerGui={}
+function player:GetAttribute() return nil end
+function player:GetAttributeChangedSignal() return signal() end
+local players={LocalPlayer=player,PlayerAdded=signal(),PlayerRemoving=signal(),GetPlayers=function() return {player} end}
+local shared=obj()
+local game={
+    Players=players, ReplicatedStorage={Singularity=shared,WaitForChild=shared.WaitForChild},
+    RunService={IsStudio=function() return true end},DataStoreService={},HttpService={},MarketplaceService={},
+    BindToClose=function() end,GetService=function(self,key) return assert(self[key],key) end,
+}
+shared.Data=obj()
+shared.Data.Catalog=require("../generated/Catalog")
+shared.Data.Settings=require("../generated/Settings")
+shared.Data.Research=require("../generated/Research")
+shared.Model=require("../src/shared/Model")
+shared.Market=require("../src/shared/Market")
+local last
+local all={}
+local Instance={}
+function Instance.new(class)
+    local x={class=class,Activated=signal(),AbsoluteSize={X=WIDTH,Y=HEIGHT}}
+    table.insert(all,x)
+    function x:GetChildren()
+        local items={}
+        for _,child in ipairs(all) do if child.Parent==self and not child.removed then table.insert(items,child) end end
+        return items
+    end
+    function x:IsA(k) return k=="GuiObject" and (class=="TextLabel" or class=="TextButton" or class=="Frame") end
+    function x:GetPropertyChangedSignal() return signal() end
+    function x:Destroy() self.removed=true end
+    if class=="RemoteEvent" then
+        x.OnClientEvent=signal() x.OnServerEvent=signal()
+        function x:FireServer(...) self.OnServerEvent.fire(player,...) end
+        function x:FireClient(p,msg)
+            assert(p==player)
+            if not msg.design then last=msg end
+            self.OnClientEvent.fire(msg)
+        end
+        shared.Command=x
+    end
+    return x
+end
+local function click(label)
+    for i=#all,1,-1 do
+        local x=all[i]
+        if x.class=="TextButton" and not x.removed and string.find(x.Text,label,1,true) then
+            x.Activated.fire()
+            return
+        end
+    end
+    error("missing button "..label)
+end
+local require=same
+local script={Parent={}}
+-- MODULES
+local function server()
+-- SERVER
+end
+local function client()
+-- CLIENT
+end
+server()
+client()
+click("1    Начать")
+assert(last.me and last.month==0)
+click("Собрать первую")
+click("Инженер")
+click("Начать обучение")
+assert(last.me.project,last.note)
+for _=1,20 do
+    if last.me.project.left<=0 then break end
+    click("Месяц")
+end
+click("Выпустить тихо")
+click("Месяц")
+assert(last.me.clients>0)
+for _,tab in ipairs({"Модели","Рынок","Наука","Мощность","Финансы","Настройки"}) do click(tab) end
+click("Тема   /")
+click("Вернуться в меню")
+assert(not last.me and last.slots["1"])
+click("Продолжить")
+assert(last.me.clients>0)
+print("client/server smoke",WIDTH,HEIGHT,last.me.clients)

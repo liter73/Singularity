@@ -55,7 +55,7 @@ function View.open(player)
         controls.Size=UDim2.new(1,-pad,0,45)
         rail.Visible=not small
         rail.Position=UDim2.fromOffset(left,66)
-        rail.Size=UDim2.new(0,math.max(0,side-10,1,-80)
+        rail.Size=UDim2.new(0,math.max(0,side-10),1,-80)
         top.Visible=small
         top.Position=UDim2.fromOffset(left,58)
         top.Size=UDim2.new(1,-pad,0,46)
