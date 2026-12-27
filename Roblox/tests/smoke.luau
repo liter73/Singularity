@@ -67,7 +67,7 @@ local function click(label)
     error("missing button "..label)
 end
 local require=same
-local script={Parent={}}
+local script={Parent=obj()}
 -- MODULES
 local function server()
 -- SERVER

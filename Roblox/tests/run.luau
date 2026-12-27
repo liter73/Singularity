@@ -57,7 +57,7 @@ for mode=0,4 do
         if w.month%24==0 then print("year",w.month,s.cash,s.income,s.expense,s.pf,s.rent,s.clients) end
     end
     print("campaign",mode,w.month,s.projects,s.cash)
-    assert(w.month<=c.Last and s.cash==s.cash)
+    assert(w.month==c.Last and not s.closed and s.cash==s.cash,"campaign did not reach December 2030")
 end
 local w=C.new(0,2,4,{"A","B","C","D"})
 for i=1,4 do train(w,i) end
@@ -66,5 +66,5 @@ for month=1,144 do
     C.step(w)
     for i=2,4 do equal(w.firms[i].cash,w.firms[1].cash,"equal decisions, equal cash") end
 end
-assert(w.over and w.firms[1].projects>0)
+assert(w.over and w.month==c.Last and not w.firms[1].closed and w.firms[1].projects>0)
 print("four studios",w.month,w.firms[1].projects)
