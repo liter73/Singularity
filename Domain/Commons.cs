@@ -152,7 +152,7 @@ public sealed partial class World {
             double part=m.Fans/makers;
             if(part>.05)s.Trust=Math.Min(1,s.Trust+.001);
             // Strangers find what the authors have missed.
-            if(m.Finds<Singularity.Commons.Finds&&Dice(s,m.Name.Sum(c=>c)*3+m.Opened)<.3*Math.Sqrt(part)){
+            if(m.Finds<Singularity.Commons.Finds&&Dice(s,(s.Human?s.Models.IndexOf(m)*97:m.Name.Sum(c=>c))*3+m.Opened)<.3*Math.Sqrt(part)){
                 m.Finds++;int pick=(int)(Dice(s,m.Finds*17+5)*Knobs.Count);
                 if(m.Finds%2==1){Mend(m,Enumerable.Range(0,Skills.Count).Where(i=>m.Scores[i]>0).MaxBy(i=>Dice(s,i*13+m.Finds)),12);if(s.Human)Tell(s,$"Разработчики улучшили вашу открытую модель «{m.Name}».",true);}
                 else{while(!Knobs.All[pick].Smooth||pick==Knobs.Size)pick=(pick+1)%Knobs.Count;s.Known[pick]+=.4*(1-s.Known[pick]);if(s.Human)Tell(s,$"Разработчики проверили на вашей открытой модели настройку «{Knobs.All[pick].Name}».",true);}

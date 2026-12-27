@@ -32,7 +32,7 @@ static partial class CampaignTests {
     public static int Run(params string[] only){
         failed=0;
         Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Runway,Lending,Books,Crowds,Shelf,Handover,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Deadline,Beginners,Campaigns,
-            Entries,Alone_,Afterwards,Newcomers,OpenLab,Gadgets,Specials,Pocketful];
+            Entries,Alone_,Afterwards,Newcomers,OpenLab,Gadgets,Specials,Pocketful,Duel,Codes_,Epilogues,Rumours];
         if(only.Length>0)all=all.Where(t=>only.Contains(t.Method.Name)).ToArray();
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
         Console.WriteLine(failed==0?only.Length>0?$"{all.Length} checks: True":"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");

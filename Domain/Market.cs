@@ -231,6 +231,12 @@ public sealed partial class World {
     sealed record Racer(Studio Who,double Due,int Last,double[] Keep);
     List<Racer> Field(Studio s)=>Studios.Where(x=>x!=s&&!x.Closed).Select(x=>new Racer(x,Due(x),x.Made.Where(m=>m.Kind==Origin.New).Select(m=>m.Made).DefaultIfEmpty(-1).Max(),Keep(x))).ToList();
     double Due(Studio s)=>s.Models.Any(m=>m.Fresh&&m.Kind==Origin.New)?0:s.Project is {Kind:Origin.New} p?Math.Min(Ahead(s,p).Sum(),Turn):s.Made.Any()?Turn:First;
+    // What people say about the next large model of a studio: the first and the last month when it may come. The talk is vague while the work has only begun.
+    public (int From,int To)? Rumour(Studio s){
+        if(s.Closed)return null;double due=Due(s);int since=s.Project is {Kind:Origin.New} p?p.Started:s.Made.Where(m=>m.Kind==Origin.New).Select(m=>m.Made).DefaultIfEmpty(0).Max();
+        double about=due*(1+.12*(2*new Random(unchecked(Seed*47+Luck(s)*13+since*7)).NextDouble()-1));
+        return (Month+(int)Math.Floor(about*.8),Month+(int)Math.Ceiling(about*1.2));
+    }
     double[] Keep(Studio s){
         int n=Market.Sorts.Length;var all=new double[Market.Niches.Length*n];
         foreach(var o in s.Offers){

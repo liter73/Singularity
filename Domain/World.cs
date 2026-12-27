@@ -30,6 +30,7 @@ public sealed partial class World {
     public int Seed {get;set;}
     public int Month {get;set;}
     public int Edition {get;set;} // rules that wrote the save
+    public int Purse {get;set;}=-1; // which purse of its start the campaign began with
     public List<Studio> Studios {get;set;}=new();
     public List<Note> Notes {get;set;}=new();
     [JsonIgnore] public Studio Me=>Studios[0];
@@ -40,7 +41,7 @@ public sealed partial class World {
     public const string NoName="Ваша студия";
     public const int NameLimit=20;
     public static World Create(int seed,string name=NoName,long cash=2_500_000,string home="CA",Mode mode=Mode.Usual){
-        var w=new World{Seed=seed,Edition=Now,Mode=mode,Dawns=Opening(mode)};
+        var w=new World{Seed=seed,Edition=Now,Mode=mode,Purse=Array.IndexOf(Starts.Of(mode).Purses,cash),Dawns=Opening(mode)};
         w.Bourse=w.Quiet();
         // Whoever comes later finds a world that has lived without him.
         int from=Starts.Of(mode).From;if(from>0){w.Arrive();while(w.Month<from)w.Step();}
@@ -52,6 +53,7 @@ public sealed partial class World {
         w.Tell(me,"Студия открыта. Первая задача: собрать свою модель и выпустить её.");
         if(from==0)w.Arrive();w.Suggest(me,null,0);return w;
     }
+    public static World Create(Codes.Key key,string name=NoName,string home="CA")=>Create(key.Seed,name,Starts.Of(key.Mode).Purses[key.Purse],home,key.Mode);
     public string Encode()=>JsonSerializer.Serialize(this);
     public static World Decode(string json)=>JsonSerializer.Deserialize<World>(json) is {Studios.Count:>0,Edition:Now} w?Widen(w):throw new FormatException();
     // Older saves have shorter books and fewer niches.

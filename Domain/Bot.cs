@@ -4,20 +4,23 @@ namespace Singularity;
 // Lab is the share of the sales for studies, Dare how often they run ahead of the world, Open how often they are published.
 // First is the number of its first model in the campaign, Reach the size of its large models next to those of the boldest studios.
 // Site is how it chooses places for data centers: balance, cheap electricity or quick connection. Ahead is its power next to what it needs.
-public record Persona(string Name,string Brand,int From,long Cash,double[] Taste,double Appetite,double Price,string Home,double Devices=.4,double Lab=.12,double Dare=.3,double Open=.6,int First=1,double Reach=1,int Site=-1,double Ahead=1);
+public record Persona(string Name,string Brand,int From,long Cash,double[] Taste,double Appetite,double Price,string Home,double Devices=.4,double Lab=.12,double Dare=.3,double Open=.6,int First=1,double Reach=1,int Site=-1,double Ahead=1){
+    // What everybody knows about the studio.
+    public string About {get;init;}="";
+}
 public static class Bot {
     public static Persona Of(Studio s)=>Array.Find(All,x=>x.Name==s.Name);
     public static readonly Persona[] All={
-        new("OpenAI","GPT",0,6_000_000,[1,1.2,1.5,1,1.2,1,.8,1.6,1.4,1.3,1.3],.8,1,"TX",.4,.14,.35,.35,2),
-        new("Google","Gemini",0,9_000_000,[1.6,1,.9,1,1.2,1.6,1.4,1.2,1.2,1.8,.8],.55,1,"OR",.5,.16,.25,.85),
-        new("AI21","Jurassic",Dates.At(2019,6),4_000_000,[.8,2.2,.7,.4,.6,.3,1.3,.2,.2,.1,.3],.6,.9,"VA",.3,.08,.1,.6,1,.45),
-        new("Cohere","Command",Dates.At(2020,3),8_000_000,[1.4,.8,1.8,.5,.7,.6,1.8,.2,.7,.1,.8],.6,1.1,"NY",.4,.1,.15,.6,1,.5),
-        new("Anthropic","Claude",Dates.At(2021,5),70_000_000,[.9,.8,1,2,1.8,.7,1.3,.2,.3,.1,2],.75,1.1,"IN",.3,.15,.4,.5),
-        new("Mistral AI","Mistral",Dates.At(2023,6),250_000_000,[.9,1,1,1.4,.9,.7,1.4,.3,.9,.1,.8],.7,.65,"IL",.8,.12,.25,.9,1,.5),
-        new("DeepSeek","DeepSeek",Dates.At(2023,9),400_000_000,[.8,.6,.7,1.7,1.9,.4,.9,.3,.2,.1,1.2],.7,.55,"IA",.6,.2,.6,1,1,.65),
+        new("OpenAI","GPT",0,6_000_000,[1,1.2,1.5,1,1.2,1,.8,1.6,1.4,1.3,1.3],.8,1,"TX",.4,.14,.35,.35,2){About="Тратит смелее всех и берётся за любые умения: разговор, картинки, голос, видео."},
+        new("Google","Gemini",0,9_000_000,[1.6,1,.9,1,1.2,1.6,1.4,1.2,1.2,1.8,.8],.55,1,"OR",.5,.16,.25,.85){About="Бережёт деньги, много вкладывает в науку и почти все открытия публикует."},
+        new("AI21","Jurassic",Dates.At(2019,6),4_000_000,[.8,2.2,.7,.4,.6,.3,1.3,.2,.2,.1,.3],.6,.9,"VA",.3,.08,.1,.6,1,.45){About="Небольшая студия, которая живёт текстами. За размером моделей не гонится."},
+        new("Cohere","Command",Dates.At(2020,3),8_000_000,[1.4,.8,1.8,.5,.7,.6,1.8,.2,.7,.1,.8],.6,1.1,"NY",.4,.1,.15,.6,1,.5){About="Работает на компании: документы, поиск и поддержка. Модели делает скромного размера."},
+        new("Anthropic","Claude",Dates.At(2021,5),70_000_000,[.9,.8,1,2,1.8,.7,1.3,.2,.3,.1,2],.75,1.1,"IN",.3,.15,.4,.5){About="Делает ставку на код, рассуждения и работу по шагам. Продаёт дороже других."},
+        new("Mistral AI","Mistral",Dates.At(2023,6),250_000_000,[.9,1,1,1.4,.9,.7,1.4,.3,.9,.1,.8],.7,.65,"IL",.8,.12,.25,.9,1,.5){About="Продаёт дёшево, любит устройства и отдаёт свои модели всем желающим."},
+        new("DeepSeek","DeepSeek",Dates.At(2023,9),400_000_000,[.8,.6,.7,1.7,1.9,.4,.9,.3,.2,.1,1.2],.7,.55,"IA",.6,.2,.6,1,1,.65){About="Самые низкие цены на рынке и свои открытия раньше остальных. Модели открывает."},
         // The first LLaMA of February 2023 is a gift to scholars, so Meta goes on with the second one.
-        new("Meta","Llama",Dates.At(2023,2),250_000_000,[1.1,1.2,1.5,.8,.7,1.4,.6,1.1,1.1,1,.5],.7,.8,"OH",.6,.08,.3,.95,2,.7),
-        new("xAI","Grok",Dates.At(2023,7),1_000_000_000,[1.2,.7,1.1,1.1,1.5,.9,.6,1,.7,1.1,1.2],.95,.9,"TN",.1,.13,.35,.25,1,1.2,2,1.8)};
+        new("Meta","Llama",Dates.At(2023,2),250_000_000,[1.1,1.2,1.5,.8,.7,1.4,.6,1.1,1.1,1,.5],.7,.8,"OH",.6,.08,.3,.95,2,.7){About="Открывает почти всё, что делает, и собирает вокруг себя разработчиков со всего мира."},
+        new("xAI","Grok",Dates.At(2023,7),1_000_000_000,[1.2,.7,1.1,1.1,1.5,.9,.6,1,.7,1.1,1.2],.95,.9,"TN",.1,.13,.35,.25,1,1.2,2,1.8){About="Сначала строит мощность с запасом, потом учит на ней самые большие модели."}};
     // When a studio opens its models: the licence, the wait after the training and the first month. Devices are easier to share.
     static (Licence Deal,int Wait,int From) Habit(string name,bool device,int month)=>name switch{
         // Since the spring of 2026 Meta keeps its large models for itself.

@@ -334,7 +334,7 @@ public sealed partial class World {
             double rate=t.Rate(power,hands);if(rate<=0)return used;
             double time=Math.Min(left,(1-t.Done)/rate);t.Done=Math.Min(1,t.Done+rate*time);used+=rate*time*t.Work;left-=time;
             p.Book.Spent[Book.Power]+=Math.Round(rate*time*t.Work*unit);p.Book.Spent[Book.People]+=Math.Round(rate*time*t.Labour*People.Wage(Month));
-            if(t.Kind==Phase.Read&&t.Done<1-1e-9&&p.Long&&new Random(unchecked(Seed*31+Month*1009+s.Name.Sum(c=>c)*17+(int)p.Kind)).NextDouble()*100<Needs(s,p.Design,Bends).Risk*(p.Kind==Origin.Student?.6:1)){
+            if(t.Kind==Phase.Read&&t.Done<1-1e-9&&p.Long&&new Random(unchecked(Seed*31+Month*1009+Luck(s)*17+(int)p.Kind)).NextDouble()*100<Needs(s,p.Design,Bends).Risk*(p.Kind==Origin.Student?.6:1)){
                 p.Failures++;Recover(s,p,s.Rescue);
                 if(s.Human)Tell(s,$"Обучение «{p.Name}» сорвалось. "+(s.Rescue switch{0=>"Оно продолжается с запасной копии.",1=>"Оно продолжается с копии в более спокойном темпе.",_=>"Модель учится дальше, но станет слабее во всём."}),true,Topic.Model);
                 break;

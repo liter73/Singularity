@@ -204,7 +204,9 @@ public sealed partial class World {
         var pick=ahead.Length>0&&(known.Length==0||Dice(s,41)<dare)?ahead[0]:known.FirstOrDefault();
         if(pick!=null)s.Queue.Add(pick.Code);
     }
-    double Dice(Studio s,int salt)=>new Random(unchecked(Seed*613+Month*911+s.Name.Sum(c=>c)*29+salt)).NextDouble();
+    // The luck of a player depends on the world and not on the name of the studio, so two friends have the same.
+    int Luck(Studio s)=>s.Human?1+Studios.IndexOf(s):s.Name.Sum(c=>c);
+    double Dice(Studio s,int salt)=>new Random(unchecked(Seed*613+Month*911+Luck(s)*29+salt)).NextDouble();
     void Discover(Studio s,Study x){
         bool known=Published(x.Code),first=!known&&Studios.All(o=>!o.Has(x.Code));
         s.Learn(x.Code,Month);

@@ -127,4 +127,59 @@ static partial class CampaignTests {
         Expect(s.Busy<1e-6&&s.Sales()>1_000_000,$"answers take no servers, sales {s.Sales()}");
         var y=World.Decode(w.Encode());for(int i=0;i<3;i++){w.Step();y.Step();}Expect(w.Encode()==y.Encode(),"a loaded campaign goes the same way");
     }
+    // Two friends play one world on their own computers: luck does not ask for the name of a studio or of its models.
+    static void Duel(){
+        int setbacks=0,finds=0;
+        string Play(int seed,string name,string family){
+            var w=World.Create(seed,name,6_000_000);var s=w.Me;s.Crew.Auto=false;s.Policy.On=false;var d=Design.Basic(25).With(Knobs.Pace,Knobs.All[Knobs.Pace].Levels.Length-1);
+            Expect(w.Start(s,d,family),"a training for a duel "+w.TrainBlock(s,d));for(int i=0;i<16;i++){w.Step();if(s.Models.Count==1&&s.Models[0].Out<0){setbacks+=s.Models[0].Book.Took;w.Launch(s,s.Models[0]);w.Release(s,s.Models[0],Licence.Free);}}
+            finds+=s.Models[0].Finds;return w.Encode().Replace(name,"?").Replace(family,"!");
+        }
+        for(int seed=1;seed<=5;seed++)Expect(Play(seed,"Alpha","North")==Play(seed,"Zebra","Comet"),"one world for two names, seed "+seed);
+        Expect(finds>0,"strangers improve the open models: "+finds);
+    }
+    // Eight signs name a world: the start, the purse and the seed.
+    static void Codes_(){
+        var all=new HashSet<string>();
+        foreach(var b in Starts.All)for(int purse=0;purse<3;purse++)foreach(int seed in new[]{1,2,3,777_777,999_999}){
+            var key=new Codes.Key(b.Mode,purse,seed);string code=Codes.Write(key);
+            Expect(code.Length==9&&code[4]=='-'&&all.Add(code)&&Codes.Read(code)==key&&Codes.Fault(code)=="","a code "+code);
+        }
+        Expect(all.Count==75,"every world has a code of its own");string one=Codes.Write(new(Mode.Late,2,123_456));var same=Codes.Read(one);
+        // People type as they like: small letters, spaces and letters of the other keyboard that look the same.
+        Expect(Codes.Read(" "+one.ToLower().Replace("-"," ")+" ")==same&&Codes.Read(string.Concat(one.Select(c=>"ABCEHKMPTXY".IndexOf(c) is >=0 and var i?"АВСЕНКМРТХУ"[i]:c)))==same,"a code typed by hand");
+        int passed=0,tried=0;for(int i=0;i<9;i++)if(i!=4)foreach(char c in "23456789ABCDEFGHJKLMNPQRSTUVWXYZ")if(c!=one[i]){tried++;if(Codes.Fault(one[..i]+c+one[(i+1)..])=="")passed++;}
+        Expect(tried==248&&passed<=2,$"one wrong sign is noticed: {passed} of {tried} pass");
+        Expect(Codes.Fault("")!=""&&Codes.Fault("ABCD")!=""&&Codes.Fault("ABCD-EFG0").Contains("букв")&&Codes.Read("ABCD-EFG0")==null&&Codes.Fault(one[..8]+(one[8]=='2'?'3':'2')).Contains("опечатка"),"words for a wrong code");
+        // A world remembers what it was made of.
+        var w=World.Create(123_456,"Маяк",Starts.Of(Mode.Alone).Purses[1],"TX",Mode.Alone);Expect(w.Purse==1&&Codes.Read(Codes.Of(w))==new Codes.Key(Mode.Alone,1,123_456)&&World.Decode(w.Encode()).Purse==1,"the code of a world");
+        var twin=World.Create(Codes.Read(Codes.Of(w)),"Маяк","TX");Expect(twin.Encode()==w.Encode(),"the same world from its code");
+        Expect(Codes.Of(World.Create(5,"Маяк",777))==""&&Codes.Of(World.Create(1<<21))=="","a world of its own kind has no code");
+    }
+    // The end of a campaign fits into a line that can be sent to a friend.
+    static void Epilogues(){
+        var w=World.Create(77,"Маяк & Co «Ю»",2_500_000,"CA");var s=w.Me;while(!w.Over&&w.Month<50){Bot.Play(w,s);w.Step();}
+        var e=Epilogue.Of(w);Expect(e.Name==s.Name&&e.Seed==77&&e.Mode==Mode.Usual&&e.Purse==1&&e.Place==w.Place(s)&&e.Among==w.Studios.Count&&e.Month==50&&!e.Closed&&e.Models==s.Made.Count(m=>m.Out>=0),"the end of a campaign");
+        Expect(e.Path.Length==16&&Near(e.Path[^1],s.Track["share"][47])&&Near(e.Stake,w.Standing(s))&&e.Sales>0&&e.Best>0,"its path by quarters: "+string.Join(" ",e.Path.Select(v=>Dates.Short(v))));
+        string line=e.Encode();var back=Epilogue.Read(line);
+        Expect(line.Length<330&&line.All(c=>c<128&&c>32),$"a line of {line.Length} signs");
+        Expect(back!=null&&back.Name==e.Name&&(back.Seed,back.Mode,back.Purse,back.Place,back.Among,back.Month,back.Closed,back.Models,back.Firsts)==(e.Seed,e.Mode,e.Purse,e.Place,e.Among,e.Month,e.Closed,e.Models,e.Firsts)&&back.Path.Length==e.Path.Length&&back.Path.Zip(e.Path).All(p=>Near(p.First,p.Second))&&Near(back.Stake,e.Stake)&&Near(back.Sales,e.Sales)&&Near(back.Best,e.Best),"a friend reads the same");
+        Expect(Epilogue.Read(line.Insert(40,"\n ").Insert(90," "))?.Seed==77&&Epilogue.Read("Смотри [вот]: "+line+"\n")!=null,"a messenger may break the line");
+        Expect(Epilogue.Read(line[..^3])==null&&Epilogue.Read("")==null&&Epilogue.Read("привет")==null&&Epilogue.Read(line[..50]+(line[50]=='A'?'B':'A')+line[51..])==null,"a broken line is not read");
+        Expect(back.Same(e)&&!back.Same(e with{Seed=78})&&!back.Same(e with{Mode=Mode.Alone}),"friends compare one world");
+        bool Near(double a,double b)=>Math.Abs(a-b)<=.004*Math.Max(1,Math.Abs(b));
+    }
+    // The world talks about the next model of every studio. The talk is vague at first and gets exact at the end.
+    static void Rumours(){
+        Expect(Bot.All.All(p=>p.About.Length is >40 and <150&&p.About.EndsWith('.')),"a line about every rival");
+        var w=World.Create(3);var said=new List<(Studio Who,int Month,int From,int To,int Gen)>();
+        while(w.Month<72){
+            Bot.Play(w,w.Me);w.Step();
+            foreach(var s in w.Studios.Skip(1).Where(s=>s.Project is {Kind:Origin.New})){var r=w.Rumour(s);Expect(r!=null&&r.Value.From>=w.Month&&r.Value.To>=r.Value.From&&w.Rumour(s)==r,"a rumour about "+s.Name);said.Add((s,w.Month,r.Value.From,r.Value.To,s.Project.Gen));}
+        }
+        var came=said.Select(r=>(r.Month,r.From,r.To,Out:r.Who.Made.Where(m=>m.Kind==Origin.New&&m.Gen==r.Gen&&m.Out>=0).Select(m=>m.Out).DefaultIfEmpty(-1).First())).Where(r=>r.Out>=0).ToArray();
+        double hit=came.Average(r=>r.Out>=r.From&&r.Out<=r.To?1.0:0),late=came.Where(r=>r.Out-r.Month<=2).Average(r=>r.To-r.From),early=came.Where(r=>r.Out-r.Month>=9).Average(r=>r.To-r.From);
+        Expect(came.Length>150&&hit>.7&&late<=2&&early>=3&&early<9,$"{came.Length} rumours, {hit:P0} are right, {early:F1} months wide at first and {late:F1} at the end");
+        var gone=w.Studios[1];gone.Closed=true;Expect(w.Rumour(gone)==null,"nobody waits for a closed studio");
+    }
 }
