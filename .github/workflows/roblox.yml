@@ -28,4 +28,4 @@ jobs:
           chmod +x rojo luau luau-compile
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Export C# rules and references
-        run: python3 Roblox/build.py --data-only
+        run: python3 Roblox/build.py --data-only --test
