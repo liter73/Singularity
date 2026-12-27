@@ -67,9 +67,12 @@ public partial class Main {
         foreach(var m in heads.OrderByDescending(m=>m.Out)){
             float len=Len(bold,m.Name,13),px=X(m.Out);var spot=new Rect2(Math.Clamp(px-len/2,left+2,left+width-len),Y(m.Design.Size)-27,len,17);if(taken.Any(t=>t.Grow(4).Intersects(spot)))continue;taken.Add(spot);
             Box(spot.Position.X-4,spot.Position.Y,len+8,17,new Color(panel,.85f),new Color(panel,.85f),4);Put(bold,m.Name,spot.Position.X,spot.Position.Y+13,13,ink);
+            if(spot.HasPoint(pointer))near=m;var it=m;Link(spot,"Модель студии: "+m.Name,()=>ShowMade(it));
         }
         if(near==null)return;var c=new Vector2(X(near.Out),Y(near.Design.Size));DrawArc(c,10,0,Mathf.Tau,24,ink,2,true);
         hint=$"{near.Name}: {Params(near.Design.Size)} параметров, {RoleOf(near)}, вышла в {In(near.Out)}. Средняя оценка в тестах {World.Mark(near):0}.";
-        Link(new Rect2(c-new Vector2(10,10),new(20,20)),"Модель студии: "+near.Name,()=>{OpenHall(StatsHall,CatalogTab);modelFilter=0;chosenKey=near;});
+        Link(new Rect2(c-new Vector2(10,10),new(20,20)),"Модель студии: "+near.Name,()=>ShowMade(near));
     }
+    // From a studio to one of its models among all the models of the world.
+    void ShowMade(Model m){OpenHall(StatsHall,CatalogTab);modelFilter=0;chosenKey=m;}
 }

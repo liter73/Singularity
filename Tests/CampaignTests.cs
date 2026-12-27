@@ -493,6 +493,7 @@ static partial class CampaignTests {
         Expect(w.Start(s,big,"Проба",null,line),"the last flagship "+w.TrainBlock(s,big));Complete(w,s);var top=s.Models.Find(m=>m.Kind==Origin.New);Expect(w.Launch(s,top),"it is sold");
         w.Month=Dates.Last-10;s.Side=null;Expect(w.Closing(s)&&w.MakeBlock(s,top,new(Tier.Middle))=="","ten months are too few for a generation and enough for a small model: "+w.MakeBlock(s,top,new(Tier.Middle)));
         w.Month=Dates.Last-2;s.Side=null;Expect(w.MakeBlock(s,top,new(Tier.Middle)).Contains("до конца партии")&&w.TuneBlock(s,top,Skills.Code).Contains("до конца партии"),"two months are too few for anything");
+        w.Month=Dates.Last;Expect(Rules.Reading(w.Target(s)) is >0 and <2,"the maker still counts after the last month: "+Rules.Reading(w.Target(s)));
         // Whoever presses the buttons of the engineer gets the last generation out as well.
         foreach(var end in Enumerable.Range(1,4).AsParallel().Select(seed=>Person(seed,2_500_000,0,Dates.Last)))
             Expect(end.Me.Project==null&&end.Me.Models.Where(m=>m.Kind==Origin.New).All(m=>m.Out>=0),$"no flagship is lost at the end: {end.Me.Project?.Name} {end.Me.Project?.Part():P0}, the last one came out in {Dates.Name(end.Me.Made.Where(m=>m.Kind==Origin.New).Max(m=>m.Out))}");
