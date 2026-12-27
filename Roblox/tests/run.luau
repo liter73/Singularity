@@ -22,3 +22,46 @@ for _,row in ipairs(reference.markets) do
     equal(fit,row.fit,"market fit")
 end
 print("Domain vs Luau:",count,"checks,",#reference.cases,"designs,",#reference.markets,"segments,",#studies,"studies")
+
+local C=require("../src/server/Campaign")(c,settings,studies,model,market)
+local function train(w,id)
+    local s=w.firms[id]
+    if not s.project then
+        local plan=C.suggest(w,s,w.mode==2 and 32 or 1)
+        local result=C.command(w,id,"Start",plan)
+        assert(s.project,result)
+        plan[1]=-1
+        assert(s.project.design[1]>=0,"server must own its copy")
+    end
+end
+for mode=0,4 do
+    local w=C.new(mode,2,4,{"Solo"})
+    local s=w.firms[1]
+    local bad=C.suggest(w,s,1)
+    bad[1]=0/0
+    assert(not C.preview(w,s,bad))
+    local cash=s.cash
+    C.command(w,1,"Rent",-1)
+    C.command(w,1,"Fill",0)
+    assert(s.cash==cash and s.rent==0)
+    train(w,1)
+    while s.project.left>0 do C.step(w) end
+    C.command(w,1,"Launch",false)
+    assert(#s.models==1 and (mode~=1 or s.models[1].open) and (mode~=2 or s.models[1].home>0))
+    if mode==3 then C.command(w,1,"Raise",12) assert(s.owned==1) end
+    C.step(w)
+    assert(s.clients>0,"No clients for mode "..mode)
+    C.command(w,1,"Direct",true)
+    while not w.over do C.step(w) end
+    print("campaign",mode,w.month,s.projects,s.cash)
+    assert(w.month<=c.Last and s.cash==s.cash)
+end
+local w=C.new(0,2,4,{"A","B","C","D"})
+for i=1,4 do train(w,i) end
+for i=1,4 do w.firms[i].auto=true end
+for month=1,144 do
+    C.step(w)
+    for i=2,4 do equal(w.firms[i].cash,w.firms[1].cash,"equal decisions, equal cash") end
+end
+assert(w.over and w.firms[1].projects>0)
+print("four studios",w.month,w.firms[1].projects)
