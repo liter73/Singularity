@@ -29,6 +29,7 @@ public partial class Main:Node2D {
         Preview();
     }
     async void Preview(){
+        foreach(string a in OS.GetCmdlineUserArgs())if(a.StartsWith("press:"))await Press(a[6..]); // a picture of what comes after some clicks
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
         GetViewport().GetTexture().GetImage().SavePng(OS.GetEnvironment("LAB_SHOT"));GetTree().Quit();
     }

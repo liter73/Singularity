@@ -164,14 +164,14 @@ public partial class Main {
     }
     // Who holds what part now.
     void Circle(Board b,Metric g,(int Id,double Value)[] rows,int y,int bottom){
-        double all=rows.Sum(r=>r.Value);float cx=midX+midW/2f,cy=(y+bottom)/2f-6,r=Math.Min(150,(bottom-y)/2f-34),at=-Mathf.Pi/2;
+        double all=rows.Sum(r=>r.Value);float cx=midX+midW/2f,cy=(y+bottom)/2f-6,r=Math.Min(150,(bottom-y)/2f-50),at=-Mathf.Pi/2;
         foreach(var (id,value) in rows){
             float turn=(float)(value/all*Mathf.Tau),gap=rows.Length>1?Math.Min(.02f,turn*.2f):0;DrawArc(new(cx,cy),r,at+gap/2,at+turn-gap/2,Math.Max(3,(int)(turn*30)),Shown(id),46,true);
             float mid=at+turn/2,dx=Mathf.Cos(mid),dy=Mathf.Sin(mid);
             if(value/all>=.035){string s=b.Names[id]+" "+Pct(value/all);float len=Len(id==ownSeat?bold:sans,s,15),px=cx+dx*(r+40);Put(id==ownSeat?bold:sans,s,dx<0?px-len:px,cy+dy*(r+40)+5,15,ink);}
             var to=pointer-new Vector2(cx,cy);float angle=Mathf.PosMod(to.Angle()-at,Mathf.Tau);if(Math.Abs(to.Length()-r)<26&&angle<turn)hint=$"{b.Names[id]}: {b.Say(g.Unit,value)}, это {Pct(value/all)}.";at+=turn;
         }
-        string total=b.Say(g.Unit,all);Put(bold,total,cx-Len(bold,total,30)/2,cy+6,30,ink);Put(sans,"у всех вместе",cx-Len(sans,"у всех вместе",14)/2,cy+28,14,dim);
+        string total=b.Say(g.Unit,all);int size=Snug(bold,total,(r-30)*2,30);Put(bold,total,cx-Len(bold,total,size)/2,cy+6,size,ink);Put(sans,"у всех вместе",cx-Len(sans,"у всех вместе",14)/2,cy+28,14,dim);
     }
     void FirmBars(Board b,Metric g,(int Id,double Value)[] rows,int y,int gap){
         double most=Math.Max(1e-9,rows.Max(r=>Math.Abs(r.Value)));float left=midX+130,room=midW-250;
