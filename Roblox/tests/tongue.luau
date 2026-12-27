@@ -14,5 +14,12 @@ for _,row in told do
 		end
 	end
 end
-if bad>0 then error(bad.." texts differ") end
+-- The texts that only Roblox has. Single letters are parts of tables of letters.
+for _,text in require("./Own") do
+	for _,tongue in {english,spanish} do
+		local said=tongue:Say(text)
+		if string.find(said,"[\208\209]") and utf8.len(text)>1 and text~="Русский" and text~=" и " then bad+=1 print("No translation: "..text) end
+	end
+end
+if bad>0 then error(bad.." texts are wrong") end
 print(#told.." texts are translated like on the PC")

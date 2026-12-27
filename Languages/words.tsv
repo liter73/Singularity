@@ -140,7 +140,7 @@ Mamba с вниманием	Mamba with attention	Mamba con atención
 Модель делится на группы, и на вопрос отвечают только нужные. Ответ дешевеет, но группам нужны размер, память и много текстов.	The model is split into groups and only the needed ones answer. Answers get cheaper, but groups need size, memory and lots of text.	El modelo se divide en grupos y solo responden los necesarios. Responder sale más barato, pero los grupos exigen tamaño, memoria y muchos textos.
  группы	 groups	 grupos
  групп	 groups	 grupos
-Память разговора	Conversation memory	Memoria de conversación
+Память разговора	Context	Contexto
 Сколько слов модель держит в голове. Нужна для документов, кода и действий. Без книг в текстах почти не работает.	How many words the model keeps in mind. Needed for documents, code and actions. Hardly works without books in the texts.	Cuántas palabras retiene el modelo. Hace falta para documentos, código y acciones. Sin libros en los textos apenas funciona.
 500 слов	500 words	500 palabras
 {0} млн слов	{0}M words	{0} M de palabras
@@ -631,7 +631,7 @@ GQA чуть менее точна	GQA is slightly less precise	GQA es algo meno
 Экспертов больше, чем нужно такому размеру	More experts than this size needs	Más expertos de los que pide el tamaño
 Экспертам не хватает текстов	Experts lack texts	A los expertos les faltan textos
 Длинная память без книг в текстах	Long memory without books in the texts	Memoria larga sin libros en los textos
-Память разговора: {0}	Conversation memory: {0}	Memoria de conversación: {0}
+Память разговора: {0}	Context: {0}	Contexto: {0}
 Словарь мал	Vocabulary is too small	Vocabulario pequeño
 Словарь велик для модели	Vocabulary is too large for the model	Vocabulario grande para el modelo
 Словарь подходит размеру	Vocabulary suits the size	Vocabulario acorde al tamaño
@@ -749,7 +749,7 @@ AdamW меньше зубрит	AdamW memorises less	AdamW memoriza menos
 Модель делят на группы, и на вопрос отвечают только нужные.	The model is split into groups and only the needed ones answer.	El modelo se divide en grupos y solo responden los necesarios.
 Google, Switch Transformer, 2021 год.	Google, Switch Transformer, 2021.	Google, Switch Transformer, 2021.
 Поворотные позиции	Rotary positions	Posiciones rotatorias
-Модель запоминает не место слова, а расстояние между словами. Память разговора растёт.	The model remembers the distance between words, not their place. Conversation memory grows.	El modelo recuerda la distancia entre palabras, no su lugar. Crece la memoria de conversación.
+Модель запоминает не место слова, а расстояние между словами. Память разговора растёт.	The model remembers the distance between words, not their place. The context grows.	El modelo recuerda la distancia entre palabras, no su lugar. Crece el contexto.
 Китайская компания Zhuiyi, метод RoPE, 2021 год.	The Chinese company Zhuiyi, RoPE method, 2021.	La empresa china Zhuiyi, método RoPE, 2021.
 Быстрое внимание	Fast attention	Atención rápida
 Внимание считают кусками, которые помещаются в быструю память видеокарты.	Attention is computed in chunks that fit in the fast memory of the graphics card.	La atención se calcula en trozos que caben en la memoria rápida de la tarjeta gráfica.
@@ -770,7 +770,7 @@ Nous Research, метод YaRN, 2023 год.	Nous Research, YaRN method, 2023.	N
 Больше групп, и они не мешают друг другу.	More groups, and they do not get in each other's way.	Más grupos, y no se estorban entre sí.
 Mistral AI, модель Mixtral, 2023 год.	Mistral AI, Mixtral model, 2023.	Mistral AI, modelo Mixtral, 2023.
 Сжатая память	Compressed memory	Memoria comprimida
-Память разговора хранится сжатой. Дёшево и точно.	Conversation memory is kept compressed. Cheap and precise.	La memoria de conversación se guarda comprimida. Barato y preciso.
+Память разговора хранится сжатой. Дёшево и точно.	The context is kept compressed. Cheap and precise.	El contexto se guarda comprimido. Barato y preciso.
 DeepSeek, вторая версия модели, 2024 год.	DeepSeek, second version of the model, 2024.	DeepSeek, segunda versión del modelo, 2024.
 Мелкие эксперты	Small experts	Expertos pequeños
 Десятки маленьких групп вместо нескольких больших.	Dozens of small groups instead of a few large ones.	Decenas de grupos pequeños en vez de unos pocos grandes.
@@ -1199,7 +1199,7 @@ Anthropic и DeepSeek, 2024 год.	Anthropic and DeepSeek, 2024.	Anthropic y De
 Создание	Creation	Creación
 Сколько ушло на модель до продаж: мощность, инженеры, оценщики и реклама.	What was spent on the model before sales: compute, engineers, raters and advertising.	Lo gastado en el modelo antes de vender: potencia, ingenieros, evaluadores y publicidad.
 Доход прошлого месяца за вычетом мощности для ответов и людей.	Last month's income minus compute for answers and people.	Ingresos del mes pasado menos la potencia para responder y las personas.
-Прибыль всего	Profit in total	Beneficio total
+Прибыль всего	Profit in total	Balance
 Всё, что модель принесла, за вычетом всех затрат на неё.	Everything the model brought in, minus all its costs.	Todo lo que aportó el modelo, menos todos sus gastos.
 Окупилась за	Paid off in	Amortizado en
 мес.	mo.	meses
@@ -1268,7 +1268,7 @@ Anthropic и DeepSeek, 2024 год.	Anthropic and DeepSeek, 2024.	Anthropic y De
 Не хватает денег на юристов	Not enough money for lawyers	No hay dinero para abogados
 {0} жалуется на монополию: {1}. Подписей {2} из {3}.	{0} complains about a monopoly: {1}. Signatures: {2} of {3}.	{0} denuncia un monopolio: {1}. Firmas: {2} de {3}.
 Антимонопольная проверка: {0} на год получает только половину новых серверов и облака и не может нападать.	Antitrust investigation: for a year {0} gets only half of new servers and cloud and cannot attack.	Investigación antimonopolio: durante un año {0} recibe solo la mitad de servidores nuevos y nube y no puede atacar.
-Флагман	Flagship	Buque insignia
+Флагман	Flagship	Modelo insignia
 Самая большая модель поколения. Её берут те, кому нужен лучший ответ, и по ней судят обо всей студии.	The largest model of a generation. Taken by those who need the best answer, and the whole studio is judged by it.	El modelo más grande de la generación. Lo eligen quienes necesitan la mejor respuesta, y por él se juzga a todo el estudio.
 Средняя	Medium	Mediano
 Миди	Midi	Midi
@@ -1348,7 +1348,7 @@ Anthropic, 2025 год.	Anthropic, 2025.	Anthropic, 2025.
 Сначала проверяет решение в выдуманном мире и только потом действует.	First checks a decision in an invented world and only then acts.	Primero prueba la decisión en un mundo inventado y solo después actúa.
 Появится в {0} году	Appears in {0}	Aparecerá en {0}
 Модели нужно умение «{0}: {1}»	The model needs the skill “{0}: {1}”	El modelo necesita la habilidad «{0}: {1}»
-Нужна память разговора от {0}	Needs conversation memory from {0}	Necesita memoria de conversación desde {0}
+Нужна память разговора от {0}	Needs a context from {0}	Necesita un contexto desde {0}
 Ваша студия	Your studio	Tu estudio
 Студия открыта. Первая модель уже готова, её осталось выпустить.	The studio is open. The first model is ready, all that is left is to release it.	El estudio está abierto. El primer modelo ya está listo, solo queda lanzarlo.
 Введите название	Enter a name	Escribe un nombre
@@ -1871,7 +1871,7 @@ Anthropic, 2025 год.	Anthropic, 2025.	Anthropic, 2025.
 Слева группа, сверху показатель, под ним вид графика. Нажмите на студию справа, чтобы выделить её цвет.	A group on the left, a figure above, the kind of chart below it. Press a studio on the right to highlight its colour.	A la izquierda el grupo, arriba el dato, debajo el tipo de gráfico. Pulsa un estudio a la derecha para resaltar su color.
 Досье студии: как росли её модели, где стоят серверы, что изучила лаборатория и когда ждать следующую модель.	A studio's dossier: how its models grew, where its servers stand, what the laboratory has studied and when to expect the next model.	Ficha del estudio: cómo crecieron sus modelos, dónde están sus servidores, qué estudió el laboratorio y cuándo esperar el próximo modelo.
 Полоса на графике показывает месяцы, в которые новая модель может выйти. Чем ближе выход, тем она уже. Кнопка «Все числа» покажет показатели студии и её место среди остальных.	The band on the chart shows the months when a new model may come out. The closer the release, the narrower it is. The “All numbers” button shows the studio's figures and its place among the others.	La franja del gráfico muestra los meses en que puede salir un modelo nuevo. Cuanto más cerca, más estrecha. El botón «Todos los números» muestra los datos del estudio y su puesto entre los demás.
-Все модели	All models	Todos los modelos
+Все модели	All models	Modelos
 Каждая модель, которую обучили студии.	Every model the studios have trained.	Todos los modelos que han entrenado los estudios.
 Заголовок сортирует таблицу. Кнопка «Сравнить с другой» ставит две модели рядом.	A heading sorts the table. The “Compare with another” button puts two models side by side.	El encabezado ordena la tabla. El botón «Comparar con otro» pone dos modelos lado a lado.
 Кто где продаёт	Who sells where	Quién vende dónde
@@ -2139,7 +2139,7 @@ Anthropic, 2025 год.	Anthropic, 2025.	Anthropic, 2025.
 Крупнейшая	Largest	Mayor
 , итогов друзей: {0}	, friends' results: {0}	, resultados de amigos: {0}
 Итог: {0}	Result: {0}	Resultado: {0}
-Мой итог в Singularity: {0}. Код мира {1}. {2}	My result in Singularity: {0}. World code {1}. {2}	Mi resultado en Singularity: {0}. Código del mundo {1}. {2}
+Мой итог в Singularity: {0}. Код мира {1}.	My result in Singularity: {0}. World code {1}.	Mi resultado en Singularity: {0}. Código del mundo {1}.
 студия закрылась в {0}	the studio closed in {0}	el estudio cerró en {0}
 {0}-е место из {1}, доля основателей {2}	#{0} of {1}, founders' share {2}	{0}.º puesto de {1}, parte de los fundadores {2}
 Это не строка с итогом партии. Она начинается и кончается квадратной скобкой	This is not a line with a game result. It begins and ends with a square bracket	Esto no es una línea con un resultado. Empieza y acaba con un corchete
@@ -2680,7 +2680,7 @@ Singularity {0}. Настоящие технологии, цены и даты �
 первая	the first	primero
 Модели и деньги	Models and money	Modelos y dinero
 учитель	teacher	maestro
-флагман	flagship	buque insignia
+флагман	flagship	insignia
 другая форма	another form	otra forma
 за {0} мес.	within {0} mo.	en {0} meses
 через {0} мес.	in {0} mo.	en {0} meses
@@ -3485,7 +3485,7 @@ Singularity {0}. Настоящие технологии, цены и даты �
 Первая выручка появится, когда вы обучите модель и начнёте её продавать.	The first revenue appears when you train a model and start selling it.	Los primeros ingresos aparecerán cuando entrenes un modelo y empieces a venderlo.
 Новости	News	Noticias
 Оценка студии	Studio valuation	Valoración del estudio
-Гонка: доля основателей за год	Race: founders' share over the year	Carrera: parte de fundadores al año
+Гонка: доля основателей за год	Race: founders' share over the year	Carrera: parte del año
 {0}, пока предварительно	{0}, preliminary	{0}, provisional
 Создание {0}, за {1} заработала {2}. {3}	Creation {0}, earned {2} in {1}. {3}	Creación {0}, en {1} ganó {2}. {3}
 Окупилась {0}	Paid off {0}	Amortizado {0}
@@ -3939,7 +3939,7 @@ Roblox сейчас не может проверить название. Поп�
 Позже	Later	Más tarde
 Выпустить громко	Release loudly	Lanzar a lo grande
 Только флагман	Flagship only	Solo buque insignia
-Цена ответа	Answer price	Por respuesta
+Цена ответа	Answer price	Respuesta
 Закрепить	Lock	Fijar
 Собрать всё за меня	Build it all for me	Montar todo por mí
 Подобрать этап	Choose this stage	Elegir esta etapa
@@ -3995,3 +3995,4 @@ Roblox сейчас не может проверить название. Поп�
 Экономные покупатели	Thrifty buyers	Compradores ahorradores
 Обычные покупатели	Ordinary buyers	Compradores corrientes
 Требовательные покупатели	Demanding buyers	Compradores exigentes
+Язык / Language	Language	Idioma

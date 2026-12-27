@@ -56,6 +56,16 @@ def words():
     (folder / "Count.luau").write_text(f"return {len(pieces)}\n", encoding="utf-8")
 
 
+def own_texts():
+    """Russian texts of the hand-written part as a module, a test looks for their translations."""
+    found = set()
+    for file in sorted((root / "src").rglob("*.luau")):
+        for line in file.read_text(encoding="utf-8").splitlines():
+            if not line.lstrip().startswith("--"):
+                found |= {t for t in re.findall(r'"((?:[^"\\]|\\.)*)"', line) if re.search("[А-Яа-яЁё]", t)}
+    return "return {\n" + "".join(f'"{t}",\n' for t in sorted(found)) + "}\n"
+
+
 def undefined():
     """The translator writes calls, the hand-written part answers them. A call of something that nobody defines is an error."""
     files = [*root.glob("generated/*/*.luau"), *root.glob("src/client/*.luau"), *root.glob("src/shared/*.luau")]
@@ -91,6 +101,7 @@ def test():
         stage(game)
         run("dotnet", "run", "--project", "../Tools/Parity", "-c", "Release", "--", str(reference))
         run("dotnet", "run", "--project", "../Tools/Words", "-c", "Release", "--", "..", str(game / "Told.luau"))
+        (game / "Own.luau").write_text(own_texts(), encoding="utf-8")
 
         def play(command):
             started = time.time()
