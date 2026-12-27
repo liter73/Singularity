@@ -97,3 +97,54 @@ assert(not last.me and last.slots["1"])
 click("Продолжить")
 assert(last.me.clients>0)
 print("client/server smoke",WIDTH,HEIGHT,last.me.clients)
+
+-- A purchase notification alone cannot grant the palette.
+local market=game.MarketplaceService
+market.PromptGamePassPurchaseFinished=signal()
+player.Parent=players
+local attributes={}
+function player:SetAttribute(k,v) attributes[k]=v end
+local owns=false
+function market:UserOwnsGamePassAsync(user,pass)
+    assert(user==73 and pass==42)
+    return owns
+end
+script.Parent.Supporter(42)
+local finished=market.PromptGamePassPurchaseFinished.fire
+finished(player,42,true)
+assert(not attributes.SingularityGold)
+owns=true
+finished(player,41,true)
+finished(player,42,false)
+assert(not attributes.SingularityGold)
+finished(player,42,true)
+assert(attributes.SingularityGold)
+-- Simulate two servers loading the same revision, plus a failed read.
+local store={}
+local disk,blob
+function store:GetAsync(key) assert(key=="u73") return disk end
+function store:UpdateAsync(_,change)
+    local result=change(disk)
+    if result then disk=result end
+    return result
+end
+function game.DataStoreService:GetDataStore(name)
+    assert(name=="SingularityStudio_1")
+    return store
+end
+function game.HttpService:JSONEncode(data) blob=data return "copy" end
+function game.HttpService:JSONDecode() return blob end
+local db=script.Parent.Saves({SaveInStudio=true},1)
+local first,stale=db.load(73),db.load(73)
+first.dirty,stale.dirty=1,1
+first.slots["1"]={month=80}
+stale.slots["1"]={month=20}
+db.flush(first)
+db.flush(stale)
+assert(first.rev==1 and not stale.online and disk.slots["1"].month==80)
+function store:GetAsync() error("simulated failure") end
+local failed=db.load(73)
+failed.dirty=1
+db.flush(failed)
+assert(not failed.online and disk.rev==1)
+print("pass ownership, stale saves and failed reads OK")
