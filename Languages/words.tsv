@@ -62,7 +62,7 @@ Qwen3.5 для телефона	Qwen3.5 for phones	Qwen3.5 para teléfono
 Модель уже открыта, вернуть её нельзя	The model is already open, it cannot be taken back	El modelo ya está abierto, no hay vuelta atrás
 Выберите, что будет можно	Choose what will be allowed	Elige qué estará permitido
 {0} открывает модель «{1}»: {2}.{3}	{0} opens the model “{1}”: {2}.{3}	{0} abre el modelo «{1}»: {2}.{3}
- Это лучшая открытая модель {0}.	 It is the best open model of {0}.	 Es el mejor modelo abierto de {0}.
+ Это лучшая открытая модель {0}.	 It is the best open model {0}.	 Es el mejor modelo abierto {0}.
 Это ваша модель	This is your model	Este es tu modelo
 Лицензия разрешает только изучать	The licence only allows studying it	La licencia solo permite estudiarlo
 Эта модель у вас уже есть	You already have this model	Ya tienes este modelo
@@ -96,9 +96,9 @@ Qwen3.5 для телефона	Qwen3.5 for phones	Qwen3.5 para teléfono
  млрд	B	 mil M
  млн	M	 M
  тыс.	K	 mil
-Знания	Knowledge	Conocimiento
+Знания	Knowledge	Saber
 Тексты	Text	Textos
-Общение	Conversation	Conversación
+Общение	Dialogue	Diálogo
 Код	Code	Código
 Рассуждения	Reasoning	Razonamiento
 Картинки	Pictures	Imágenes
@@ -174,14 +174,14 @@ Mamba с вниманием	Mamba with attention	Mamba con atención
 Готовые глаза и уши пристёгнуты к языковой модели. Просто и дёшево.	Ready-made eyes and ears are attached to a language model. Simple and cheap.	Ojos y oídos ya hechos se acoplan a un modelo de lenguaje. Simple y barato.
 Единая модель	Single model	Modelo único
 Одна сеть учится всему сразу. Чувства сильнее, но небольшой модели тяжело.	One network learns everything at once. Stronger senses, but hard for a small model.	Una red lo aprende todo a la vez. Los sentidos son más fuertes, pero a un modelo pequeño le cuesta.
-Объём текстов	Amount of text	Volumen de textos
+Объём текстов	Amount of text	Volumen
 Сколько прочитает модель по сравнению с привычным для её размера. Мало текстов оставят её недоученной, лишние тратят мощность.	How much the model reads compared with what is usual for its size. Too little leaves it undertrained, extra wastes compute.	Cuánto lee el modelo frente a lo habitual para su tamaño. Con pocos textos queda a medio aprender; los que sobran gastan potencia.
 {0} % нормы	{0}% of normal	{0} % de lo normal
 Сайты	Websites	Sitios web
 Доля страниц из интернета. Дают знания обо всём понемногу.	Share of web pages. They give a little knowledge about everything.	Proporción de páginas de internet. Enseñan un poco de todo.
 Книги	Books	Libros
 Доля книг. Учат писать и держать длинную мысль.	Share of books. They teach writing and holding a long thought.	Proporción de libros. Enseñan a escribir y a seguir una idea larga.
-Разговоры	Conversations	Conversaciones
+Разговоры	Chats	Charlas
 Доля форумов и переписки. Учат общаться, но вместе с ошибками людей.	Share of forums and chats. They teach talking, along with people's mistakes.	Proporción de foros y mensajes. Enseñan a conversar, junto con los errores de la gente.
 Программы	Programs	Programas
 Доля кода. Учат программировать и немного рассуждать.	Share of code. It teaches programming and a little reasoning.	Proporción de código. Enseña a programar y a razonar un poco.
@@ -241,7 +241,7 @@ Mamba с вниманием	Mamba with attention	Mamba con atención
 Маленькая модель угадывает ответ, а большая проверяет.	A small model guesses the answer and the big one checks it.	Un modelo pequeño adivina la respuesta y el grande la comprueba.
 есть	yes	sí
 Ответы намного быстрее, чуть больше памяти и мощности.	Answers are much faster, slightly more memory and compute.	Respuestas mucho más rápidas, algo más de memoria y potencia.
-Где работает	Where it runs	Dónde funciona
+Где работает	Where it runs	Lugar
 В облаке модель занимает ваш пул. На устройстве покупателя она ничего вам не стоит, но должна туда поместиться.	In the cloud a model takes up your pool. On the buyer's device it costs you nothing, but it has to fit there.	En la nube el modelo ocupa tu potencia. En el dispositivo del comprador no te cuesta nada, pero tiene que caber.
 Облако	Cloud	Nube
 Отвечают ваши серверы.	Your servers answer.	Responden tus servidores.
@@ -339,7 +339,7 @@ Mamba с вниманием	Mamba with attention	Mamba con atención
 Команды, которые отдают задачи целиком	Teams that hand over whole tasks	Equipos que delegan tareas completas
 Наука и медицина	Science and medicine	Ciencia y medicina
 Лаборатории и клиники	Laboratories and clinics	Laboratorios y clínicas
-Автопилот компании	Company autopilot	Piloto automático de empresa
+Автопилот компании	Company autopilot	Autopiloto de empresa
 Отделы, которые работают без людей	Departments that work without people	Departamentos que funcionan sin personas
 Каталоги магазинов	Shop catalogues	Catálogos de tiendas
 Магазины и площадки объявлений	Shops and classified ads	Tiendas y portales de anuncios
@@ -478,7 +478,7 @@ $ за млн слов	$ per M words	$ por M de palabras
 Модель читает тексты. Больше серверов ускоряют её только до предела: у большой модели он дальше.	The model reads texts. More servers speed it up only to a limit, which is farther for a large model.	El modelo lee textos. Más servidores lo aceleran solo hasta un límite, más lejano en un modelo grande.
 Люди и задачи с проверкой учат модель отвечать.	People and checkable tasks teach the model to answer.	Personas y problemas verificables enseñan al modelo a responder.
 Команда ищет ошибки и опасные ответы, прежде чем модель увидят покупатели.	The team looks for mistakes and dangerous answers before buyers see the model.	El equipo busca errores y respuestas peligrosas antes de que los compradores vean el modelo.
-Открытия исследователей	Researchers' discoveries	Descubrimientos de los investigadores
+Открытия исследователей	Researchers' discoveries	Descubrimientos
 Уроки большой модели	Lessons from the big model	Lecciones del modelo grande
 Свежие тексты	Fresh texts	Textos nuevos
 Дообучение	Fine-tuning	Especialización
@@ -621,7 +621,7 @@ $ за млн слов	$ per M words	$ por M de palabras
 Размер: {0}	Size: {0}	Tamaño: {0}
 Мало слоёв для такой работы	Too few layers for such work	Pocas capas para este trabajo
 Слоёв больше, чем нужно	More layers than needed	Más capas de las necesarias
-Глубина подходит размеру	Depth suits the size	La profundidad encaja con el tamaño
+Глубина подходит размеру	Depth suits the size	Profundidad acorde al tamaño
 Окно видит только соседние слова	The window sees only nearby words	La ventana solo ve palabras cercanas
 Mamba легко держит длинное	Mamba holds long texts easily	Mamba retiene bien lo largo
 Mamba хуже связывает далёкие мысли	Mamba links distant thoughts worse	Mamba enlaza peor ideas lejanas
@@ -634,7 +634,7 @@ GQA чуть менее точна	GQA is slightly less precise	GQA es algo meno
 Память разговора: {0}	Conversation memory: {0}	Memoria de conversación: {0}
 Словарь мал	Vocabulary is too small	Vocabulario pequeño
 Словарь велик для модели	Vocabulary is too large for the model	Vocabulario grande para el modelo
-Словарь подходит размеру	Vocabulary suits the size	El vocabulario encaja con el tamaño
+Словарь подходит размеру	Vocabulary suits the size	Vocabulario acorde al tamaño
 Часть сети занята картинками	Part of the network is busy with pictures	Parte de la red se ocupa de imágenes
 Часть сети занята речью	Part of the network is busy with speech	Parte de la red se ocupa del habla
 Часть сети занята видео	Part of the network is busy with video	Parte de la red se ocupa del vídeo
@@ -1291,7 +1291,7 @@ Anthropic и DeepSeek, 2024 год.	Anthropic and DeepSeek, 2024.	Anthropic y De
 Поиск по файлам клиента	Search in the client's files	Búsqueda en archivos del cliente
 Перед ответом модель находит нужное место в документах покупателя.	Before answering, the model finds the right place in the buyer's documents.	Antes de responder, el modelo halla el lugar exacto en los documentos del comprador.
 Метод RAG, Facebook, 2020 год.	RAG method, Facebook, 2020.	Método RAG, Facebook, 2020.
-Расшифровка записей	Transcribing recordings	Transcripción de grabaciones
+Расшифровка записей	Transcribing recordings	Transcribir grabaciones
 Превращает разговор, лекцию или звонок в текст.	Turns a conversation, lecture or call into text.	Convierte una charla, clase o llamada en texto.
 Поиск в интернете	Web search	Búsqueda en internet
 Ищет свежие сведения и показывает, откуда они.	Looks for fresh information and shows where it came from.	Busca información reciente y muestra de dónde sale.
@@ -1313,7 +1313,7 @@ OpenAI, картинки GPT-4o, 2025 год.	OpenAI, GPT-4o pictures, 2025.	Ope
 Смотрит запись целиком и находит нужную минуту.	Watches a whole recording and finds the right minute.	Ve la grabación entera y halla el minuto exacto.
 Создание роликов	Making clips	Creación de vídeos cortos
 Снимает короткий ролик по описанию.	Films a short clip from a description.	Graba un vídeo corto a partir de una descripción.
-Живой разговор голосом	Live voice conversation	Conversación de voz en directo
+Живой разговор голосом	Live voice conversation	Conversación por voz
 Говорит без пауз, слышит интонацию, и её можно перебить.	Speaks without pauses, hears intonation and can be interrupted.	Habla sin pausas, oye la entonación y se le puede interrumpir.
 OpenAI, голосовой режим GPT-4o, 2024 год.	OpenAI, GPT-4o voice mode, 2024.	OpenAI, modo de voz de GPT-4o, 2024.
 Перевод речи на лету	Live speech translation	Traducción simultánea del habla
@@ -1332,7 +1332,7 @@ Google и OpenAI, Deep Research, 2024–2025 годы.	Google and OpenAI, Deep R
 Команда помощников	A team of assistants	Equipo de asistentes
 Делит большую задачу между несколькими копиями модели.	Splits a big task between several copies of the model.	Reparte una tarea grande entre varias copias del modelo.
 Anthropic, 2025 год.	Anthropic, 2025.	Anthropic, 2025.
-Переговоры помощников	Assistants negotiating	Negociación entre asistentes
+Переговоры помощников	Assistants negotiating	Pactos entre asistentes
 Договаривается о цене и сроках с помощниками других людей и компаний.	Agrees on prices and dates with assistants of other people and companies.	Acuerda precios y plazos con los asistentes de otras personas y empresas.
 Догадка игры: сегодня помощники так ещё не умеют.	The game's guess: assistants cannot do this yet.	Conjetura del juego: hoy los asistentes aún no saben hacerlo.
 Учёба на ходу	Learning on the go	Aprender sobre la marcha
@@ -2545,8 +2545,8 @@ Singularity {0}. Настоящие технологии, цены и даты �
 1 ПФ в месяц	1 PF per month	1 PF al mes
 Обычная цена	Usual price	Precio habitual
 Через год ждут	Expected in a year	Previsto en un año
-Построят за год	Built within a year	Se construirá en un año
-Цена серверов	Server price	Precio de los servidores
+Построят за год	Built within a year	Se hará en un año
+Цена серверов	Server price	Precio servidores
 обычная	usual	habitual
 Что вы хотите	What you want	Qué quieres
 Взять	Take	Tomar
@@ -2699,7 +2699,7 @@ Singularity {0}. Настоящие технологии, цены и даты �
 Модели второй команды	The second team's models	Modelos del segundo equipo
 Сейчас она делает «{0}», осталось {1}.	It is making “{0}” now, {1} left.	Ahora hace «{0}», quedan {1}.
 Вторая команда свободна.	The second team is free.	El segundo equipo está libre.
-{0} «{1}» будет готов {2}.	The {0} “{1}” will be ready {2}.	El {0} «{1}» estará listo {2}.
+{0} «{1}» будет готов {2}.	{0} “{1}” will be ready {2}.	{0} «{1}»: estará listo {2}.
 До конца партии {0}: новое поколение уже не успеть, а это можно дополнить и обновить.	{0} to the end of the game: there is no time for a new generation, but this one can be extended and updated.	Quedan {0} de partida: ya no da tiempo a otra generación, pero esta se puede ampliar y actualizar.
 Главная команда свободна и может начать новое поколение.	The main team is free and can begin a new generation.	El equipo principal está libre y puede empezar otra generación.
 Новое поколение	New generation	Nueva generación
@@ -2869,7 +2869,7 @@ Singularity {0}. Настоящие технологии, цены и даты �
 Модели нужно {0}, а до конца партии {1}. Уменьшите размер.	The model needs {0}, and the game ends in {1}. Make it smaller.	El modelo necesita {0}, y la partida acaba en {1}. Reduce el tamaño.
 До конца партии {0}: новое поколение уже не успеть. Обновите нынешнее.	{0} to the end of the game: no time for a new generation. Update the current one.	Quedan {0} de partida: no da tiempo a otra generación. Actualiza la actual.
 <0,1 мес.	<0.1 mo.	<0,1 meses
-Риск срыва	Risk of failure	Riesgo de fallo
+Риск срыва	Risk of failure	Riesgo
 Инженер сделал, что мог: {0}.	The engineer did what was possible: {0}.	El ingeniero hizo lo que pudo: {0}.
 Инженер собрал весь релиз. Проверьте его и начинайте обучение.	The engineer has built the whole release. Check it and start training.	El ingeniero ha montado toda la salida. Revísala y empieza el entrenamiento.
 Инженер подобрал настройки этого этапа. Закреплённые он не трогал.	The engineer has chosen this stage's settings. Locked ones were left alone.	El ingeniero ha elegido los ajustes de esta etapa. No tocó los fijados.
@@ -3029,7 +3029,7 @@ Singularity {0}. Настоящие технологии, цены и даты �
 {0} К выпуску {1} закроет {2} того, что они замечают.	{0} At release {1} will satisfy {2} of what they notice.	{0} A la salida, {1} cubrirá el {2} de lo que notan.
 Способность: 	Ability: 	Capacidad: 
 Оценка: 	Score: 	Nota: 
-Тест «{0}» держит {1}: {2} помех.	The test “{0}” is held back by {1}: {2} of hindrances.	La prueba «{0}» la frena {1}: {2} de las trabas.
+Тест «{0}» держит {1}: {2} помех.	The test “{0}” is held back by {1}: {2} of hindrances.	Qué frena la prueba «{0}»: {1}, {2} de las trabas.
 Заметных улучшений не видно. Уточните вершины пробными запусками.	No noticeable improvements. Find the peaks more exactly with trial runs.	No se ven mejoras notables. Afina las cimas con pruebas.
 {0}: поставьте «{1}». Польза для {2} {3}.	{0}: set “{1}”. Benefit for {2} {3}.	{0}: pon «{1}». Beneficio para {2} {3}.
 учеников	students	los alumnos
@@ -3118,7 +3118,7 @@ Singularity {0}. Настоящие технологии, цены и даты �
 во сколько раз больше прошлой	how many times larger than the last	cuántas veces mayor que el último
 по деньгам	by money	según dinero
 Откладывать на неё	Put aside for it	Guardar para él
-доля выручки, если размер по деньгам	share of revenue, if the size is by money	parte de los ingresos, si el tamaño es según dinero
+доля выручки, если размер по деньгам	share of revenue, if the size is by money	parte de ingresos, si el tamaño va por dinero
 Старые серверы	Old servers	Servidores viejos
 когда менять их на новые	when to replace them with new ones	cuándo cambiarlos por nuevos
 Не менять	Do not replace	No cambiar
@@ -3342,7 +3342,7 @@ Singularity {0}. Настоящие технологии, цены и даты �
 Эта работа уже изучена.	This work is already studied.	Este trabajo ya está estudiado.
 Лаборатория закончит {0}.	The laboratory will finish {0}.	El laboratorio terminará {0}.
 В очереди {0}-я.	#{0} in the queue.	{0}.º en la cola.
-Если начать сейчас, понадобится {0}.	If you start now, it takes {0}.	Si empiezas ahora, hará falta {0}.
+Если начать сейчас, понадобится {0}.	If you start now, it takes {0}.	Si empiezas ahora, necesitarás {0}.
 Лаборатория взялась за работу.	The laboratory has started the work.	El laboratorio se ha puesto a ello.
 Убрать из очереди	Remove from the queue	Quitar de la cola
 В очередь	To the queue	A la cola
@@ -3350,7 +3350,7 @@ Singularity {0}. Настоящие технологии, цены и даты �
 Очередь	Queue	Cola
 Опыт: {0}	Experiment: {0}	Experimento: {0}
 Опыты идут раньше исследований.	Experiments go before research.	Los experimentos van antes que la investigación.
-Готово {0}	Done: {0}	Hecho: {0}
+Готово {0}	Ready {0}	Listo {0}
 добавить	add	añadir
 Ваши открытия	Your discoveries	Tus descubrimientos
 Раньше всех в мире	First in the world	Antes que nadie
@@ -3418,7 +3418,7 @@ Singularity {0}. Настоящие технологии, цены и даты �
 да	yes	sí
 учит	studying	estudia
 Работа: {0}	Work: {0}	Trabajo: {0}
-Знают студий	Studios that know it	Estudios que lo conocen
+Знают студий	Studios that know it	Estudios al tanto
 Вы это уже знаете, но мир ещё нет.	You already know this, but the world does not yet.	Tú ya lo sabes, pero el mundo aún no.
 Такой работы ещё нет, это догадка игры.	There is no such work yet, this is the game's guess.	Aún no existe tal trabajo, es una conjetura del juego.
 Ещё не опубликовано. Учёные откроют это в {0} году.	Not published yet. Scientists will discover it in {0}.	Aún sin publicar. Los científicos lo descubrirán en {0}.
@@ -3443,7 +3443,7 @@ Singularity {0}. Настоящие технологии, цены и даты �
 Все новости	All news	Todas las noticias
 Что происходило на рынке и в студиях, новое сверху.	What happened on the market and in the studios, newest first.	Qué pasó en el mercado y en los estudios, lo nuevo arriba.
 Пока ничего не произошло.	Nothing has happened yet.	Aún no ha pasado nada.
-Моделей в мире	Models in the world	Modelos en el mundo
+Моделей в мире	Models in the world	Modelos en total
 Закрылось	Closed	Cerrados
 Раундов у вас	Your rounds	Tus rondas
 Крупнейшие модели	Largest models	Modelos más grandes
@@ -3485,7 +3485,7 @@ Singularity {0}. Настоящие технологии, цены и даты �
 Первая выручка появится, когда вы обучите модель и начнёте её продавать.	The first revenue appears when you train a model and start selling it.	Los primeros ingresos aparecerán cuando entrenes un modelo y empieces a venderlo.
 Новости	News	Noticias
 Оценка студии	Studio valuation	Valoración del estudio
-Гонка: доля основателей за год	Race: founders' share over the year	Carrera: parte de los fundadores en el año
+Гонка: доля основателей за год	Race: founders' share over the year	Carrera: parte de fundadores al año
 {0}, пока предварительно	{0}, preliminary	{0}, provisional
 Создание {0}, за {1} заработала {2}. {3}	Creation {0}, earned {2} in {1}. {3}	Creación {0}, en {1} ganó {2}. {3}
 Окупилась {0}	Paid off {0}	Amortizado {0}
@@ -3939,7 +3939,7 @@ Roblox сейчас не может проверить название. Поп�
 Позже	Later	Más tarde
 Выпустить громко	Release loudly	Lanzar a lo grande
 Только флагман	Flagship only	Solo buque insignia
-Цена ответа	Price of an answer	Precio de respuesta
+Цена ответа	Answer price	Por respuesta
 Закрепить	Lock	Fijar
 Собрать всё за меня	Build it all for me	Montar todo por mí
 Подобрать этап	Choose this stage	Elegir esta etapa
@@ -3989,3 +3989,9 @@ Roblox сейчас не может проверить название. Поп�
 мало мощности: сегодня {0} от нужной	not enough compute: today {0} of the needed	poca potencia: hoy {0} de lo necesario
 мало мощности: {0} от нужной	not enough compute: {0} of the needed	poca potencia: {0} de lo necesario
 самая маленькая	the smallest	el más pequeño
+ещё {0}	{0} more	{0} más
+шт.	unit	ud.
+# шт.	units	uds.
+Экономные покупатели	Thrifty buyers	Compradores ahorradores
+Обычные покупатели	Ordinary buyers	Compradores corrientes
+Требовательные покупатели	Demanding buyers	Compradores exigentes

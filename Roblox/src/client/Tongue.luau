@@ -40,7 +40,7 @@ local function holes(s)
 	end
 end
 function Tongue.new(code,pieces)
-	local self=setmetatable({english=code=="en",exact={},forms={},known={},size=0},Tongue)
+	local self=setmetatable({english=code=="en",exact={},forms={},known={},size=0,said={},count=0},Tongue)
 	local row=0
 	for _,piece in pieces do
 		for line in string.gmatch(piece,"[^\n]+") do
@@ -80,11 +80,33 @@ function Tongue:Add(key,told,row)
 end
 function Tongue.Bare(text) return if sub(text,1,3)==MARK then sub(text,4) else text end
 function Tongue:Say(text)
-	local had=self.known[text]
-	if had then return had[1] end
+	local had=self.said[text]
+	if had then return had end
 	if text=="" then return text end
 	if sub(text,1,3)==MARK then return sub(text,4) end
-	return (self:Turn(text,0))
+	local neat=self:Neat((self:Turn(text,0)))
+	if self.count>8000 then table.clear(self.said) self.count=0 end
+	self.said[text]=neat self.count+=1
+	return neat
+end
+-- What only the whole text shows: quotes in pairs, 1 with the singular, one dot at the end.
+function Tongue:Neat(s)
+	if self.english then
+		s=self:Quoted(s)
+		if not find(s,"ntil ",1,true) then return s end
+		return (gsub(s,"%f[%a]([Uu])ntil ()",function(u,at)
+			local i=at
+			if sub(s,i,i)=="+" then i+=1 elseif sub(s,i,i+1)=="×" then i+=2 end
+			if sub(s,i,i)=="$" or find(s,"^%d[%d.,]*[%%KMBT]",i) or find(s,"^%d[%d.,]* %a",i) or find(s,"^%d[%d.,]*\194\160%a",i) or find(s,"^%d%d?%d?$",at) then return if u=="U" then "Up to " else "up to " end
+			return nil
+		end))
+	end
+	s=gsub(s,"()1([ \194\160]+)meses",function(at,gap)
+		if at>1 and find(sub(s,at-1,at-1),"[%d.,\160]") then return nil end
+		return "1"..gap.."mes"
+	end)
+	s=gsub(s,"([Qq]ueda)n([ \194\160]+1[ \194\160]+mes)%f[^%a]","%1%2")
+	return (gsub(gsub(gsub(s,"bill%.%.","bill."),"ud%.%.","ud."),"uds%.%.","uds."))
 end
 function Tongue:Turn(s,deep)
 	local had=self.known[s]
@@ -220,7 +242,9 @@ function Tongue:Tidy(s)
 	s=gsub(s,"(%d),(%d%d?)%f[%D]","%1.%2")
 	s=gsub(s,"(%d)\194\160(%d%d%d)%f[%D]","%1,%2")
 	s=gsub(gsub(s,"(%d) %%","%1%%"),"(%d)\194\160%%","%1%%")
-	s=gsub(gsub(s,"(%d[%d.,]*[KMBT]?) %$","$%1"),"(%d[%d.,]*[KMBT]?)\194\160%$","$%1")
+	s=gsub(s,"(%d[%d.,]*[KMBT]?)([ \194\160]+)%$()",function(sum,_,at)
+		return if find(sum,"[.,]$") or find(s,"^%d",at) then nil else "$"..sum
+	end)
 	s=gsub(s,"%$([+-])","%1$")
 	return (gsub(s,"%$−","−$"))
 end

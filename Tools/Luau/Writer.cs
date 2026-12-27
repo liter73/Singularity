@@ -11,7 +11,7 @@ sealed class Writer(CSharpCompilation all,List<SyntaxTree> trees,bool screens=fa
     static readonly HashSet<string> Skipped=["Codes","Orders","Order","World.Encode","World.Decode","World.Widen","World.Bytes","World.Read","World.Print","World.Become","World.fields","World.Alive","World.Graft","World.Same",
         "Epilogue.Pack","Epilogue.Open","Epilogue.Sum","Epilogue.Encode","Epilogue.Read","Epilogue.Parse","Rulebook.Copy"];
     // Screens: whole files and single members that touch the computer (windows, files, sockets, keys, drawing itself). Roblox has its own ones in Roblox/src/client.
-    static readonly HashSet<string> OwnFiles=["Audio","Router","Scenarios","Evening","Friends","Talk"];
+    static readonly HashSet<string> OwnFiles=["Audio","Router","Scenarios","Evening","Friends","Talk","Tongue"];
     static readonly HashSet<string> Own=[..("_Ready Preview _Notification _Process _Input _Draw hit t Main Hits hit "+
         "Speak Raw tongue Tongues Face sans bold mono f Seen Place nights Night styles Box Panel Shade R Dot Put Len Hair "+
         "Blank blanks blankOrder Field TypeKey Fill named Link Drawn Press PressLast Slide ClickAt Sees SendSlide Slider slide slideKey slideNow slideNext slideRest SlidePause slideAt slideZoom "+

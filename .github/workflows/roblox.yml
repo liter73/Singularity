@@ -2,9 +2,9 @@ name: Roblox
 on:
   push:
     branches: [roblox, main]
-    paths: ['Roblox/**', 'Tools/Luau/**', 'Tools/Parity/**', 'Domain/**', 'Game/*.cs', 'Net/**', '.github/workflows/roblox.yml']
+    paths: ['Roblox/**', 'Tools/Luau/**', 'Tools/Parity/**', 'Tools/Words/**', 'Languages/**', 'Domain/**', 'Game/*.cs', 'Net/**', '.github/workflows/roblox.yml']
   pull_request:
-    paths: ['Roblox/**', 'Tools/Luau/**', 'Tools/Parity/**', 'Domain/**', 'Game/*.cs', 'Net/**', '.github/workflows/roblox.yml']
+    paths: ['Roblox/**', 'Tools/Luau/**', 'Tools/Parity/**', 'Tools/Words/**', 'Languages/**', 'Domain/**', 'Game/*.cs', 'Net/**', '.github/workflows/roblox.yml']
   workflow_dispatch:
     inputs:
       publish:
