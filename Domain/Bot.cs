@@ -86,12 +86,14 @@ public static class Bot {
         double months=Rules.Reading(w.Target(s)),purse=w.Spendable(s)*(s.Policy.Found||s.Policy.Expand?.15:.5);
         w.Lend(s,Math.Min(Math.Min(lack,w.Vacant(s)),purse/(months*w.RentPrice())));
     }
+    // A rival sees how its fresh flagship sells before it chooses the size of the next one. The player has the forecast of the engineer for that.
+    public const int Look=2;
     public static void Learn(World w,Studio s,string brand,double[] taste,double devices=.4,double alarm=0){
         if(s.Project!=null||s.Models.Any(m=>m.Fresh)||w.Closing(s))return;
+        var last=s.Made.LastOrDefault(m=>m.Kind==Origin.New);if(!s.Human&&last?.Out>=0&&w.Month-last.Out<Look)return;
         Borrow(w,s);
         var design=Plan(w,s,taste,alarm);if(design==null)return;
         // A model no better than the last one of its kind is not worth the wait.
-        var last=s.Made.LastOrDefault(m=>m.Kind==Origin.New);
         if(last!=null&&w.Month-last.Made<8&&w.Scores(s,design,w.Guess(s)).Zip(last.Scores).Max(p=>p.First-p.Second)<18)return;
         w.Start(s,design,brand,null,w.Bound(s,Mode.Devices)?w.Options(s,design):Family(w,s,taste,devices));
     }
@@ -135,9 +137,9 @@ public sealed partial class World {
         var hall=new Site{Kind=Plot.Hall,State=home,MW=HallMost,Cooling=Power.Machines[best].Cooling,Since=Month};s.Sites.Add(hall);
         if(count>0){hall.Racks.Add(new(best,count,Month,price*count));Pay(s,-(long)count*price,Costs.Machines);}
     }
-    // The player who joins late has worked in silence as well, for longer: a model as large as those of the leaders is ready and waits for its release.
+    // The player who joins late has worked in silence as well, for longer: a model is ready and waits for its release. It knows the newest studies, so it is made smaller than those of the leaders, and theirs stay a bit stronger.
     void Debut(Studio s){
-        double size=Studios.Where(x=>!x.Closed).Max(Tried);var d=Engineer.ForNiche(this,s,Design.Basic(),6,Reads(s,size),null,null,Engineer.Others,size);string name=s.Name!=NoName&&FamilyBlock(s.Name)==""?s.Name:"Атлас";
+        double size=.4*Studios.Where(x=>!x.Closed).Max(Tried);var d=Engineer.ForNiche(this,s,Design.Basic(),6,Reads(s,size),null,null,Engineer.Others,size);string name=s.Name!=NoName&&FamilyBlock(s.Name)==""?s.Name:"Атлас";
         var p=new Project{Design=d,Family=name,Name=Free(s,Label(name,1,Tiers.Word(s.Name,Tier.Flagship))),Stages=Stages(s,Origin.New,d,Bends),Kind=Origin.New,Gift=(double[])s.Craft.Points.Clone()};
         p.Started=Month-(int)Math.Ceiling(p.Stages.Sum(t=>t.Months));foreach(var t in p.Stages){t.Done=1;p.Book.Spent[Book.Power]+=Math.Round(t.Work*UnitCost(s));p.Book.Spent[Book.People]+=Math.Round(t.Labour*People.Wage(Month));}
         Begin(s,p,false,Needs(s,d,Bends).Money);Finish(s,p);

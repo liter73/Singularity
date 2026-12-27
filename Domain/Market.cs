@@ -244,9 +244,9 @@ public sealed partial class World {
         var mean=Enumerable.Range(0,n).Select(k=>all.Where((v,i)=>i%n==k&&v>0).DefaultIfEmpty(Kept).Average()).ToArray();return all.Select((v,i)=>v>0?v:mean[i%n]).ToArray();
     }
     // Points that the next large model of a studio adds for every month since its last one, year by year, and the months between the two. Buyers usually keep this part of what a model is worth to them.
-    static readonly double[] Paces=[5.8,6.2,5.3,3.5,3,2.5,3.4,3.5,3.8,3.7,3.7,3.7];
+    static readonly double[] Paces=[6.5,5,5.2,4.4,2.9,2.6,3.9,3.6,3.4,3.4,3.4,3.4];
     static double Pace(int month)=>Paces[Math.Clamp(month/12,0,Paces.Length-1)];
-    static double Turn(int month)=>12+1.75*month/12;
+    static double Turn(int month)=>15+1.7*month/12;
     public const double Kept=.8;
     // Studios that are only being founded need most of a year for their first model.
     public const int First=11,Far=36;

@@ -32,7 +32,7 @@ static partial class CampaignTests {
     public static int Run(params string[] only){
         failed=0;
         Action[] all=[Land,Building,Servers,Exchange,Automation,Queue,Team,Stages,Heavier,Lineup,Patience,Making,Causes,Studying,Families,Buyers,Selling,Tooling,Openness,Names,Promises,Runway,Lending,Books,Crowds,Shelf,Handover,Judging,Hints,Crown,Aims,Foresight,Premiere,Saving,Statistics,Deadline,Beginners,Campaigns,
-            Entries,Alone_,Afterwards,Newcomers,OpenLab,Gadgets,Specials,Tutoring,Pocketful,Duel,Codes_,Epilogues,Rumours,Hiring];
+            Entries,Alone_,Afterwards,Newcomers,Reflection,OpenLab,Gadgets,Specials,Tutoring,Pocketful,Duel,Codes_,Epilogues,Rumours,Hiring];
         if(only.Length>0)all=all.Where(t=>only.Contains(t.Method.Name)).ToArray();
         Parallel.ForEach(all,new ParallelOptions{MaxDegreeOfParallelism=Environment.ProcessorCount},t=>{try{t();}catch(Exception e){Expect(false,t.Method.Name+": "+e.Message+e.StackTrace?.Split('\n').FirstOrDefault());}});
         Console.WriteLine(failed==0?only.Length>0?$"{all.Length} checks: True":"Sites, automation, people, stages, families, buyers, saves and automatic campaigns: True":failed+" checks failed");
@@ -456,8 +456,9 @@ static partial class CampaignTests {
             var asks=Play(cash,1,72);Expect(asks.All(w=>!w.Me.Closed),$"{cash}: investors in time save a studio, closed {asks.Count(w=>w.Me.Closed)}");
         }
         var lost=Play(2_500_000,0,84);int[] Took(World w)=>w.Me.Made.Where(m=>m.Kind==Origin.New).Select(m=>m.Book.Took).ToArray();
-        // The first model is made in a hurry, and every generation is more work than the one before.
-        Expect(lost.All(w=>Took(w) is var a&&a[0]<=11&&a.Zip(a.Skip(1)).All(p=>p.Second>=p.First-1)&&a[^1]>=1.6*a[0]),"generations take longer and longer: "+string.Join(" ",lost.Select(w=>string.Join("/",Took(w)))));
+        // The first model is made in a hurry, and every generation is more work than the one before. A training that has broken down may take longer than the next one, so the middle campaign counts.
+        var spans=lost.Select(Took).ToArray();int[] usual=Enumerable.Range(0,spans.Min(a=>a.Length)).Select(i=>spans.Select(a=>a[i]).Order().ElementAt(games/2)).ToArray();
+        Expect(spans.All(a=>a[0]<=11)&&usual.Zip(usual.Skip(1)).All(p=>p.Second>p.First)&&usual[^1]>=1.6*usual[0],"generations take longer and longer: "+string.Join(" ",spans.Select(a=>string.Join("/",a))));
         // Whoever closes has been told long before, and the forecast of a release is worth something.
         foreach(var w in lost.Where(w=>w.Me.Closed))Expect(w.Notes.Any(n=>n.Text.StartsWith("Денег хватит")&&w.Month-n.Month>=9),"months to act before the end");
         var came=lost.SelectMany(w=>w.Me.Models.Where(m=>m.Came!=null&&m.Hoped[1]>0)).Select(m=>m.Came[1]/m.Hoped[1]).Order().ToArray();double Of(double part)=>came[(int)(came.Length*part)];
@@ -510,11 +511,11 @@ static partial class CampaignTests {
                 double second=w.Studios.Select(s=>s.Made.Where(m=>m.Out>=0&&m.Out<=gift.Made&&m.Home==0).Select(World.Mark).DefaultIfEmpty(0).Max()).OrderDescending().ElementAt(1);
                 Expect(World.Mark(gift)<=second+3,$"{gift.Name} is no stronger than the second studio: {World.Mark(gift):F0} and {second:F0}");}
             double grown=sales.Zip(sales.Skip(1)).Count(p=>p.Second>p.First)/(sales.Count-1d);
-            var alive=w.Studios.Where(s=>!s.Closed).ToArray();return (Mine:!w.Me.Closed,Grown:grown,Rivals:alive.Count(s=>s!=w.Me),Large:alive.Average(s=>s.Made.Count(m=>m.Kind==Origin.New)/((w.Month-(Bot.Of(s)?.From??0))/12d)),States:w.Studios.SelectMany(s=>s.Sites.Where(x=>x.Kind==Plot.Own).Select(x=>x.State)).Distinct().Count(),Place:w.Place(w.Me),Lost:alive.Count(s=>s.Project!=null));
+            var alive=w.Studios.Where(s=>!s.Closed).ToArray();return (Mine:!w.Me.Closed,Grown:grown,Rivals:alive.Count(s=>s!=w.Me),Large:alive.Average(s=>s.Made.Count(m=>m.Kind==Origin.New)/((w.Month-(Bot.Of(s)?.From??0))/12d)),States:w.Studios.SelectMany(s=>s.Sites.Where(x=>x.Kind==Plot.Own).Select(x=>x.State)).Distinct().Count(),Place:w.Place(w.Me),Lost:alive.Count(s=>s.Project!=null),Gen:w.Studios.First(s=>s.Name=="OpenAI").Made.Where(m=>m.Kind==Origin.New&&m.Out>=0&&m.Out<Dates.At(2028,1)).Max(m=>m.Gen));
         }).ToArray();
         Console.WriteLine($"Survived {runs.Count(r=>r.Mine)} of {games}, rivals at the end {runs.Average(r=>r.Rivals):F1}, growth in {runs.Average(r=>r.Grown):P0} of two-year steps, {runs.Average(r=>r.Large):F1} large models a year, states with data centers {runs.Average(r=>r.States):F0}, places {string.Join(" ",runs.Select(r=>r.Place))}");
         Expect(runs.All(r=>r.Mine),"a careful player survives");Expect(runs.Average(r=>r.Rivals)>=5,"rivals remain");Expect(runs.Average(r=>r.Grown)>=.75,"the business keeps growing");
-        Expect(runs.Average(r=>r.Large) is >.4 and <.8,"a large model is a work of a year and more");Expect(runs.Average(r=>r.States)>=5,"studios build in different states");Expect(runs.Average(r=>r.Lost)<=1,$"flagships that never came out {runs.Average(r=>r.Lost):F1}");
+        Expect(runs.Average(r=>r.Large) is >.4 and <.8,"a large model is a work of a year and more");Expect(runs.All(r=>r.Gen<=6),"GPT by the end of 2027: "+string.Join(" ",runs.Select(r=>r.Gen)));Expect(runs.Average(r=>r.States)>=5,"studios build in different states");Expect(runs.Average(r=>r.Lost)<=1,$"flagships that never came out {runs.Average(r=>r.Lost):F1}");
     }
 
     // Long reports for balancing.

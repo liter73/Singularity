@@ -65,6 +65,12 @@ static partial class CampaignTests {
         var old=World.Create(4,"Маяк");old.Month=Dates.At(2023,3);for(int i=0;i<6;i++){Bot.Play(old,old.Me);old.Step();}Expect(old.Studios.All(s=>s.Name!="Meta")&&old.Commons.Any(m=>m.Name=="Llama 2"),"an older campaign keeps the gifts");
         old=World.Create(4,"xAI");old.Month=Dates.At(2023,6);old.Me.Cash=900_000_000;old.Step();Expect(old.Studios.Count(s=>s.Name=="xAI")==1,"nobody comes twice");
     }
+    // A rival sees how its fresh flagship sells before it chooses the size of the next one.
+    static void Reflection(){
+        var w=World.Create(4);var s=w.Studios.Find(s=>s.Name=="OpenAI");while(s.Made.All(m=>m.Out<0)&&w.Month<20)w.Step();
+        var first=s.Made.First();Expect(first.Out==w.Month&&s.Project==null,"the main team waits for the first sales");w.Step();Expect(s.Project==null&&s.Sales()>0,"they are only beginning");
+        w.Step();Expect(s.Project?.Design.Size>=3*first.Design.Size,$"the second model is a real step: {s.Project?.Design.Size:F1} after {first.Design.Size:F1}");
+    }
     // Whatever the open laboratory makes belongs to everybody. It lives on those who ask it for help.
     static void OpenLab(){
         var w=Other(Mode.Open);var s=w.Me;var m=Sell(w,s,Design.Basic());Expect(m.Open==Licence.Terms&&s.Applause==w.Month,"a release opens the model");
