@@ -50,7 +50,9 @@ local function press(name)
 			x,y=math.clamp(x,pane.x+1,pane.x+pane.w-1),math.clamp(y,pane.y+1,pane.y+pane.h-1)
 			local input={UserInputType=M.Enum.UserInputType.MouseButton1,Position=M.Vector2.new(x,y)}
 			local service=M.game:GetService("UserInputService")
-			service.InputBegan:Fire(input,false) service.InputEnded:Fire(input,false)
+			-- Roblox calls a press its own while a line is being typed in, and ends the typing with it.
+			local box=M.focused
+			service.InputBegan:Fire(input,box~=nil) if box then box:ReleaseFocus() end service.InputEnded:Fire(input,false)
 			run(.1)
 			till(function() return not main.working end,30,"work after «"..name.."»")
 			run(.1)
@@ -110,6 +112,10 @@ function parts.solo()
 	press("Начать")
 	check(main.opening and D.Main.trouble~=nil,"a bad name is refused")
 	main.nameDraft="Северный ветер"
+	local field
+	local function look(o) for _,c in o._kids do if c._class=="TextBox" and c.Visible then field=field or c end look(c) end end
+	run(.1) look(M.game:GetService("Players").LocalPlayer.PlayerGui)
+	check(field,"a line for the name") field:CaptureFocus()
 	press("Начать")
 	check(not main.opening and main.g~=nil,"the campaign has begun")
 	same(main.g:Me().Name,"Северный ветер","the name")

@@ -87,6 +87,10 @@ function Object.__index(t,k)
 	if own and own[k] then return own[k] end
 	if methods[k] then return methods[k] end
 	if signals[k] then local e=t._events[k] if not e then e=signal() t._events[k]=e end return e end
+	if rawget(t,"_class")=="TextBox" and (k=="AbsoluteSize" or k=="AbsolutePosition") then
+		local d=t._p[if k=="AbsoluteSize" then "Size" else "Position"]
+		return if d then M.Vector2.new(d.X.Offset,d.Y.Offset) else M.Vector2.new(0,0)
+	end
 	if k=="AbsoluteSize" then return M.screen elseif k=="AbsolutePosition" then return M.corner end
 	for _,c in t._kids do if c._p.Name==k then return c end end
 	return nil
@@ -117,6 +121,7 @@ function methods:GetAttribute(k) return self._attributes[k] end
 function methods:SetControlPoints(p) M.writes+=1 self._p.Points=p end
 function methods:CaptureFocus() if M.focused and M.focused~=self then M.focused:ReleaseFocus() end M.focused=self self.Focused:Fire() end
 function methods:ReleaseFocus(enter) if M.focused==self then M.focused=nil self.FocusLost:Fire(enter==true) end end
+function methods:GetFocusedTextBox() return M.focused end
 function methods:IsFocused() return M.focused==self end
 function methods:Play() M.played=M.played or {} M.played[#M.played+1]=self._p.Name end
 function methods:Stop() end

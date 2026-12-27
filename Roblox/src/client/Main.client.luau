@@ -157,8 +157,18 @@ pcall(function() main.phoneLarge=GuiService.PreferredTextSize~=Enum.PreferredTex
 -- ---- the pointer, fingers and keys
 local function at(input) local from=back.AbsolutePosition return input.Position.X-from.X,input.Position.Y-from.Y end
 local finger,held
+-- While a line is being typed in, Roblox calls every press its own: the one that ends the typing too. Such a press still belongs to the game,
+-- unless it falls on a line to type in or on the buttons of Roblox at the top.
+local released=-1
+Input.TextBoxFocusReleased:Connect(function() released=os.clock() end)
+local function ours(input)
+	if not (Input:GetFocusedTextBox() or os.clock()-released<.1) or GuiService.MenuIsOpen then return false end
+	local x,y=at(input)
+	return not (x<main.inset.left and y<main.inset.height) and not Paint.over(input.Position.X,input.Position.Y)
+end
 Input.InputBegan:Connect(function(input,taken)
-	if taken or not main.ready then return end
+	if not main.ready then return end
+	if taken and (input.UserInputType==Enum.UserInputType.Keyboard or not ours(input)) then return end
 	local kind=input.UserInputType
 	if kind==Enum.UserInputType.MouseButton1 then
 		local x,y=at(input)
