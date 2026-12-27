@@ -76,7 +76,7 @@ public sealed partial class World {
     // Investors pay for the sales of a year and love studios that are known for their discoveries. Earlier rounds do not change the price.
     const int Multiple=12;
     public long Valuation(Studio s)=>(long)((1+.03*Math.Min(15,s.Fame))*(5_000_000+s.Sales()*12*Multiple+
-        (s.Made.Any()?Math.Pow(Math.Max(0,s.Made.Max(m=>m.Scores.Max())-200),2.6)*3:0)+s.Fans()*30));
+        (s.Made.Any()?Math.Pow(Math.Max(0,s.Made.Max(m=>m.Scores.Max())-200),2.6)*3:0)+s.Fans()*Singularity.Commons.Worth(Month)));
     // The part of a studio that belongs to its founders. The campaign is won by the largest average of the last year.
     public double Stake(Studio s)=>s.Closed?0:Valuation(s)*s.Owned;
     public const int Final=12;

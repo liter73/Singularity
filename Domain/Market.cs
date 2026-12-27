@@ -407,7 +407,7 @@ public sealed partial class World {
         if(LaunchBlock(s,m,spend,star)!="")return false;
         var (buzz,trust,gap)=Promise(s,m,spend,star);m.Out=Month;m.Buzz=buzz;m.Star=star;s.Trust=Math.Clamp(s.Trust+trust,0,1);if(spend>0)Pay(s,-spend,Costs.Ads);m.Book.Spent[Book.Ads]+=spend;Enroll(s,m);foreach(var x in Studios)Shine(x);
         Tell(s,$"{s.Name} выпускает модель «{m.Name}»."+(spend<=0?"":gap>=0?$" На показе она побила рекорд в тесте «{Skills.Names[star]}».":gap>-40?" О ней много говорят.":$" Показ разочаровал: в тесте «{Skills.Names[star]}» есть модели сильнее."),s.Human,Topic.Release);
-        if(m.Wish!=Licence.Closed)Release(s,m,m.Wish);
+        var wish=Bound(s,Mode.Open)&&m.Wish<Licence.Terms?Licence.Terms:m.Wish;if(wish!=Licence.Closed)Release(s,m,wish);
         Awaken(s,m);
         // The smaller ones of the generation that are ready come out with it.
         foreach(var x in Crew(s,m))Launch(s,x);

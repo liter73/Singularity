@@ -46,6 +46,12 @@ public static class Commons {
     public const double Handy=.4,Ready=.5;
     public const double Fee=.1,Quiet=1_000_000; // the part an author takes from a studio with more clients than this
     public const int Finds=6;
+    // An open laboratory sells help to those who run its models at home. Dues are what large companies owe any author.
+    public const double Help=.2,Dues=.03;
+    // Dollars a month from everybody who has built a business on the models of an open laboratory: hosting, lessons, urgent repairs.
+    public static double Care(int month)=>5*Math.Exp(.3*month/12);
+    // What investors pay for one developer who builds on the models of a studio. The whole field grows dearer.
+    public static double Worth(int month)=>30*Math.Exp(.35*month/12);
 }
 public sealed partial class Model {
     public Licence Open {get;set;}
@@ -169,10 +175,13 @@ public sealed partial class World {
         var brakes=Rules.Brakes(skill,m.Minds);int trait=Rules.Asks[skill][Array.IndexOf(brakes,brakes.Max())].Trait;
         m.Fixes=m.Fixes==null?new double[Traits.Count]:(double[])m.Fixes.Clone();m.Fixes[trait]+=points;m.Minds=(double[])m.Minds.Clone();m.Minds[trait]+=points;m.Scores=Rules.Tests(m.Design,m.Minds);
     }
-    // The author earns from large companies when the licence says so.
+    // The author earns from large companies when the licence says so, and an open laboratory also from everybody who needs help.
     public Dictionary<Model,double> Royalties(Studio s){
-        var list=new Dictionary<Model,double>();for(int i=0;i<Market.Niches.Length;i++)for(int k=0;k<Market.Sorts.Length;k++)
-            if(FreePart[i*Market.Sorts.Length+k] is >0 and var part&&FreeAt(i,k).Who is {} x&&x.Studio==s&&x.Model.Open==Licence.Terms)list[x.Model]=list.GetValueOrDefault(x.Model)+part*Size(i,k,Month)*Market.Budget(i,k)*.03;
+        var list=new Dictionary<Model,double>();double help=Bound(s,Mode.Open)?Singularity.Commons.Help:0;
+        for(int i=0;i<Market.Niches.Length;i++)for(int k=0;k<Market.Sorts.Length;k++)
+            if(FreePart[i*Market.Sorts.Length+k] is >0 and var part&&FreeAt(i,k).Who is {} x&&x.Studio==s&&help+(x.Model.Open==Licence.Terms?Singularity.Commons.Dues:0) is >0 and var rate)
+                list[x.Model]=list.GetValueOrDefault(x.Model)+part*Size(i,k,Month)*Market.Budget(i,k)*rate;
+        if(help>0)foreach(var m in s.Made)if(m.Fans>0&&m.Open!=Licence.Closed)list[m]=list.GetValueOrDefault(m)+m.Fans*Singularity.Commons.Care(Month);
         return list;
     }
     public double Royalty(Studio s)=>Royalties(s).Values.Sum();

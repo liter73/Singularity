@@ -57,4 +57,19 @@ static partial class CampaignTests {
         var old=World.Create(4,"Маяк");old.Month=Dates.At(2023,3);for(int i=0;i<6;i++){Bot.Play(old,old.Me);old.Step();}Expect(old.Studios.All(s=>s.Name!="Meta")&&old.Commons.Any(m=>m.Name=="Llama 2"),"an older campaign keeps the gifts");
         old=World.Create(4,"xAI");old.Month=Dates.At(2023,6);old.Me.Cash=900_000_000;old.Step();Expect(old.Studios.Count(s=>s.Name=="xAI")==1,"nobody comes twice");
     }
+    // Whatever the open laboratory makes belongs to everybody. It lives on those who ask it for help.
+    static void OpenLab(){
+        var w=Other(Mode.Open);var s=w.Me;var m=Sell(w,s,Design.Basic());Expect(m.Open==Licence.Terms&&s.Applause==w.Month,"a release opens the model");
+        var usual=Other(Mode.Usual);var same=Sell(usual,usual.Me,Design.Basic());Expect(same.Open==Licence.Closed,"other studios decide themselves");Expect(usual.Release(usual.Me,same,Licence.Terms),"the same licence");
+        Pass(w,8);Pass(usual,8);Expect(w.Royalty(s)>3*usual.Royalty(usual.Me)&&usual.Royalty(usual.Me)>0,$"companies pay the laboratory for help: {w.Royalty(s):F0} and {usual.Royalty(usual.Me):F0}");
+        // Developers who build their own business on the models pay as well.
+        double had=w.Royalty(s);m.Fans+=1_000_000;Expect(w.Royalty(s)-had>5_000_000,$"a million developers bring {w.Royalty(s)-had:F0} a month");m.Fans-=1_000_000;double other=usual.Royalty(usual.Me);same.Fans+=1_000_000;Expect(usual.Royalty(usual.Me)==other,"nobody pays an ordinary studio for that");
+        // The free licence brings more people and less money from companies.
+        var x=Other(Mode.Open);var free=Ready(Design.Basic());free.Wish=Licence.Free;x.Me.Models.Add(free);free.Price=(double[])m.Price.Clone();Expect(x.Launch(x.Me,free)&&free.Open==Licence.Free,"a free licence");
+        Pass(x,8);m.Fans=free.Fans;free.Fans+=1;Expect(x.Royalty(x.Me)>0&&x.Royalty(x.Me)<w.Royalty(s)&&Commons.Deals[3].Crowd>Commons.Deals[2].Crowd,$"two licences: {x.Royalty(x.Me):F0} and {w.Royalty(s):F0}, {free.Fans:F0} and {m.Fans:F0} developers");
+        // Investors pay for the people who build on the models, more every year.
+        long poor=w.Valuation(s);m.Fans+=10_000;long rich=w.Valuation(s);int month=w.Month;w.Month=Dates.At(2028,1);m.Fans-=10_000;long then=w.Valuation(s);m.Fans+=10_000;Expect(rich>poor&&w.Valuation(s)-then>5*(rich-poor),"a developer is worth more in 2028");w.Month=month;
+        // Rivals open what they like.
+        Expect(w.Bound(s,Mode.Open)&&!w.Bound(new Studio{Name="OpenAI"},Mode.Open),"the rule binds only the player");
+    }
 }
