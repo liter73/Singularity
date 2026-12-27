@@ -17,7 +17,7 @@ public partial class Main {
         listY=Para("Продавцы, поддержка и люди на площадках приходят сами вместе с выручкой и серверами.",ListX+18,listY+18,ListW-36,14,dim);
         Facts("Расходы на людей",("Инженеры",Usd(c.Engineers*wage)),("Исследователи",Usd(c.Researchers*wage*People.Senior)),("Остальные",Usd(g.Payroll(Us)-World.Wages(Us,g.Month))),("Всего в месяц",Usd(g.Payroll(Us))));
 
-        double size=Math.Max(g.Tried(Us)*Us.Policy.Aim,Us.Project?.Design.Size??0);var d=Design.Basic(Knobs.StepOf(size));
+        double size=Math.Max(g.Target(Us),Us.Project?.Design.Size??0);var d=Design.Basic(Knobs.StepOf(size));
         int y=Mid("Команда","Инженеры готовят данные, ведут обучение и доводку. Исследователи изучают новое и ставят опыты. Новичков можно брать не больше десятой части в месяц: их нужно учить.");
         y+=20;Put(bold,$"Сколько месяцев займёт модель на {Params(d.Size)} параметров",midX,y,16,ink);
         double need=Math.Ceiling(Rules.Team(d.Size)),power=Math.Max(g.Force(Us),1e-6);var stages=g.Stages(Us,Origin.New,d,g.Guess(Us));
@@ -27,7 +27,7 @@ public partial class Main {
         int ry=y+250;Put(bold,"Чем заняты исследователи",midX,ry,16,ink);double folk=People.Folk(g.Month);
         var now=Us.Queue.Count>0?Science.Get(Us.Queue[0]):null;
         Level(now==null?Us.Trial.Count>0?"Опыты":"Работы нет":"«"+now.Name+"»",now==null?"":double.IsInfinity(g.StudyMonths(Us,now))?"стоит":Wait(g.StudyMonths(Us,now)),now==null?0:Us.Reached.GetValueOrDefault(now.Code),ry+30);
-        Strip(("Обычная лаборатория года",Folk(folk)+" чел.",null),("Ваша",Folk(c.Researchers)+" чел.",c.Researchers<folk*.6?gold:null),("Открытий",Us.Firsts.Count.ToString(),null),("Изучено",$"{Us.Learned.Count} из {Science.Studies.Length}",null));
+        Strip(("Обычно в этом году",Folk(folk)+" чел.",null),("Ваша",Folk(c.Researchers)+" чел.",c.Researchers<folk*.6?gold:null),("Открытий",Us.Firsts.Count.ToString(),null),("Изучено",$"{Us.Learned.Count} из {Science.Studies.Length}",null));
         Live("Наём");
         Choice("Кто нанимает",["Студия","Вы сами"],c.Auto?0:1,i=>Go(()=>g.Hire(Us,c.WantResearchers,c.WantEngineers,i==0)),!g.Over);
         if(c.Auto){SlideCard("Выручки на науку",Pct(c.Part),0,50,1,(int)Math.Round(c.Part*100),v=>Go(()=>g.Fund(Us,v/100d)));Say("Инженеров студия берёт столько, сколько нужно следующей модели, а исследователей на эту долю выручки. Пока студия теряет деньги, она никого не ищет.");}

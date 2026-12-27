@@ -19,6 +19,7 @@ public static class Tiers {
     // Rivals name their models in their own way.
     static readonly Dictionary<string,string[]> words=new(){
         ["OpenAI"]=["","mini","nano","Enterprise","Studio","Lite","Pocket"],["Google"]=["Ultra","Pro","Flash","Enterprise","Studio","Lite","Nano"],["Anthropic"]=["Opus","Sonnet","Haiku","Enterprise","Studio","Lite","Nano"],
-        ["Mistral AI"]=["Large","Medium","Small","Server","Studio","Edge","Edge mini"],["Cohere"]=["Plus","Base","Light","Private","Studio","Lite","Nano"],["AI21"]=["Jumbo","Grande","Mini","Private","Studio","Lite","Nano"],["DeepSeek"]=["Pro","Flash","Lite","Server","Studio","Edge","Nano"]};
+        ["Mistral AI"]=["Large","Medium","Small","Server","Studio","Edge","Edge mini"],["Cohere"]=["Plus","Base","Light","Private","Studio","Lite","Nano"],["AI21"]=["Jumbo","Grande","Mini","Private","Studio","Lite","Nano"],["DeepSeek"]=["Pro","Flash","Lite","Server","Studio","Edge","Nano"],
+        ["Meta"]=["","Scout","Mini","Private","Studio","Lite","Lens"],["xAI"]=["","Fast","Mini","Server","Studio","Lite","Nano"]};
     public static string Word(string studio,Tier t)=>words.TryGetValue(studio,out var own)?own[(int)t]:Of(t).Suffix;
 }

@@ -13,7 +13,7 @@ public partial class Main {
     const int Released=3; // the first pages are about sales
     void ModelPages(Model m,List<Part> parts){
         int x=midX,y=Top+94,view=m.Out<0&&modelView<Released?Released:modelView;
-        for(int i=0;i<ModelViews.Length;i++){int k=i,w=(int)Len(sans,ModelViews[i],14)+24;if(x+w>midX+midW+2){x=midX;y+=36;}Button(ModelViews[i],x,y,w,30,()=>{modelView=k;scroll=0;},k==view,i>=Released||m.Out>=0);if(i<Released&&m.Out<0)Tip(x,y,w,30,"Откроется после выпуска.");x+=w+5;}
+        for(int i=0;i<ModelViews.Length;i++){int k=i,w=(int)Len(sans,ModelViews[i],14)+24;if(x+w>midX+midW+2){x=midX;y+=36;}Button(ModelViews[i],x,y,w,30,()=>{modelView=k;scroll=0;},k==view,i>=Released||m.Out>=0);if(i<Released&&m.Out<0)Tip(x,y,w,30,m.Mentor?"Эту модель не продают, поэтому покупателей и итога у неё нет.":"Откроется после выпуска.");x+=w+5;}
         y+=64;int bottom=Top+High-24;
         if(view==0)BookPage(m,y-10,bottom);
         else if(view==1)TipsPage(m,y-6,bottom);
@@ -118,6 +118,10 @@ public partial class Main {
         var parts=Enumerable.Range(0,4).Select(i=>(Name:new[]{"Мощность","Инженеры","Права","Реклама"}[i],Now:b.Spent[i],Was:old?.Book.Spent[i]??0)).ToArray();
         if(old!=null){string was=old.Family==m.Family&&old.Gen!=m.Gen?World.Label(old.Family,old.Gen):old.Name;Pair("доллары",78,was,"эта",[..parts.Select(p=>(p.Name,Dates.Short(p.Was),Dates.Short(p.Now),(Color?)null,(Color?)null)),("Всего",Dates.Short(old.Book.Made),Dates.Short(b.Made),null,null),("Месяцев",old.Book.Took==0?"—":old.Book.Took.ToString(),b.Took==0?"—":b.Took.ToString(),null,null)]);}
         else Rows("Создание",[..parts.Select(p=>(p.Name,Usd(p.Now),(Color?)null)),("Всего",Usd(b.Made),null),("Месяцев",b.Took==0?"—":b.Took.ToString(),null)]);
+        if(m.Mentor){
+            if(g.Generations(Us).Find(x=>x.Models.Contains(m)) is {} gen)Rows("Её поколение",("Создание",Usd(gen.Made),null),("Доход",Usd(gen.Income),null),("Ответы и поддержка",Usd(gen.Costs),null),("Итог",Usd(gen.Profit),gen.Profit<0?peach:mint));
+            Say("Свою цену она возвращает через модели, которые из неё сделали.");return;
+        }
         if(m.Out<0){Say("Модель готова. Выпустите её, и она сама выйдет на все рынки, где подходит.");return;}
         Rows("",("Доход за всё время",Usd(b.Income.Sum()),null),("Ответы и поддержка",Usd(b.Costs.Sum()),null),("Итог",Usd(b.Profit),b.Profit<0?peach:mint),("Окупилась",BackSay(b),b.Back>0?mint:null),("Место в день выхода",b.Place==0?"—":$"{b.Place}-е из {b.Rivals+1}",null),(m.Home==0&&m.Tier==Tier.Flagship?"Сильнейшая в мире":"Клиентов сейчас",m.Home==0&&m.Tier==Tier.Flagship?b.Reign==0?"не была":b.Reign+" мес.":Dates.Short(b.Clients.LastOrDefault()),null));
         string say=m.Verdict??(m.Off?"Вы сняли её с продажи.":m.Hoped!=null?m.Hoped[1]<1?$"Прогноз не ждал от неё своих покупателей. Итог будет в {In(m.Out+World.Check)}.":$"Прогноз обещал {Usd(m.Hoped[1])} в месяц. Итог будет в {In(m.Out+World.Check)}.":"");if(say!=""&&Top+High-10-liveY>=Lines(say,LiveW-36,14)*21)Say(say);

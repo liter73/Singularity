@@ -107,7 +107,7 @@ public partial class Main {
             (known?null:place>=0?"Убрать из очереди":"В очередь",()=>{if(place>=0)Go(()=>g.Drop(Us,x.Code));else if(Go(()=>g.Pursue(Us,x.Code,false))){note="Работа добавлена в очередь.";}},(place>=0||block=="")&&!g.Over));
     }
     // A niche that this study could wake up before its time.
-    string Early(Study x)=>Enumerable.Range(0,Market.Niches.Length).Where(i=>g.Dawn(i)>g.Month+2&&(Engineer.Abilities.Any(a=>Market.Niches[i].Needs[a.Skill]>0&&x.Opens.Any(o=>o.Knob==a.Knob&&o.From<=a.Level&&a.Level<=o.To))||Market.Niches[i].Home>0&&x.Opens.Any(o=>o.Knob==Knobs.Home&&o.From<=Market.Niches[i].Home&&Market.Niches[i].Home<=o.To))).Select(i=>Market.Niches[i].Name).FirstOrDefault();
+    string Early(Study x)=>Enumerable.Range(0,Market.Niches.Length).Where(i=>g.Exists(i)&&g.Dawn(i)>g.Month+2&&(Engineer.Abilities.Any(a=>Market.Niches[i].Needs[a.Skill]>0&&x.Opens.Any(o=>o.Knob==a.Knob&&o.From<=a.Level&&a.Level<=o.To))||Market.Niches[i].Home>0&&x.Opens.Any(o=>o.Knob==Knobs.Home&&o.From<=Market.Niches[i].Home&&Market.Niches[i].Home<=o.To))).Select(i=>Market.Niches[i].Name).FirstOrDefault();
 
     void StudioLab(){
         var now=Us.Queue.Count>0?Science.Get(Us.Queue[0]):null;var advice=NextStudy();

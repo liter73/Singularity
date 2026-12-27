@@ -61,10 +61,10 @@ public sealed partial class World {
     [JsonIgnore] public int Seat {get;set;} // whose eyes look at the world, it is not part of the world
     [JsonIgnore] public Studio Me=>Studios[Seat];
     [JsonIgnore] public int Last=>Match?.Charter.Last??Dates.Last;
-    [JsonIgnore] public bool Over=>Month>=Last||(Match==null?Me.Closed:Players.All(s=>s.Closed));
+    [JsonIgnore] public bool Over=>Month>=Last||(Match==null?Me is {Human:true,Closed:true}:Players.All(s=>s.Closed));
     [JsonIgnore] public IEnumerable<Studio> Players=>Match==null?[Studios[0]]:Studios.Take(Match.Players);
     // The market of the campaign feeds eight studios. With fewer of them it would be a gift, with more a desert.
-    static double Fill(int studios)=>Math.Clamp(Math.Pow(studios/8.0,.9),.25,1.3);
+    static double Fill(int studios)=>Math.Clamp(Math.Pow(studios/8.0,.9),.25,1.6);
 
     public static string GatherBlock(Charter c,IReadOnlyList<Entry> who){
         if(c==null||who==null)return "Проверьте правила";if(c.Block() is {Length:>0} bad)return bad;

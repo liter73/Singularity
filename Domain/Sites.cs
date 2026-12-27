@@ -32,6 +32,7 @@ public sealed class Policy {
     public int Reserve {get;set;}=6; // months of expenses that stay untouched
     public double Aim {get;set;} // how much larger the next model will be, nothing when the money of the studio decides it
     public double Bet {get;set;}=.4; // the part of the sales that goes into the next large model
+    public double Ahead {get;set;}=1; // power next to what clients and trainings ask for
     public int Renew {get;set;}=1; // old servers: never, two generations later, at once
     public bool Fill {get;set;}=true;
     public bool Expand {get;set;}=true;
@@ -191,16 +192,21 @@ public sealed partial class World {
     public double Haste(Studio s)=>s.Made.Any(m=>m.Kind==Origin.New)?1.35:1;
     public double Reads(Studio s,double size)=>Haste(s)*Rules.Reading(size)*Growth(s,size);
     // The same next to the largest model of the studio so far. Power of its own costs a studio about half of the rent.
+    // Money alone does not train a model: a size that waits for servers which nobody can deliver in time comes out later than a smaller one and sells no better.
     const double Mine=.5;
     public double Affords(Studio s){
-        double pf=(s.Policy.Bet*s.Sales()+s.Purse/18d)/(Fair()*Mine);return Math.Clamp(Knobs.SizeOf(Math.Max(0,Largest(i=>Hunger(s,i)<=pf)))/Tried(s),1.6,5);
+        double pf=(s.Policy.Bet*s.Sales()+s.Purse/18d)/(Fair()*Mine),now=Force(s);return Math.Clamp(Knobs.SizeOf(Math.Max(0,Largest(i=>Hunger(s,i)<=Math.Min(pf,.9*now*Growth(s,Knobs.SizeOf(i))))))/Tried(s),1.6,5);
     }
     // The power of the middle of the next reading beside the power of today: servers on their way and those that the rules will buy for the money of the next months.
     public double Growth(Studio s,double size)=>Grown(s,1+Rules.Reading(size)*.5);
     double Grown(Studio s,double months){
         double coming=s.Sites.Sum(x=>x.Coming.Sum(c=>c.Count*Power.Machines[c.Machine].PF));
-        if(s.Policy.On&&s.Policy.Fill&&s.Sales()>0){int best=Power.Newest(Month,1);coming+=Math.Min(Output()*Power.Part*months,(Spendable(s)+s.Sales()*.4*months)/(Price(best)/Power.Machines[best].PF));}
-        return Math.Clamp(1+coming*.7/Math.Max(1,Force(s)),1,7);
+        double sales=Hope(s);if(s.Policy.On&&s.Policy.Fill&&sales>0){
+            // Servers of the later months are better, the factories make more of them, and the sales grow with the market by a fifteenth in a month.
+            int best=Power.Newest(Month,1),mid=Month+(int)Math.Round(months*.5);double price=Price(best)/Power.Machines[best].PF*Math.Pow(Fair(mid)/Fair(),.75),made=Output()*Power.Output(mid)/Power.Output(Month);
+            coming+=Math.Min(made*Power.Part*months,(Spendable(s)+sales*.4*months*Math.Pow(1.07,months*.5))/price);
+        }
+        return Math.Clamp(1+coming*.7/Math.Max(1,Force(s)),1,10);
     }
     // Where to build. Dollars a year for a megawatt: a tenth of the building and the electricity; waiting costs money too.
     public double Rate(State t,int cooling,int taste){
@@ -215,7 +221,7 @@ public sealed partial class World {
     // The same people serve the player and the rivals: they renew, fill, refit and build as the rules say.
     void Manage(Studio s){
         var o=s.Policy;if(!o.On||!Trading(s))return;
-        double purse=Spendable(s);var (clients,training)=Wanted(s);double want=(clients+training)*1.1;int newest=Power.Newest(Month);
+        double purse=Spendable(s);var (clients,training)=Wanted(s);double want=(clients+training)*1.1*o.Ahead;int newest=Power.Newest(Month);
         void Say(string text){s.Done.Add(new(Month,s.Name,text));if(s.Done.Count>24)s.Done.RemoveAt(0);}
         // New standards first: without them the newest servers do not work.
         int next=Power.Machines[newest].Cooling;bool busy=s.Sites.Any(x=>x.Work?.Job==Job.Refit);
@@ -234,6 +240,9 @@ public sealed partial class World {
         // Room for the servers of the coming years.
         var best=Power.Machines[newest];double each=best.KW/1000/best.PF,room=s.Sites.Sum(x=>x.Free()+(x.Work is {Job:not Job.Refit} w?w.MW:0)),lack=Math.Max(0,want*3-own)*each-room;
         if(lack>0&&s.Sites.Count(x=>x.Work is {Job:not Job.Refit})<(lack>=OwnLeast?3:1))Build(s,o,lack,purse,next,Say);
+        // A building takes a year. Servers that are needed now go to rented halls.
+        double soon=Math.Max(0,want-own)*each-s.Sites.Sum(x=>x.Free());
+        if(soon>.1&&s.Sites.Any(x=>x.Kind==Plot.Own&&x.Work is {Job:not Job.Refit})&&s.Sites.All(x=>x.Kind!=Plot.Hall||x.Work==null))Shelter(s,o,soon,purse,next,Say);
         // The cloud covers what is missing today.
         if(o.Cloud){
             // Clients pay for their servers. A training gets no more than it can take, and less when the money runs out.
@@ -268,21 +277,21 @@ public sealed partial class World {
         bool ready=s.Project.Now is {Kind:Phase.Prepare}&&Ahead(s,s.Project)[0]<=1&&s.Project.Stages.Count>1;
         return Math.Max(Asked(s),ready&&s.Project.Stages[1] is var next?next.Work/next.Months:0);
     }
+    void Shelter(Studio s,Policy o,double lack,double purse,int next,Action<string> say){
+        // No more of a hall than the servers of the next months will fill.
+        int id=Power.Newest(Month,1);double empty=s.Sites.Where(x=>x.Kind==Plot.Hall).Sum(x=>x.Free()+(x.Work?.MW??0));
+        double soon=Math.Min(purse*4/Price(id),Math.Max(1,Output()*Power.Part/Power.Machines[id].PF)*8)*Power.Machines[id].KW/1000-empty;if(soon<.05)return;
+        var hall=s.Sites.Where(x=>x.Kind==Plot.Hall&&x.Work==null&&x.MW<HallMost).MaxBy(x=>x.MW);double add=Math.Max(.05,Math.Round(Math.Min(lack,soon),2));
+        if(hall!=null&&o.Expand){add=Math.Min(add,HallMost-hall.MW);if(Expand(s,hall,add))say($"{hall.Land.Name}: зал станет больше на {Dates.Short(add*1000)} кВт");return;}
+        if(!o.Found)return;
+        var spot=States.All.Where(t=>!o.Avoid.Contains(t.Code)&&s.Sites.All(x=>x.State!=t.Code||x.Kind!=Plot.Hall)).OrderBy(t=>Current(t,0)).FirstOrDefault();
+        if(spot!=null&&Found(s,spot,Plot.Hall,Math.Min(HallMost,add),Math.Min(1,next)))say($"{spot.Name}: арендован зал на {Dates.Short(Math.Min(HallMost,add)*1000)} кВт");
+    }
     void Build(Studio s,Policy o,double lack,double purse,int next,Action<string> say){
         int cooling=Array.FindLastIndex(Power.Standards,t=>t.From<=Month);
         // A building is paid for in months, so it may cost more than there is today.
         double most=purse*2.5/Cost(Month),mw=Math.Floor(Math.Min(lack,most));
-        if(lack<OwnLeast*.6||mw<OwnLeast){
-            // No more of a hall than the servers of the next months will fill.
-            int id=Power.Newest(Month,1);double empty=s.Sites.Where(x=>x.Kind==Plot.Hall).Sum(x=>x.Free()+(x.Work?.MW??0));
-            double soon=Math.Min(purse*4/Price(id),Math.Max(1,Output()*Power.Part/Power.Machines[id].PF)*8)*Power.Machines[id].KW/1000-empty;if(soon<.05)return;
-            var hall=s.Sites.Where(x=>x.Kind==Plot.Hall&&x.Work==null&&x.MW<HallMost).MaxBy(x=>x.MW);double add=Math.Max(.05,Math.Round(Math.Min(lack,soon),2));
-            if(hall!=null&&o.Expand){add=Math.Min(add,HallMost-hall.MW);if(Expand(s,hall,add))say($"{hall.Land.Name}: зал станет больше на {Dates.Short(add*1000)} кВт");return;}
-            if(!o.Found)return;
-            var spot=States.All.Where(t=>!o.Avoid.Contains(t.Code)&&s.Sites.All(x=>x.State!=t.Code||x.Kind!=Plot.Hall)).OrderBy(t=>Current(t,0)).FirstOrDefault();
-            if(spot!=null&&Found(s,spot,Plot.Hall,Math.Min(HallMost,add),Math.Min(1,next)))say($"{spot.Name}: арендован зал на {Dates.Short(Math.Min(HallMost,add)*1000)} кВт");
-            return;
-        }
+        if(lack<OwnLeast*.6||mw<OwnLeast){Shelter(s,o,lack,purse,next,say);return;}
         var site=s.Sites.Where(x=>x.Kind==Plot.Own&&x.Work==null&&Vacant(x.Land)>=OwnLeast).OrderBy(x=>Rate(x.Land,x.Cooling,o.Taste)).FirstOrDefault();
         if(o.Expand&&site!=null){double add=Math.Min(mw,Vacant(site.Land));if(Expand(s,site,add)){say($"{site.Land.Name}: датацентр растёт на {Dates.Short(add)} МВт");return;}}
         if(!o.Found)return;

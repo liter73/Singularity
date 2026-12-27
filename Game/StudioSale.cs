@@ -47,7 +47,7 @@ public partial class Main {
         Item("Способы и цены","",string.Join(", ",Enumerable.Range(0,4).Where(k=>m.Price[k]>0).Select(k=>Paid[k])),saleAt==0,()=>saleAt=0);
         int tools=Tools.All.Count(t=>Tools.Block(m.Design,t,g.Month)==""),off=m.Barred.Count(c=>Tools.Block(m.Design,Tools.Get(c),g.Month)=="");
         Item("Инструменты",$"{tools-off} из {tools}",tools==0?"Модель пока ими не владеет":"Что модель умеет у клиентов",saleAt==1,()=>{saleAt=1;scroll=0;});
-        if(fresh)Item("Лицензия","",draft&&planDeal!=Licence.Closed||m.Wish!=Licence.Closed?"Открыть: "+Commons.Deals[(int)(draft?planDeal:m.Wish)].Name.ToLower():"Только для клиентов",saleAt==2,()=>saleAt=2);else if(saleAt==2)saleAt=0;
+        var deal=Deal(draft?planDeal:m.Wish);if(fresh)Item("Лицензия","",deal!=Licence.Closed?"Открыть: "+Commons.Deals[(int)deal].Name.ToLower():"Только для клиентов",saleAt==2,()=>saleAt=2);else if(saleAt==2)saleAt=0;
         Facts("Модель",("Размер",Params(m.Design.Size)),("Лучший тест",Talent.Names[Array.IndexOf(m.Scores,m.Scores.Max())]),("Скорость",m.Speed.ToString("0")+" слов/с"));
         var look=Sales(m);if(saleAt==0)SalePrices(m,auto,look,Keep);else if(saleAt==1)SaleTools(m,draft);else SaleDeal(m,draft);
         double soon=look.Sum(l=>l.Soon),later=look.Sum(l=>l.Later),need=look.Sum(l=>l.Later*g.Weight(l.Niche,l.Sort,l.Pick))/1000,now=look.Sum(l=>l.Soon*g.Weight(l.Niche,l.Sort,l.Pick))/1000,have=Us.PF()*Us.Serve;
@@ -105,11 +105,11 @@ public partial class Main {
         }
     }
     void SaleDeal(Model m,bool draft){
-        var now=draft?planDeal:m.Wish;int y=Mid("Лицензия","Открытую модель может скачать каждый. Она приносит славу и разработчиков, но часть покупателей обойдётся бесплатной копией.")+10;
+        var now=Deal(draft?planDeal:m.Wish);int y=Mid("Лицензия",OpenLab?"В открытой лаборатории модель достаётся всем в день выхода. Студии платят компании, которым нужна помощь, и разработчики, которые строят на ней своё дело.":"Открытую модель может скачать каждый. Она приносит славу и разработчиков, но часть покупателей обойдётся бесплатной копией.")+10;
         for(int i=0;i<Commons.Deals.Length;i++){
-            var to=(Licence)i;var deal=Commons.Deals[i];bool on=now==to;var box=new Rect2(midX,y,midW,96);bool hover=box.HasPoint(pointer);Box(midX,y,midW,96,on?pick:hover?over:panel,on||hover?copper:edge,13,on?2:1);
-            Put(bold,i==0?"Не открывать":deal.Name,midX+18,y+29,17,ink);Para(i==0?"Моделью пользуются только те, кто платит. Открыть её можно будет и позже.":deal.About,midX+18,y+54,midW-36,14,dim);
-            Link(box,"Лицензия: "+(i==0?"закрытая":deal.Name),()=>{if(draft)planDeal=to;else Go(()=>g.Wish(Us,m,to));});y+=106;
+            var to=(Licence)i;var deal=Commons.Deals[i];bool on=now==to,shut=Deal(to)!=to;var box=new Rect2(midX,y,midW,96);bool hover=!shut&&box.HasPoint(pointer);Box(midX,y,midW,96,on?pick:hover?over:panel,on||hover?copper:edge,13,on?2:1);
+            Put(bold,i==0?"Не открывать":deal.Name,midX+18,y+29,17,shut?faint:ink);if(shut){string no="запрещено в этой партии";Put(sans,no,midX+midW-18-Len(sans,no,14),y+29,14,faint);}Para(i==0?"Моделью пользуются только те, кто платит. Открыть её можно будет и позже.":deal.About,midX+18,y+54,midW-36,14,shut?faint:dim);
+            if(!shut)Link(box,"Лицензия: "+(i==0?"закрытая":deal.Name),()=>{if(draft)planDeal=to;else Go(()=>g.Wish(Us,m,to));});y+=106;
         }
     }
 }

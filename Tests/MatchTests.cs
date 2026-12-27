@@ -62,7 +62,7 @@ static class MatchTests {
     static void Limits(){
         var w=Table(3,null,60);var (a,b)=(w.Studios[0],w.Studios[1]);b.Cash=1_000_000_000;double left=w.AidLeft(b);
         Expect(left<20*b.Sales(12)&&w.OfferBlock(b,a,new((long)(left*1.2)),new(),1,false).Contains("подарок"),"a gift has a limit "+left);
-        Expect(w.OfferBlock(b,a,new(900_000_000),new(Monthly:80_000_000),12,false).Contains("подарок"),"a promise that cannot be kept is no return");
+        long saved=a.Cash;a.Cash=20_000_000;Expect(w.OfferBlock(b,a,new(900_000_000),new(Monthly:80_000_000),12,false).Contains("подарок"),"a promise that cannot be kept is no return");a.Cash=saved;
         Expect(w.Offer(b,a,new((long)(left*.6)),new(),1,false)&&w.Agree(a,w.Match.Numbers)&&!w.Offer(b,a,new((long)(left*.6)),new(),1,false),"two gifts share the limit");
         var team=Table(4,new(){Goal=Goal.Teams,Peace=0},40);var (x,y,z)=(team.Studios[0],team.Studios[1],team.Studios[2]);x.Cash=100_000_000;
         Expect(team.Mates(x,z)&&!team.Mates(x,y)&&team.OfferBlock(x,z,new(90_000_000),new(),1,false)==""&&team.OfferBlock(x,y,new(90_000_000),new(),1,false)!=""&&team.PoachBlock(x,z,true).Contains("команде"),"team mates share everything and never fight");
@@ -157,7 +157,7 @@ static class MatchTests {
         }
         Row("Один, как в кампании",i=>World.Create(i,"Маяк"));
         foreach(int n in new[]{2,3,4}){int k=n;
-            Row($"{n} игрока, семь соперников",i=>World.Gather(i,new(),People(k)));
+            Row($"{n} игрока, все соперники",i=>World.Gather(i,new(),People(k)));
             Row($"{n} игрока, три соперника",i=>World.Gather(i,new(){Rivals=["OpenAI","Google","Anthropic"]},People(k)));
             Row($"{n} игрока, без соперников",i=>World.Gather(i,new(){Rivals=[]},People(k)));
         }

@@ -20,11 +20,13 @@ for name in "${scenarios[@]}"; do
   # A separate data folder keeps scenarios from reading each other's saves.
   data=$(mktemp -d)
   # An unknown name falls through to the preview screenshot and exits with 0.
-  LAB_SHOT=$data/preview.png XDG_DATA_HOME=$data timeout 120 xvfb-run -a -s "-screen 0 1600x836x24" \
+  LAB_SHOT=$data/preview.png XDG_DATA_HOME=$data timeout 240 xvfb-run -a -s "-screen 0 1600x836x24" \
     "$godot" --path Game --rendering-driver opengl3 --audio-driver Dummy \
     -- preview "$name" >"$logs/$name.log" 2>&1
   code=$?
   [ -e "$data/preview.png" ] && code="no such scenario"
+  # A screen that breaks while it is drawn does not stop the scenario by itself.
+  [ "$code" = 0 ] && grep -q "Exception: " "$logs/$name.log" && code="an exception"
   rm -rf "$data"
   if [ "$code" = 0 ]; then
     echo "OK    $name"

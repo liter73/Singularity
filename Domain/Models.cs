@@ -59,6 +59,7 @@ public sealed class Project {
     public Book Book {get;set;}=new(); // what the work has cost so far
     public List<string> Barred {get;set;}=new();
     public List<Follow> Line {get;set;}=new(); // models that the second team makes of this one
+    public bool Mentor {get;set;} // nobody will buy it, it only teaches the smaller ones
     [System.Text.Json.Serialization.JsonIgnore] public bool Long=>Kind is Origin.New or Origin.Student or Origin.Update;
     [System.Text.Json.Serialization.JsonIgnore] public Stage Now=>Stages.Find(x=>x.Done<1-1e-9);
     // Part of the whole way, counted in months.
@@ -111,7 +112,7 @@ public sealed partial class World {
         }
         Add(gift,"Открытия исследователей");Add(lift,kind switch{Origin.Student=>"Уроки большой модели",Origin.Update=>"Свежие тексты",_=>"Дообучение"});
         if(scars>0)Add(Enumerable.Repeat(-(double)Scar*scars,t.Length).ToArray(),"След от срыва");
-        Add(fixes,"Правки после выпуска");
+        if(fixes!=null){Add(fixes.Select(v=>Math.Max(0,v)).ToArray(),"Правки после выпуска");Add(fixes.Select(v=>Math.Min(0,v)).ToArray(),"Не хватило закрытых текстов и оценщиков");}
         return t;
     }
     public const int Scar=18;
@@ -165,12 +166,17 @@ public sealed partial class World {
         return p==s.Side?(power-first,hands-crew):(Math.Max(power*.75,power-b.Work/b.Months),Math.Max(hands*.7,hands-b.Labour/b.Months));
     }
     public double[] Ahead(Studio s,Project p){var (power,hands)=Team(s,p);return Span(p.Stages,power,hands);}
-    // The same when the power grows the way the rules of the studio plan it: a late stage finds more servers than an early one.
+    // The same when the power grows the way the rules of the studio plan it: a late stage finds more servers than an early one, and more people if the studio is hiring.
     public double[] Road(Studio s,Project p){var (power,hands)=Team(s,p);return Road(s,p.Stages,power,hands);}
     public double[] Road(Studio s,IReadOnlyList<Stage> stages,double power,double hands,double from=0){
-        var road=new double[stages.Count];
-        for(int i=0;i<road.Length;i++){var x=stages[i];if(x.Done>=1)continue;road[i]=Span([x],power*Grown(s,Math.Min(Turn*2,from+x.Months*(1-x.Done)*.5)),hands)[0];from+=road[i];}
+        var road=new double[stages.Count];double want=s.Human&&s.Crew.Auto?Advice(s).Engineers:s.Crew.WantEngineers;
+        for(int i=0;i<road.Length;i++){var x=stages[i];if(x.Done>=1)continue;double then=Math.Min(Far,from+x.Months*(1-x.Done)*.5);road[i]=Span([x],power*Grown(s,then),hands*Hired(s,want,then))[0];from+=road[i];}
         return road;
+    }
+    // A small team grows by a couple of people in a month, a large one by a tenth.
+    static double Hired(Studio s,double want,double months){
+        double have=Math.Max(1,s.Crew.Engineers),slow=Math.Min(months,Math.Max(0,People.Least/People.Grow-have)/People.Least);
+        return Math.Clamp(want/have,1,(1+People.Least*slow/have)*Math.Pow(1+People.Grow,months-slow));
     }
     // Power and memory of the next training: a part of the pool and the cloud rented for it.
     public double Force(Studio s)=>s.PF()*Share(s)+s.Boost;
@@ -212,7 +218,8 @@ public sealed partial class World {
     void Begin(Studio s,Project p,bool side,double rights=0){
         p.Book.Spent[Book.Rights]+=rights;
         if(side)s.Side=p;else s.Project=p;
-        p.Price??=Usual(s,p.Design.Set[Knobs.Home]).Select(on=>on?1.0:0).ToArray();
+        p.Mentor=Bound(s,Mode.Devices)&&p.Design.Set[Knobs.Home]==0;
+        p.Price??=Usual(s,p.Design.Set[Knobs.Home]).Select(on=>on&&!p.Mentor?1.0:0).ToArray();
     }
     // Ways to sell that suit most models of this kind.
     public static bool[] Usual(Studio s,int home)=>home>0?[false,false,false,true]:[true,true,s.Trust>=.4,false];
@@ -257,7 +264,7 @@ public sealed partial class World {
         Parent=m.Own?m.Name:m.Parent,Owner=m.Owner,Fixes=m.Fixes,Read=m.Done,Scars=m.Scars,Tunes=m.Tunes,Trade=m.Trade,Gift=m.Gift,Lift=m.Lift};
     public bool Tune(Studio s,Model m,int skill){
         if(TuneBlock(s,m,skill)!="")return false;
-        var p=From(s,m,Origin.Tuned,m.Design,Label(m.Family,m.Gen,"",Origin.Tuned,skill));p.Tunes++;p.Trade=skill;p.Lift=Lessons(m,skill);Begin(s,p,true);return true;
+        var p=From(s,m,Origin.Tuned,m.Design,Label(m.Family,m.Gen,m.Tier==Tier.Flagship?"":Tiers.Word(s.Name,m.Tier),Origin.Tuned,skill));p.Tunes++;p.Trade=skill;p.Lift=Lessons(m,skill);Begin(s,p,true);return true;
     }
     // The same model in another form: compression, a helper for speed, another place of work.
     public Design Recut(Model m,int squeeze,int draft,int home)=>m.Design.With(Knobs.Squeeze,squeeze).With(Knobs.Draft,draft).With(Knobs.Home,home);
@@ -296,7 +303,7 @@ public sealed partial class World {
     // The model as it would be if the work ended today. The second team learns from it before the last check.
     public Model Draft(Studio s,Project p){
         var n=Needs(s,p.Design,Bends);var minds=Minds(p,Bends,p.Read).Select(v=>Math.Round(v)).ToArray();
-        return new(){Name=p.Name,Family=p.Family,Gen=p.Gen,Design=p.Design,Made=Month,Done=p.Read,Minds=minds,Scores=Rules.Tests(p.Design,minds),Load=n.Load,Speed=Rules.SpeedOf(p.Design,n,Month),Kind=p.Kind,Tier=p.Tier,Parent=p.Parent,Gift=p.Gift,Lift=p.Lift,Tunes=p.Tunes,Scars=p.Scars,Owner=p.Owner,Fixes=p.Fixes,Price=p.Price,Auto=p.Auto,Wish=p.Open,Barred=p.Barred,Repute=s.Kin(p.Family)?.Repute??0,Book=p.Book,Trade=p.Trade};
+        return new(){Name=p.Name,Family=p.Family,Gen=p.Gen,Design=p.Design,Made=Month,Done=p.Read,Minds=minds,Scores=Rules.Tests(p.Design,minds),Load=n.Load,Speed=Rules.SpeedOf(p.Design,n,Month),Kind=p.Kind,Tier=p.Tier,Parent=p.Parent,Gift=p.Gift,Lift=p.Lift,Tunes=p.Tunes,Scars=p.Scars,Owner=p.Owner,Fixes=p.Fixes,Price=p.Price,Auto=p.Auto,Wish=p.Open,Barred=p.Barred,Repute=s.Kin(p.Family)?.Repute??0,Book=p.Book,Trade=p.Trade,Off=p.Mentor};
     }
     // A finished model teaches a little about every setting.
     void Finish(Studio s,Project p){
@@ -309,8 +316,8 @@ public sealed partial class World {
             s.Line.RemoveAll(f=>s.Models.Find(x=>x.Name==f.Base) is {} old&&old.Family==p.Family);
             s.Line.AddRange(p.Line.Select(f=>f with{Base=p.Name}));
         }
-        bool ship=side&&s.Ship&&s.Human&&!Waits(s,m);
-        if(!ship)Tell(s,side&&Waits(s,m)?$"Модель «{p.Name}» готова и ждёт флагмана.":$"Модель «{p.Name}» готова к выпуску.",side&&Waits(s,m),Topic.Model);
+        bool ship=side&&s.Ship&&s.Human&&!m.Mentor&&!Waits(s,m);
+        if(!ship)Tell(s,m.Mentor?$"Учитель «{p.Name}» готов. Маленькие модели теперь можно делать из него.":side&&Waits(s,m)?$"Модель «{p.Name}» готова и ждёт флагмана.":$"Модель «{p.Name}» готова к выпуску.",side&&Waits(s,m),Topic.Model);
         if(ship)Launch(s,m,0,Array.IndexOf(m.Scores,m.Scores.Max()));
     }
     void RunTraining(Studio s){
@@ -330,7 +337,7 @@ public sealed partial class World {
             double rate=t.Rate(power,hands);if(rate<=0)return used;
             double time=Math.Min(left,(1-t.Done)/rate);t.Done=Math.Min(1,t.Done+rate*time);used+=rate*time*t.Work;left-=time;
             p.Book.Spent[Book.Power]+=Math.Round(rate*time*t.Work*unit);p.Book.Spent[Book.People]+=Math.Round(rate*time*t.Labour*People.Wage(Month));
-            if(t.Kind==Phase.Read&&t.Done<1-1e-9&&p.Long&&new Random(unchecked(Seed*31+Month*1009+s.Name.Sum(c=>c)*17+(int)p.Kind)).NextDouble()*100<Needs(s,p.Design,Bends).Risk*(p.Kind==Origin.Student?.6:1)){
+            if(t.Kind==Phase.Read&&t.Done<1-1e-9&&p.Long&&new Random(unchecked(Seed*31+Month*1009+Luck(s)*17+(int)p.Kind)).NextDouble()*100<Needs(s,p.Design,Bends).Risk*(p.Kind==Origin.Student?.6:1)){
                 p.Failures++;Recover(s,p,s.Rescue);
                 if(s.Human)Tell(s,$"Обучение «{p.Name}» сорвалось. "+(s.Rescue switch{0=>"Оно продолжается с запасной копии.",1=>"Оно продолжается с копии в более спокойном темпе.",_=>"Модель учится дальше, но станет слабее во всём."}),true,Topic.Model);
                 break;
@@ -347,8 +354,8 @@ public sealed partial class World {
         t.Done*=1-Rules.Setback(p.Design);return true;
     }
 
-    // A generation begins with its large model: the smaller ones wait for it and come out together with it.
-    public static bool Waits(Studio s,Model m)=>m.Kind!=Origin.New&&m.Own&&(s.Project is {Kind:Origin.New} p&&p.Family==m.Family&&p.Gen==m.Gen||s.Models.Any(x=>x.Kind==Origin.New&&x.Out<0&&x.Family==m.Family&&x.Gen==m.Gen));
+    // A generation begins with its large model: the smaller ones wait for it and come out together with it. Nobody waits for a mentor.
+    public static bool Waits(Studio s,Model m)=>m.Kind!=Origin.New&&m.Own&&(s.Project is {Kind:Origin.New,Mentor:false} p&&p.Family==m.Family&&p.Gen==m.Gen||s.Models.Any(x=>x.Kind==Origin.New&&x.Fresh&&x.Family==m.Family&&x.Gen==m.Gen));
     // The second team takes the next model of the line. A small model gets its design from the engineer.
     void Continue(Studio s){
         if(!Trading(s))return;
@@ -361,10 +368,14 @@ public sealed partial class World {
             var from=s.Models.Find(m=>m.Name==next.Base);
             // Everything else goes before an update, which waits for new texts.
             if(from!=null&&Early(from,next))continue;
+            // A version for a trade waits for the model it is made of.
+            if(from!=null&&Source(s,from,next)==null&&s.Line.Any(f=>f.Kind==Origin.Student&&f.Tier==next.Tier&&f.Base==next.Base))continue;
             if(from!=null&&Make(s,from,next)){s.Line.Remove(next);return;}
             if(from==null||Lacks(s,from,next)<=s.Purse)s.Line.Remove(next);
         }
     }
+    // Extra lessons go to the model that stands on this place of the generation.
+    static Model Source(Studio s,Model from,Follow f)=>f.Kind!=Origin.Tuned||f.Tier==Tier.Flagship||f.Tier==from.Tier?from:s.Models.FindLast(m=>m.Own&&m.Family==from.Family&&m.Gen==from.Gen&&m.Tier==f.Tier&&m.Kind==Origin.Student);
     static Project Copied(Studio s)=>s.Project is {Kind:Origin.New,Now.Kind:>Phase.Read} p&&p.Design.Set[Knobs.Home]==0?p:null;
     bool Early(Model from,Follow f)=>f.Kind==Origin.Update&&Month-from.Made<Ripe;
     // Money for the start of a smaller model, zero when it cannot be made at all. A shortage of money passes, so such a model stays in the line.
@@ -379,10 +390,10 @@ public sealed partial class World {
         string Short(Model from,Follow f)=>Lacks(s,from,f) is var need&&need>s.Purse?$"Ждёт денег: на людей и права нужно {Dates.Short(need)} $.":"Возьмётся за очередь в конце месяца.";
     }
     public string MakeBlock(Studio s,Model from,Follow f)=>f.Kind switch{
-        Origin.Update=>UpdateBlock(s,from),Origin.Tuned=>TuneBlock(s,from,f.Skill),
+        Origin.Update=>UpdateBlock(s,from),Origin.Tuned=>Source(s,from,f) is {} own?TuneBlock(s,own,f.Skill):$"Сначала нужна сама модель: {Tiers.Of(f.Tier).Name.ToLower()}",
         _=>!Trading(s)?"Партия завершена":Late(s,from,Origin.Student)?Tardy:!s.Has("distil")?$"Сначала нужно исследование «{Science.Get("distil").Name}»":!s.Can(Knobs.Home,Tiers.Of(f.Tier).Home)?$"Сначала нужно исследование «{Science.Studies[Science.Gate(Knobs.Home,Tiers.Of(f.Tier).Home)].Name}»":from.Home!=0?"Учить может только облачная модель":s.Side!=null?"Вторая команда занята":Small(s,from,f.Tier)==null?"Не хватает памяти или мощности":""};
     public bool Make(Studio s,Model from,Follow f)=>f.Kind switch{
-        Origin.Update=>Update(s,from),Origin.Tuned=>Tune(s,from,f.Skill),
+        Origin.Update=>Update(s,from),Origin.Tuned=>Source(s,from,f) is {} own&&Tune(s,own,f.Skill),
         _=>MakeBlock(s,from,f)==""&&Small(s,from,f.Tier) is {} d&&Start(s,d,from.Family,from)};
     // A pupil for its place in the generation: the clients that pay most there decide what it should be good at.
     public Design Small(Studio s,Model from,Tier tier){

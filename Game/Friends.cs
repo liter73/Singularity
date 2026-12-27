@@ -46,8 +46,13 @@ public partial class Main {
             Settled(()=>party.Room.Chairs[^1].Ready);foreach(var a in args)if(a.StartsWith("rules"))ruleShelf=a[5]-'0';return;
         }
         MatchWith(people,rules,month,guest);
-        var one=friends[0].World;var s=one.Studios[friends[0].Mine];
-        if(args.Contains("offer")){friends[0].Do(Orders.From(one,()=>one.Offer(s,one.Studios[g.Seat],new Terms(0,0,0,s.Reached.Where(r=>r.Value>=1).Select(r=>r.Key).Take(1).ToArray()),new Terms(s.Cash/40),6,true)));Settled(()=>Incoming().Length>0);}
+        var one=friends[0].World;
+        if(args.Contains("offer")){
+            // The friend with the most free power lets some of it at a fair price.
+            var from=friends.MaxBy(f=>one.Lendable(one.Studios[f.Mine]));var a=from.World.Studios[from.Mine];var me=from.World.Studios[g.Seat];
+            var give=new Terms(PF:Math.Floor(Math.Min(from.World.Lendable(a),me.Cash*.15/(from.World.RentPrice()*6))));
+            from.Do(Orders.From(from.World,()=>from.World.Offer(a,me,give,new Terms((long)from.World.Price(a,me,give,6)/100_000*100_000),6,true)));Settled(()=>Incoming().Length>0);
+        }
         if(args.Contains("said")){friends[^1].Say("Кто строит в Техасе? Там осталось мало сети.");Settled(()=>party.Talk.Count(x=>x.From>=0)>0);party.Say("Я. Могу сдать вам мощность до лета.");}
         if(args.Contains("halt")){friends[^1].Halt(true);Settled(()=>party.Halted>=0);}
         if(args.Contains("over")){foreach(var f in friends)f.SetReady(true);party.SetReady(true);Settled(()=>g.Over);}
@@ -60,8 +65,12 @@ public partial class Main {
 
     // A picture of the menu: menu:2 is the third page, menu:43 its fourth shelf, pasts and copies fill the lists.
     void MenuPreview(string[] args){
-        if(args.Contains("welcome"))Welcome();if(args.Contains("fresh"))fresh=true;foreach(var a in args)if(a.StartsWith("menu:")){Welcome((Page)(a[5]-'0'));if(a.Length>6)settingsAt=guideAt=a[6]-'0';}
-        if(args.Contains("pasts"))for(int i=0;i<6;i++)pasts.Add(new("Студия "+(i+1),1+i*3%8,8,3.2e11/(i+1),Dates.Last,i==4,20+i,1200/(i+1),"23.12.2026",i%2==1?"Аня, Пётр":"",i==1));
+        if(args.Contains("welcome"))Welcome();foreach(var a in args)if(a.StartsWith("menu:")){Welcome((Page)(a[5]-'0'));if(a.Length>6)settingsAt=guideAt=a[6]-'0';}if(args.Contains("fresh")){fresh=true;Form();}foreach(var a in args)if(a.StartsWith("start:")){PickStart((Mode)(a[6]-'0'));if(a.Length>7){startAt=a[7]-'0';TellCode();}}
+        if(args.Contains("duel")){
+            KeepPast();var mine=Epilogue.Of(g);var friend=mine with{Name="Северный ветер",Place=1,Stake=mine.Stake*1.3,Models=mine.Models-4,Firsts=mine.Firsts+2,Path=mine.Path.Select((v,i)=>v*(.5+.018*i)).ToArray()};
+            pasts[^1]=pasts[^1] with{Friends=args.Contains("trio")?[friend.Encode(),(mine with{Name="Нейроцех",Place=4,Stake=mine.Stake*.4,Path=mine.Path.Select(v=>v*.4).ToArray()}).Encode()]:[friend.Encode()]};Welcome(Page.Past);if(!args.Contains("table"))OpenPast(pasts.Count-1);
+        }
+        if(args.Contains("brew"))brew=new(()=>null);if(args.Contains("pasts"))for(int i=0;i<6;i++)pasts.Add(new("Студия "+(i+1),1+i*3%8,10,3.2e11/(i+1),Dates.Last,i==4,20+i,1200/(i+1),"23.12.2026",i%2==1?"Аня, Пётр":"",i==1,(Mode)(i%5)));
         if(args.Contains("copies")){
             string[] nicks=["Аня","Лев","Пётр"],studios=["Северный ветер","Первый свет","Нейроцех"];var day=new DateTime(2026,12,26);
             copies=[new("A","Вечер пятницы",61,Dates.Last,nicks,studios,1,false,day,"K7M2-9QXW-4T"),new("B","Семья",26,Dates.Last,["Лев","Мира"],["Первый свет","Орбита"],0,false,day.AddDays(-6))];

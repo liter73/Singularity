@@ -60,6 +60,7 @@ public partial class Main {
         Us.Cash=purse;Us.Owes=-1;OpenHall(4);Expect(!Poor(),"no debt");
         await Press("Статистика");foreach(string way in new[]{"Слои","Столбцы","Круг","Места","Линии"}){await Press(way);Expect(kind==way,way);await Sees("");}await Press("Гонка поколений");await Press("Поколение: Север");Expect(raceAt=="0|Север|1","a band of the race");await Press("Открыть поколение");Expect(hall==2&&shelf==1&&genAt=="Север|1","from the race to the generation");await Press("Статистика");await Press("Сила моделей");await Press("Код");Expect(task==Talent.Code,"a task");await Press("Лучшие модели");await Press("Все задачи");await Press("Тест: Знания");Expect(task==0&&taskView=="По годам","from all tasks to one");await Press("Ниши");Expect(task>=Talent.Count,"strength in a niche");await Press("Рейтинг");foreach(string group in Measures.All.Where(g.Shown).Select(m=>m.Group).Distinct()){await PressLast(group);Expect(Measures.Find(statCode).Group==group,group);}
         await Press("Студии");await Press("Google");Expect(rivalAt==g.Studios.FindIndex(s=>s.Name=="Google"),"card of a rival");
+        var gem=g.Generations(g.Studios[rivalAt])[^1].Flagship;await Press("Модель студии: "+gem.Name);Expect(shelf==4&&chosenKey==gem,"from a dossier to the model");await Press("Студии");await Press("Все числа");Expect(byNumbers,"all figures of a studio");
         await Press("График: Весь пул");Expect(shelf==0&&statCode=="pf"&&litFirm==rivalAt,"from a figure to its chart");await Press("Все модели");await Press("Чувства");await Press("Сортировка: Картинки");Expect(sortBy=="test"+Talent.Sight,"sorted by a test");await Press("Обзор");
         await Press("Модель: "+Us.Models[0].Name);await Press("Сравнить с другой");await Press("Модель: "+g.Studios[1].Models[^1].Name);Expect(pinnedKey==Us.Models[0]&&chosenKey==g.Studios[1].Models[^1],"two models side by side");await Press("Убрать сравнение");
         await Press("Кто где продаёт");await Press("Подсказки при наборе");Expect(hall==1&&nicheAt==1,"from the table to the niche");await Press("Статистика");await Press("Кто где продаёт");
@@ -67,7 +68,7 @@ public partial class Main {
         preview=false;SaveStudio();preview=true;string kept=g.Encode();Expect(LoadStudio()&&g.Encode()==kept,"save and load");
         // Tools and open models, in a later year.
         StudioPreview(["month75"]);
-        await Press("Модели");await Press("Открытые модели");await Press("Qwen3");int had=Us.Models.Count;await Press("Взять за основу");Expect(Us.Models.Count==had+1&&Us.Models[^1].Owner=="Alibaba","a base");
+        await Press("Модели");await Press("Открытые модели");await Press("Сильные");Expect(openStrong&&openAt==0,"the strongest open models");await Press("Новые");await Press("Qwen3");int had=Us.Models.Count;await Press("Взять за основу");Expect(Us.Models.Count==had+1&&Us.Models[^1].Owner=="Alibaba","a base");
         var mine=Us.Models[had-1];await Press(mine.Name);await Press("Открыть миру");await Press("С условиями");await Press("Открыть модель");await Press("Подтвердить");Expect(mine.Open==Licence.Terms&&kin==0,"an open model");
         await Press("Месяц  ›");Expect(mine.Fans>0,"developers");
         GD.Print("Release by steps, sale, windows, speeds, charts, pool, servers, cloud, investors, building and save: "+ok);GetTree().Quit(ok?0:1);
@@ -78,9 +79,9 @@ public partial class Main {
         void Type(string text){foreach(char c in text)_Input(new InputEventKey{Unicode=c,Pressed=true});}
         void Hit(Key key)=>_Input(new InputEventKey{Keycode=key,PhysicalKeycode=key,Pressed=true});
         g=null;Welcome();SaveStudio();Expect(!LoadStudio()&&opening&&page==Page.Home,"nothing to load at the first start");
-        await Press("Начать первую партию");Expect(page==Page.Solo&&Filling&&typing!="","a form for the first campaign");await Press("Обычный");Type("OpenAI");Hit(Key.Enter);Expect(opening,"a rival's name is refused");for(int i=0;i<6;i++)Hit(Key.Backspace);
-        Type("Дальний  свет");await Press("Скромный");preview=false;Hit(Key.Enter);
-        Expect(!opening&&Us.Name=="Дальний  свет"&&Us.Cash==Starts[0].Cash&&FileAccess.FileExists(StudioPath),"a campaign begins and is saved");preview=true;
+        await Press("Начать первую партию");Expect(page==Page.Solo&&Filling&&typing!="","a form for the first campaign");await Press("Обычный старт");await Press("Название студии");Type("OpenAI");Hit(Key.Enter);Expect(opening,"a rival's name is refused");for(int i=0;i<6;i++)Hit(Key.Backspace);
+        Type("Дальний  свет");await Press("Деньги: "+Usd(1_600_000));preview=false;Hit(Key.Enter);
+        Expect(!opening&&Us.Name=="Дальний  свет"&&Us.Cash==1_600_000&&FileAccess.FileExists(StudioPath),"a campaign begins and is saved");preview=true;
         Hit(Key.M);Expect(g.Month==1,"M goes to the next month");Hit(Key.Space);Expect(pace>0,"time runs");Hit(Key.F1);Expect(guide&&pace==0,"help stops the time");await Sees("");Hit(Key.Escape);Expect(!guide,"help closed");
         await Press("Меню");await Press("Название:");for(int i=0;i<20;i++)Hit(Key.Backspace);Type("Маяк");Hit(Key.Space);Expect(pace==0,"keys go to the text");await Press("Сохранить");
         Expect(Us.Name=="Маяк"&&g.Notes.Any(n=>n.Studio=="Маяк")&&g.Notes.All(n=>n.Studio!="Дальний  свет"),"a new name reaches the news");
@@ -91,12 +92,22 @@ public partial class Main {
         Anew();Expect(slotAt==2,"a new one takes the free place");await Press("Партия 2");await Press("Новая партия здесь");Expect(Filling,"or replaces an old one");Hit(Key.Escape);Hit(Key.Escape);Expect(!Filling&&opening,"nothing is lost");Hit(Key.Escape);Hit(Key.Escape);Expect(!opening&&Us.Name=="Маяк","back to the campaign");slot=2;OpenSettings();Expect(slot==0,"the place is remembered");preview=true;
         preview=false;SaveStudio();SaveStudio();using(var file=FileAccess.Open(StudioPath,FileAccess.ModeFlags.Write))file.StoreString("{broken");Expect(LoadStudio()&&Us.Name=="Маяк","a broken save leads to its copy");preview=true;
         while(g.Month<Dates.Last-1){Us.Cash=Math.Max(Us.Cash,50_000_000);g.Step();}preview=false;halts=true;StepStudio();preview=true;Expect(g.Over&&hall==0&&pasts.Count==1&&FileAccess.FileExists(PastPath),"the campaign joins the list");await Sees("");Expect(await Sees("Новая партия"),"results after the last month");await Press("Мировых рекордов");Expect(hall==5&&statCode=="records","from the results to a chart");
+        // The line of a friend who has played the same world stands next to the own campaign.
+        await Press("Главная");await Press("Сравнить с другом");Expect(opening&&page==Page.Past&&pastAt==0&&pasts.Count==1,"from the results to a friend");preview=false;
+        var mine=Epilogue.Read(pasts[0].Line);var friend=mine with{Name="Север",Stake=mine.Stake*2};await Write("Итог друга","привет");await Press("Добавить");Expect(lineSay!=""&&pasts[0].Friends==null,"words are not a result");
+        await Write("Итог друга",(friend with{Seed=friend.Seed+1}).Encode());await Press("Добавить");Expect(lineSay.Contains("другой партии")&&pasts[0].Friends==null,"another world");
+        await Write("Итог друга",Letter(friend));await Press("Добавить");pasts.Clear();ReadPasts();Expect(Friends_(pasts[0]).SingleOrDefault()?.Name=="Север","both campaigns on one page, and on the disk");await Sees("");await Press("‹  Все партии");Expect(pastAt<0,"back to the list");
         preview=false;Welcome();await Press("Итоги партий");Expect(page==Page.Past,"finished campaigns");await Press("Сетевые");await Press("Все");await Press("Одиночная игра");await Press("Партия 2");await Press("Удалить партию");Expect(cards[1]!=null,"asked twice");await Press("Нажмите ещё раз");Expect(cards[1]==null&&Filling&&!FileAccess.FileExists(SlotPath(1)),"a place is free again");preview=true;
-        GD.Print("First screen, names, help, saves and results: "+ok);GetTree().Quit(ok?0:1);
+        // Every start in the form, and a world by the code of a friend.
+        foreach(var s in Starts.All){await Press(s.Name);Expect(startMode==s.Mode&&Codes.Read(codeDraft)==new Codes.Key(s.Mode,startAt,startSeed),"the start and its code: "+s.Name);}
+        await Write("Код мира","ABCD-2345");Hit(Key.Enter);await Sees("");Expect(opening&&brew==null&&FormBlock()!="","a mistake in the code");await Write("Код мира",Codes.Write(new(Mode.Alone,2,777)).ToLower());Expect((startMode,startAt,startSeed)==(Mode.Alone,2,777),"a code sets everything");
+        await Write("Код мира",Codes.Write(new(Mode.Late,1,778)));preview=false;await Press("Начать");Expect(brew!=null,"the years before the player");for(double end=Time.GetTicksMsec()+20000;opening&&Time.GetTicksMsec()<end;)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+        Expect(!opening&&slot==1&&g.Mode==Mode.Late&&g.Seed==778&&g.Month==Starts.Of(Mode.Late).From&&launching!=null&&FileAccess.FileExists(SlotPath(1)),"a late start with a model to release");preview=true;
+        GD.Print("First screen, names, starts, help, saves, results and friends: "+ok);GetTree().Quit(ok?0:1);
     }
     // Walks through every hall and tab at several moments: each must open, have help, stay inside the window and keep its buttons apart.
     async void TabsTest(){
-        bool ok=true;int seen=0;var window=Canvas;
+        bool ok=true;int seen=0;var window=Canvas;Engine.MaxFps=0;RenderingServer.RenderLoopEnabled=false; // the names of the buttons are enough
         void Expect(bool good,string what){if(!good){ok=false;GD.PrintErr("Failed: "+what);}}
         void Hit(Key key)=>_Input(new InputEventKey{Keycode=key,Pressed=true});
         async System.Threading.Tasks.Task Look(string where){
@@ -110,20 +121,23 @@ public partial class Main {
         async System.Threading.Tasks.Task Walk(string when){
             for(int i=0;i<Rail.Length;i++){
                 OpenHall(0);Hit(Key.Key1+i);Expect(hall==Rail[i],$"{when}: key {i+1}");
-                if(hall==ReleaseHall)stepMax=6;int count=hall==ReleaseHall?Reached()+1:Halls[hall].Tabs.Length;for(int k=0;k<count;k++){Expect(shelf==k&&Lessons.ContainsKey(Halls[hall].Tabs[k]),$"{when}: {Halls[hall].Tabs[k]}");await Look($"{when}, {Halls[hall].Tabs[k]}");Hit(Key.Right);}
-                Expect(shelf==0,$"{when}: arrows go round");
+                if(hall==ReleaseHall)stepMax=6;int count=hall==ReleaseHall?Reached()+1:Halls[hall].Tabs.Length;int first=shelf;for(int k=0;k<count;k++){Expect(shelf==(first+k)%count&&Lessons.ContainsKey(Halls[hall].Tabs[k]),$"{when}: {Halls[hall].Tabs[k]}");await Look($"{when}, {Halls[hall].Tabs[k]}");Hit(Key.Right);}
+                Expect(shelf==first,$"{when}: arrows go round");
             }
         }
         // Pages inside the tabs: everything about one model, what a generation lacks, both sides of the exchange, every sort of buyers.
         async System.Threading.Tasks.Task Pages(string when){
             OpenHall(2,0);for(int page=0;page<7;page++){modelView=page;await Look($"{when}, page {page} of a model");}modelView=0;byMonths=true;await Look(when+", money by months");byMonths=false;
             OpenHall(2,1);genView=1;await Look(when+", what a generation lacks");genView=0;OpenHall(3,3);for(int side=0;side<2;side++)foreach(int term in new[]{0,2}){dealSide=side;dealTerm=term;await Look($"{when}, exchange {side} {term}");}dealSide=0;
+            for(int i=0;i<g.Studios.Count;i+=3)foreach(bool all in new[]{false,true}){OpenHall(StatsHall,3);rivalAt=i;byNumbers=all;await Look($"{when}, {g.Studios[i].Name}");}byNumbers=false;
             OpenHall(1);for(buyers=2;buyers>=0;buyers--)await Look($"{when}, buyers {buyers}");buyers=-1;if(!g.Over)foreach(int side in new[]{0,1}){OpenHall(ReleaseHall);PickForMe();shelf=4+side*2;await Look($"{when}, the plan {shelf}");}
         }
         await Walk("2019");
         menu=true;await Look("menu");menu=false;guide=true;await Look("help");guide=false;settings=true;await Look("settings");settings=false;
         
         foreach(int month in new[]{30,60,100,Dates.Last}){StudioPreview(["month"+month]);await Walk(Dates.Name(month));await Pages(Dates.Name(month));if(!g.Over){Us.Models[^1].Out=-1;foreach(bool noise in new[]{true,false}){Present(Us.Models[^1]);loud=noise;await Look(Dates.Name(month)+", the release");}launching=null;for(int page=0;page<3;page++){saleAt=page;ShowModel(Us.Models.Count-1,4);await Look(Dates.Name(month)+", sale "+page);}}}
+        // The starts change the words, the steps of the maker and the lists.
+        for(int mode=1;mode<Starts.All.Length;mode++){string name=Starts.All[mode].Name;StudioPreview(["mode"+mode,"month"+(mode==4?20:70)]);await Walk(name);await Pages(name);g.Month=Dates.Last;OpenHall(0);await Look(name+", results");}
         // Large letters and cards beside the window.
         StudioPreview(["month60","large"]);await Walk("large text");await Pages("large text");settings=true;await Look("large settings");settings=false;large=false;
         Pin(Pinned.Niche,5);Pin(Pinned.Model,0,Us.Models.Count-1);Pin(Pinned.Studio,1);await Walk("with cards");Us.Models[^1].Out=-1;Present(Us.Models[^1]);await Look("the release over cards");launching=null;
@@ -161,17 +175,17 @@ public partial class Main {
     }
     // Screens for a look at a later year, played by the same careful player as in the tests.
     void StudioPreview(string[] args){
-        BeginStudio(World.Create(73));large=args.Contains("large");
+        var start=(Mode)args.Where(a=>a.Length==5&&a.StartsWith("mode")).Select(a=>a[4]-'0').FirstOrDefault();BeginStudio(World.Create(73,World.NoName,Starts.Of(start).Purses[1],"CA",start));large=args.Contains("large");
         int until=args.Where(a=>a.StartsWith("month")).Select(a=>int.Parse(a[5..])).DefaultIfEmpty(0).First();
         while(g.Month<until&&!g.Over){
             Bot.Play(g,Us);g.Step();
         }
         foreach(var a in args){if(a.StartsWith("hall"))OpenHall(a[4]-'0',a.Length>5?a[5]-'0':0);}
-        if(args.Contains("free"))Us.Project=null;foreach(var a in args){if(a.StartsWith("land"))ShowLand(a[4..]);if(a.StartsWith("layer"))layer=a[5]-'0';if(a.StartsWith("job"))job=a[3]-'0';if(a.StartsWith("page"))modelView=a[4]-'0';}if(args.Contains("minds"))byMind=true;if(args.Contains("pins")){Pin(Pinned.Niche,5);Pin(Pinned.Model,1,g.Studios[1].Models.Count-1);}if(args.Contains("pin3"))Pin(Pinned.Studio,2);if(args.Contains("unfold"))unfold=true;if(args.Contains("menu"))menu=true;if(args.Contains("help"))guide=true;if(args.Contains("settings"))settings=true;MenuPreview(args);if(args.Contains("pair")){pinnedKey=Us.Models[^1];chosenKey=g.Studios[1].Models[^1];}foreach(var a in args)if(a.StartsWith("view"))traitView=new[]{"Обзор","Устройство","Умения","Тексты","Чувства","Работа","Рынок"}[a[4]-'0'];
+        if(args.Contains("free"))Us.Project=null;foreach(var a in args){if(a.StartsWith("land"))ShowLand(a[4..]);if(a.StartsWith("layer"))layer=a[5]-'0';if(a.StartsWith("job"))job=a[3]-'0';if(a.StartsWith("page"))modelView=a[4]-'0';}openStrong=args.Contains("strong");openInside=args.Contains("inside");if(args.Contains("minds"))byMind=true;if(args.Contains("pins")){Pin(Pinned.Niche,5);Pin(Pinned.Model,1,g.Studios[1].Models.Count-1);}if(args.Contains("pin3"))Pin(Pinned.Studio,2);if(args.Contains("unfold"))unfold=true;if(args.Contains("menu"))menu=true;if(args.Contains("help"))guide=true;if(args.Contains("settings"))settings=true;MenuPreview(args);if(args.Contains("pair")){pinnedKey=Us.Models[^1];chosenKey=g.Studios[1].Models[^1];}foreach(var a in args)if(a.StartsWith("view"))traitView=new[]{"Обзор","Устройство","Умения","Тексты","Чувства","Работа","Рынок"}[a[4]-'0'];
         nicheAt=hall==1?Us.Offers.Select(o=>o.Niche).Where(i=>GroupOf(i)==shelf).DefaultIfEmpty(Enumerable.Range(0,Market.Niches.Length).First(i=>GroupOf(i)==shelf)).Last():0;PreviewPlan(args);modelAt=Math.Max(0,Us.Models.Count-1);foreach(var a in args)if(a.StartsWith("model"))modelAt=Math.Max(0,Us.Models.Count-1-int.Parse(a[5..]));
         foreach(var a in args){if(a.StartsWith("branch")){branch=a[6]-'0';study=OfBranch(branch)[int.Parse(a[7..])].Code;}if(a.StartsWith("kin"))PlanKin(a[3]-'0',Us.Models[modelAt]);}
         if(args.Contains("poor"))Us.Cash=(long)(4.4*Math.Max(50_000,Us.Cash-g.Forecast(Us)));if(args.Contains("debt")){Us.Cash=-180_000;Us.Owes=g.Month-2;Us.Limit=g.Credit(Us);}
-        if(args.Contains("secret")){Us.Learn("shape");Us.Secrets.Add("shape");}
+        foreach(var a in args)if(a.StartsWith("firm"))rivalAt=int.Parse(a[4..]);byNumbers=args.Contains("numbers");if(args.Contains("secret")){Us.Learn("shape");Us.Secrets.Add("shape");}
         if(args.Contains("train")&&Us.Project==null){g.Start(Us,Us.Models.Last(m=>m.Kind==Origin.New).Design,"Проба");Us.Project.Stages[0].Done=1;Us.Project.Stages[1].Done=.6;}foreach(var a in args){if(a.StartsWith("tool"))toolAt=int.Parse(a[4..]);if(a.StartsWith("niche")){ShowNiche(int.Parse(a[5..]));}if(a.StartsWith("open"))openAt=int.Parse(a[4..]);}if(args.Contains("tutor")){GoStep(2);force=false;tutor=true;}if(args.Contains("deal")){saleAt=args.Contains("tooled")?1:0;ShowModel(Us.Models.Count-1,4);}if(args.Contains("ready")&&Us.Models.Any(m=>m.Kind==Origin.New)){var top=Us.Models.Last(m=>m.Kind==Origin.New);foreach(var x in Us.Models.Where(x=>x.Family==top.Family&&x.Gen==top.Gen))x.Out=-1;Present(top);if(args.Contains("quiet"))loud=false;if(args.Contains("loud"))loud=true;}if(args.Contains("empty")){var at=opening?page:Page.Home;if(!opening)Welcome();cards[0]=null;g=null;ShowPage(at);return;}foreach(var a in args){if(a.StartsWith("kind"))kind=new[]{"Линии","Слои","Столбцы","Круг","Места"}[a[4]-'0'];if(a.StartsWith("task"))task=int.Parse(a[4..]);if(a.StartsWith("chart"))taskView=new[]{"По годам","Лучшие модели","Все задачи"}[a[5]-'0'];if(a.StartsWith("stat"))statCode=a[4..];if(a.StartsWith("sale")){PickForMe();shelf=5;saleAt=a[4]-'0';}if(a=="line"){PickForMe();shelf=4;counts=99;foreach(var f in LineOptions()){Foreseen(With(f));Foreseen(Without(f));}}if(a.StartsWith("deal")&&a.Length>4){dealSide=a[4]-'0';dealTerm=a[5]-'0';}if(a.StartsWith("span"))priceSpan=a[4]-'0';if(a.StartsWith("buyers"))buyers=a[6]-'0';if(a=="more")genView=1;if(a=="months")byMonths=true;if(a.StartsWith("gen")&&a.Length>3&&Gens(Us) is {Length:>0} all)genAt=all[Math.Max(0,all.Length-1-(a[3]-'0'))].Gen is var x?x.Family+"|"+x.Gen:"";}note="";
     }
 }

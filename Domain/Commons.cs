@@ -46,6 +46,12 @@ public static class Commons {
     public const double Handy=.4,Ready=.5;
     public const double Fee=.1,Quiet=1_000_000; // the part an author takes from a studio with more clients than this
     public const int Finds=6;
+    // An open laboratory sells help to those who run its models at home. Dues are what large companies owe any author.
+    public const double Help=.2,Dues=.03;
+    // Dollars a month from everybody who has built a business on the models of an open laboratory: hosting, lessons, urgent repairs.
+    public static double Care(int month)=>5*Math.Exp(.3*month/12);
+    // What investors pay for one developer who builds on the models of a studio. The whole field grows dearer.
+    public static double Worth(int month)=>30*Math.Exp(.35*month/12);
 }
 public sealed partial class Model {
     public Licence Open {get;set;}
@@ -92,7 +98,7 @@ public sealed partial class World {
     public bool Take(Studio s,Shared x){
         if(TakeBlock(s,x)!="")return false;
         var m=x.Model;var n=Needs(s,m.Design,Bends);
-        s.Models.Add(new(){Name=$"{m.Name} · {s.Name}",Family=m.Family,Gen=m.Gen,Minds=(double[])m.Minds.Clone(),Design=m.Design,Made=Month,Done=m.Done,Scores=(double[])m.Scores.Clone(),Load=n.Load,Speed=Rules.SpeedOf(m.Design,n,Month),Kind=Origin.Recast,Parent=m.Name,Gift=m.Gift,Lift=m.Lift,Scars=m.Scars,Fixes=m.Fixes,Owner=x.Author});s.Models[^1].Price=Prices(s,s.Models[^1],Usual(s,m.Home));
+        s.Models.Add(new(){Name=$"{m.Name} · {s.Name}",Family=m.Family,Gen=m.Gen,Minds=(double[])m.Minds.Clone(),Design=m.Design,Made=Month,Done=m.Done,Scores=(double[])m.Scores.Clone(),Load=n.Load,Speed=Rules.SpeedOf(m.Design,n,Month),Kind=Origin.Recast,Parent=m.Name,Gift=m.Gift,Lift=m.Lift,Scars=m.Scars,Fixes=m.Fixes,Owner=x.Author,Off=m.Home==0&&Bound(s,Mode.Devices)});s.Models[^1].Price=Prices(s,s.Models[^1],Usual(s,m.Home));
         Tell(s,$"Вы взяли за основу модель «{m.Name}», автор {x.Author}.",true);return true;
     }
     // Anybody can sell an open model, so its author gets less for it. A stranger's model is worth less until the studio has taught it something.
@@ -132,7 +138,8 @@ public sealed partial class World {
     public double Free(int niche){double sum=0;for(int k=0;k<Market.Sorts.Length;k++)sum+=Market.Sorts[k].Heads*FreePart[niche*Market.Sorts.Length+k];return sum;}
 
     void RunCommons(){
-        foreach(var g in Singularity.Commons.Gifts.Where(g=>g.From==Month))Arrive(g);
+        // A laboratory that has become a studio of this world makes its models itself.
+        foreach(var g in Singularity.Commons.Gifts.Where(g=>g.From==Month&&Studios.All(s=>s.Name!=g.Author)))Arrive(g);
         var all=Library().ToArray();if(all.Length==0)return;
         double makers=Singularity.Commons.Makers(Month);
         var top=all.GroupBy(x=>x.Model.Home).ToDictionary(x=>x.Key,x=>x.Max(y=>Appeal(y.Model)));
@@ -145,7 +152,7 @@ public sealed partial class World {
             double part=m.Fans/makers;
             if(part>.05)s.Trust=Math.Min(1,s.Trust+.001);
             // Strangers find what the authors have missed.
-            if(m.Finds<Singularity.Commons.Finds&&Dice(s,m.Name.Sum(c=>c)*3+m.Opened)<.3*Math.Sqrt(part)){
+            if(m.Finds<Singularity.Commons.Finds&&Dice(s,(s.Human?s.Models.IndexOf(m)*97:m.Name.Sum(c=>c))*3+m.Opened)<.3*Math.Sqrt(part)){
                 m.Finds++;int pick=(int)(Dice(s,m.Finds*17+5)*Knobs.Count);
                 if(m.Finds%2==1){Mend(m,Enumerable.Range(0,Skills.Count).Where(i=>m.Scores[i]>0).MaxBy(i=>Dice(s,i*13+m.Finds)),12);if(s.Human)Tell(s,$"Разработчики улучшили вашу открытую модель «{m.Name}».",true);}
                 else{while(!Knobs.All[pick].Smooth||pick==Knobs.Size)pick=(pick+1)%Knobs.Count;s.Known[pick]+=.4*(1-s.Known[pick]);if(s.Human)Tell(s,$"Разработчики проверили на вашей открытой модели настройку «{Knobs.All[pick].Name}».",true);}
@@ -156,10 +163,18 @@ public sealed partial class World {
         var d=Singularity.Commons.Plan(g);var n=Rules.Needs(d,Bends);
         // The authors know everything that is published.
         var craft=new Craft(Papers.ContainsKey);
-        var minds=Sum(d,Bends,1,craft.Points,null,Origin.New,0,null,null);
-        Commons.Add(new(){Name=g.Name,Family=g.Name,Owner=g.Author,Minds=minds,Design=d,Made=g.From,Open=g.Licence,Opened=g.From,Out=g.From,Gift=craft.Points,Scores=Rules.Tests(d,minds),Load=n.Load*craft.Load,Speed=Rules.SpeedOf(d,n,g.From)});
+        var minds=Sum(d,Bends,1,craft.Points,null,Origin.New,0,null,null);double lag=Trails(d,minds);double[] fixes=lag>0?Enumerable.Repeat(-lag,Traits.Count).ToArray():null;if(lag>0)minds=minds.Select(v=>v-lag).ToArray();
+        Commons.Add(new(){Name=g.Name,Family=g.Name,Owner=g.Author,Minds=minds,Fixes=fixes,Design=d,Made=g.From,Open=g.Licence,Opened=g.From,Out=g.From,Gift=craft.Points,Scores=Rules.Tests(d,minds),Load=n.Load*craft.Load,Speed=Rules.SpeedOf(d,n,g.From)});
         frees=null;
         Notes.Add(new(Month,"",$"{g.Author} открывает модель «{g.Name}». {g.Real}",g.Licence==Licence.Study,Topic.Release));
+    }
+    // Strangers have no closed texts and no paid raters. However large their model is, it is not stronger than the one of the second studio in the world.
+    double Trails(Design d,double[] minds){
+        double At(double less)=>Rules.Tests(d,minds.Select(v=>v-less).ToArray()).Take(Skills.Written).Average();
+        double second=Studios.Select(s=>s.Made.Where(m=>m.Out>=0&&m.Home==d.Set[Knobs.Home]).Select(m=>Mark(m)).DefaultIfEmpty(0).Max()).OrderDescending().ElementAtOrDefault(1);
+        if(second<=0||At(0)<=second)return 0;
+        double low=0,high=1000;while(high-low>.5){double mid=(low+high)/2;if(At(mid)>second)low=mid;else high=mid;}
+        return Math.Ceiling(high);
     }
     // Changes made after the release stay in the reasons of the marks.
     static void Mend(Model m,int skill,double points){
@@ -168,10 +183,13 @@ public sealed partial class World {
         var brakes=Rules.Brakes(skill,m.Minds);int trait=Rules.Asks[skill][Array.IndexOf(brakes,brakes.Max())].Trait;
         m.Fixes=m.Fixes==null?new double[Traits.Count]:(double[])m.Fixes.Clone();m.Fixes[trait]+=points;m.Minds=(double[])m.Minds.Clone();m.Minds[trait]+=points;m.Scores=Rules.Tests(m.Design,m.Minds);
     }
-    // The author earns from large companies when the licence says so.
+    // The author earns from large companies when the licence says so, and an open laboratory also from everybody who needs help.
     public Dictionary<Model,double> Royalties(Studio s){
-        var list=new Dictionary<Model,double>();for(int i=0;i<Market.Niches.Length;i++)for(int k=0;k<Market.Sorts.Length;k++)
-            if(FreePart[i*Market.Sorts.Length+k] is >0 and var part&&FreeAt(i,k).Who is {} x&&x.Studio==s&&x.Model.Open==Licence.Terms)list[x.Model]=list.GetValueOrDefault(x.Model)+part*Size(i,k,Month)*Market.Budget(i,k)*.03;
+        var list=new Dictionary<Model,double>();double help=Bound(s,Mode.Open)?Singularity.Commons.Help:0;
+        for(int i=0;i<Market.Niches.Length;i++)for(int k=0;k<Market.Sorts.Length;k++)
+            if(FreePart[i*Market.Sorts.Length+k] is >0 and var part&&FreeAt(i,k).Who is {} x&&x.Studio==s&&help+(x.Model.Open==Licence.Terms?Singularity.Commons.Dues:0) is >0 and var rate)
+                list[x.Model]=list.GetValueOrDefault(x.Model)+part*Size(i,k,Month)*Market.Budget(i,k)*rate;
+        if(help>0)foreach(var m in s.Made)if(m.Fans>0&&m.Open!=Licence.Closed)list[m]=list.GetValueOrDefault(m)+m.Fans*Singularity.Commons.Care(Month);
         return list;
     }
     public double Royalty(Studio s)=>Royalties(s).Values.Sum();

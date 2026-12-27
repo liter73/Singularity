@@ -32,7 +32,7 @@ public partial class Main {
         var t=Tools.All[toolAt];int y=Mid(t.Name,t.About)+4;y=Para(t.Real,midX,y,midW,14,faint)+22;
         // Buyers.
         Put(bold,"Кто за него платит",midX,y,17,ink);y+=10;
-        var buyers=t.For.OrderByDescending(f=>f.Worth).Take(7).ToArray();double most=buyers[0].Worth;
+        var buyers=t.For.Where(f=>g.Exists(f.Niche)).OrderByDescending(f=>f.Worth).Take(7).ToArray();double most=buyers[0].Worth;
         foreach(var (niche,worth) in buyers){
             int k=niche;var o=Us.Offers.Where(q=>q.Niche==niche).ToArray();bool works=o.Any(q=>q.Kit.Contains(t.Code)),open=g.Dawn(niche)<=g.Month;RowBox(y,31,Market.Niches[niche].Name,()=>ShowNiche(k));
             Cell(Market.Niches[niche].Name,0,y+21,false,open?null:dim,works,220);Box(midX+230,y+9,(float)((midW-420)*worth/most),13,copper,copper,5);

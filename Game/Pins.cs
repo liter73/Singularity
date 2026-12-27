@@ -41,7 +41,7 @@ public partial class Main {
                 double gap=making?mine.Scores[i]-m.Scores[i]:0;rows.Add((Talent.Names[i],m.Scores[i].ToString("0")+(making?gap.ToString("  +0;  −0;  =0"):""),!making?null:gap>0?cyan:gold));}
         }else{
             var s=g.Studios[p.A];title=g.Match==null?s.Name:Called(p.A);about=s.Closed?"Студия закрылась":$"{g.Place(s)}-е место за последний год";
-            rows.Add(("Доля основателей",Usd(g.Stake(s)),null));rows.Add(("Выручка",Usd(s.Sales(1)),null));rows.Add(("Мощность",Petas(s.PF()),null));
+            rows.Add((Worth(),Usd(g.Stake(s)),null));rows.Add(("Выручка",Usd(s.Sales(1)),null));rows.Add(("Мощность",Petas(s.PF()),null));
             if(s.Models.Count>0){rows.Add(("Последняя модель",Params(s.Models[^1].Design.Size),null));rows.Add(("Клиентов",Dates.Short(s.Offers.Sum(o=>o.Clients)),null));}
         }
         int say=Lines(about,wide,14)*21,h=44+say+rows.Count*27+10;Box(x,y,PinW,h,panel,edge,14);

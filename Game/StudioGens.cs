@@ -15,7 +15,7 @@ public partial class Main {
     string BooksKey()=>$"{g.Seed}|{g.Month}|{Us.Name}|{Us.Models.Count}|{Us.Models.Count(m=>m.Out>=0)}|{Us.Models.Count(m=>m.Off)}";
     (Generation Gen,Grade Grade)[] Gens(Studio s)=>Memo("gens"+g.Studios.IndexOf(s),BooksKey()+"|"+s.Models.Count(m=>m.Out>=0),()=>g.Generations(s).Select(x=>(x,g.Judge(s,x))).ToArray());
     // What a model is in its generation, in a word or two.
-    static string RoleOf(Model m)=>m.Kind switch{Origin.New=>"флагман",Origin.Update=>"обновление",Origin.Tuned=>m.Trade>=0?Talent.Names[m.Trade].ToLower():"дообучена",Origin.Recast=>"другая форма",_=>Tiers.Of(m.Tier).Name.ToLower()};
+    static string RoleOf(Model m)=>m.Kind switch{Origin.New=>m.Mentor?"учитель":m.Home>0?Tiers.Of(Tiers.At(m.Home)).Name.ToLower():"флагман",Origin.Update=>"обновление",Origin.Tuned=>m.Trade>=0?(m.Tier==Tier.Flagship?"":Tiers.Of(m.Tier).Name.ToLower()+", ")+Talent.Names[m.Trade].ToLower():"дообучена",Origin.Recast=>"другая форма",_=>Tiers.Of(m.Tier).Name.ToLower()};
     static string BackSay(Book b){double v=b.Payback();return b.Back>0?$"за {b.Back} мес.":b.Income.Count==0?"рано":v>99?"нет":$"через {Math.Max(1,Math.Ceiling(v-b.Income.Count))} мес.";}
 
     void ShowGen(string family,int gen,int view=0){OpenHall(2,1);genAt=family+"|"+gen;genView=view;}
@@ -29,9 +29,9 @@ public partial class Main {
         string Key(Generation x)=>x.Family+"|"+x.Gen;if(all.All(x=>Key(x.Gen)!=genAt))genAt=Key(all[^1].Gen);const int per=6;int from=Turn(all.Length,per,ListX+16,Top+High-50);
         foreach(var (one,mark_) in all.Reverse().Skip(from).Take(per))Item(GenName(one),mark_.Score.ToString(),$"{When(one.From)}, {Count(one.Models.Count,"модель","модели","моделей")}, {(one.Profit>0?"+":"")}{Usd(one.Profit)}",Key(one)==genAt,()=>genAt=Key(one),GradeTint(mark_.Score));
         var (now,grade)=all.First(x=>Key(x.Gen)==genAt);var kin_=Us.Kin(now.Family);var top=now.Flagship;int live=now.Models.Count(m=>m.Live);
-        Mid("Поколение «"+GenName(now)+"»",$"Вышло в {In(now.From)}, в продаже {live} из {now.Models.Count}. Имя «{now.Family}»: {(kin_?.Repute??0).ToString("+0 %;−0 %;0 %",Ru)}.");
+        Mid("Поколение «"+GenName(now)+"»",$"Вышло в {In(now.From)}, в продаже {live} из {now.Models.Count(m=>!m.Mentor)}. Имя «{now.Family}»: {(kin_?.Repute??0).ToString("+0 %;−0 %;0 %",Ru)}.");
         int right=midX+midW;for(int i=GenViews.Length-1;i>=0;i--){int k=i,w=(int)Len(sans,GenViews[i],14)+26;right-=w;Button(GenViews[i],right,Top+18,w,32,()=>genView=k,k==genView);right-=6;}
-        if(genView==1)GenMore(top,Top+116);
+        if(genView==1)GenMore(top,now.Front,Top+116);
         else{
             int y=GenTable(Us,now.Models,Top+126,8)+30;Put(bold,"Сколько вернулось на вложенный доллар",midX,y,16,ink);string say="по месяцам после выхода";Put(sans,say,midX+midW-Len(sans,say,13),y,13,dim);ReturnChart(all.Select(x=>x.Gen).Where(x=>x.Made>0).TakeLast(6).ToArray(),now,y+18,Top+High-34);
         }
@@ -43,7 +43,7 @@ public partial class Main {
             Choice("Модели второй команды",["Выпускать","Ждать меня"],Us.Ship?0:1,i=>Go(()=>g.Second(Us,Us.Rescue,i==0)),!g.Over);Say(Us.Side is {} side?$"Сейчас она делает «{side.Name}», осталось {Months(g.Road(Us,side).Sum())}.":PauseSay() is {Length:>0} pause?pause:"Вторая команда свободна.");
         }
         bool last=Us.Project==null&&!g.Over&&g.Closing(Us);
-        Foot(Us.Project is {} next?$"Флагман «{next.Name}» будет готов {Wait(g.Road(Us,next).Sum())}.":last?$"До конца партии {Months(g.Left)}: новое поколение уже не успеть, а это можно дополнить и обновить.":"Главная команда свободна и может начать новое поколение.",Us.Project!=null||last,
+        Foot(Us.Project is {} next?$"{(next.Mentor?"Учитель":"Флагман")} «{next.Name}» будет готов {Wait(g.Road(Us,next).Sum())}.":last?$"До конца партии {Months(g.Left)}: новое поколение уже не успеть, а это можно дополнить и обновить.":"Главная команда свободна и может начать новое поколение.",Us.Project!=null||last,
             last?("Что добавить",()=>genView=1,genView!=1):("Новое поколение",()=>{releaseFamily=now.Family;OpenHall(ReleaseHall);},!g.Over),("Что учится",()=>OpenHall(2,2),true));
     }
     // Models of one generation line by line. Returns the first free line.
@@ -52,7 +52,7 @@ public partial class Main {
         foreach(var m in models.OrderBy(m=>m.Kind==Origin.New?0:1).ThenByDescending(m=>m.Live).ThenByDescending(m=>m.Book.Income.LastOrDefault()).Take(most)){
             int id=s.Models.IndexOf(m);RowBox(y,29,"Модель: "+m.Name,id<0?null:s==Us?()=>ShowModel(id):()=>{OpenHall(StatsHall,CatalogTab);modelFilter=0;chosenKey=m;});bool big=m.Kind==Origin.New;string name=Cut(big?bold:sans,m.Name,140,16),role=RoleOf(m);
             Cell(name,0,y+20,false,m.Live?null:dim,big,146);float after=Len(big?bold:sans,name,16)+10;if(after+Len(sans,role,13)<midW-404-Len(sans,Params(m.Design.Size),16)-8)Put(sans,role,midX+after,y+20,13,dim);
-            Cell(Params(m.Design.Size),midW-404,y+20,true,dim);Cell(When(m.Out),midW-318,y+20,true,dim);Cell(Usd(m.Book.Made),midW-218,y+20,true);Cell(m.Live?Usd(m.Book.Income.LastOrDefault()):"снята",midW-120,y+20,true,m.Live?null:dim);Cell(BackSay(m.Book),midW,y+20,true,m.Book.Back>0?cyan:m.Book.Payback()>99&&m.Book.Income.Count>0?gold:dim);y+=29;
+            Cell(Params(m.Design.Size),midW-404,y+20,true,dim);Cell(m.Out<0?"—":When(m.Out),midW-318,y+20,true,dim);Cell(Usd(m.Book.Made),midW-218,y+20,true);if(m.Mentor){Cell("не продаётся",midW,y+20,true,dim);y+=29;continue;}Cell(m.Live?Usd(m.Book.Income.LastOrDefault()):"снята",midW-120,y+20,true,m.Live?null:dim);Cell(BackSay(m.Book),midW,y+20,true,m.Book.Back>0?cyan:m.Book.Payback()>99&&m.Book.Income.Count>0?gold:dim);y+=29;
         }
         if(models.Count>most){Put(sans,$"и ещё {models.Count-most}",midX,y+18,14,dim);y+=24;}
         return y;
@@ -85,12 +85,12 @@ public partial class Main {
     }
 
     // Everything the second team can make of a finished flagship: what is there, what is on the way and what is still missing.
-    void GenMore(Model top,int y){
-        if(top.Kind!=Origin.New){Para("У этого поколения нет своего флагмана, поэтому добавить к нему нечего.",midX,y+20,midW,16,dim);return;}
-        var tips=TipsOf(top);const int h=42;
+    void GenMore(Model top,Model front,int y){
+        if(top.Kind!=Origin.New){Para($"У этого поколения нет своего {(Gadgets?"учителя":"флагмана")}, поэтому добавить к нему нечего.",midX,y+20,midW,16,dim);return;}
+        var tips=TipsOf(front);const int h=42;
         foreach(var f in Follows(top)){
-            var one=f;string block=g.MakeBlock(Us,top,f);bool busy=block=="Вторая команда занята",queued=Us.Line.Contains(f),doing=Us.Side is {} side&&side.Parent==top.Name&&side.Kind==f.Kind&&(f.Kind==Origin.Update||f.Kind==Origin.Student&&side.Tier==f.Tier||f.Kind==Origin.Tuned&&side.Trade==f.Skill);
-            var have=Us.Models.FindLast(m=>m!=top&&m.Family==top.Family&&m.Gen==top.Gen&&m.Kind==f.Kind&&!m.Off&&(f.Kind==Origin.Update||f.Kind==Origin.Student&&m.Tier==f.Tier||f.Kind==Origin.Tuned&&m.Trade==f.Skill));
+            var one=f;string block=g.MakeBlock(Us,top,f);bool busy=block=="Вторая команда занята",queued=Us.Line.Contains(f),doing=Us.Side is {} side&&side.Family==top.Family&&side.Gen==top.Gen&&side.Kind==f.Kind&&(f.Kind==Origin.Update||side.Tier==f.Tier&&(f.Kind==Origin.Student||side.Trade==f.Skill));
+            var have=Us.Models.FindLast(m=>m!=top&&m.Family==top.Family&&m.Gen==top.Gen&&m.Kind==f.Kind&&!m.Off&&(f.Kind==Origin.Update||m.Tier==f.Tier&&(f.Kind==Origin.Student||m.Trade==f.Skill)));
             bool can=!doing&&!g.Over&&(queued||have==null&&(block==""||busy));var box=new Rect2(midX-8,y,midW+16,h);bool hover=(can||have!=null)&&box.HasPoint(pointer);if(queued||doing||hover)Box(midX-8,y+1,midW+16,h-3,queued||doing?pick:over,queued||doing?copper:over,8);R(midX,y+h-1,midW,1,rule);
             Put(bold,LineName(f),midX+4,y+18,15,have!=null||can||doing?ink:faint);Put(sans,Cut(sans,LineSay(f),midW-250,13),midX+4,y+34,13,have!=null||can||doing?dim:faint);
             double gain=f.Kind==Origin.Student?tips.Where(t=>t.Place==f.Tier).Sum(t=>t.Gain):f.Kind==Origin.Update?tips.Where(t=>t.What.StartsWith("Обновление")).Sum(t=>t.Gain):0;
@@ -103,30 +103,33 @@ public partial class Main {
             y+=h;
         }
     }
-    static Follow[] Follows(Model top)=>[..Enum.GetValues<Tier>().Skip(1).Select(t=>new Follow(t,Origin.Student,0,top.Name)),..World.Trades.Where(i=>top.Scores[i]>0).Select(i=>new Follow(Tier.Flagship,Origin.Tuned,i,top.Name)),new(Tier.Flagship,Origin.Update,0,top.Name)];
+    Follow[] Follows(Model top)=>top.Mentor?[..Enum.GetValues<Tier>().Where(t=>!Tiers.Cloud(t)).Select(t=>new Follow(t,Origin.Student,0,top.Name)),..Memo("follows",$"{BooksKey()}|{top.Name}|{Us.Learned.Count}",()=>g.Options(Us,top.Design)).Where(f=>f.Kind==Origin.Tuned).Select(f=>f with{Base=top.Name})]:
+        [..Enum.GetValues<Tier>().Skip(1).Select(t=>new Follow(t,Origin.Student,0,top.Name)),..World.Trades.Where(i=>top.Scores[i]>0).Select(i=>new Follow(Tier.Flagship,Origin.Tuned,i,top.Name)),new(Tier.Flagship,Origin.Update,0,top.Name)];
 
     // The race: a line for every studio, a bar for every generation from its flagship to the next one.
     void StudioRace(){
         var rows=g.Studios.Select((s,i)=>(Studio:s,Id:i,Gens:Gens(s).Where(x=>x.Gen.Models.Any(m=>m.Kind==Origin.New)).ToArray())).Where(r=>r.Gens.Length>0).ToArray();
-        Mid("Гонка поколений","Полоса начинается с выхода флагмана и тянется до следующего. Чем темнее цвет, тем удачнее вышло поколение: число рядом с именем это оценка из 100. Точки снизу это остальные модели.",true);
+        Mid("Гонка поколений","Полоса тянется от выхода флагмана до следующего. Чем темнее цвет, тем выше оценка. Точки снизу это остальные модели.",true);
         if(rows.Length==0){Para("Ни одна студия ещё не выпустила флагман.",midX,Top+150,midW,16,dim);Live("Пока пусто");Say("Первая полоса появится с первым выпуском.");return;}
         string Key(int id,Generation x)=>$"{id}|{x.Family}|{x.Gen}";var every=rows.SelectMany(r=>r.Gens.Select(x=>(r.Id,r.Studio,x.Gen,x.Grade))).ToArray();if(every.All(x=>Key(x.Id,x.Gen)!=raceAt)){var own=every.Where(x=>x.Id==g.Seat).ToArray();var one=own.Length>0?own[^1]:every.MaxBy(x=>x.Gen.From);raceAt=Key(one.Id,one.Gen);}
-        const int side=112;int first=every.Min(x=>x.Gen.Flagship.Out)/12*12,last=Math.Max(first+12,g.Month+1),y=Top+130,h=Math.Min(56,(Top+High-52-y)/rows.Length);float left=midX+side,width=midW-side;float X(double m)=>left+(float)(width*(m-first)/(last-first));
+        const int side=112;int first=every.Min(x=>Born(x.Gen))/12*12,last=Math.Max(first+12,g.Month+1),y=Top+130,h=Math.Min(56,(Top+High-52-y)/rows.Length);float left=midX+side,width=midW-side;float X(double m)=>left+(float)(width*(m-first)/(last-first));
+        // Many studios make low rows: the bar keeps the height of its label and the points move closer to the rule.
+        bool low=h<42;int barY=low?2:5,barH=low?h-14:h-24,dotY=low?h-8:h-12;
         foreach(var r in rows){
             Put(r.Id==g.Seat?bold:sans,Cut(sans,Called(r.Id),side-12,15),midX,y+h/2f+2,15,r.Studio.Closed?faint:ink);R(midX,y+h-3,midW,1,rule);
             for(int i=0;i<r.Gens.Length;i++){
-                var (x,mark_)=r.Gens[i];string key=Key(r.Id,x);float x0=X(x.Flagship.Out),x1=i+1<r.Gens.Length?X(r.Gens[i+1].Gen.Flagship.Out)-2:X(r.Studio.Closed?r.Studio.Pages[^1].Month:g.Month)-1;x1=Math.Max(x1,x0+3);bool on=key==raceAt;
-                var fill=coolest.Lerp(warmest,mark_.Score/100f);var text=Contrast(ink,fill)>=Contrast(white,fill)?ink:white;Box(x0,y+5,x1-x0,h-24,fill,on?ink:fill,5,2);
-                string label=$"{GenName(x)}, {mark_.Score}",brief=mark_.Score.ToString();if(Len(bold,label,13)>x1-x0-10)label=Len(bold,brief,13)<=x1-x0-6?brief:"";if(label!="")Put(bold,label,x0+5,y+5+(h-24)/2f+5,13,text);
-                foreach(var m in x.Models)if(m.Kind!=Origin.New&&m.Out>=first)Dot(X(m.Out),y+h-12,2.6f,mark);
-                var box=new Rect2(x0,y+2,x1-x0,h-8);Link(box,"Поколение: "+GenName(x),()=>raceAt=key);if(box.HasPoint(pointer))hint=$"{GenName(x)}, {(g.Match==null?r.Studio.Name:Called(r.Studio))}. Флагман {Params(x.Flagship.Design.Size)}, вышел в {In(x.Flagship.Out)}. {mark_.Word}, {mark_.Score} из 100."+(x.Flagship.Book.Reign>0?$" Сильнейшая модель мира: {Months(x.Flagship.Book.Reign)}.":"");
+                var (x,mark_)=r.Gens[i];string key=Key(r.Id,x);float x0=X(Born(x)),x1=i+1<r.Gens.Length?X(Born(r.Gens[i+1].Gen))-2:X(r.Studio.Closed?r.Studio.Pages[^1].Month:g.Month)-1;x1=Math.Max(x1,x0+3);bool on=key==raceAt;
+                var fill=coolest.Lerp(warmest,mark_.Score/100f);var text=Contrast(ink,fill)>=Contrast(white,fill)?ink:white;Box(x0,y+barY,x1-x0,barH,fill,on?ink:fill,5,2);
+                string label=$"{GenName(x)}, {mark_.Score}",brief=mark_.Score.ToString();if(Len(bold,label,13)>x1-x0-10)label=Len(bold,brief,13)<=x1-x0-6?brief:"";if(label!="")Put(bold,label,x0+5,y+barY+barH/2f+5,13,text);
+                foreach(var m in x.Models)if(m.Kind!=Origin.New&&m.Out>=first)Dot(X(m.Out),y+dotY,2.6f,mark);
+                var box=new Rect2(x0,y+2,x1-x0,h-8);Link(box,"Поколение: "+GenName(x),()=>raceAt=key);if(box.HasPoint(pointer))hint=$"{GenName(x)}, {(g.Match==null?r.Studio.Name:Called(r.Studio))}. {Head(x.Flagship)} {Params(x.Flagship.Design.Size)}, {(x.Flagship.Mentor?"первая модель вышла":"вышел")} в {In(Born(x))}. {mark_.Word}, {mark_.Score} из 100."+(x.Flagship.Book.Reign>0?$" Сильнейшая модель мира: {Months(x.Flagship.Book.Reign)}.":"");
             }
             y+=h;
         }
         Ticks(first,last,m=>X(m),left+width,y+18);
         var now=every.First(x=>Key(x.Id,x.Gen)==raceAt);bool mine=now.Id==g.Seat;var top=now.Gen.Flagship;
         bool bare=Bare(now.Studio);Live(GenName(now.Gen)+": "+now.Grade.Score);Say($"{now.Grade.Word}. {(mine?"Ваше поколение":Called(now.Id))}, {Count(now.Gen.Models.Count,"модель","модели","моделей")}.");liveY+=4;GradeBars(bare?now.Grade:now.Grade with{Bars=now.Grade.Bars.Select(b=>b.Name=="Деньги"?b with{Why="Этот игрок держит книги закрытыми."}:b).ToArray()});
-        Rows("",("Флагман",Params(top.Design.Size),null),(mine?"Создание":"Создание, оценка",bare?Usd(now.Gen.Made):"закрыто",null),("Доход",Usd(now.Gen.Income),null),("Итог",bare?Usd(now.Gen.Profit):"закрыто",!bare?null:now.Gen.Profit<0?peach:mint),("Сильнейшая в мире",top.Book.Reign==0?"не была":top.Book.Reign+" мес.",null));
+        Rows("",(Head(top),Params(top.Design.Size),null),(mine?"Создание":"Создание, оценка",bare?Usd(now.Gen.Made):"закрыто",null),("Доход",Usd(now.Gen.Income),null),("Итог",bare?Usd(now.Gen.Profit):"закрыто",!bare?null:now.Gen.Profit<0?peach:mint),("Сильнейшая в мире",top.Book.Reign==0?"не была":top.Book.Reign+" мес.",null));
         int id=now.Id;var gen=now.Gen;Foot(mine?"Ваше поколение. Подробности во вкладке «Поколения».":bare?"Затраты соперника посчитали аналитики, доход виден по рынку.":"Книги этого игрока закрыты, доход виден по рынку.",true,mine?("Открыть поколение",()=>ShowGen(gen.Family,gen.Gen),true):("Всё о студии",()=>ShowStudio(id),true));
     }
 }

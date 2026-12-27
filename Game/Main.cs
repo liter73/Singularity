@@ -38,7 +38,7 @@ public partial class Main:Node2D {
         else if(what is (int)NotificationApplicationFocusIn or (int)NotificationApplicationFocusOut){away=what==NotificationApplicationFocusOut;if(hush)Levels();}
     }
     public override void _Process(double delta){
-        t+=(float)delta;PlayMusic((float)delta);SendSlide(false);RunParty((float)delta);if(friends.Count>0)Friendly(delta);
+        t+=(float)delta;Brew();PlayMusic((float)delta);SendSlide(false);RunParty((float)delta);if(friends.Count>0)Friendly(delta);
         if(!opening&&!Online)RunStudio((float)delta);
         QueueRedraw();
     }

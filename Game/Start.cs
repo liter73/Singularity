@@ -14,18 +14,22 @@ public partial class Main {
     int slot,slotAt; // the place of the campaign in play and the one chosen in the menu
     bool fresh; // a new campaign is about to take a place that is not empty
     string nameDraft="";
-    int startAt=1;
+    // How a new campaign begins, which purse it gets and the number of its world. All three together are the code that a friend may type in.
+    Mode startMode;
+    int startAt=1,startSeed;
+    string codeDraft=""; // what is written in the line of the code
+    System.Threading.Tasks.Task<World> brew; // a world that has to live some years before its player comes
     // What a place holds. Month below zero means that this version cannot read it.
-    sealed record Saved(string Name,int Month,int Place,int Of,long Cash,int Models,bool Over,bool Closed,Lamp[] Lamps,int Seat=0);
+    sealed record Saved(string Name,int Month,int Place,int Of,long Cash,int Models,bool Over,bool Closed,Lamp[] Lamps,int Seat=0,Mode Mode=Mode.Usual,string Code="");
     readonly Saved[] cards=new Saved[Slots];
     // A finished campaign as it stays in the list. With names the other players of a match.
-    public sealed record Past(string Name,int Place,int Of,double Stake,int Month,bool Closed,int Models,double Largest,string Day,string With="",bool Won=false);
+    public sealed record Past(string Name,int Place,int Of,double Stake,int Month,bool Closed,int Models,double Largest,string Day,string With="",bool Won=false,Mode Mode=Mode.Usual,string Line="",string[] Friends=null);
+    static bool Solo(Past p)=>string.IsNullOrEmpty(p.With);
+    int? BestPlace(Mode mode)=>pasts.Where(p=>Solo(p)&&p.Mode==mode&&!p.Closed).Select(p=>(int?)p.Place).Min();
     List<Past> pasts=new();
-    static readonly (string Name,string About,long Cash)[] Starts={
-        ("Скромный","Хватит на одну небольшую модель. Ошибки обходятся дорого.",1_600_000),
-        ("Обычный","Хватит на первую модель и спокойный поиск покупателей.",2_500_000),
-        ("С запасом","Можно пробовать разные идеи и не бояться первых неудач.",6_000_000)};
-    static Saved CardOf(World w)=>new(w.Me.Name,w.Month,w.Place(w.Me),w.Studios.Count,w.Me.Cash,w.Me.Models.Count,w.Over,w.Me.Closed,LampsOf(w),w.Seat);
+    // What the three purses of every start mean.
+    static readonly string[] Wallets={"Денег мало, ошибки обходятся дорого.","Хватит на спокойное начало.","Можно пробовать разные идеи и не бояться первых неудач."};
+    static Saved CardOf(World w)=>new(w.Me.Name,w.Month,w.Place(w.Me),w.Studios.Count,w.Me.Cash,w.Me.Models.Count,w.Over,w.Me.Closed,LampsOf(w),w.Seat,w.Mode,Codes.Of(w));
     void ReadCards(){
         for(int i=0;i<Slots;i++){
             if(i==slot&&g!=null){cards[i]=CardOf(g);continue;}
@@ -39,15 +43,29 @@ public partial class Main {
     // The last month puts the campaign on the list.
     void KeepPast(){
         var s=Us;ReadPasts();string with=Online?string.Join(", ",party.Room.Chairs.Where((_,i)=>i!=party.Mine).Select(c=>c.Nick)):"";
-        pasts.Add(new(s.Name,g.Place(s),g.Studios.Count,g.Standing(s),g.Month,s.Closed,s.Made.Count(),s.Made.Select(m=>m.Design.Size).DefaultIfEmpty(0).Max(),DateTime.Now.ToString("dd.MM.yyyy"),with,Online&&g.Results().Any(r=>r.Won&&r.Studios.Contains(s))));
+        pasts.Add(new(s.Name,g.Place(s),g.Studios.Count,g.Standing(s),g.Month,s.Closed,s.Made.Count(),s.Made.Select(m=>m.Design.Size).DefaultIfEmpty(0).Max(),DateTime.Now.ToString("dd.MM.yyyy"),with,Online&&g.Results().Any(r=>r.Won&&r.Studios.Contains(s)),g.Mode,Online?"":Epilogue.Of(g).Encode()));
         KeepPasts();
     }
     void KeepPasts(){if(preview)return;using var file=FileAccess.Open(PastPath,FileAccess.ModeFlags.Write);file?.StoreString(JsonSerializer.Serialize(pasts));}
     bool Filling=>cards[slotAt]==null||fresh;
+    // The form for a new campaign gets a world of its own every time.
+    void Form(){NewSeed();Fill("Название студии");}
+    void NewSeed(){startSeed=preview?73:Random.Shared.Next(1,Codes.Seeds);TellCode();}
+    void TellCode()=>codeDraft=Codes.Write(new(startMode,startAt,startSeed));
+    void PickStart(Mode mode){startMode=mode;TellCode();}
+    // A code of a friend chooses the start and the purse as well.
+    void TypeCode(string text){codeDraft=text;if(Codes.Read(text) is {} key){startMode=key.Mode;startAt=key.Purse;startSeed=key.Seed;}}
+    string FormBlock()=>nameDraft!=""&&World.NameBlock(nameDraft) is {Length:>0} name?name:Codes.Fault(codeDraft);
     void StartCampaign(){
-        if(nameDraft!=""&&World.NameBlock(nameDraft)!="")return;
-        int seed=preview?73:Random.Shared.Next(1,1_000_000);slot=slotAt;
-        BeginStudio(World.Create(seed,nameDraft==""?World.NoName:nameDraft.Trim(),Starts[startAt].Cash));gear=firstGear;SaveStudio();KeepSettings();Signal("money");
+        if(brew!=null||FormBlock()!="")return;
+        var key=new Codes.Key(startMode,startAt,startSeed);string name=nameDraft==""?World.NoName:nameDraft.Trim();typing="";
+        if(Starts.Of(key.Mode).From==0)Enter(World.Create(key,name));else brew=System.Threading.Tasks.Task.Run(()=>World.Create(key,name));
+    }
+    // The years without the player take a second or two, the menu says so meanwhile.
+    void Brew(){if(brew is not {IsCompleted:true} done)return;brew=null;if(done.IsCompletedSuccessfully)Enter(done.Result);else settled="мир";}
+    void Enter(World w){
+        slot=slotAt;BeginStudio(w);gear=firstGear;SaveStudio();KeepSettings();Signal("money");
+        if(Ready().FirstOrDefault() is {} first)Present(first); // whoever comes late has a model to release on the first day
     }
     void ContinueCampaign(){
         if(cards[slotAt] is not {Month:>=0})return;

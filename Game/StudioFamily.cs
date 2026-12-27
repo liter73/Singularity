@@ -63,7 +63,7 @@ public partial class Main {
         Put(bold,"Очередь второй команды",ListX+18,listY+18,15,ink);listY+=30;var after=Us.Project?.Line??[];
         if(PauseSay() is {Length:>0} pause)listY=Para(pause,ListX+18,listY+8,ListW-36,14,pause.StartsWith("Ждёт денег")?gold:dim)+2;
         if(Us.Line.Count+after.Count==0)listY=Para("Пусто. Добавьте работу во вкладке «Поколения».",ListX+18,listY+12,ListW-36,14,dim);
-        foreach(var (f,planned) in Us.Line.Select(f=>(f,false)).Concat(after.Select(f=>(f,true))).Take(Math.Clamp((Top+High-8-listY)/33,1,8))){
+        foreach(var (f,planned) in Us.Line.Select(f=>(f,false)).Concat(after.Select(f=>(f,true))).Take(Math.Clamp((Top+High-8-listY)/slim,1,8))){
             // Two generations may stand in one queue, so every work goes by the name of the future model.
             var one=f;var from=planned?null:Us.Models.Find(m=>m.Name==f.Base);string name=planned?NextName(f,Us.Project.Family,Us.Project.Gen):from==null?LineName(f):NextName(f,from.Family,from.Gen);
             Slim(name,"убрать",false,()=>{if(planned)Later(Us.Line,after.Where(f=>f!=one));else Later(Us.Line.Where(f=>f!=one));},dim,LineName(f)+". "+LineSay(f)+$" Основа: «{f.Base??Us.Project.Name}».");

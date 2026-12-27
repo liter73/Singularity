@@ -4,7 +4,7 @@ namespace Singularity;
 // Haste says how much slow answers annoy, Home is the place where the model has to work.
 // Buyers get used to good models, so the floor rises by Rise points a year.
 // Floor is the score from which a model is useful at all, Span is how many points make it perfect.
-public record Niche(string Name,string Buyers,int From,double[] Needs,double Floor,double Span,double Budget,double Crowd,double Peak,double Usage,double Rise,double Haste=.12,int Home=0);
+public record Niche(string Name,string Buyers,int From,double[] Needs,double Floor,double Span,double Budget,double Crowd,double Peak,double Usage,double Rise,double Haste=.12,int Home=0,Mode? Only=null);
 // Buyers of a niche are not alike: some count every cent, others pay for the best answer there is.
 // Heads is their part of the niche. Budget and Usage are next to the average buyer, Shift and Span move the marks they look at,
 // Cap is how much more than enough they still notice, Heat how loosely they compare, Habit how many of them look around in a month.
@@ -39,6 +39,9 @@ public sealed partial class Model {
     public string Verdict {get;set;}
     public double Repute {get;set;} // how much buyers trust the name of its family
     [System.Text.Json.Serialization.JsonIgnore] public bool Live=>Out>=0&&!Off;
+    // Ready for its release. A mentor will never be sold: it has been made to teach the smaller ones.
+    [System.Text.Json.Serialization.JsonIgnore] public bool Fresh=>Out<0&&!Off;
+    [System.Text.Json.Serialization.JsonIgnore] public bool Mentor=>Out<0&&Off;
 }
 public static class Market {
     static double[] Need(double facts=0,double text=0,double talk=0,double code=0,double reason=0,double sight=0,double docs=0,double draw=0,double voice=0,double video=0,double act=0)=>[facts,text,talk,code,reason,sight,docs,draw,voice,video,act];
@@ -74,7 +77,15 @@ public static class Market {
         new("Мозг для роботов","Склады и заводы: компьютер стоит рядом с роботом",Dates.At(2028,2),Need(act:.5,sight:.35,reason:.15),549,190,420,20_000,6_000_000,0,14,.6,2),
         new("Новые лекарства","Институты и фармкомпании",Dates.At(2028,9),Need(reason:.6,facts:.25,act:.15),909,200,9_000,3_000,400_000,160,19),
         new("Кино по сценарию","Киностудии и писатели",Dates.At(2029,1),Need(video:.55,voice:.25,text:.2),756,200,90,200_000,60_000_000,9,21),
-        new("Управление городом","Города: транспорт, свет и вода",Dates.At(2029,8),Need(act:.4,reason:.35,sight:.25),916,200,60_000,1_500,60_000,900,16)};
+        new("Управление городом","Города: транспорт, свет и вода",Dates.At(2029,8),Need(act:.4,reason:.35,sight:.25),916,200,60_000,1_500,60_000,900,16),
+        // Work for models without a cloud long before everybody else has them. Only the campaign of the device studio begins so early.
+        new("Клавиатура телефона","Производители телефонов и клавиатур",0,Need(text:.7,talk:.3),205,190,.4,900_000,900_000_000,0,20,.5,4,Mode.Devices),
+        new("Поиск по своим бумагам","Юристы, архивы и заводы, которым нельзя отдавать бумаги",0,Need(facts:.7,text:.3),225,190,75,9_000,700_000,0,30,.3,1,Mode.Devices),
+        new("Перевод без сети","Туристы, моряки и военные",Dates.At(2019,6),Need(text:.5,facts:.5),225,190,4,60_000,40_000_000,0,20,.5,4,Mode.Devices),
+        new("Подсказки кода на ноутбуке","Разработчики, которым запретили показывать код чужим",Dates.At(2019,7),Need(code:.9,text:.1),260,190,14,20_000,12_000_000,0,28,.6,3,Mode.Devices),
+        new("Диктовка без сети","Врачи, журналисты и люди, которым трудно печатать",Dates.At(2022,11),Need(voice:.8,text:.2),340,180,3,600_000,150_000_000,0,8,.7,4,Mode.Devices),
+        new("Помощник в машине","Производители автомобилей",Dates.At(2024,3),Need(talk:.5,voice:.5),400,180,7,500_000,120_000_000,0,8,.8,3,Mode.Devices),
+        new("Персонажи в играх","Студии, которые делают игры для мощных видеокарт",Dates.At(2024,11),Need(talk:.7,reason:.3),470,190,5,1_000_000,200_000_000,0,12,.7,2,Mode.Devices)};
     public const int Thrifty=0,Plain=1,Keen=2;
     public static readonly Sort[] Sorts={
         new("Экономные","Им хватает простых ответов, и они ищут, где дешевле.",.53,.41,.6,-.5,.5,1,.25,.25),
@@ -125,15 +136,22 @@ public sealed partial class Studio {
 }
 public sealed partial class World {
     // The month when every niche opens in this campaign.
-    public int[] Dawns {get;set;}=Market.Niches.Select(n=>n.From).ToArray();
+    public int[] Dawns {get;set;}=Opening(Mode.Usual);
+    // Some niches belong to one start only, in the others they never open.
+    public const int Never=9_999;
+    static int[] Opening(Mode mode)=>Market.Niches.Select(n=>n.Only is {} only&&only!=mode?Never:n.From).ToArray();
+    public bool Exists(int niche)=>Dawns[niche]<Never;
     public const int Hurry=12;
     public int Dawn(int niche)=>Dawns[niche];
     // Clients of a niche: a slow start, fast growth and a calm end.
     public double Size(int niche,int month){
         var n=Market.Niches[niche];if(month<Dawns[niche])return 0;
         double years=(month-Dawns[niche])/12d;
-        return n.Crowd*n.Peak/(n.Crowd+(n.Peak-n.Crowd)*Math.Exp(-1.15*years))*(Match?.Scale??1);
+        return n.Crowd*n.Peak/(n.Crowd+(n.Peak-n.Crowd)*Math.Exp(-1.15*years))*(Match?.Scale??Math.Max(1,Fill(Studios.Count)))*(n.Home>0?Crave(month):1);
     }
+    // In the campaign of the device studio people trust their own devices more than somebody's cloud, every year more of them.
+    double Crave(int month)=>Mode==Mode.Devices?1+(Dear-1)*Math.Clamp((month-Dates.At(2026,1))/60.0,0,1):1;
+    const double Dear=5;
     public double Floor(int niche,int month)=>Market.Niches[niche].Floor+Market.Niches[niche].Rise*Math.Max(0,month-Dawns[niche])/12;
     public double Size(int niche,int sort,int month)=>Size(niche,month)*Market.Sorts[sort].Heads;
     public double Floor(int niche,int sort,int month)=>Floor(niche,month)+Market.Sorts[sort].Shift*Market.Niches[niche].Span;
@@ -144,7 +162,7 @@ public sealed partial class World {
     public static double Wake(int niche)=>Market.Niches[niche].Floor+.2*Market.Niches[niche].Span;
     // A niche worth preparing for: it opens soon, or the studio knows enough to open it.
     public bool Near(Studio s,int niche)=>Dawns[niche]<=Month+6||Early(niche)&&s.Can(Knobs.Home,Market.Niches[niche].Home)&&Engineer.Abilities.All(a=>Market.Niches[niche].Needs[a.Skill]<=0||s.Can(a.Knob,a.Level));
-    bool Early(int niche)=>Market.Waits(niche)&&Market.Niches[niche].From-Hurry<=Month+2;
+    bool Early(int niche)=>Exists(niche)&&Market.Waits(niche)&&Market.Niches[niche].From-Hurry<=Month+2;
     void Awaken(Studio s,Model m){
         for(int i=0;i<Market.Niches.Length;i++){
             var n=Market.Niches[i];if(Dawns[i]<=Month+2||!Early(i)||m.Home!=n.Home||Market.Points(n,m.Scores)<Wake(i)||n.Needs.Where((v,k)=>v>0&&m.Scores[k]<=0).Any())continue;
@@ -210,7 +228,13 @@ public sealed partial class World {
     // Its prices are public: what they keep today they will keep next time.
     sealed record Racer(Studio Who,double Due,int Last,double[] Keep);
     List<Racer> Field(Studio s)=>Studios.Where(x=>x!=s&&!x.Closed).Select(x=>new Racer(x,Due(x),x.Made.Where(m=>m.Kind==Origin.New).Select(m=>m.Made).DefaultIfEmpty(-1).Max(),Keep(x))).ToList();
-    double Due(Studio s)=>s.Models.Any(m=>m.Out<0&&m.Kind==Origin.New)?0:s.Project is {Kind:Origin.New} p?Math.Min(Ahead(s,p).Sum(),Turn):s.Made.Any()?Turn:First;
+    double Due(Studio s)=>s.Models.Any(m=>m.Fresh&&m.Kind==Origin.New)?0:s.Project is {Kind:Origin.New} p?Math.Min(Road(s,p).Sum(),Far):s.Made.Any()?Turn(Month):First;
+    // What people say about the next large model of a studio: the first and the last month when it may come. The talk is vague while the work has only begun.
+    public (int From,int To)? Rumour(Studio s){
+        if(s.Closed)return null;double due=Due(s);int since=s.Project is {Kind:Origin.New} p?p.Started:s.Made.Where(m=>m.Kind==Origin.New).Select(m=>m.Made).DefaultIfEmpty(0).Max();
+        double about=due*(1+.12*(2*new Random(unchecked(Seed*47+Luck(s)*13+since*7)).NextDouble()-1));
+        return (Month+(int)Math.Floor(about*.8),Month+(int)Math.Ceiling(about*1.2));
+    }
     double[] Keep(Studio s){
         int n=Market.Sorts.Length;var all=new double[Market.Niches.Length*n];
         foreach(var o in s.Offers){
@@ -219,10 +243,13 @@ public sealed partial class World {
         // Where a rival does not sell yet, it will do as well as elsewhere.
         var mean=Enumerable.Range(0,n).Select(k=>all.Where((v,i)=>i%n==k&&v>0).DefaultIfEmpty(Kept).Average()).ToArray();return all.Select((v,i)=>v>0?v:mean[i%n]).ToArray();
     }
-    // The best models of the world add so many points in a month, and a studio makes a large one in a year and a half. Buyers usually keep this part of what a model is worth to them.
-    public const double Pace=3.8,Kept=.8;
+    // Points that the next large model of a studio adds for every month since its last one, year by year, and the months between the two. Buyers usually keep this part of what a model is worth to them.
+    static readonly double[] Paces=[6.5,5,5.2,4.4,2.9,2.6,3.9,3.6,3.4,3.4,3.4,3.4];
+    static double Pace(int month)=>Paces[Math.Clamp(month/12,0,Paces.Length-1)];
+    static double Turn(int month)=>15+1.7*month/12;
+    public const double Kept=.8;
     // Studios that are only being founded need most of a year for their first model.
-    public const int Turn=18,First=11;
+    public const int First=11,Far=36;
     double Soon(Racer r,int niche,int sort,int later,double fresh){
         var n=Market.Niches[niche];var b=Market.Sorts[sort];double best=0;
         foreach(var m in r.Who.Models){
@@ -230,8 +257,8 @@ public sealed partial class World {
             if(able)best=Math.Max(best,Market.Points(n,m.Scores));
         }
         // Nobody knows whether the next model of a rival will see, speak or act: about every fifth one learns it.
-        if(best<=0)return n.Home>0||r.Due>later?0:r.Last<0?fresh:.2*fresh;
-        if(r.Due<=later&&r.Last>=0)best+=Pace*(Month+r.Due-r.Last+Turn*Math.Floor((later-r.Due)/Turn));
+        if(best<=0)return n.Home>0||r.Due>later||Bound(r.Who,Mode.Devices)?0:r.Last<0?fresh:.2*fresh;
+        if(r.Due<=later&&r.Last>=0){int next=Month+(int)r.Due;double turn=Turn(next);best+=Pace(r.Last)*(next-r.Last)+Pace(next)*turn*Math.Floor((later-r.Due)/turn);}
         double fit=Math.Clamp((best-Floor(niche,sort,Month+later))/(n.Span*b.Span),0,b.Cap);
         return fit<=0?0:Math.Exp(r.Keep[niche*Market.Sorts.Length+sort]*Market.Budget(niche,sort)*fit*(.8+.4*r.Who.Trust)/Heat(niche,sort)+Shy(fit));
     }
@@ -399,13 +426,13 @@ public sealed partial class World {
         double heard=spend/(spend+AdScale(s));
         return gap>=0?(Math.Min(1,heard*1.25),.05*heard,gap):gap>-40?(heard*.8,0,gap):(heard*.4,-.08*heard,gap);
     }
-    public string LaunchBlock(Studio s,Model m,long spend,int star)=>!Trading(s)?"Партия завершена":m.Out>=0?"Модель уже вышла":Waits(s,m)?"Поколение открывает флагман, остальные модели выходят вместе с ним":spend<0||spend>s.Purse?"Не хватает денег":star<0||star>=Skills.Count||m.Scores[star]<=0?"Модель этого не умеет":PriceBlock(s,m,m.Price);
+    public string LaunchBlock(Studio s,Model m,long spend,int star)=>!Trading(s)?"Партия завершена":m.Out>=0?"Модель уже вышла":m.Mentor?"Эту модель не продают: она учит маленькие":Waits(s,m)?"Поколение открывает флагман, остальные модели выходят вместе с ним":spend<0||spend>s.Purse?"Не хватает денег":star<0||star>=Skills.Count||m.Scores[star]<=0?"Модель этого не умеет":PriceBlock(s,m,m.Price);
     public bool Launch(Studio s,Model m,long spend=0,int star=0){
         if(m.Scores[star]<=0)star=Array.IndexOf(m.Scores,m.Scores.Max());
         if(LaunchBlock(s,m,spend,star)!="")return false;
         var (buzz,trust,gap)=Promise(s,m,spend,star);m.Out=Month;m.Buzz=buzz;m.Star=star;s.Trust=Math.Clamp(s.Trust+trust,0,1);if(spend>0)Pay(s,-spend,Costs.Ads);m.Book.Spent[Book.Ads]+=spend;Enroll(s,m);foreach(var x in Studios)Shine(x);
         Tell(s,$"{s.Name} выпускает модель «{m.Name}»."+(spend<=0?"":gap>=0?$" На показе она побила рекорд в тесте «{Skills.Names[star]}».":gap>-40?" О ней много говорят.":$" Показ разочаровал: в тесте «{Skills.Names[star]}» есть модели сильнее."),s.Human,Topic.Release);
-        if(m.Wish!=Licence.Closed)Release(s,m,m.Wish);
+        var wish=Bound(s,Mode.Open)&&m.Wish<Licence.Terms?Licence.Terms:m.Wish;if(wish!=Licence.Closed)Release(s,m,wish);
         Awaken(s,m);
         // The smaller ones of the generation that are ready come out with it.
         foreach(var x in Crew(s,m))Launch(s,x);

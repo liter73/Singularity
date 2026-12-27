@@ -158,7 +158,9 @@ static partial class CampaignTests {
         var (w,s)=Rich(Dates.At(2025,1));s.Skilled=100;s.Policy.Aim=2.5;Expect(Math.Abs(w.Target(s)-250)<1e-6,"the player decides the size");
         s.Policy.Aim=0;double At(long cash,double bet){s.Cash=cash;s.Policy.Bet=bet;return w.Target(s);}
         double poor=At(1_000_000,.4),fair=At(60_000_000,.4),rich=At(3_000_000_000_000,.4);
-        Expect(Math.Abs(poor-160)<1&&poor<fair&&fair<rich&&rich<=500+1e-6,$"money decides the size, one step after another {poor:F0} {fair:F0} {rich:F0}");
+        Expect(Math.Abs(poor-160)<1&&poor<fair&&fair<=rich&&rich<400,$"money decides the size, one step after another {poor:F0} {fair:F0} {rich:F0}");
+        // Money alone does not train a model: its servers have to be there in time.
+        var few=s.Sites[^1].Racks[0];s.Sites[^1].Racks[0]=few with{Count=few.Count*8};double vast=At(3_000_000_000_000,.4);s.Sites[^1].Racks[0]=few;Expect(vast>1.3*rich&&vast<=500+1e-6,$"with more servers the same money makes a larger one {vast:F0}");
         // A part of the sales goes into it.
         var sums=new long[Studio.Kinds];sums[(int)Costs.Clients]=8_000_000;s.Pages.Add(new(w.Month-1,s.Cash,sums));double low=At(1_000_000,.1),high=At(1_000_000,.6);Expect(low<high,$"a bolder studio builds a larger model {low:F0} {high:F0}");s.Pages.Clear();
         // The pool that people want follows the size.
@@ -195,10 +197,15 @@ static partial class CampaignTests {
             var v=World.Create(seed);var m=v.Me;var seen=new List<(Project P,Preview Was,int At)>();var said=new List<(Project P,int At,double Left)>();
             while(!v.Over){Bot.Play(v,m);if(m.Project is {} p){if(seen.All(x=>x.P!=p))seen.Add((p,v.Foresee(m,p.Design,p.Family,p.Line),v.Month));said.Add((p,v.Month,v.Road(m,p).Sum()));}v.Step();}
             lock(marks)foreach(var x in said)if(m.Models.Find(y=>y.Name==x.P.Name) is {} y&&y.Made-x.At>=3)marks.Add((x.At==seen.Find(z=>z.P==x.P).At,x.Left/(y.Made-x.At)));
-            return seen.Select(x=>(x.Was,x.At,Top:m.Models.Find(y=>y.Name==x.P.Name))).Where(x=>x.Top?.Book.Income.Count>=World.Check).Select(x=>(x.At,Wait:(x.Top.Made-x.At)/x.Was.Berths[0].Wait,Cost:x.Top.Book.Made/x.Was.Berths[0].Cost,Income:x.Top.Book.Income[World.Check-1]/Math.Max(1,x.Was.Berths[0].Income))).ToArray();}).ToArray();
+            return seen.Select(x=>(x.Was,x.At,Top:m.Models.Find(y=>y.Name==x.P.Name))).Where(x=>x.Top?.Book.Income.Count>=World.Check).Select(x=>(x.At,Wait:(x.Top.Made-x.At)/x.Was.Berths[0].Wait,Cost:x.Top.Book.Made/x.Was.Berths[0].Cost,Income:Whole(m,x.Top)/Math.Max(1,x.Was.Income))).ToArray();}).ToArray();
+        // The forecast speaks about the shelf with the whole line-up on it, so the books are read a quarter after its last model has come out.
+        static double Whole(Studio s,Model top){
+            var kin=s.Models.Where(y=>y.Out>=0&&y.Family==top.Family&&y.Gen==top.Gen).ToArray();int last=kin.Where(y=>y.Out<=top.Out+12).Max(y=>y.Out)+World.Check-1;
+            return kin.Sum(y=>last-y.Out is >=0 and var i&&i<y.Book.Income.Count?y.Book.Income[i]:0);
+        }
         double Mid(Func<(int At,double Wait,double Cost,double Income),double> f,int from=0){var all=came.Where(x=>x.At>=from).Select(f).Order().ToArray();return all[all.Length/2];}
         int grown=Dates.At(2024,6);string said=$"{came.Length} generations: time {Mid(x=>x.Wait):F2}, cost {Mid(x=>x.Cost):F2}, income {Mid(x=>x.Income):F2} of the forecast, after 2024 time {Mid(x=>x.Wait,grown):F2}, cost {Mid(x=>x.Cost,grown):F2}";Console.WriteLine("Forecasts, "+said);
-        Expect(came.Length>=20&&Mid(x=>x.Wait) is >.8 and <1.25&&Mid(x=>x.Cost) is >.7 and <1.4&&Mid(x=>x.Income) is >.5 and <2,"forecasts of generations come true: "+said);
+        Expect(came.Length>=20&&Mid(x=>x.Wait) is >.8 and <1.25&&Mid(x=>x.Cost) is >.7 and <1.4&&Mid(x=>x.Income) is >1 and <2.5,"forecasts of generations come true: "+said);
         Expect(Mid(x=>x.Wait,grown) is >.88 and <1.15&&Mid(x=>x.Cost,grown) is >.75 and <1.3,"a large studio counts on the servers and prices of the years to come: "+said);
         // The months left that the player reads every month count the servers that are still to come.
         double At_(IEnumerable<double> all,double part)=>all.Order().ElementAt((int)(part*(all.Count()-1)));var first=marks.Where(x=>x.First).Select(x=>x.Part).ToArray();var any=marks.Select(x=>x.Part).ToArray();
