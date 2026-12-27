@@ -55,7 +55,7 @@ public partial class Main {
         TermList([(price,"цена меняется каждый месяц",true),..Bourse.Terms.Select(n=>{double part=g.Forward(n)/next.Take(n).Average()-1;return (g.Forward(n),Against(part," дешевле прогноза"," дороже прогноза"),part<=.01);})]);
         if(month){
             Rows("",("Платить в месяц",Usd(Us.Rented*price),null));
-            if(auto){Say("Помесячную аренду каждый месяц меняет автоматика: берёт столько, сколько не хватает клиентам и обучению.");LiveLink("Правила автоматики  ›",()=>OpenHall(3,1));}
+            if(auto){Say("Автоматика каждый месяц берёт столько, сколько не хватает клиентам и обучению.");LiveLink("Правила автоматики  ›",()=>OpenHall(3,1));}
             else Say($"Аренда действует сразу. Облака дадут вам ещё {Petas(vacant)}.");
             return;
         }

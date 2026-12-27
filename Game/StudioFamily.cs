@@ -37,19 +37,20 @@ public partial class Main {
     }
 
     // Stages of a training with the one thing that holds each of them back.
-    static string Brake(Stage t,double power,double hands){
+    static string Brake(Stage t,double power,double hands,bool grows=false){
         double time=1/t.Months,force=t.Work<=0?99:power/t.Work,crew=t.Labour<=0?99:hands/t.Labour;
-        return time<=force+1e-9&&time<=crew+1e-9?t.Kind==Phase.Read?"быстрее эту модель не обучить":"идёт в полную силу":force<crew?$"мало мощности: {Pct(force/time)} от нужной":$"мало инженеров: {hands:0} из {Math.Ceiling(t.Labour/t.Months):0}";
+        return time<=force+1e-9&&time<=crew+1e-9?t.Kind==Phase.Read?"быстрее эту модель не обучить":"идёт в полную силу":force<crew?(grows?"мало мощности: сегодня ":"мало мощности: ")+Pct(force/time)+" от нужной":$"мало инженеров: {hands:0} из {Math.Ceiling(t.Labour/t.Months):0}";
     }
-    int StageRows(IReadOnlyList<Stage> stages,double power,double hands,int y,int gap=44){
-        var span=World.Span(stages,power,hands);double all=0;for(int i=0;i<span.Length;i++)all+=double.IsInfinity(span[i])?12:span[i];
-        double done=stages.Sum(s=>s.Done*s.Months),total=Math.Max(.1,all+done);float left=midX+150,room=midW-150-86;double at=0;
+    // The road is known for a work in progress: it counts the servers that will come on the way.
+    int StageRows(IReadOnlyList<Stage> stages,double power,double hands,int y,int gap=44,double[] road=null){
+        var span=road??World.Span(stages,power,hands);double all=0;for(int i=0;i<span.Length;i++)all+=double.IsInfinity(span[i])?12:span[i];
+        double done=stages.Sum(s=>s.Done*s.Months),total=Math.Max(.1,all+done);float left=midX+168,room=midW-168-86;double at=0;
         for(int i=0;i<stages.Count;i++){
             var s=stages[i];double past=s.Done*s.Months,ahead=double.IsInfinity(span[i])?12:span[i];bool now=s.Done<1&&stages.Take(i).All(q=>q.Done>=1-1e-9)&&stages.Any(q=>q.Done>0);
             Put(now?bold:sans,Project.Names[(int)s.Kind],midX,y,15,s.Done>=1?dim:ink);float x0=left+(float)(room*at/total),w0=(float)(room*past/total),w1=(float)(room*ahead/total);
             Box(left,y-9,room,8,track,track,3);if(w0>1)Box(x0,y-9,w0,8,leaf,leaf,3);if(w1>1)Box(x0+w0,y-9,w1,8,now?copper:sand,now?copper:sand,3);at+=past+ahead;
             string v=s.Done>=1?"готово":double.IsInfinity(span[i])?"стоит":span[i].ToString("0.0",Ru)+" мес.";Put(mono,v,midX+midW-Len(mono,v,14),y,14,double.IsInfinity(span[i])?gold:s.Done>=1?dim:ink);
-            if(gap>=35&&s.Done<1){string why=Brake(s,power,hands);Put(sans,why,left,y+14,13,why.StartsWith("мало")?gold:dim);}Tip(midX,y-18,midW,gap,Project.About[(int)s.Kind]);y+=gap;
+            if(gap>=35&&s.Done<1){string why=Brake(s,power,hands,road!=null);Put(sans,why,left,y+14,13,why.StartsWith("мало")?gold:dim);}Tip(midX,y-18,midW,gap,Project.About[(int)s.Kind]);y+=gap;
         }
         return y;
     }
@@ -64,9 +65,9 @@ public partial class Main {
         if(Us.Line.Count+after.Count==0)listY=Para("Пусто. Добавьте работу во вкладке «Поколения».",ListX+18,listY+12,ListW-36,14,dim);
         foreach(var (f,planned) in Us.Line.Select(f=>(f,false)).Concat(after.Select(f=>(f,true))).Take(8)){var one=f;Slim(LineName(f),"убрать",false,()=>{if(planned)after.Remove(one);else Us.Line.Remove(one);},dim,LineSay(f)+$" Основа: «{f.Base??Us.Project.Name}».");}
         if(now==null){Mid("Сейчас ничего не учится","Главная команда делает флагманы. Вторая делает из них модели поменьше, дообучает их и обновляет.");Live("С чего начать");LiveLink("Новая модель  ›",()=>OpenHall(ReleaseHall));LiveLink("Поколения  ›",()=>OpenHall(2,1));Foot(Status(),false,("Новая модель",()=>OpenHall(ReleaseHall),!g.Over));return;}
-        var (power,hands)=g.Team(Us,now);double left=g.Road(Us,now).Sum();var need=g.Needs(Us,now.Design,g.Guess(Us));
+        var (power,hands)=g.Team(Us,now);var road=g.Road(Us,now);double left=road.Sum();var need=g.Needs(Us,now.Design,g.Guess(Us));
         Mid("«"+now.Name+"»",$"{Params(now.Design.Size)} параметров, начата в {In(now.Started)}. "+(double.IsInfinity(left)?"Работа стоит.":"Осталось "+Months(left)+"."));
-        int y=StageRows(now.Stages,power,hands,Top+130,46)+4;
+        int y=StageRows(now.Stages,power,hands,Top+130,46,road)+4;
         if(need.Memory>g.Room(Us))y=Para($"Модели нужно {Dates.Short(need.Memory)} ТБ видеопамяти, а есть {Dates.Short(g.Room(Us))}. Пока памяти не хватит, обучение стоит.",midX,y,midW,15,gold)+8;
         var full=g.Scores(now,g.Guess(Us),now.Read);Put(bold,"Каких оценок ждём",midX,y+8,16,ink);string beside="рядом разница с лучшей моделью мира";Put(sans,beside,midX+midW-Len(sans,beside,13),y+8,13,dim);int rows_=(full.Count(v=>v>0)+1)/2;ScoreGrid(full,y+36,Math.Clamp((Top+High-88-y-36)/Math.Max(1,rows_),19,28));
         // Money that the work has taken so far, next to the whole way and to the last model of this kind.
@@ -86,7 +87,7 @@ public partial class Main {
         var line=Memo("learn",$"{p.Name}|{g.Seed}|{g.Month}|{p.Scars}|{p.Read}|{Us.Known.Sum():F3}",()=>{var bend=g.Guess(Us);return Enumerable.Range(1,20).Select(i=>g.Scores(p,bend,i/20d*p.Read).Take(Talent.Written).Average()).ToArray();});
         int x=LiveX+18,w=LiveW-36,h=142,y=liveY;Box(x,y,w,h,coal,edge,12);Put(bold,"Средняя оценка",x+13,y+24,15,ink);double done=Math.Clamp(read.Done,0,1),low=Math.Max(0,Math.Floor(line[0]/50)*50),top=Math.Max(low+10,line[^1]*1.02);
         float left=x+16,wide=w-32,floor=y+h-24,high=h-68;float X(double v)=>left+(float)(wide*v);float Y(double v)=>floor-(float)(high*Math.Clamp((v-low)/(top-low),0,1));double At(double v){double k=Math.Clamp(v*20-1,0,19);int i=(int)k;return i>=19?line[19]:line[i]+(line[i+1]-line[i])*(k-i);}
-        R(left,floor,wide,1,edge);string now_=done<=0?"ещё не начата":done>=1?$"{line[^1]:0}":$"{At(done):0} из {line[^1]:0}";Put(mono,now_,x+w-13-Len(mono,now_,15),y+24,15,done>0?mint:dim);
+        R(left,floor,wide,1,edge);string now_=done<=0?"ещё не начата":done>=1?$"{line[^1]:0}":$"{At(done):0} из {line[^1]:0}";var how=done>0?mono:sans;int tall=done>0?15:13;Put(how,now_,x+w-13-Len(how,now_,tall),y+24,tall,done>0?mint:dim);
         for(int i=1;i<20;i++){bool past=(i+1)/20d<=done+1e-9;Vector2 a=new(X(i/20d),Y(line[i-1])),b=new(X((i+1)/20d),Y(line[i]));if(past)DrawLine(a,b,glow,3,true);else if(i%2==1)DrawLine(a,b,Evening(mark),2,true);}
         for(int i=4;i<=20;i+=4){bool past=i/20d<=done+1e-9;Dot(X(i/20d),Y(line[i-1]),past?4.5f:3.5f,past?copper:mark);}
         if(done is >0 and <1){R(X(done),Y(At(done)),1,floor-Y(At(done)),copper);string s=Pct(done);Put(sans,s,Math.Clamp(X(done)-Len(sans,s,12)/2,left,left+wide-Len(sans,s,12)),floor+16,12,dim);}else Put(sans,done>=1?"обучение закончено":"проверки через каждые 20 % текстов",left,floor+16,12,dim);

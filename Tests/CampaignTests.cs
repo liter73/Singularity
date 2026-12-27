@@ -354,6 +354,9 @@ static partial class CampaignTests {
         Expect(p.Came is [>0,>0]&&p.Verdict.Length>10&&p.Came[1]/p.Hoped[1] is >.7 and <1.4,$"the forecast comes true: {p.Came?[1]/p.Hoped?[1]:P0}");
         for(int k=0;k<Market.Niches.Length;k++){var n=Market.Niches[k];Expect(n.Needs.Length==Skills.Count&&Math.Abs(n.Needs.Sum()-1)<1e-9,"needs of "+n.Name);for(int t=n.From;t<Dates.Last;t++)Expect(w.Size(k,t+1)>=w.Size(k,t)&&w.Size(k,t)<=n.Peak,"size of "+n.Name);}
         w=Alone();w.Me.Models.Add(m);Expect(w.Raise(w.Me,.1)&&!w.Raise(w.Me,.1)&&w.Me.Owned==.9,"one round at a time");
+        // A round takes a part of the studio and nothing else: the price of the whole stays, whichever round it is.
+        w=World.Create(7);while(w.Month<30){Bot.Play(w,w.Me);w.Step();}
+        for(int round=0;round<5;round++){long was=w.Valuation(w.Me);w.Me.LastRound=-99;Expect(w.Raise(w.Me,.1)&&w.Valuation(w.Me)==was,$"round {w.Me.Rounds} changes the price of the studio from {was} to {w.Valuation(w.Me)}");}
     }
     static void Tooling(){
         Expect(Tools.All.Select(t=>t.Code).Distinct().Count()==Tools.All.Length,"codes of tools");
