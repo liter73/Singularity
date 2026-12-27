@@ -11,7 +11,7 @@ mkdir -p "$logs"
 logs=$(cd "$logs" && pwd)
 scenarios=("$@")
 if [ ${#scenarios[@]} -eq 0 ]; then
-  scenarios=(start-test studio-test tabs-test sound-test theme-test)
+  scenarios=(start-test studio-test tabs-test sound-test theme-test net-test)
 fi
 
 export SINGULARITY_SANDBOX=isolated

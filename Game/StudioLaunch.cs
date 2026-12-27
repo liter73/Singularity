@@ -63,7 +63,7 @@ public partial class Main {
         string block=g.LaunchBlock(Us,m,spend,star);if(block!="")Put(sans,block+".",left+180,706,14,gold);
         Button("Позже",left,680,150,42,()=>{launching=null;note="Модель ждёт. Выпустить её можно кнопкой наверху или из окна «Модели».";});
         Button(loud?"Выпустить громко":"Выпустить тихо",left+wide-230,680,230,42,()=>{
-            var (_,_,over_)=g.Promise(Us,m,spend,star);if(!g.Launch(Us,m,spend,star)){note=block+".";return;}
+            var (_,_,over_)=g.Promise(Us,m,spend,star);if(!Go(()=>g.Launch(Us,m,spend,star))){note=block+".";return;}
             launching=null;Signal(loud&&over_>=0?"record":"ready");note=spend==0?$"«{m.Name}» вышла без шума.":over_>=0?$"«{m.Name}» побила рекорд, о ней говорят все.":over_>-40?$"О «{m.Name}» много говорят.":$"Показ «{m.Name}» разочаровал.";
         },true,block=="");
     }

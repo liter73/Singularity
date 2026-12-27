@@ -41,7 +41,7 @@ public partial class Main {
         void Keep(double[] price,bool auto){
             if(draft){planPrice=price;planAuto=auto;return;}
             if(auto)price=g.Prices(Us,m,price.Select(v=>v>0).ToArray());
-            string block=g.PriceBlock(Us,m,price);if(block!="")note=block+".";else{g.Charge(Us,m,price,auto);if(slide==null)note="Цены действуют со следующего месяца.";}
+            string block=g.PriceBlock(Us,m,price);if(block!="")note=block+".";else{Go(()=>g.Charge(Us,m,price,auto));if(slide==null)note="Цены действуют со следующего месяца.";}
         }
         bool auto=draft?planAuto:m.Auto,fresh=m.Out<0;List("Продажа");
         Item("Способы и цены","",string.Join(", ",Enumerable.Range(0,4).Where(k=>m.Price[k]>0).Select(k=>Paid[k])),saleAt==0,()=>saleAt=0);
@@ -60,7 +60,7 @@ public partial class Main {
         Say(auto?"Инженер ищет самые выгодные цены и обновляет их каждые три месяца.":"Цены останутся такими, пока вы их не измените.");
         if(draft)StepFoot();
         else if(fresh)Foot("Модель ещё не вышла. Цены начнут действовать после выпуска.",true,("Выпустить",()=>Present(m),!g.Over),("Назад",()=>kin=0,true));
-        else Foot(m.Off?"Модель снята с продажи.":"Модель продаётся во всех нишах, где подходит покупателям.",!m.Off,("Готово",()=>kin=0,true),(m.Off?"Вернуть в продажу":"Снять с продажи",()=>{g.Withdraw(Us,m,!m.Off);note=m.Off?"Со следующего месяца модель не продаётся.":"Модель снова в продаже.";},!g.Over));
+        else Foot(m.Off?"Модель снята с продажи.":"Модель продаётся во всех нишах, где подходит покупателям.",!m.Off,("Готово",()=>kin=0,true),(m.Off?"Вернуть в продажу":"Снять с продажи",()=>{Go(()=>g.Withdraw(Us,m,!m.Off));note=m.Off?"Со следующего месяца модель не продаётся.":"Модель снова в продаже.";},!g.Over));
     }
     void SalePrices(Model m,bool auto,List<World.Look> look,Action<double[],bool> keep){
         Mid("Как продавать","Включите один способ или все. Покупатель выберет, что выгоднее.");
@@ -101,7 +101,7 @@ public partial class Main {
         Heads(y,("Инструмент",32,false),("Владеет",midW-270,true),("Ниш берут",midW-130,true),("Мощность",midW-6,true));y+=16;const int per=11,h=37;int from=Turn(all.Length,per,midX,Top+High-46);var look=Sales(m,true);
         foreach(var t in all.Skip(from).Take(per)){
             var one=t;string block=Tools.Block(m.Design,t,g.Month);double skill=Tools.Skill(t,m.Scores);if(block==""&&skill<=0)block="Модель слаба в тесте «"+Talent.Names[t.Skill]+"»";bool on=block==""&&!m.Barred.Contains(t.Code);
-            TickRow(y,h,t.Name,on,block,Pct(skill/1.2),look.Count(l=>l.Pick.Kit.Contains(t.Code)).ToString(),Plus(t.Load),t.About,()=>{if(!draft)g.Equip(m,one.Code,!on);else if(on)planBarred.Add(one.Code);else planBarred.Remove(one.Code);});y+=h;
+            TickRow(y,h,t.Name,on,block,Pct(skill/1.2),look.Count(l=>l.Pick.Kit.Contains(t.Code)).ToString(),Plus(t.Load),t.About,()=>{if(!draft)Go(()=>g.Equip(Us,m,one.Code,!on));else if(on)planBarred.Add(one.Code);else planBarred.Remove(one.Code);});y+=h;
         }
     }
     void SaleDeal(Model m,bool draft){
@@ -109,7 +109,7 @@ public partial class Main {
         for(int i=0;i<Commons.Deals.Length;i++){
             var to=(Licence)i;var deal=Commons.Deals[i];bool on=now==to;var box=new Rect2(midX,y,midW,96);bool hover=box.HasPoint(pointer);Box(midX,y,midW,96,on?pick:hover?over:panel,on||hover?copper:edge,13,on?2:1);
             Put(bold,i==0?"Не открывать":deal.Name,midX+18,y+29,17,ink);Para(i==0?"Моделью пользуются только те, кто платит. Открыть её можно будет и позже.":deal.About,midX+18,y+54,midW-36,14,dim);
-            Link(box,"Лицензия: "+(i==0?"закрытая":deal.Name),()=>{if(draft)planDeal=to;else m.Wish=to;});y+=106;
+            Link(box,"Лицензия: "+(i==0?"закрытая":deal.Name),()=>{if(draft)planDeal=to;else Go(()=>g.Wish(Us,m,to));});y+=106;
         }
     }
 }

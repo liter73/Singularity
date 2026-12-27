@@ -116,11 +116,11 @@ public partial class Main {
     });
     string Block()=>g.TrainBlock(Us,plan,mentor);
     // The family of the next model: the last one of the studio, or a new name.
-    string FamilyName()=>mentor is {Own:true}?mentor.Family:releaseFamily!=""?releaseFamily:Us.Families.OrderByDescending(f=>Us.Models.Where(m=>m.Family==f.Name&&m.Kind==Origin.New).Select(m=>m.Made).DefaultIfEmpty(0).Max()).FirstOrDefault()?.Name??"Атлас";
+    string FamilyName()=>mentor is {Own:true}?mentor.Family:releaseFamily!=""?releaseFamily:Us.Families.OrderByDescending(f=>Us.Models.Where(m=>m.Family==f.Name&&m.Kind==Origin.New).Select(m=>m.Made).DefaultIfEmpty(0).Max()).FirstOrDefault()?.Name??g.Brand(Us);
     string FreshName()=>mentor!=null?World.Label(FamilyName(),mentor.Own?mentor.Gen:Math.Max(1,Us.Kin(FamilyName())?.Gen??1),Tiers.Word(Us.Name,World.TierOf(plan,mentor))):World.Label(FamilyName(),g.NextGen(Us,FamilyName()),Tiers.Word(Us.Name,Tier.Flagship));
     void BeginRelease(){
-        var m=Planned();bool pupil=mentor!=null;LineUp(99);if(!g.Start(Us,plan,FamilyName(),mentor,planLine.ToList())){note=Block()+".";return;}
-        var p=pupil?Us.Side:Us.Project;p.Price=(double[])m.Price.Clone();p.Auto=planAuto;p.Barred=planBarred.ToList();p.Open=planDeal;
+        var m=Planned();bool pupil=mentor!=null;LineUp(99);if(!Go(()=>g.Start(Us,plan,FamilyName(),mentor,planLine.ToList()))){note=Block()+".";return;}
+        var p=pupil?Us.Side:Us.Project;Go(()=>g.Sell(Us,p,m.Price,planAuto,planDeal,planBarred));
         shownSide=pupil;planBarred=new();planDeal=Licence.Closed;planLine.Clear();lineAuto=true;versions.Clear();mentor=null;stepMax=0;aimed=false;OpenHall(2,2);note=pupil?"Вторая команда начала учить модель.":"Работа над моделью началась. Следующую уже можно продумывать.";
     }
 
@@ -207,13 +207,13 @@ public partial class Main {
             Box(x,at,col,92,coal,edge,12);Put(bold,title,x+14,at+26,16,on?ink:faint);Put(mono,value,x+col-14-Len(mono,value,17),at+27,17,on?ink:faint);
             if(on)Slider(x+22,at+50,col-44,min,max,1,now,set);else Box(x+22,at+47,col-44,6,edge,edge,3);Put(sans,Cut(sans,say,col-28,13),x+14,at+80,13,dim);
         }
-        Bar(midX,y,"Доля пула",Pct(share),100,(int)Math.Round(share*100),v=>g.Divide(Us,v/100d,false),!Us.Balance,Us.Balance?"Делит автоматика: сначала клиенты, остальное обучению.":$"Клиентам останется {Pct(1-share)}.");
-        Bar(midX+col+14,y,"Облако для обучения",Petas(Us.Boost),100,Unscale(Us.Boost,Math.Max(.01,limit)),v=>g.Lend(Us,Scale(v,limit)),!busy&&limit>.05,busy?"Занято нынешним обучением.":Us.Boost>0?$"{Usd(Us.Boost*rent)} в месяц, пока идёт обучение.":"Не арендуется.");
+        Bar(midX,y,"Доля пула",Pct(share),100,(int)Math.Round(share*100),v=>Go(()=>g.Divide(Us,v/100d,false)),!Us.Balance,Us.Balance?"Делит автоматика: сначала клиенты, остальное обучению.":$"Клиентам останется {Pct(1-share)}.");
+        Bar(midX+col+14,y,"Облако для обучения",Petas(Us.Boost),100,Unscale(Us.Boost,Math.Max(.01,limit)),v=>Go(()=>g.Lend(Us,Scale(v,limit))),!busy&&limit>.05,busy?"Занято нынешним обучением.":Us.Boost>0?$"{Usd(Us.Boost*rent)} в месяц, пока идёт обучение.":"Не арендуется.");
         var need=g.Needs(Us,plan,g.Guess(Us),mentor);double top=need.Work/(Rules.Reading(plan.Size)*(mentor==null?1:.17)),grown=need.Work/Math.Max(1e-9,PlanRead());int usual=mentor==null?Usual_():3;
         Bar(midX,y+104,"Обучение не дольше",Count(months,"месяц","месяца","месяцев"),30,months,v=>months=v,true,months==usual?"Обычный срок для такого поколения.":months>usual?"Модель выйдет больше, но позже обычного.":"Модель выйдет раньше, но меньше.",1);
         int bx=midX+col+14,by=y+104;Box(bx,by,col,92,coal,edge,12);Put(bold,"Предел скорости",bx+14,by+26,16,ink);string most=Petas(top);Put(mono,most,bx+col-14-Len(mono,most,17),by+27,17,grown>=top?cyan:ink);
         Put(sans,Cut(sans,pf>=top?"Мощности хватает, быстрее эту модель не обучить.":grown>pf*1.03?$"Сейчас {Pct(pf/top)} нужного, в обучении {Pct(Math.Min(1,grown/top))}.":$"Сейчас есть {Pct(pf/top)} нужного. Больше этого не пригодится.",col-28,13),bx+14,by+54,13,dim);
-        if(limit>.05&&!busy&&pf<top){double add=Math.Min(limit,top-(pf-Us.Boost));if(add>Us.Boost+1e-6){string text="Добрать в облаке  ›";var link=new Rect2(bx+10,by+62,Len(bold,text,14)+8,24);Put(bold,text,bx+14,by+79,14,link.HasPoint(pointer)?deep:copper);Link(link,text,()=>g.Lend(Us,add));}}
+        if(limit>.05&&!busy&&pf<top){double add=Math.Min(limit,top-(pf-Us.Boost));if(add>Us.Boost+1e-6){string text="Добрать в облаке  ›";var link=new Rect2(bx+10,by+62,Len(bold,text,14)+8,24);Put(bold,text,bx+14,by+79,14,link.HasPoint(pointer)?deep:copper);Link(link,text,()=>Go(()=>g.Lend(Us,add)));}}
         y+=228;string way="Путь модели: "+Months(wait);Put(bold,way,midX,y,16,double.IsInfinity(wait)?gold:ink);
         double alone=World.Span(steps,pf,Us.Crew.Engineers).Sum();if(alone>wait*1.04)Put(sans,"без новых серверов "+(alone>99?"больше 99":Math.Ceiling(alone).ToString("0")),midX+Len(bold,way,16)+12,y,14,dim);
         string crew=$"инженеров: {Folk(Us.Crew.Engineers)} из {Math.Ceiling(Rules.Team(plan.Size)):0}  ›";var team=new Rect2(midX+midW-Len(bold,crew,14)-4,y-17,Len(bold,crew,14)+8,24);Put(bold,crew,team.Position.X+4,y,14,team.HasPoint(pointer)?deep:copper);Link(team,"Инженеры релиза",()=>OpenHall(4,1));
@@ -341,7 +341,7 @@ public partial class Main {
         if(Science.Next(knob,Us.Has) is {} next){string more=$"Дальше: «{next.Name}»  ›";var link=new Rect2(midX-4,ny+24,Len(bold,more,14)+8,22);Put(bold,more,midX,ny+40,14,link.HasPoint(pointer)?deep:copper);Link(link,"Дальше по настройке",()=>OpenStudy(next.Code));}
         if(knob!=Knobs.Size){
             string block=g.TrialBlock(Us,knob);double wait=Math.Max(2,g.TrialWork(Us)/Math.Max(1e-9,Us.Crew.Researchers*.5));bool running=Us.Trial.Any(t=>t.Knob==knob);
-            Button(running?"Опыт идёт":"Пробный запуск",midX+midW-190,ny,190,32,()=>{if(g.Try(Us,knob))note="Опыт начался. Он закончится "+Wait(wait)+".";},false,block==""&&!g.Over);
+            Button(running?"Опыт идёт":"Пробный запуск",midX+midW-190,ny,190,32,()=>{if(Go(()=>g.Try(Us,knob)))note="Опыт начался. Он закончится "+Wait(wait)+".";},false,block==""&&!g.Over);
             Tip(midX+midW-190,ny,190,32,block!=""?block+".":$"Маленькая копия модели измерит, где вершина. Опыт закончится {Wait(wait)} . Его ведут исследователи.");
         }
     }

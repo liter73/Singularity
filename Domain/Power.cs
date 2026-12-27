@@ -8,7 +8,7 @@ public record Shipment(int Machine,int Count,int Due,long Paid);
 // How a site carries the heat away. Base and Slope make the PUE: all the electricity of a site against what reaches the servers.
 public record Standard(string Name,string About,int From,double Rack,double Base,double Slope,double Extra,double Refit);
 // Power taken from a cloud, or given to a stranger, for a term at a price that does not change.
-public record Lease(double PF,double TB,long Monthly,int Until,int Since=0,bool Out=false);
+public record Lease(double PF,double TB,long Monthly,int Until,int Since=0,bool Out=false,int Pact=0);
 
 public static class Power {
     public static readonly Machine[] Machines={
@@ -63,7 +63,7 @@ public sealed partial class World {
     public long Price(int machine)=>(long)(Power.Price(machine,Month)*(1+Power.Rise*Rush())*Math.Clamp(Math.Pow(RentPrice()/Fair(),.25),.9,1.35)/1000)*1000;
     // Used servers follow the price of power: in a shortage people pay for old ones as well.
     public long Resale(Batch b)=>(long)(Power.Resale(b,Month)*Math.Clamp(Math.Pow(RentPrice()/Fair(),.5),.7,1.6));
-    public double Quota(Studio s)=>Math.Max(0,Output()*Power.Part-s.Taken);
+    public double Quota(Studio s)=>Math.Max(0,Output()*Power.Part*Cut(s)-s.Taken);
     // Even a small queue leaves one server a month for everybody.
     public int Allowed(Studio s,int machine)=>Math.Max(s.Taken<=0?1:0,(int)Math.Min(1e9,Quota(s)/Power.Machines[machine].PF+1e-6));
     void Order(Studio s,double pf){s.Taken+=pf;if(Orders.Count==0)Orders.Add(0);Orders[^1]+=pf;}

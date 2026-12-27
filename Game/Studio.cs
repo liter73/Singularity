@@ -3,6 +3,7 @@ using Singularity;
 using Talent=Singularity.Skills;
 using System;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Collections.Generic;
 
 // The frame of the campaign: the home screen, the rail on the left, a window for every hall, time and saves.
@@ -32,17 +33,19 @@ public partial class Main {
         ("Финансы","Деньги и люди студии",6,["Доходы и расходы","Сотрудники","Инвесторы"]),
         ("Статистика","Все студии, модели и числа",8,["Рейтинг","Сила моделей","Гонка поколений","Студии","Все модели","Кто где продаёт","Кто что изучил","Хроника"]),
         ("Наука","Исследования и открытия",4,["Исследования","Лаборатория","Открытия мира"]),
-        ("Релиз","Новая модель: от архитектуры до запуска",2,["Архитектура","Данные","Обучение","Доводка","Линейка","Продажа","Запуск"])};
-    // The rail shows the halls in this order.
-    static readonly int[] Rail={0,ReleaseHall,2,1,6,3,4,StatsHall};
+        ("Релиз","Новая модель: от архитектуры до запуска",2,["Архитектура","Данные","Обучение","Доводка","Линейка","Продажа","Запуск"]),
+        ("Игроки","Сделки, действия и разговор с остальными",7,["Игроки","Сделки","Действия","Разговор","Правила"])};
+    // The rail shows the halls in this order. The last one is only for a match.
+    static readonly int[] campaignRail={0,ReleaseHall,2,1,6,3,4,StatsHall},matchRail=[..campaignRail,PartyHall];
+    int[] Rail=>Online?matchRail:campaignRail;
 
-    void BeginStudio(World world){g=world;hall=shelf=nicheAt=modelAt=rivalAt=scroll=0;day=0;pace=0;skip=false;batchCount=1;launching=null;windows.Clear();pins.Clear();branch=0;study=null;studyOf=-1;kin=0;confirm="";slide=null;menu=guide=opening=false;askDone=null;note="";statCode="share";litFirm=-1;newsOf=-1;shareGroup=0;modelView=examAt=mindAt=genView=0;genAt=raceAt="";buyers=-1;byMonths=false;releaseFamily="";shownSide=false;layer=siteAt=job=0;plot=1;pipe=0;megaAt=30;land=Us.Sites[0].State;chosenKey=pinnedKey=null;ResetPlan();}
+    void BeginStudio(World world){g=world;ownSeat=g.Seat;typing=settled="";hall=shelf=nicheAt=modelAt=rivalAt=scroll=0;day=0;pace=0;skip=false;batchCount=1;launching=null;windows.Clear();pins.Clear();branch=0;study=null;studyOf=-1;kin=0;confirm="";slide=null;menu=guide=opening=false;askDone=null;note="";statCode="share";litFirm=-1;newsOf=-1;shareGroup=0;modelView=examAt=mindAt=genView=0;genAt=raceAt="";buyers=-1;byMonths=false;releaseFamily="";shownSide=false;layer=siteAt=job=0;plot=1;pipe=0;megaAt=30;land=Us.Sites[0].State;chosenKey=pinnedKey=null;ResetPlan();}
     bool LoadStudio(){
         foreach(string path in new[]{StudioPath,StudioPath+".bak"})if(FileAccess.FileExists(path))try{BeginStudio(World.Decode(FileAccess.GetFileAsString(path)));return true;}catch(Exception){note="Ошибка сохранения. Проверена резервная копия.";}
         return false;
     }
     void SaveStudio(){
-        if(preview||g==null||opening)return;
+        if(preview||g==null||opening||Online)return; // a match keeps its copies by itself
         using(var file=FileAccess.Open(StudioPath+".tmp",FileAccess.ModeFlags.Write)){
             if(file==null){note="Не удалось записать сохранение";return;}
             file.StoreString(g.Encode());file.Flush();if(file.GetError()!=Error.Ok){note="Ошибка записи";return;}
@@ -53,6 +56,7 @@ public partial class Main {
     }
     void OpenHall(int id,int tab=0){
         if(id==ReleaseHall&&!aimed&&stepMax==0){aim=BestAim();gauge=-1;if(mentor==null)FreshPlan();}hall=id;shelf=id==ReleaseHall?Math.Min(tab,Reached()):tab;scroll=0;kin=0;confirm="";
+        typing="";settled="";
         if(id==1&&GroupOf(nicheAt)!=tab)nicheAt=Enumerable.Range(0,Market.Niches.Length).First(i=>GroupOf(i)==tab);
     }
     void ShowNiche(int id){nicheAt=id;OpenHall(1,GroupOf(id));}
@@ -97,14 +101,18 @@ public partial class Main {
     }
     bool StudioKey(InputEventKey key){
         if(!key.Pressed||key.Echo)return false;
-        if(key.Keycode==Key.F1&&!settings&&!menu){guide=!guide;pace=0;return true;}
+        if(Is(Act.Help,key)&&!settings&&!menu){guide=!guide;pace=0;return true;}
         if(key.Keycode==Key.Escape){if(settings){settings=false;KeepSettings();}else if(guide)guide=false;else if(menu)menu=false;else if(launching!=null)launching=null;else if(confirm!="")confirm="";else OpenHall(0);return true;}
-        if(settings||menu||guide||launching!=null)return true;
-        if(key.Keycode==Key.Space)Run(pace==0);
-        else if(key.Keycode is Key.Equal or Key.KpAdd&&!g.Over)Shift(gear+1);
-        else if(key.Keycode is Key.Minus or Key.KpSubtract&&!g.Over)Shift(gear-1);
-        else if(key.PhysicalKeycode==Key.M)NextMonth();
-        else if(key.Keycode>=Key.Key1&&key.Keycode<Key.Key1+Halls.Length)OpenHall(Rail[(int)(key.Keycode-Key.Key1)]);
+        if(settings||menu||guide||launching!=null||shut!="")return true;
+        if(Online&&Is(Act.Pause,key))party.Halt(party.Halted<0);
+        else if(Online&&Is(Act.Month,key))SetReadyMatch(!MyReady);
+        else if(Online&&Is(Act.Talk,key)){if(hall!=PartyHall||shelf!=3)OpenHall(PartyHall,3);Fill("Сообщение");}
+        else if(Online&&(Is(Act.Faster,key)||Is(Act.Slower,key)))return true;
+        else if(Is(Act.Pause,key))Run(pace==0);
+        else if(Is(Act.Faster,key)&&!g.Over)Shift(gear+1);
+        else if(Is(Act.Slower,key)&&!g.Over)Shift(gear-1);
+        else if(Is(Act.Month,key))NextMonth();
+        else if(key.Keycode>=Key.Key1&&key.Keycode<Key.Key1+Rail.Length)OpenHall(Rail[(int)(key.Keycode-Key.Key1)]);
         else if(key.Keycode is Key.Left or Key.Right&&Halls[hall].Tabs.Length>1){int count=hall==ReleaseHall?Reached()+1:Halls[hall].Tabs.Length;OpenHall(hall,(shelf+(key.Keycode==Key.Right?1:count-1))%count);}
         return true;
     }
@@ -129,22 +137,27 @@ public partial class Main {
         int x=1332;
         void Top(string text,int width,Action act,bool on=false,bool enabled=true,int gap=10){x-=width;Button(text,x,y+8,width,38,act,on,enabled);x-=gap;}
         void Chip(string text,Font face,Color color,string tip){int width=(int)Len(face,text,16)+30;x-=width;Box(x,y+8,width,38,panel,edge,12);Put(face,text,x+15,y+33,16,color);if(tip!="")Tip(x,y+8,width,38,tip);x-=10;}
-        Top("Меню",78,()=>{menu=true;pace=0;});Top("Месяц  ›",100,NextMonth,false,!g.Over,18);
-        for(int i=5;i>0;i--){int k=i;Top(i+"х",42,()=>Shift(k),gear==i,!g.Over,i==1?10:4);}
-        bool running=pace>0;Top(running?"Пауза":"Пуск",88,()=>Run(!running),running,!g.Over);
-        Chip(Dates.Name(g.Month)+", "+(1+(int)day),bold,ink,"Партия идёт до конца 2030 года.");
+        Top("Меню",78,()=>{menu=true;pace=0;settled="";});
+        if(Online)x=DrawMonth(x,y);
+        else{
+            Top("Месяц  ›",100,NextMonth,false,!g.Over,18);
+            for(int i=5;i>0;i--){int k=i;Top(i+"х",42,()=>Shift(k),gear==i,!g.Over,i==1?10:4);}
+            bool running=pace>0;Top(running?"Пауза":"Пуск",88,()=>Run(!running),running,!g.Over);
+            Chip(Dates.Name(g.Month)+", "+(1+(int)day),bold,ink,"Партия идёт до конца 2030 года.");
+        }
         Chip(Usd(Us.Cash),mono,Poor()?gold:cyan,Purse()+" Через месяц останется примерно "+Usd(g.Forecast(Us))+".");
         var ready=Ready().ToArray();
         if(ready.Length>0&&!g.Over){string text="Выпустить «"+Cut(bold,ready[^1].Name,190,15)+"»";Top(text,(int)Len(bold,text,15)+34,()=>Present(ready[^1]),true);}
         else if(Us.Project is {} p){double part=p.Part();string text=$"{(p.Now is {} s?Project.Names[(int)s.Kind]:"Готовится")} «{Cut(sans,p.Name,130,15)}»: {Pct(part)}";int width=(int)Len(sans,text,15)+30;x-=width;var box=new Rect2(x,y+8,width,38);Box(x,y+8,width,38,panel,box.HasPoint(pointer)?copper:edge,12);
-            Put(sans,text,x+15,y+29,15,ink);Box(x+15,y+36,width-30,4,track,track,2);Box(x+15,y+36,(float)Math.Max(4,(width-30)*part),4,copper,copper,2);Link(box,"Ход обучения",()=>OpenHall(2,2));}
+            Put(sans,text,x+15,y+29,15,ink);Box(x+15,y+36,width-30,4,track,track,2);Box(x+15,y+36,(float)Math.Max(4,(width-30)*part),4,copper,copper,2);Link(box,"Ход обучения",()=>OpenHall(2,2));x-=10;}
+        if(Online)DrawWords(x);
     }
     void DrawRail(){
-        const int x=-246,w=126,step=92;Box(x,30,w,step*Rail.Length+12,panel,edge,16);
+        const int x=-246,w=126;int step=Rail.Length>8?82:92;Box(x,30,w,step*Rail.Length+12,panel,edge,16);
         for(int i=0;i<Rail.Length;i++){
             int k=Rail[i],y=36+i*step;var box=new Rect2(x+6,y,w-12,step-6);bool on=k==hall,hover=box.HasPoint(pointer);
             if(on||hover)Box(x+6,y,w-12,step-6,on?copper:over,on?copper:over,13);
-            Icon(Halls[k].Icon,x+w/2f,y+34,1.25f,on?white:k==ReleaseHall?copper:dim,1.8f);var face=k==ReleaseHall?bold:sans;Put(face,Halls[k].Name,x+(w-Len(face,Halls[k].Name,15))/2,y+73,15,on?white:ink);
+            int low=step>82?0:5;Icon(Halls[k].Icon,x+w/2f,y+34-low,1.25f,on?white:k==ReleaseHall?copper:dim,1.8f);var face=k==ReleaseHall?bold:sans;Put(face,Halls[k].Name,x+(w-Len(face,Halls[k].Name,15))/2,y+73-low*2,15,on?white:ink);
             if(!on&&Alarm(k)){DrawCircle(new(x+w-22,y+16),6,panel,true,-1,true);DrawCircle(new(x+w-22,y+16),4.6f,gold,true,-1,true);}
             Link(box,Halls[k].Name,()=>OpenHall(k));if(hover)hint=$"{Halls[k].About}. Клавиша {i+1}.";
         }
@@ -170,7 +183,8 @@ public partial class Main {
             }
         }
         ((Action)((hall,shelf) switch{(1,_)=>StudioMarket,(2,0)=>StudioModels,(2,1)=>StudioGens,(2,2)=>StudioTeaching,(2,3)=>StudioTools,(2,_)=>StudioOpen,(3,0)=>StudioMap,(3,1)=>StudioAuto,(3,2)=>StudioPool,(3,_)=>StudioBourse,(4,0)=>StudioBooks,(4,1)=>StudioCrew,(4,_)=>StudioInvestors,
-            (5,0)=>StudioRating,(5,1)=>StudioTalents,(5,2)=>StudioRace,(5,3)=>StudioCard,(5,4)=>StudioCatalog,(5,5)=>StudioShares,(5,6)=>StudioStudies,(5,_)=>StudioNews,(6,0)=>StudioScience,(6,1)=>StudioLab,(6,_)=>StudioPapers,_=>StudioMaker}))();
+            (5,0)=>StudioRating,(5,1)=>StudioTalents,(5,2)=>StudioRace,(5,3)=>StudioCard,(5,4)=>StudioCatalog,(5,5)=>StudioShares,(5,6)=>StudioStudies,(5,_)=>StudioNews,(6,0)=>StudioScience,(6,1)=>StudioLab,(6,_)=>StudioPapers,
+            (PartyHall,0)=>StudioPlayers,(PartyHall,1)=>StudioDeals,(PartyHall,2)=>StudioStrikes,(PartyHall,3)=>StudioTalk,(PartyHall,_)=>StudioRules,_=>StudioMaker}))();
         if(!footed)Foot(Status(),!Poor());
         Place(Vector2.Zero);
     }
@@ -182,7 +196,7 @@ public partial class Main {
     void DrawHeader(){
         int x=ListX,w=LiveX+LiveW-ListX;Panel(x,28,w,72);Put(bold,Cut(bold,Us.Name,360,26),x+22,72,26,ink);float at=x+44+Math.Min(360,Len(bold,Us.Name,26));
         string text=$"{g.Place(Us)}-е место за последний год, {Count(Us.Models.Count(m=>m.Live),"модель","модели","моделей")} в продаже";
-        if(!Us.Closed){Put(sans,text,at,70,16,dim);Tip((int)at,44,(int)Len(sans,text,16),36,"Место считают по доле основателей, в среднем за последний год. Так же определят победителя в конце 2030 года.");}
+        if(!Us.Closed){Put(sans,text,at,70,16,dim);Tip((int)at,44,(int)Len(sans,text,16),36,"Место считают по доле основателей, в среднем за последний год. Так же определят победителя в конце "+Dates.Year(g.Last-1)+" года.");}
         if(!g.Over)Button("Новая модель",LiveX+LiveW-206,42,190,44,()=>OpenHall(ReleaseHall),Us.Project==null&&!g.Closing(Us));
     }
     // An explanation next to the pointer.
@@ -197,17 +211,17 @@ public partial class Main {
         Veil();Panel(364,166,344,410);
         T("Меню",392,212,26,ink);int y=232;
         void Row(string text,Action act,bool on=false){Button(text,392,y,288,46,()=>{menu=false;act();},on);y+=56;}
-        Row("Продолжить",()=>{},true);Row("Помощь  F1",()=>guide=true);Row("Настройки",()=>settings=true);
-        Row(Us.Name==World.NoName?"Назвать студию":"Название: "+Us.Name,()=>Ask("Как назвать студию?",Us.Name==World.NoName?"":Us.Name,World.NameLimit,"Название видно в статистике и новостях. Сменить его можно в любой момент.",World.NameBlock,s=>{if(g.Rename(s))note=$"Теперь ваша студия называется «{Us.Name}».";}));
-        Row("Партии",()=>Welcome());
-        Row("Сохранить и выйти",()=>{SaveStudio();KeepSettings();GetTree().Quit();});
+        Row("Продолжить",()=>{},true);Row("Помощь  "+KeyOf(Act.Help),()=>guide=true);Row("Настройки",()=>settings=true);
+        Row(Us.Name==World.NoName?"Назвать студию":"Название: "+Us.Name,()=>Ask("Как назвать студию?",Us.Name==World.NoName?"":Us.Name,World.NameLimit,"Название видно в статистике и новостях. Сменить его можно в любой момент.",World.NameBlock,s=>{if(Go(()=>g.Rename(Us,s)))note=$"Теперь ваша студия называется «{Us.Name}».";}));
+        Row("В главное меню",()=>Welcome());
+        Row("Сохранить и выйти",Quit);
     }
-    string Status()=>g.Over?Us.Closed?"Студия закрыта. Итоги на Главной.":"2030 год закончился. Итоги на Главной."
+    string Status()=>g.Over?Us.Closed?"Студия закрыта. Итоги на Главной.":$"{Dates.Year(g.Last-1)} год закончился. Итоги на Главной."
         :Us.Project is {} p?$"«{p.Name}»: {(p.Now is {} s?Project.Names[(int)s.Kind].ToLower():"последний шаг")}, осталось {Months(g.Road(Us,p).Sum())}.":Us.Side is {} q?$"Вторая команда делает «{q.Name}». Главная свободна.":"Обе команды свободны.";
     // One step that costs money asks to be pressed twice.
-    (string,Action,bool) Firm(string code,string text,Func<bool> act,string block)=>(confirm==code?"Подтвердить: "+text:text,()=>{
-        if(confirm!=code){confirm=code;note="Нажмите ещё раз, чтобы подтвердить.";return;}
-        confirm="";note=act()?"Готово.":"Сейчас это невозможно.";},block==""&&!g.Over);
+    (string,Action,bool) Firm(string code,string text,Expression<Func<bool>> act,string block,Action then=null)=>(confirm==code?"Подтвердить: "+text:text,()=>{
+        if(twice&&confirm!=code){confirm=code;note="Нажмите ещё раз, чтобы подтвердить.";return;}
+        confirm="";if(Go(act)){note="Готово.";then?.Invoke();}else note="Сейчас это невозможно.";},block==""&&!g.Over);
     double Queue()=>Us.Busy/Math.Max(1e-9,Us.PF()*Us.Serve);
-    bool Alarm(int id)=>!g.Over&&id switch{ReleaseHall=>Us.Project==null&&!g.Closing(Us),2=>Ready().Any(),3=>Queue()>1,4=>Poor(),6=>!Us.Helper&&Us.Queue.Count==0&&NextStudy()!=null,_=>false};
+    bool Alarm(int id)=>!g.Over&&id switch{ReleaseHall=>Us.Project==null&&!g.Closing(Us),2=>Ready().Any(),3=>Queue()>1,4=>Poor(),6=>!Us.Helper&&Us.Queue.Count==0&&NextStudy()!=null,PartyHall=>Online&&Incoming().Length>0,_=>false};
 }

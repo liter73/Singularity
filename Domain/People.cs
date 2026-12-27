@@ -22,7 +22,7 @@ public sealed partial class Studio {
     public Crew Crew {get;set;}=new();
 }
 public sealed partial class World {
-    public static double Wages(Studio s,int month)=>(s.Crew.Engineers+s.Crew.Researchers*People.Senior)*People.Wage(month);
+    public static double Wages(Studio s,int month)=>(s.Crew.Engineers+s.Crew.Researchers*People.Senior)*People.Wage(month)*(s.Loyal?Loyalty:1);
     // Sales, support and accounting grow with the business, people at the sites with the servers.
     public const double Support=.12;
     public long Payroll(Studio s)=>(long)(Wages(s,Month)+8_000+Support*s.Sales()+s.Draw()*1000*18);
@@ -45,7 +45,7 @@ public sealed partial class World {
         if(!s.Made.Any(m=>!m.Fresh))free=Math.Max(free,(s.Cash/((s.Project is {} p?Ahead(s,p).Sum():Engineer.Road(Target(s)))+Tight)-Running(s))/People.Wage(Month));
         team=Math.Min(team,s.Crew.Engineers+Math.Max(0,Math.Floor(free)));mind=Math.Min(mind,s.Crew.Researchers+Math.Max(0,Math.Floor(free/People.Senior)));
         if(left<Tight){team=Math.Min(team,Math.Max(4,s.Crew.Engineers*.8));mind=Math.Min(mind,Math.Max(2,s.Crew.Researchers*.7));}
-        return (Math.Ceiling(Math.Min(mind,5*People.Folk(Month))),Math.Ceiling(team));
+        return Bound(s,Math.Ceiling(Math.Min(mind,5*People.Folk(Month))),Math.Ceiling(team),left<Tight);
     }
     public bool Hire(Studio s,double researchers,double engineers,bool auto){
         if(!Trading(s)||!(researchers>=0&&engineers>=1)||researchers>1e5||engineers>1e5)return false;

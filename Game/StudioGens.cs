@@ -38,9 +38,9 @@ public partial class Main {
         Live($"{grade.Word}: {grade.Score} из 100");if(grade.Early)Say("Оценка предварительная: с выхода прошло меньше трёх месяцев.");GradeBars(grade);
         if(genView==0){
             Rows("Деньги поколения",("Создание",Usd(now.Made),null),("Доход",Usd(now.Income),null),("Ответы и поддержка",Usd(now.Costs),null),("Итог",Usd(now.Profit),now.Profit<0?peach:mint));
-            if(liveY<Top+High-40)LiveLink("Сравнить с соперниками  ›",()=>{raceAt="0|"+Key(now);OpenHall(StatsHall,RaceTab);});
+            if(liveY<Top+High-40)LiveLink("Сравнить с соперниками  ›",()=>{raceAt=g.Seat+"|"+Key(now);OpenHall(StatsHall,RaceTab);});
         }else{
-            Choice("Модели второй команды",["Выпускать","Ждать меня"],Us.Ship?0:1,i=>Us.Ship=i==0,!g.Over);Say(Us.Side is {} side?$"Сейчас она делает «{side.Name}», осталось {Months(g.Road(Us,side).Sum())}.":PauseSay() is {Length:>0} pause?pause:"Вторая команда свободна.");
+            Choice("Модели второй команды",["Выпускать","Ждать меня"],Us.Ship?0:1,i=>Go(()=>g.Second(Us,Us.Rescue,i==0)),!g.Over);Say(Us.Side is {} side?$"Сейчас она делает «{side.Name}», осталось {Months(g.Road(Us,side).Sum())}.":PauseSay() is {Length:>0} pause?pause:"Вторая команда свободна.");
         }
         bool last=Us.Project==null&&!g.Over&&g.Closing(Us);
         Foot(Us.Project is {} next?$"Флагман «{next.Name}» будет готов {Wait(g.Road(Us,next).Sum())}.":last?$"До конца партии {Months(g.Left)}: новое поколение уже не успеть, а это можно дополнить и обновить.":"Главная команда свободна и может начать новое поколение.",Us.Project!=null||last,
@@ -99,7 +99,7 @@ public partial class Main {
             Put(have!=null||queued||doing?sans:bold,state,midX+midW-4-Len(have!=null||queued||doing?sans:bold,state,14),y+18,14,have!=null||doing||queued?dim:gain>0?cyan:dim);Put(sans,act,midX+midW-4-Len(sans,act,13),y+34,13,can||have!=null?hover?deep:copper:faint);
             Tip(midX-8,y,midW+16,h,LineSay(f)+(!can&&!doing&&have==null?" "+block+".":""));int at=have==null?-1:Us.Models.IndexOf(have);
             if(have!=null)Link(box,LineName(f),()=>ShowModel(at));
-            else if(can)Link(box,LineName(f),()=>{if(Us.Line.Remove(one)){note="Работа убрана из очереди.";return;}if(block==""){note=g.Make(Us,top,one)?"Вторая команда взялась за работу.":"Сейчас это невозможно.";}else{Us.Line.Add(one);note="Работа добавлена в очередь второй команды.";}});
+            else if(can)Link(box,LineName(f),()=>{if(Us.Line.Contains(one)){Later(Us.Line.Where(f=>f!=one));note="Работа убрана из очереди.";return;}if(block==""){note=Go(()=>g.Make(Us,top,one))?"Вторая команда взялась за работу.":"Сейчас это невозможно.";}else{Later(Us.Line.Append(one));note="Работа добавлена в очередь второй команды.";}});
             y+=h;
         }
     }
@@ -110,23 +110,23 @@ public partial class Main {
         var rows=g.Studios.Select((s,i)=>(Studio:s,Id:i,Gens:Gens(s).Where(x=>x.Gen.Models.Any(m=>m.Kind==Origin.New)).ToArray())).Where(r=>r.Gens.Length>0).ToArray();
         Mid("Гонка поколений","Полоса начинается с выхода флагмана и тянется до следующего. Чем темнее цвет, тем удачнее вышло поколение: число рядом с именем это оценка из 100. Точки снизу это остальные модели.",true);
         if(rows.Length==0){Para("Ни одна студия ещё не выпустила флагман.",midX,Top+150,midW,16,dim);Live("Пока пусто");Say("Первая полоса появится с первым выпуском.");return;}
-        string Key(int id,Generation x)=>$"{id}|{x.Family}|{x.Gen}";var every=rows.SelectMany(r=>r.Gens.Select(x=>(r.Id,r.Studio,x.Gen,x.Grade))).ToArray();if(every.All(x=>Key(x.Id,x.Gen)!=raceAt)){var own=every.Where(x=>x.Id==0).ToArray();var one=own.Length>0?own[^1]:every.MaxBy(x=>x.Gen.From);raceAt=Key(one.Id,one.Gen);}
+        string Key(int id,Generation x)=>$"{id}|{x.Family}|{x.Gen}";var every=rows.SelectMany(r=>r.Gens.Select(x=>(r.Id,r.Studio,x.Gen,x.Grade))).ToArray();if(every.All(x=>Key(x.Id,x.Gen)!=raceAt)){var own=every.Where(x=>x.Id==g.Seat).ToArray();var one=own.Length>0?own[^1]:every.MaxBy(x=>x.Gen.From);raceAt=Key(one.Id,one.Gen);}
         const int side=112;int first=every.Min(x=>x.Gen.Flagship.Out)/12*12,last=Math.Max(first+12,g.Month+1),y=Top+130,h=Math.Min(56,(Top+High-52-y)/rows.Length);float left=midX+side,width=midW-side;float X(double m)=>left+(float)(width*(m-first)/(last-first));
         foreach(var r in rows){
-            Put(r.Id==0?bold:sans,Cut(sans,r.Id==0?"Вы":r.Studio.Name,side-12,15),midX,y+h/2f+2,15,r.Studio.Closed?faint:ink);R(midX,y+h-3,midW,1,rule);
+            Put(r.Id==g.Seat?bold:sans,Cut(sans,Called(r.Id),side-12,15),midX,y+h/2f+2,15,r.Studio.Closed?faint:ink);R(midX,y+h-3,midW,1,rule);
             for(int i=0;i<r.Gens.Length;i++){
                 var (x,mark_)=r.Gens[i];string key=Key(r.Id,x);float x0=X(x.Flagship.Out),x1=i+1<r.Gens.Length?X(r.Gens[i+1].Gen.Flagship.Out)-2:X(r.Studio.Closed?r.Studio.Pages[^1].Month:g.Month)-1;x1=Math.Max(x1,x0+3);bool on=key==raceAt;
                 var fill=coolest.Lerp(warmest,mark_.Score/100f);var text=Contrast(ink,fill)>=Contrast(white,fill)?ink:white;Box(x0,y+5,x1-x0,h-24,fill,on?ink:fill,5,2);
                 string label=$"{GenName(x)}, {mark_.Score}",brief=mark_.Score.ToString();if(Len(bold,label,13)>x1-x0-10)label=Len(bold,brief,13)<=x1-x0-6?brief:"";if(label!="")Put(bold,label,x0+5,y+5+(h-24)/2f+5,13,text);
                 foreach(var m in x.Models)if(m.Kind!=Origin.New&&m.Out>=first)Dot(X(m.Out),y+h-12,2.6f,mark);
-                var box=new Rect2(x0,y+2,x1-x0,h-8);Link(box,"Поколение: "+GenName(x),()=>raceAt=key);if(box.HasPoint(pointer))hint=$"{GenName(x)}, {r.Studio.Name}. Флагман {Params(x.Flagship.Design.Size)}, вышел в {In(x.Flagship.Out)}. {mark_.Word}, {mark_.Score} из 100."+(x.Flagship.Book.Reign>0?$" Сильнейшая модель мира: {Months(x.Flagship.Book.Reign)}.":"");
+                var box=new Rect2(x0,y+2,x1-x0,h-8);Link(box,"Поколение: "+GenName(x),()=>raceAt=key);if(box.HasPoint(pointer))hint=$"{GenName(x)}, {(g.Match==null?r.Studio.Name:Called(r.Studio))}. Флагман {Params(x.Flagship.Design.Size)}, вышел в {In(x.Flagship.Out)}. {mark_.Word}, {mark_.Score} из 100."+(x.Flagship.Book.Reign>0?$" Сильнейшая модель мира: {Months(x.Flagship.Book.Reign)}.":"");
             }
             y+=h;
         }
         Ticks(first,last,m=>X(m),left+width,y+18);
-        var now=every.First(x=>Key(x.Id,x.Gen)==raceAt);bool mine=now.Id==0;var top=now.Gen.Flagship;
-        Live(GenName(now.Gen)+": "+now.Grade.Score);Say($"{now.Grade.Word}. {(mine?"Ваше поколение":now.Studio.Name)}, {Count(now.Gen.Models.Count,"модель","модели","моделей")}.");liveY+=4;GradeBars(now.Grade);
-        Rows("",("Флагман",Params(top.Design.Size),null),(mine?"Создание":"Создание, оценка",Usd(now.Gen.Made),null),("Доход",Usd(now.Gen.Income),null),("Итог",Usd(now.Gen.Profit),now.Gen.Profit<0?peach:mint),("Сильнейшая в мире",top.Book.Reign==0?"не была":top.Book.Reign+" мес.",null));
-        int id=now.Id;var gen=now.Gen;Foot(mine?"Ваше поколение. Подробности во вкладке «Поколения».":"Затраты соперника посчитали аналитики, доход виден по рынку.",true,mine?("Открыть поколение",()=>ShowGen(gen.Family,gen.Gen),true):("Всё о студии",()=>ShowStudio(id),true));
+        var now=every.First(x=>Key(x.Id,x.Gen)==raceAt);bool mine=now.Id==g.Seat;var top=now.Gen.Flagship;
+        bool bare=Bare(now.Studio);Live(GenName(now.Gen)+": "+now.Grade.Score);Say($"{now.Grade.Word}. {(mine?"Ваше поколение":Called(now.Id))}, {Count(now.Gen.Models.Count,"модель","модели","моделей")}.");liveY+=4;GradeBars(bare?now.Grade:now.Grade with{Bars=now.Grade.Bars.Select(b=>b.Name=="Деньги"?b with{Why="Этот игрок держит книги закрытыми."}:b).ToArray()});
+        Rows("",("Флагман",Params(top.Design.Size),null),(mine?"Создание":"Создание, оценка",bare?Usd(now.Gen.Made):"закрыто",null),("Доход",Usd(now.Gen.Income),null),("Итог",bare?Usd(now.Gen.Profit):"закрыто",!bare?null:now.Gen.Profit<0?peach:mint),("Сильнейшая в мире",top.Book.Reign==0?"не была":top.Book.Reign+" мес.",null));
+        int id=now.Id;var gen=now.Gen;Foot(mine?"Ваше поколение. Подробности во вкладке «Поколения».":bare?"Затраты соперника посчитали аналитики, доход виден по рынку.":"Книги этого игрока закрыты, доход виден по рынку.",true,mine?("Открыть поколение",()=>ShowGen(gen.Family,gen.Gen),true):("Всё о студии",()=>ShowStudio(id),true));
     }
 }

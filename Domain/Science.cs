@@ -215,7 +215,7 @@ public sealed partial class World {
         if(known){Tell(s,$"Исследователи освоили: «{x.Name}».",s.Helper,Topic.Science);return;}
         if(first)s.Firsts.Add(x.Code);
         s.Secrets.Add(x.Code);
-        if(s.Human){Tell(s,(first?$"Первое в мире открытие: «{x.Name}».":$"Вы открыли «{x.Name}» сами.")+(s.Hide?" Оно остаётся вашим секретом.":" Оно опубликовано."),true,Topic.Science);if(!s.Hide)Publish(s,x.Code);}
+        if(s.Human){Tell(s,(first?$"Первое в мире открытие: «{x.Name}».":$"Вы открыли «{x.Name}» сами.")+(s.Hide||Discreet(s,x.Code)?" Оно остаётся вашим секретом.":" Оно опубликовано."),true,Topic.Science);if(!s.Hide&&!Discreet(s,x.Code))Publish(s,x.Code);}
         else if(Dice(s,77)<(Bot.Of(s)?.Open??1))Publish(s,x.Code);
     }
     // Fame for a studio, a cheap study for everybody else.

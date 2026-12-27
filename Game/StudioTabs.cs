@@ -43,13 +43,13 @@ public partial class Main {
         if(!Us.Policy.On&&Us.Sites.Sum(x=>x.Free())*1000>Power.Machines[Power.Newest(g.Month,1)].KW&&Us.Cash>g.Price(Power.Newest(g.Month))*2)Advice("Докупить серверы","На площадках есть место",()=>OpenHall(3));
         if(g.RoundBlock(Us)=="")Advice("Позвать инвесторов","Студию оценивают в "+Usd(g.Valuation(Us)),()=>OpenHall(4,2));
         if(g.Leader==Us&&g.Alarm>.1)Advice("Вы далеко впереди","Соперники снижают цены и растут быстрее",()=>OpenHall(StatsHall));
-        if(listY==Top+50){Para("Всё идёт по плану. Запустите время или присмотритесь к соперникам.",ListX+18,listY+20,ListW-36,15,dim);listY+=84;}
+        if(listY==Top+50){Para(Online?"Всё идёт по плану. Когда закончите с решениями, нажмите «Готов».":"Всё идёт по плану. Запустите время или присмотритесь к соперникам.",ListX+18,listY+20,ListW-36,15,dim);listY+=84;}
         // Where a rival earns more, the largest losses first.
         var lost=Us.Offers.Select(o=>o.Niche).Distinct().Select(k=>(Niche:k,Mine:Us.Income(k),Top:g.Studios.Where(s=>s!=Us&&!s.Closed).MaxBy(s=>s.Income(k)))).Where(x=>x.Top?.Income(x.Niche)>x.Mine).
             OrderByDescending(x=>x.Top.Income(x.Niche)-x.Mine).Take(Math.Max(0,(Top+High-listY-46)/slim)).ToArray();
         if(lost.Length>0){
             Put(bold,"Где вас обходят",ListX+18,listY+24,16,ink);listY+=38;
-            foreach(var x in lost){int k=x.Niche;double all=Math.Max(1,g.Studios.Sum(s=>s.Income(k)));Slim(Market.Niches[k].Name,Pct(x.Mine/all)+" : "+Pct(x.Top.Income(k)/all),false,()=>ShowNiche(k),null,$"{Market.Niches[k].Name}: ваша часть всех денег ниши и часть {x.Top.Name}. Нажмите, чтобы открыть нишу.");}
+            foreach(var x in lost){int k=x.Niche;double all=Math.Max(1,g.Studios.Sum(s=>s.Income(k)));Slim(Market.Niches[k].Name,Pct(x.Mine/all)+" : "+Pct(x.Top.Income(k)/all),false,()=>ShowNiche(k),null,$"{Market.Niches[k].Name}: ваша часть всех денег ниши и часть {Called(x.Top)}. Нажмите, чтобы открыть нишу.");}
         }
 
         Mid("Выручка по месяцам","");var last=Us.Models.Where(m=>m.Own&&m.Kind==Origin.New&&m.Out>=0).MaxBy(m=>m.Out);
@@ -59,14 +59,14 @@ public partial class Main {
         if(last!=null)LastCard(last,Top+252);
         Put(bold,"Новости",midX,y,17,ink);y+=30;
         foreach(var n in g.Notes.Where(Matters).TakeLast(last==null?5:4).Reverse()){
-            Put(sans,Dates.Name(n.Month),midX,y,14,dim);string text=Cut(sans,n.Text,midW-130,15);Put(sans,text,midX+126,y,15,ink);
-            if(text!=n.Text)Tip(midX,y-20,midW,30,n.Text);R(midX,y+12,midW,1,edge);y+=36;
+            Put(sans,Dates.Name(n.Month),midX,y,14,dim);string told=Told(n.Text),text=Cut(sans,told,midW-130,15);Put(sans,text,midX+126,y,15,ink);
+            if(text!=told)Tip(midX,y-20,midW,30,told);R(midX,y+12,midW,1,edge);y+=36;
         }
         Live("Сейчас");
         Stats(("Выручка",Usd(Us.Sales(1)),null),("Клиентов",Dates.Short(Us.Offers.Sum(o=>o.Clients)),null),("Мощность",Petas(Us.PF()),null),("Сотрудники",Num((int)Math.Round(Us.Crew.Engineers+Us.Crew.Researchers)),null),
             ("Доля в студии",Us.Owned.ToString("P0",Ru),null),("Доверие",Us.Trust.ToString("P0",Ru),null));
         var order=g.Ranking().Where(s=>!s.Closed).ToArray();int mine=Array.IndexOf(order,Us);
-        Rows("Гонка: доля основателей за год",order.Select((s,i)=>(Text:$"{i+1}. {s.Name}",Sum:Usd(g.Standing(s)),Own:s==Us,At:i)).Where(r=>r.At<6||r.Own).Select(r=>(r.Text,r.Sum,r.Own?(Color?)glow:null)).ToArray());
+        Rows("Гонка: доля основателей за год",order.Select((s,i)=>(Text:$"{i+1}. {(g.Match==null?s.Name:Called(s))}",Sum:Usd(g.Standing(s)),Own:s==Us,At:i)).Where(r=>r.At<6||r.Own||g.Match!=null).Select(r=>(r.Text,r.Sum,r.Own?(Color?)glow:null)).ToArray());
     }
     // How the last large model does, and the change that would bring the most.
     void LastCard(Model m,int y){
@@ -82,7 +82,7 @@ public partial class Main {
     // Models that can be released today. The small ones wait for their flagship.
     IEnumerable<Model> Ready()=>Us.Models.Where(m=>m.Out<0&&!World.Waits(Us,m));
     // News for the home screen: the world, own affairs and what the rivals bring to the market. Deliveries are routine.
-    bool Matters(Note n)=>n.Studio==""?!n.Quiet:n.Studio==Us.Name?!Routine(n):n.About==Topic.Release||n.Text.StartsWith("На рынок выходит");
+    bool Matters(Note n)=>g.Heard(n)&&(n.Studio==""?!n.Quiet:n.Studio==Us.Name?!Routine(n):n.About==Topic.Release||n.Text.StartsWith("На рынок выходит"));
     static bool Routine(Note n)=>n.About==Topic.Servers&&n.Quiet;
 
     // Who sells in a niche and why the models of the studio do or do not. Three sorts of buyers are three small markets.
@@ -95,15 +95,15 @@ public partial class Main {
         int y=Mid(n.Name,n.Buyers+". Важно: "+needs+".")+16;PinButton(Pinned.Niche,id);
         Put(bold,buyers<0?"Кто продаёт":Market.Sorts[buyers].Name+" покупатели",midX,y+12,16,ink);BuyerChips(midX+midW,y-9);y+=48;
         var firms=g.Studios.Select((s,i)=>(Studio:s,Id:i,Clients:s.Clients(id),Income:s.Income(id))).Where(r=>!r.Studio.Closed&&r.Clients>0).OrderByDescending(r=>r.Income).ToArray();
-        int bottom=Top+High-84,step=Math.Clamp((bottom-y)/(Math.Max(firms.Length,1)+1),24,36);double all=Math.Max(1,g.Size(id,g.Month));
+        int bottom=Top+High-84,low=firms.Length>8?8:0,step=Math.Clamp((bottom-y-low)/(Math.Max(firms.Length,1)+1),24,36);double all=Math.Max(1,g.Size(id,g.Month));
         void Who(Studio s,int firm,int line,string of,int room){
-            if(s==Us)Box(midX-8,line-step/2-6,midW+16,step-2,pick,pick,8);Dot(midX+7,line-5,5,FirmTint(firm));string who=s==Us?"Вы":s.Name;Cell(who,20,line,false,null,true);
+            if(s==Us)Box(midX-8,line-step/2-6,midW+16,step-2,pick,pick,8);FirmDot(midX+7,line-5,5,firm);string who=Called(firm);Cell(who,20,line,false,null,true);
             if(of.StartsWith(s.Name+" "))of=of[(s.Name.Length+1)..] is var rest&&char.IsDigit(rest[0])?"№ "+rest:rest;float after=20+Len(bold,who,16)+10;if(room-after>24)Cell(of,(int)after,line,false,dim,false,(int)(room-after));
         }
         if(!dawned)Para("Ниша откроется в "+In(g.Dawn(id))+".",midX,y,midW,16,dim);
         else if(buyers<0){
             int[] at=[304,382,512];double[] most=Enumerable.Range(0,3).Select(k=>g.Studios.Max(s=>s.Share(id,k))).ToArray();
-            Heads(y,[("Студия и модель",20,false),..Enumerable.Range(0,3).Select(k=>(Market.Sorts[k].Name,at[k],true)),("Доля",570,true),("Доход",midW,true)]);
+            Heads(y,[("Студия и модель",20,false),..Enumerable.Range(0,3).Select(k=>(Market.Sorts[k].Name,at[k],true)),("Доля",570,true),("Доход",midW,true)]);y+=low;
             foreach(var r in firms.Where(r=>r.Studio==Us||r.Clients>=.005*all)){
                 y+=step;var main=r.Studio.Offers.Where(o=>o.Niche==id).MaxBy(o=>o.Income);Who(r.Studio,r.Id,y,r.Studio.Models[main.Model].Name,224);
                 for(int k=0;k<3;k++){double part=r.Studio.Share(id,k);bool top=part>0&&part>=most[k]-1e-9;Cell(part<.005?"—":Pct(part),at[k],y,true,part<.005?faint:top?cyan:null,top);}
@@ -111,7 +111,7 @@ public partial class Main {
                 Tip(midX,y-20,midW,step-2,string.Join(" ",Enumerable.Range(0,3).Where(k=>r.Studio.At(id,k)?.Clients>0).Select(k=>Sells(r.Studio,id,k))));
             }
         }else{
-            int k=buyers;double size=Math.Max(1,g.Size(id,k,g.Month));Heads(y,("Студия и модель",20,false),("Подходит",midW-400,true),("Как платят",midW-290,true),("В месяц",midW-190,true),("Клиентов",midW-84,true),("Доля",midW,true));
+            int k=buyers;double size=Math.Max(1,g.Size(id,k,g.Month));Heads(y,("Студия и модель",20,false),("Подходит",midW-400,true),("Как платят",midW-290,true),("В месяц",midW-190,true),("Клиентов",midW-84,true),("Доля",midW,true));y+=low;
             foreach(var (s,o,firm,had) in firms.Where(r=>r.Studio.At(id,k)?.Clients>0).Select(r=>(r.Studio,r.Studio.At(id,k),r.Id,Buyers(r.Studio,id,k))).Where(p=>p.Item1==Us||p.Item4>=.005*size).OrderByDescending(p=>p.Item4)){
                 y+=step;var m=s.Models[o.Model];Who(s,firm,y,m.Name,midW-470);Cell(Pct(g.Fit(id,k,m.Scores,g.Month)/Market.Sorts[k].Cap),midW-400,y,true);Cell(Paid[(int)o.Way],midW-290,y,true,dim);Cell(Tag(o.Price),midW-190,y,true);Cell(Dates.Short(had),midW-84,y,true);Cell(Pct(had/size),midW,y,true);Tip(midX,y-20,midW,step-2,Sells(s,id,k));
             }
@@ -162,14 +162,14 @@ public partial class Main {
         int first=Turn(shown.Length,9,ListX+16,Top+High-50);
         foreach(int i in shown.Skip(first).Take(9)){int k=i;var q=Us.Models[i];int mark_=q.Out<0?0:GradeOf(q).Score;Slim(q.Name,q.Out<0?"готова":q.Off?"снята":mark_.ToString(),i==modelAt,()=>modelAt=k,q.Out<0?copper:q.Off?dim:GradeTint(mark_),q.Out<0?World.Waits(Us,q)?"Выйдет вместе с флагманом":"Ждёт выпуска":$"{Params(q.Design.Size)}, вышла в {In(q.Out)}. Доход за последний месяц {Usd(q.Live?q.Book.Income.LastOrDefault():0)}.");}
         var m=Us.Models[modelAt];Mid(m.Name,$"{(m.Out<0?"Готова, но ещё не выпущена":"Вышла в "+In(m.Out))}. {Params(m.Design.Size)} параметров."+(m.Kind==Origin.New?"":!m.Own?$" Взята у {m.Owner}.":m.Kind==Origin.Student?$" Её учила «{m.Parent}».":$" Сделана из «{m.Parent}»."));
-        PinButton(Pinned.Model,0,modelAt);ModelPages(m,Memo("own",modelAt+"/"+Us.Models.Count,()=>{var list=new List<Part>();g.Truth(m,list);return list;}));
+        PinButton(Pinned.Model,g.Seat,modelAt);ModelPages(m,Memo("own",modelAt+"/"+Us.Models.Count,()=>{var list=new List<Part>();g.Truth(m,list);return list;}));
         ModelMoney(m);if(m.Kind==Origin.New&&!g.Over&&Us.Project==null)LiveLink("Новый релиз на её основе  ›",()=>{plan=m.Design;mentor=null;GoStep(0);});
         Foot(m.Open!=Licence.Closed&&m.Own?$"Модель открыта, ею пользуются {Dates.Short(m.Fans)} разработчиков.":m.Out<0&&World.Waits(Us,m)?"Модель выйдет вместе со своим флагманом.":Status(),true,m.Out<0?("Выпустить",()=>Present(m),!g.Over&&!World.Waits(Us,m)):("Цены и продажа",()=>{saleAt=0;kin=4;},!g.Over),("Сделать потомка",()=>PlanKin(1,m),!g.Over),(m.Out<0?"Цены и продажа":m.Own&&m.Open==Licence.Closed?"Открыть миру":null,()=>{if(m.Out<0){saleAt=0;kin=4;}else kin=3;confirm="";},!g.Over));
     }
     bool every; // the list shows models that are no longer on sale
 
 
-    static readonly string[] CostNames={"Клиенты","Инвесторы","Серверы","Стройка","Электричество","Залы и облако","Люди и офис","Реклама","Свободные часы","Проценты банку"};
+    static readonly string[] CostNames={"Клиенты","Инвесторы","Серверы","Стройка","Электричество","Залы и облако","Люди и офис","Реклама","Свободные часы","Проценты банку","Сделки"};
     // Everything that would make the money last longer, with its sum.
     void Helps(){
         List(Us.Owes>=0?"Как вернуть долг":"Запас денег");
@@ -200,6 +200,9 @@ public partial class Main {
         Strip(("Студию оценивают в",Usd(value),null),("Раундов прошло",Num(Us.Rounds),null),("Деньги сейчас",Usd(Us.Cash),null));
         Live("Новый раунд");SlideCard("Продать долю",share.ToString("P0",Ru),1,20,1,shareAt,v=>{shareAt=v;confirm="";});
         Rows("",("Получите",Usd(sum),mint),("Останется у вас",(Us.Owned*(1-share)).ToString("P1",Ru),null));
+        // Players buy parts of each other too.
+        var partners=g.Players.Where(s=>s!=Us&&s.Holdings.GetValueOrDefault(g.Seat)>0).Select(s=>(Called(s),s.Holdings[g.Seat].ToString("P1",Ru),(Color?)null)).ToArray();if(partners.Length>0)Rows("Игроки владеют вашей студией",partners);
+        var parts=Us.Holdings.Where(h=>h.Value>0&&!g.Studios[h.Key].Closed).Select(h=>(Called(h.Key)+", "+h.Value.ToString("P1",Ru),Usd(g.Valuation(g.Studios[h.Key])*h.Value),(Color?)mint)).ToArray();if(parts.Length>0)Rows("Ваши доли у игроков",parts);
         string block=g.RoundBlock(Us);Say(block==""?"Следующий раунд будет возможен через девять месяцев.":block+".",block==""?null:peach);
         Foot(block==""?Status():block+".",block=="",Firm("raise","Продать за "+Usd(sum),()=>g.Raise(Us,share),block));
     }

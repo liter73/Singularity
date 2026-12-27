@@ -147,13 +147,11 @@ public sealed partial class World {
     public double Size(int niche,int month){
         var n=Market.Niches[niche];if(month<Dawns[niche])return 0;
         double years=(month-Dawns[niche])/12d;
-        return n.Crowd*n.Peak/(n.Crowd+(n.Peak-n.Crowd)*Math.Exp(-1.15*years))*Math.Max(1,Fill(Studios.Count))*(n.Home>0?Crave(month):1);
+        return n.Crowd*n.Peak/(n.Crowd+(n.Peak-n.Crowd)*Math.Exp(-1.15*years))*(Match?.Scale??Math.Max(1,Fill(Studios.Count)))*(n.Home>0?Crave(month):1);
     }
     // In the campaign of the device studio people trust their own devices more than somebody's cloud, every year more of them.
     double Crave(int month)=>Mode==Mode.Devices?1+(Dear-1)*Math.Clamp((month-Dates.At(2026,1))/60.0,0,1):1;
     const double Dear=5;
-    // The market feeds eight studios. The ninth and the tenth bring buyers of their own, or there would be too little for everybody.
-    static double Fill(int studios)=>Math.Pow(studios/8.0,.9);
     public double Floor(int niche,int month)=>Market.Niches[niche].Floor+Market.Niches[niche].Rise*Math.Max(0,month-Dawns[niche])/12;
     public double Size(int niche,int sort,int month)=>Size(niche,month)*Market.Sorts[sort].Heads;
     public double Floor(int niche,int sort,int month)=>Floor(niche,month)+Market.Sorts[sort].Shift*Market.Niches[niche].Span;
@@ -222,7 +220,7 @@ public sealed partial class World {
         double Held(Studio x)=>Math.Exp((x.Lure(niche,sort)-fade)/heat);
         if(field==null){foreach(var x in Studios)if(x!=s&&!x.Closed)rivals+=Held(x);return Aside(niche,sort)+rivals;}
         int seen=0;foreach(var r in field){rivals+=Math.Max(Held(r.Who),Soon(r,niche,sort,later,fresh));seen++;}
-        int born=Bot.All.Count(p=>p.From>Month&&p.From+First<=Month+later);
+        int born=Bot.All.Count(p=>Plays(p)&&p.From>Month&&p.From+First<=Month+later);
         // Beyond a year and a quarter somebody always does better than anybody has expected.
         return Aside(niche,sort)+rivals*(1+.5*born/Math.Max(1,seen))*Math.Exp(.04*Math.Max(0,later-15));
     }
@@ -408,7 +406,7 @@ public sealed partial class World {
         price.Where((v,k)=>v>0&&(k==(int)Way.Copy)==(m.Home>0)).Any()?"":"Выберите хотя бы один способ продажи";
     public bool Charge(Studio s,Model m,double[] price,bool auto=false){
         if(PriceBlock(s,m,price)!="")return false;
-        m.Price=(double[])price.Clone();m.Auto=auto;return true;
+        m.Price=auto?(double[])price.Clone():NoGift(m,price);m.Auto=auto;return true;
     }
     public bool Withdraw(Studio s,Model m,bool off){if(!Trading(s)||m.Out<0)return false;m.Off=off;m.Kept=!off;return true;}
     // Whatever has earned nothing for a year leaves the shelf when there is something newer, unless the player sets its prices or has put it back.
@@ -449,7 +447,7 @@ public sealed partial class World {
         var mine=OnSale(s);var was=s.Offers.ToLookup(o=>(o.Niche,o.Sort));s.Offers=new();
         for(int i=0;i<Market.Niches.Length;i++)for(int k=0;k<Market.Sorts.Length;k++){
             var picks=Dawns[i]>Month||mine.Length==0?[]:Picks(s,i,k,mine);if(picks.Count==0)continue;
-            var gains=picks.Select(p=>p.Gain+Talk(i,k,p.Model)).ToArray();var parts=Split(gains,Heat(i,k));var old=was[(i,k)].ToList();Offer top=null;
+            var gains=picks.Select(p=>p.Gain+Talk(i,k,p.Model)+Pressed(s,i,k)).ToArray();var parts=Split(gains,Heat(i,k));var old=was[(i,k)].ToList();Offer top=null;
             for(int j=0;j<picks.Count;j++){
                 var p=picks[j];int at=s.Models.IndexOf(p.Model);var o=old.Find(x=>x.Model==at);if(parts[j]<Few&&!(o?.Share>Few/10))continue;
                 if(o==null)o=new(){Niche=i,Sort=k,Model=at};else old.Remove(o);
@@ -460,7 +458,7 @@ public sealed partial class World {
         }
     }
     const double Few=.01;
-    public double LoadOf(Studio s,Offer o)=>o.Clients/1000*s.Models[o.Model].Load*Market.Usage(o.Niche,o.Sort,Month)*(1-Spared(s,o))*KitLoad(o.Kit)*(o.Way==Way.Plan?Market.Eager:1);
+    public double LoadOf(Studio s,Offer o)=>o.Clients/1000*s.Models[o.Model].Load*Market.Usage(o.Niche,o.Sort,Month)*(1-Spared(s,o))*KitLoad(o.Kit)*(o.Way==Way.Plan?Market.Eager:1)*(s.Guard?Watching:1);
     // People who look after contracts.
     static double Clerks(Studio s)=>s.Offers.Where(o=>o.Way==Way.Deal).Sum(o=>o.Income)*Market.Staff;
     // Below one, some clients wait for answers and part of them leaves.

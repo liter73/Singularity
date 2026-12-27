@@ -96,9 +96,15 @@ public static class Bot {
         w.Start(s,design,brand,null,w.Bound(s,Mode.Devices)?w.Options(s,design):Family(w,s,taste,devices));
     }
     // A careful player for the tests and the pictures: trains one model after another and leaves the rest to the rules of its studio.
-    public static void Play(World w,Studio s,double[] taste=null,string brand="Атлас"){
+    public static void Play(World w,Studio s,double[] taste=null,string brand=null){
         if(Short(w,s))w.Raise(s,.12);
-        s.Policy.Spend=.65;Trade(w,s,1);Learn(w,s,brand,taste??Enumerable.Repeat(1.0,Skills.Count).ToArray());
+        s.Policy.Spend=.65;Trade(w,s,1);Learn(w,s,brand??w.Brand(s),taste??Enumerable.Repeat(1.0,Skills.Count).ToArray());
+    }
+    // The studio of a player who has left: it finishes what it has begun, starts the next model and sells a part only to stay alive.
+    public static void Sit(World w,Studio s){
+        if(s.Cash<0&&s.Owned>.35)w.Raise(s,.12);
+        foreach(var m in s.Models.Where(m=>m.Out<0&&!World.Waits(s,m)).ToArray())if(m.Out<0)w.Launch(s,m);
+        var last=s.Families.MaxBy(f=>f.Gen);if(s.Project==null)Learn(w,s,last?.Name??w.Brand(s),Enumerable.Repeat(1.0,Skills.Count).ToArray());
     }
     // Money ends soon, or a young studio needs more power for its next model than it can buy.
     static bool Short(World w,Studio s){
@@ -111,7 +117,7 @@ public static class Bot {
         if(s.Owned>.35&&Short(w,s))w.Raise(s,.12);
         // When somebody runs far ahead, the others spend more, sell cheaper and look for buyers the leader does not hold.
         double alarm=s==w.Leader?0:w.Alarm;var o=s.Policy;
-        o.Spend=Math.Min(.95,p.Appetite*Lean(w,s,7)+.2*alarm);o.Bet=(.25+.25*p.Appetite)*Lean(w,s,w.Month/12)*(1+.5*alarm);o.Aim=Aim(w,s,p);s.Crew.Part=p.Lab;
+        o.Spend=Math.Min(.95,p.Appetite*Lean(w,s,7)*w.Might+.2*alarm);o.Bet=(.25+.25*p.Appetite)*Lean(w,s,w.Month/12)*(1+.5*alarm);o.Aim=Aim(w,s,p);s.Crew.Part=p.Lab;
         Trade(w,s,p.Price*(1-.2*alarm));Learn(w,s,p.Brand,p.Taste,p.Devices,alarm);
         w.Suggest(s,p.Taste,p.Dare);Share(w,s);
     }
@@ -138,9 +144,9 @@ public sealed partial class World {
     }
     void Arrive(){
         // In an older campaign the player may already bear one of these names.
-        foreach(var p in Bot.All.Where(p=>p.From==Month&&Studios.All(x=>!x.Name.Equals(p.Name,StringComparison.OrdinalIgnoreCase)))){
+        foreach(var p in Bot.All.Where(p=>p.From==Month&&Plays(p)&&Studios.All(x=>!x.Name.Equals(p.Name,StringComparison.OrdinalIgnoreCase)))){
             // People who found a studio later bring their experience along.
-            var s=new Studio{Name=p.Name,Cash=p.Cash,Skilled=Learning()*(p.From==0?2:1),Sites=[Start(States.Get(p.Home))]};Studios.Add(s);Study(s);
+            var s=new Studio{Name=p.Name,Cash=(long)(p.Cash*Might),Skilled=Learning()*(p.From==0?2:1),Sites=[Start(States.Get(p.Home))]};Studios.Add(s);Study(s);
             s.Policy.Taste=p.Site<0?s.Name.Length%3:p.Site;s.Policy.Ahead=p.Ahead;s.Policy.Reserve=4+s.Name.Length%4;
             // Late studios have been working in silence for half a year.
             if(p.From>24){Furnish(s,p.Home);Bot.Learn(this,s,p.Brand,p.Taste);if(s.Project!=null)foreach(var t in s.Project.Stages)if(t.Kind==Phase.Prepare)t.Done=1;else if(t.Kind==Phase.Read)t.Done=.6;}

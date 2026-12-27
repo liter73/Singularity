@@ -51,7 +51,7 @@ public partial class Main {
     static string Against(double part,string less,string more)=>Math.Abs(part)<.01?"как по прогнозу":Pct(Math.Abs(part))+(part<0?less:more);
     void TakePower(double price,double[] next){
         double vacant=g.Vacant(Us),limit=vacant+Us.Rented;bool auto=Us.Policy.On&&Us.Policy.Cloud,month=dealTerm==0;double pf=Math.Max(.1,Scale(leaseAt,vacant));
-        if(month)SlideCard("Мощность",Petas(Us.Rented),0,100,1,Unscale(Us.Rented,limit),v=>g.Rent(Us,Scale(v,limit)),!auto&&!g.Over);else SlideCard("Мощность",Petas(pf),1,100,1,leaseAt,v=>{leaseAt=v;confirm="";},vacant>0);
+        if(month)SlideCard("Мощность",Petas(Us.Rented),0,100,1,Unscale(Us.Rented,limit),v=>Go(()=>g.Rent(Us,Scale(v,limit))),!auto&&!g.Over);else SlideCard("Мощность",Petas(pf),1,100,1,leaseAt,v=>{leaseAt=v;confirm="";},vacant>0);
         TermList([(price,"цена меняется каждый месяц",true),..Bourse.Terms.Select(n=>{double part=g.Forward(n)/next.Take(n).Average()-1;return (g.Forward(n),Against(part," дешевле прогноза"," дороже прогноза"),part<=.01);})]);
         if(month){
             Rows("",("Платить в месяц",Usd(Us.Rented*price),null));
@@ -66,7 +66,7 @@ public partial class Main {
         double most=g.Lendable(Us);bool month=dealTerm==0;double pf=Math.Max(.1,Scale(leaseAt,most)),idle=g.Aside(Us)-Us.Leases.Where(l=>l.Out).Sum(l=>l.Monthly);
         if(!month)SlideCard("Мощность",most<=0?"0 ПФ":Petas(pf),1,100,1,leaseAt,v=>{leaseAt=v;confirm="";},most>0);
         TermList([(price*World.Hourly,Us.Policy.Sell?"чужие берут то, что свободно":"сейчас выключено",Us.Policy.Sell),..Bourse.Terms.Select(n=>{double part=g.Forward(n)*World.Private/(next.Take(n).Average()*World.Hourly)-1;return (g.Forward(n)*World.Private,Against(part," меньше, чем по часам"," больше, чем по часам"),part>=-.01);})]);
-        if(month){Rows("",("Получаете в месяц",Usd(idle),mint));Say(Us.Policy.Sell?"Свободные часы продаются сами. Как только мощность понадобится вам, она вернётся.":"Свободные серверы сейчас просто стоят.");LiveButton((Us.Policy.Sell?"Не продавать свободное":"Продавать свободное",()=>Us.Policy.Sell=!Us.Policy.Sell,!g.Over));return;}
+        if(month){Rows("",("Получаете в месяц",Usd(idle),mint));Say(Us.Policy.Sell?"Свободные часы продаются сами. Как только мощность понадобится вам, она вернётся.":"Свободные серверы сейчас просто стоят.");LiveButton((Us.Policy.Sell?"Не продавать свободное":"Продавать свободное",()=>Rule(p=>p.Sell=!p.Sell),!g.Over));return;}
         int months=Bourse.Terms[dealTerm-1];Rows("",("Получите в месяц",Usd(most<=0?0:pf*g.Forward(months)*World.Private),mint),("За весь срок",Usd(most<=0?0:pf*g.Forward(months)*World.Private*months),mint),("Свободно сейчас",Petas(most),most<=0?peach:null));
         LiveButton(Firm("give","Сдать",()=>g.Give(Us,pf,months),g.GiveBlock(Us,pf,months)));Foot("Вернуть сданную мощность раньше срока нельзя, подумайте о следующей модели.",true);
     }

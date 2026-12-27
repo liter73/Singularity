@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // Building blocks of the main screens: a list on the left, one drawing in the middle, live figures on the right.
 public partial class Main {
     const int Top=112,High=585,ListX=-66,ListW=284,LiveX=962,LiveW=300;
-    int listY,liveY,midX,midW;
+    int listY,liveY,midX,midW,liveBelow; // liveBelow: what a long list must leave free under itself
     // The left list. Items go from the top, facts sit at the bottom.
     void List(string title){Panel(ListX,Top,ListW,High);T(title,ListX+18,Top+35,20,ink);listY=Top+50;}
     void Item(string title,string right,string sub,bool on,Action act,Color? tint=null,bool enabled=true,string name=null){
@@ -105,17 +105,18 @@ public partial class Main {
         liveY+=enabled?92:54;
     }
     void Rows(string title,params (string Name,string Value,Color? Tint)[] rows){
-        int x=LiveX+18,w=LiveW-36,head=title==""?6:36;Box(x,liveY,w,head+rows.Length*29+5,coal,edge,12);
+        // A match has more studios than a campaign: its long lists get lower lines and stay inside the panel.
+        int x=LiveX+18,w=LiveW-36,head=title==""?6:36,line=rows.Length>9?Math.Clamp((Top+High-16-liveBelow-liveY-head-5)/rows.Length,21,29):29;Box(x,liveY,w,head+rows.Length*line+5,coal,edge,12);
         if(title!="")Put(bold,Cut(bold,title,w-26,15),x+13,liveY+25,15,ink);
         int y=liveY+head;
         foreach(var r in rows){
             if(y>liveY+6)R(x+13,y,w-26,1,edge);
             float side=Math.Min(Len(mono,r.Value,14),w-90);
-            Put(sans,Cut(sans,r.Name,w-36-side,14),x+13,y+20,14,r.Tint==glow?glow:dim);Put(mono,Cut(mono,r.Value,w-90,14),x+w-13-side,y+20,14,r.Tint??ink);
-            if(Len(sans,r.Name,14)>w-36-side)Tip(x,y,w,28,r.Name);
-            y+=29;
+            Put(sans,Cut(sans,r.Name,w-36-side,14),x+13,y+(line+11)/2,14,r.Tint==glow?glow:dim);Put(mono,Cut(mono,r.Value,w-90,14),x+w-13-side,y+(line+11)/2,14,r.Tint??ink);
+            if(Len(sans,r.Name,14)>w-36-side)Tip(x,y,w,line-1,r.Name);
+            y+=line;
         }
-        liveY+=head+rows.Length*29+17;
+        liveY+=head+rows.Length*line+17;
     }
     // One of several, for example an advertising budget or the pace of the laboratory.
     void Choice(string title,string[] options,int now,Action<int> set,bool enabled=true){

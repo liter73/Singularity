@@ -51,7 +51,7 @@ public partial class Main {
             string root=m.Name.Split(':')[0].Split(" · ")[0];
             string name=$"{root} · {(cutHome!=m.Home?Knobs.All[Knobs.Home].Levels[cutHome].Name.ToLower():cutSqueeze!=m.Design.Set[Knobs.Squeeze]?Knobs.All[Knobs.Squeeze].Levels[cutSqueeze].Name:"быстрая")}";
             int copy=2;string plain=name;while(Us.Models.Any(x=>x.Name==name))name=plain+" "+copy++;
-            if(kin==1?g.Tune(Us,m,lesson):g.Recast(Us,m,form,name)){kin=0;note="Вторая команда взялась за работу.";}
+            if(kin==1?Go(()=>g.Tune(Us,m,lesson)):Go(()=>g.Recast(Us,m,form,name))){kin=0;note="Вторая команда взялась за работу.";}
         },block==""&&!g.Over),("Назад",()=>kin=0,true));
     }
 }

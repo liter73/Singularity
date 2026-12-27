@@ -77,7 +77,7 @@ public partial class Main {
     }
     static float Len(Font face,string text,int size)=>face.GetStringSize(text,HorizontalAlignment.Left,-1,Sized(size)).X;
     void Tip(int x,int y,int width,int h,string text){if(new Rect2(x,y,width,h).HasPoint(pointer))hint=text;}
-    void Button(string s,int x,int y,int w,int h,Action a,bool on=false,bool enabled=true){
+    void Button(string s,int x,int y,int w,int h,Action a,bool on=false,bool enabled=true,string name=null){
         Rect2 box=new(x,y,w,h);
         bool hover=enabled&&box.HasPoint(pointer),dark=Night(x+w/2,y+h/2);
         Box(x,y,w,h,!enabled?navy:on?hover?deep:copper:hover?over:panel,on&&enabled?hover?deep:copper:hover?copper:edge,Math.Min(12,h/3));
@@ -86,6 +86,6 @@ public partial class Main {
         while(size>11&&Len(face,s,size)>w-12)size--;
         Color text=!enabled?faint:on?dark&&!hover?Hex(0x181008):white:ink;
         Put(face,s,x+(w-Len(face,s,size))/2,y+h/2+size*.36f,size,text);
-        if(enabled)Link(box,s,a);
+        if(enabled)Link(box,name??s,a);
     }
 }

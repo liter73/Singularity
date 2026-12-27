@@ -63,10 +63,10 @@ public partial class Main {
         Put(bold,"Очередь второй команды",ListX+18,listY+18,15,ink);listY+=30;var after=Us.Project?.Line??[];
         if(PauseSay() is {Length:>0} pause)listY=Para(pause,ListX+18,listY+8,ListW-36,14,pause.StartsWith("Ждёт денег")?gold:dim)+2;
         if(Us.Line.Count+after.Count==0)listY=Para("Пусто. Добавьте работу во вкладке «Поколения».",ListX+18,listY+12,ListW-36,14,dim);
-        foreach(var (f,planned) in Us.Line.Select(f=>(f,false)).Concat(after.Select(f=>(f,true))).Take(8)){
+        foreach(var (f,planned) in Us.Line.Select(f=>(f,false)).Concat(after.Select(f=>(f,true))).Take(Math.Clamp((Top+High-8-listY)/33,1,8))){
             // Two generations may stand in one queue, so every work goes by the name of the future model.
             var one=f;var from=planned?null:Us.Models.Find(m=>m.Name==f.Base);string name=planned?NextName(f,Us.Project.Family,Us.Project.Gen):from==null?LineName(f):NextName(f,from.Family,from.Gen);
-            Slim(name,"убрать",false,()=>{if(planned)after.Remove(one);else Us.Line.Remove(one);},dim,LineName(f)+". "+LineSay(f)+$" Основа: «{f.Base??Us.Project.Name}».");
+            Slim(name,"убрать",false,()=>{if(planned)Later(Us.Line,after.Where(f=>f!=one));else Later(Us.Line.Where(f=>f!=one));},dim,LineName(f)+". "+LineSay(f)+$" Основа: «{f.Base??Us.Project.Name}».");
         }
         if(now==null){Mid("Сейчас ничего не учится","Главная команда делает флагманы. Вторая делает из них модели поменьше, дообучает их и обновляет.");Live("С чего начать");LiveLink("Новая модель  ›",()=>OpenHall(ReleaseHall));LiveLink("Поколения  ›",()=>OpenHall(2,1));Foot(Status(),false,("Новая модель",()=>OpenHall(ReleaseHall),!g.Over));return;}
         var (power,hands)=g.Team(Us,now);var road=g.Road(Us,now);double left=road.Sum();var need=g.Needs(Us,now.Design,g.Guess(Us));
@@ -82,7 +82,7 @@ public partial class Main {
         if(now.Kind!=Origin.Update&&now.Stages.Find(s=>s.Kind==Phase.Read) is {} read){
             LearnCurve(now,read);if(read.Done<1)LiveButton(Firm("hurry","Закончить обучение раньше",()=>g.Hurryup(Us,now),read.Done<.2?"рано":""));
         }
-        Choice("Если обучение сорвётся",["К копии","Мягче","Дальше"],Us.Rescue,i=>Us.Rescue=i,!g.Over);
+        Choice("Если обучение сорвётся",["К копии","Мягче","Дальше"],Us.Rescue,i=>Go(()=>g.Second(Us,i,Us.Ship)),!g.Over);
         Say(Us.Rescue switch{0=>$"Обучение вернётся к запасной копии и потеряет {Pct(Rules.Setback(now.Design))} сделанного.",1=>$"Обучение вернётся к копии и потеряет {Pct(Rules.Setback(now.Design))}, а темп станет ниже.",_=>$"Сделанное останется, но каждая способность упадёт на {World.Scar} очков."});
         Foot(Status(),true,("Готовить следующую модель",()=>OpenHall(ReleaseHall),!g.Over),("Нанять инженеров",()=>OpenHall(4,1),!g.Over));
     }

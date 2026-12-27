@@ -30,7 +30,8 @@ public sealed partial class World {
         if(s.Cash<0){
             if(s.Owes<0){s.Owes=Month;s.Limit=Credit(s);if(s.Human)Say($"Деньги закончились. Банк даёт в долг до {Dates.Short(s.Limit)} $ на полгода. Если не вернуть долг, студия закроется.");}
             else if(Month-s.Owes>=Grace||s.Cash<-s.Limit){
-                s.Closed=true;s.Offers.Clear();s.Project=null;s.Side=null;
+                if(Spare(s))return;
+                s.Closed=true;Mourn(s);s.Offers.Clear();s.Project=null;s.Side=null;
                 Tell(s,s.Human?s.Cash<-s.Limit?"Долг банку стал слишком большим. Студия закрыта.":"Долг банку не вернули за полгода. Студия закрыта.":$"{s.Name} закрывается: закончились деньги.",false,s.Human?Topic.Money:Topic.Release);
             }
             else if(s.Human&&GraceLeft(s) is 3 or 1)Say($"До возврата долга банку осталось {(GraceLeft(s)==1?"месяц":"три месяца")}. Не хватает {Dates.Short(-s.Cash)} $.");

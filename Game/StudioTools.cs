@@ -53,7 +53,7 @@ public partial class Main {
         var gate=t.Set.Append((Knobs.Context,t.Memory)).Where(q=>!Us.Can(q.Item1,q.Item2)).Select(q=>Science.Gate(q.Item1,q.Item2)).Where(q=>q>=0).Take(2).Select(q=>Science.Studies[q]).ToArray();
         foreach(var x in gate)LiveLink(Cut(bold,"Изучить «"+x.Name+"»",LiveW-60,15)+"  ›",()=>OpenStudy(x.Code));
         if(gate.Length==0)foreach(var (k,_) in t.Set.Take(1))LiveLink("Настроить в новом релизе  ›",()=>ShowKnob(k));
-        var firms=g.Studios.Where(s=>s!=Us&&!s.Closed).Select(s=>(s.Name,Count:Kits(s,t))).Where(s=>s.Count>0).OrderByDescending(s=>s.Count).Take(5).ToArray();
+        var firms=g.Studios.Where(s=>s!=Us&&!s.Closed).Select(s=>(Name:Called(s),Count:Kits(s,t))).Where(s=>s.Count>0).OrderByDescending(s=>s.Count).Take(5).ToArray();
         Rows("У соперников",firms.Length==0?[("Пока ни у кого","",null)]:firms.Select(s=>(s.Name,"ниш: "+s.Count,(Color?)null)).ToArray());
         Say("Число мест для инструментов зависит от настройки «Действия»: без неё два, дальше четыре и шесть. Каждый инструмент немного замедляет ответы.");
         Foot(t.From>g.Month?$"Появится в {In(t.From)}.":"Модели сами берут полезные инструменты. Выключить лишний можно в настройках продажи модели.",true);
