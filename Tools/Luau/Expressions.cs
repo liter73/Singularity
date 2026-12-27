@@ -412,7 +412,7 @@ sealed partial class Body {
             case "String.StartsWith":{var v=V(self);return new($"R.starts({v[0]},{v[1]})");}
             case "String.Contains":{var v=V(self);return Whole(T(given[0].Expression))?new($"R.holds({v[0]},utf8.char({v[1]}))"):new($"R.holds({v[0]},{v[1]})");}
             case "String.Equals" when given.Count==2:{var v=Seq(self,()=>Value(given[0].Expression));return new($"R.lower({v[0]})==R.lower({v[1]})",Ex.Compare);}
-            case "String.Split":{var v=Seq(self,()=>Value(given[0].Expression));return new($"R.split({v[0]},utf8.char({v[1]}))");}
+            case "String.Split":{var v=Seq(self,()=>Value(given[0].Expression));string by=Whole(T(given[0].Expression))?$"utf8.char({v[1]})":v[1].ToString();return new($"{(given.Count>1?"R.split":"string.split")}({v[0]},{by})");}
             case "Random.NextDouble":return new($"{self().At(10)}:NextDouble()",10,true);
             case "Enum.GetValues":{var t=s.TypeArguments[0];return new("{"+string.Join(",",t.GetMembers().OfType<IFieldSymbol>().Select(f=>f.ConstantValue))+"}",Ex.Unary);}
             case "Enum.IsDefined":{var v=Hold(V()[0]);var t=s.TypeArguments[0].GetMembers().OfType<IFieldSymbol>().Select(f=>Convert.ToInt64(f.ConstantValue)).ToArray();return new($"{v}>={t.Min()} and {v}<={t.Max()}",Ex.And);}
