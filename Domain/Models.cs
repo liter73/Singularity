@@ -90,6 +90,7 @@ public sealed partial class Studio {
     public double Skilled {get;set;} // billions of parameters its people have already trained elsewhere
     public double Boost {get;set;} // PF rented only for this training
     public int Rescue {get;set;} // what to do when a training falls apart
+    public bool Primed {get;set;} // the texts for the first model are ready
     // How well the studio knows the peak of every setting, from nothing to one.
     public double[] Known {get;set;}=new double[Knobs.Count];
     public Family Kin(string name)=>Families.Find(f=>f.Name==name);
@@ -145,7 +146,7 @@ public sealed partial class World {
         // Every sense, every kind of lessons and every rule has to be taught and then checked, so models get slower to make year after year.
         double lessons=.6+.17*(set[Knobs.Raters]+set[Knobs.Tasks]+set[Knobs.Thinking]),check=.85*rank+.04*rank*set[Knobs.Care]+.2*(set[Knobs.Images]+set[Knobs.Voice]+set[Knobs.Video])+.35*set[Knobs.Act];
         switch(kind){
-            case Origin.New:Add(Phase.Prepare,.02*n.Work,(.1+1.55*rank)*(1-.3*kin)*(1+.5*Leap(s,d.Size)),.7);Add(Phase.Read,n.Work,Rules.Reading(d.Size),.3);Add(Phase.Lessons,n.Drill,lessons,.7);Add(Phase.Check,.01*n.Work,check,.5);break;
+            case Origin.New:if(!s.Primed)Add(Phase.Prepare,.02*n.Work,(.1+1.55*rank)*(1-.3*kin)*(1+.5*Leap(s,d.Size)),.7);Add(Phase.Read,n.Work,Rules.Reading(d.Size),.3);Add(Phase.Lessons,n.Drill,lessons,.7);Add(Phase.Check,.01*n.Work,check,.5);break;
             // A pupil learns from the notes of its teacher.
             case Origin.Student:Add(Phase.Prepare,0,.3,.4);Add(Phase.Read,n.Work,.17*Rules.Reading(d.Size),.3);Add(Phase.Lessons,n.Drill,.25*lessons,.6);Add(Phase.Check,0,.2*check,.5);break;
             case Origin.Update:Add(Phase.Read,.35*n.Work,.3*Rules.Reading(d.Size),.3);Add(Phase.Lessons,n.Drill,.6*lessons,.7);Add(Phase.Check,0,.4*check,.5);break;
@@ -238,7 +239,7 @@ public sealed partial class World {
             Begin(s,new(){Design=d,Family=kinship,Gen=age,Tier=tier,Name=Free(s,Label(kinship,age,Tiers.Word(s.Name,tier))),Stages=Stages(s,Origin.Student,d,Bends,teacher),Started=Month,Kind=Origin.Student,Parent=teacher.Name,Gift=(double[])s.Craft.Points.Clone(),Lift=Lesson(teacher,d)},true,n.Money);return true;
         }
         int gen=NextGen(s,family);
-        Begin(s,new(){Design=d,Family=family,Gen=gen,Name=Free(s,Label(family,gen,Tiers.Word(s.Name,Tier.Flagship))),Stages=Stages(s,Origin.New,d,Bends),Started=Month,Kind=Origin.New,Gift=(double[])s.Craft.Points.Clone(),Line=line??new()},false,n.Money);return true;
+        Begin(s,new(){Design=d,Family=family,Gen=gen,Name=Free(s,Label(family,gen,Tiers.Word(s.Name,Tier.Flagship))),Stages=Stages(s,Origin.New,d,Bends),Started=Month,Kind=Origin.New,Gift=(double[])s.Craft.Points.Clone(),Line=line??new()},false,n.Money);s.Primed=false;return true;
     }
     // The place in the generation follows from the size and from the place of work.
     public static Tier TierOf(Design d,Model teacher)=>d.Set[Knobs.Home]>0?Tiers.At(d.Set[Knobs.Home]):d.Size<teacher.Design.Size/15?Tier.Small:Tier.Middle;

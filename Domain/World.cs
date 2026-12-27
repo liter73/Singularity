@@ -45,7 +45,7 @@ public sealed partial class World {
         // Whoever comes later finds a world that has lived without him.
         int from=Starts.Of(mode).From;if(from>0){w.Arrive();while(w.Month<from)w.Step();}
         var me=new Studio{Name=name,Human=true,Cash=cash,Sites=[w.Start(States.Get(home))]};
-        if(from>0){me.Skilled=w.Learning();w.Study(me);w.Furnish(me,home);}
+        if(from>0){me.Skilled=w.Learning();w.Study(me);w.Furnish(me,home);me.Crew.Engineers=Math.Max(me.Crew.Engineers,Math.Ceiling(Rules.Team(w.Target(me))));me.Primed=true;}
         w.Studios.Insert(0,me);
         w.Tell(me,"Студия открыта. Первая задача: собрать свою модель и выпустить её.");
         if(from==0)w.Arrive();w.Suggest(me,null,0);return w;

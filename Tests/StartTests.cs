@@ -32,8 +32,13 @@ static partial class CampaignTests {
         // The world before the player does not depend on the player.
         var x=World.Create(5,"Другая студия",60_000_000,"CA",Mode.Late);string All(World v)=>string.Join("",v.Studios.Skip(1).Select(o=>System.Text.Json.JsonSerializer.Serialize(o)));Expect(All(w)==All(x),"the same rivals for everybody");
         Expect(World.Create(6,"Маяк",120_000_000,"TN",Mode.Late).Studios[1].Cash!=w.Studios[1].Cash,"another world has other rivals");
+        // The texts for the first model are ready, and there are people enough to train it. The second one goes the whole way.
+        var d=Engineer.ForNiche(w,s,Design.Basic(),6,w.Reads(s,w.Target(s)),null,null,Engineer.Others,w.Target(s));var way=w.Stages(s,Origin.New,d,w.Guess(s));
+        Expect(way.All(t=>t.Kind!=Phase.Prepare)&&way.All(t=>t.Labour/t.Months<=s.Crew.Engineers+1)&&way.Sum(t=>t.Months)<14.5,$"the first model takes {way.Sum(t=>t.Months):F1} months: "+string.Join(" ",way.Select(t=>$"{t.Kind} {t.Labour/t.Months:F0}")));
         for(int i=0;i<20;i++){Bot.Play(w,s);w.Step();}
-        Expect(!s.Closed&&s.Made.Any(m=>m.Out>=0)&&s.Track["pf"].Count==20&&s.History(Measures.Find("pf"))[0].Month==Dates.At(2022,11),"the studio sells its first model and has a history of its own");
+        Expect(w.Stages(s,Origin.New,d,w.Guess(s))[0].Kind==Phase.Prepare&&s.Made.Any(m=>m.Out>=0),"the second model needs texts of its own");
+        Expect(s.Crew.Researchers>=10,"researchers stay while there is money "+s.Crew.Researchers);
+        Expect(!s.Closed&&s.Track["pf"].Count==20&&s.History(Measures.Find("pf"))[0].Month==Dates.At(2022,11),"the studio sells its first model and has a history of its own");
         var y=World.Decode(w.Encode());for(int i=0;i<4;i++){w.Step();y.Step();}Expect(w.Encode()==y.Encode(),"a loaded campaign goes the same way");
     }
 }
