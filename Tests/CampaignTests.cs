@@ -525,17 +525,31 @@ static partial class CampaignTests {
     }
     // Different ways to play the same campaigns. None of them should always win, and careless ones should lose.
     public static void Tactics(Mode mode,int seeds=8){
-        var purses=Starts.Of(mode).Purses;long usual=purses[1];
+        var purses=Starts.Of(mode).Purses;long usual=purses[1];int year=Starts.Of(mode).From+12;
         var ways=new (string Name,long Cash,Action<World> Before)[]{
             ("обычная",usual,w=>{}),("бедное начало",purses[0],w=>{}),("богатое начало",purses[2],w=>{}),
             ("рывок по размеру",usual,w=>w.Me.Policy.Aim=4),("маленькие шаги",usual,w=>w.Me.Policy.Aim=1.6),
-            ("много учёных",usual,w=>w.Me.Crew.Part=.3),("мало учёных",usual,w=>w.Me.Crew.Part=.03),
-            ("только облако",usual,w=>w.Me.Policy.Found=w.Me.Policy.Expand=false),("щедрая закупка",usual,w=>w.Me.Policy.Spend=.95),("скупая закупка",usual,w=>w.Me.Policy.Spend=.25),
-            ("без семейства",usual,w=>{w.Me.Line.Clear();w.Me.Project?.Line.Clear();})};
-        foreach(var r in ways.AsParallel().AsOrdered().Select(way=>{
-            var places=new List<int>();var cash=new List<double>();int gone=0;
-            for(int seed=1;seed<=seeds;seed++){var w=World.Create(seed,World.NoName,way.Cash,"CA",mode);while(!w.Over){way.Before(w);Bot.Play(w,w.Me);way.Before(w);w.Step();}if(w.Me.Closed)gone++;else{places.Add(w.Place(w.Me));cash.Add(w.Stake(w.Me));}}
-            return $"{way.Name,-18} побед {places.Count(p=>p==1)} из {seeds}, места {string.Join(" ",places)}, закрыта {gone}, доля {Dates.Short(cash.DefaultIfEmpty(0).Average())}";}))Console.WriteLine(r);
+            ("много учёных",usual,w=>w.Me.Crew.Part=.25),("мало учёных",usual,w=>w.Me.Crew.Part=.04),
+            ("больше инженеров",usual,w=>Hands(w,1.4,year)),("дообучение",usual,Drill),("рывок, дообучение",usual,w=>{w.Me.Policy.Aim=4;Drill(w);}),
+            ("без раундов",usual,w=>Rounds(w,0)),("два раунда",usual,w=>Rounds(w,2)),
+            ("только облако",usual,w=>w.Me.Policy.Found=w.Me.Policy.Expand=false),("щедрая закупка",usual,w=>w.Me.Policy.Spend=.95),("скупая закупка",usual,w=>w.Me.Policy.Spend=.25)};
+        foreach(var r in ways.SelectMany(way=>Enumerable.Range(1,seeds).Select(seed=>(way,seed))).AsParallel().AsOrdered().Select(x=>{
+            var w=World.Create(x.seed,World.NoName,x.way.Cash,"CA",mode);while(!w.Over){x.way.Before(w);Bot.Play(w,w.Me);x.way.Before(w);w.Step();}
+            return (x.way.Name,Place:w.Me.Closed?0:w.Place(w.Me),Stake:w.Standing(w.Me),Part:w.Standing(w.Me)/w.Studios.Skip(1).Max(w.Standing),w.Me.Owned,Sales:w.Me.Sales());}).ToArray().GroupBy(x=>x.Name))
+            Console.WriteLine($"{r.Key,-18} побед {r.Count(x=>x.Place==1)} из {seeds}, места {string.Join(" ",r.Select(x=>x.Place==0?"закрыта":$"{x.Place}")),-20} доля {Dates.Short(r.Average(x=>x.Stake)),9}, к лучшему сопернику {r.Average(x=>x.Part):F2}, у основателей {r.Average(x=>x.Owned):P0}, выручка {Dates.Short(r.Average(x=>x.Sales))}");
+        // More engineers than the studio advises until this month.
+        static void Hands(World w,double more,int until){
+            var c=w.Me.Crew;c.Auto=w.Month>=until;if(!c.Auto){var (r,e)=w.Advice(w.Me);c.WantResearchers=r;c.WantEngineers=Math.Round(e*more);}
+        }
+        // Investors early and no more of them than that.
+        static void Rounds(World w,int most){var s=w.Me;if(s.Rounds<most)w.Raise(s,.12);else s.LastRound=w.Month;}
+        // The second team never rests: it teaches the last large model one more trade.
+        static void Drill(World w){
+            var s=w.Me;var m=s.Models.Where(m=>m.Live&&m.Home==0&&m.Kind==Origin.New).MaxBy(m=>m.Made);
+            if(m==null||s.Side!=null||s.Models.Count(x=>x.Kind==Origin.Tuned&&x.Family==m.Family&&x.Gen==m.Gen)>=3)return;
+            double Money(int skill)=>Enumerable.Range(0,Market.Niches.Length).Where(k=>Market.Niches[k].Home==0&&w.Dawn(k)<=w.Month).Sum(k=>Market.Niches[k].Needs[skill]*w.Size(k,w.Month)*Market.Niches[k].Budget);
+            foreach(int skill in Enumerable.Range(0,Skills.Written).Where(i=>s.Models.All(x=>x.Kind!=Origin.Tuned||x.Trade!=i||x.Gen!=m.Gen)).OrderByDescending(Money))if(w.Tune(s,m,skill))return;
+        }
         string[] asks=["никогда","при нужде","всегда"];
         foreach(var r in Enumerable.Range(0,9).AsParallel().AsOrdered().Select(at=>{
             long start=purses[at/3];var all=Enumerable.Range(1,seeds).Select(seed=>Person(seed,start,at%3,Dates.Last,mode)).ToArray();

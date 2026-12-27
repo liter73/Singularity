@@ -46,11 +46,11 @@ public sealed partial class World {
         // Whoever comes later finds a world that has lived without him.
         int from=Starts.Of(mode).From;if(from>0){w.Arrive();while(w.Month<from)w.Step();}
         var me=new Studio{Name=name,Human=true,Cash=cash,Sites=[w.Start(States.Get(home))]};
-        if(from>0){me.Skilled=w.Learning();w.Study(me);w.Furnish(me,home);me.Crew.Engineers=Math.Max(me.Crew.Engineers,Math.Ceiling(Rules.Team(w.Target(me))));me.Primed=true;}
+        if(from>0){me.Skilled=w.Learning();w.Study(me);w.Furnish(me,home);w.Debut(me);me.Crew.Engineers=Math.Max(me.Crew.Engineers,Math.Ceiling(Rules.Team(w.Target(me))));}
         // Models without a cloud are the trade of the device studio, the others will learn it years later.
         if(mode==Mode.Devices){foreach(var code in new[]{"distil","llama","pocket"})me.Learn(code,0);me.Ship=false;}
         w.Studios.Insert(0,me);
-        w.Tell(me,"Студия открыта. Первая задача: собрать свою модель и выпустить её.");
+        w.Tell(me,from>0?"Студия открыта. Первая модель уже готова, её осталось выпустить.":"Студия открыта. Первая задача: собрать свою модель и выпустить её.");
         if(from==0)w.Arrive();w.Suggest(me,null,0);return w;
     }
     public static World Create(Codes.Key key,string name=NoName,string home="CA")=>Create(key.Seed,name,Starts.Of(key.Mode).Purses[key.Purse],home,key.Mode);
@@ -81,10 +81,10 @@ public sealed partial class World {
     void Pay(Studio s,long sum,Costs kind){s.Cash+=sum;s.Open[(int)kind]+=sum;}
     // Investors pay for the sales of a year and love studios that are known for their discoveries. Earlier rounds do not change the price.
     const int Multiple=12;
-    public long Valuation(Studio s)=>(long)((1+.03*Math.Min(15,s.Fame))*(5_000_000+s.Sales()*12*Multiple+
+    public long Valuation(Studio s)=>(long)((1+.03*Math.Min(15,s.Fame))*(12_000_000+s.Sales()*12*Multiple+
         (s.Made.Any()?Math.Pow(Math.Max(0,s.Made.Max(m=>m.Scores.Max())-200),2.6)*3:0)+s.Fans()*Singularity.Commons.Worth(Month)));
     // The part of a studio that belongs to its founders. The campaign is won by the largest average of the last year.
-    public double Stake(Studio s)=>s.Closed?0:Valuation(s)*s.Owned;
+    public double Stake(Studio s)=>s.Closed?0:Valuation(s)*(Mode==Mode.Alone?1:s.Owned);
     public const int Final=12;
     public double Standing(Studio s)=>s.Closed?0:s.Track.TryGetValue("share",out var past)&&past.Count>0?past.TakeLast(Final).Average():Stake(s);
     public Studio[] Ranking()=>Studios.OrderBy(s=>s.Closed).ThenByDescending(Standing).ToArray();

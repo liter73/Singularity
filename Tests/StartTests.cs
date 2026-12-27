@@ -20,23 +20,29 @@ static partial class CampaignTests {
         var usual=Other(Mode.Usual);Sell(usual,usual.Me,Design.Basic());Pass(usual,12);Expect(usual.RoundBlock(usual.Me)=="","the usual studio may");
         // Rivals live as before.
         w=World.Create(3,World.NoName,1_600_000,"CA",Mode.Alone);while(w.Month<40){Bot.Play(w,w.Me);w.Step();}Expect(!w.Me.Closed&&w.Me.Owned==1&&w.Studios.Skip(1).Any(x=>x.Owned<1),"rivals still find investors");
+        // Founders who keep everything would win by that alone, so whole studios are compared.
+        var x=w.Studios.Skip(1).First(x=>x.Owned<1);Expect(w.Stake(x)==w.Valuation(x)&&usual.Stake(usual.Me)==usual.Valuation(usual.Me)*usual.Me.Owned,"places by the worth of the whole studio");
     }
     // The rivals have lived for almost four years when the player comes with people, a hall and servers.
     static void Afterwards(){
-        var w=World.Create(5,"Маяк",120_000_000,"TN",Mode.Late);var s=w.Me;var others=w.Studios.Skip(1).ToArray();
+        var w=World.Create(5,"Маяк",5_000_000_000,"TN",Mode.Late);var s=w.Me;var others=w.Studios.Skip(1).ToArray();
         Expect(w.Month==Dates.At(2022,11)&&s.Name=="Маяк"&&s.Human&&!s.Closed&&!w.Over,"the campaign begins in "+Dates.Name(w.Month));
         Expect(others.Count(x=>!x.Closed)>=4&&others.Any(x=>x.Clients(6)>0||x.Sales()>1_000_000)&&others.All(x=>!x.Human),"rivals already have buyers");
         Expect(w.Papers.Count>15&&w.Papers.Keys.All(s.Has),"the studio has read everything that is published");
         Expect(s.Crew.Engineers>=15&&s.Crew.Researchers>=10&&s.Sites.Count==2&&s.Sites.All(x=>x.State=="TN")&&s.OwnPF()>20,$"people {s.Crew.Engineers}+{s.Crew.Researchers}, a hall and {s.OwnPF():F0} PF");
-        Expect(s.Cash is >60_000_000 and <120_000_000&&s.Skilled>1&&s.Owned==1,"most of the money is still there "+s.Cash);
+        Expect(s.Cash is >4_500_000_000 and <5_000_000_000&&s.Skilled>1&&s.Owned==1,"most of the money is still there "+s.Cash);
         // The world before the player does not depend on the player.
-        var x=World.Create(5,"Другая студия",60_000_000,"CA",Mode.Late);string All(World v)=>string.Join("",v.Studios.Skip(1).Select(o=>System.Text.Json.JsonSerializer.Serialize(o)));Expect(All(w)==All(x),"the same rivals for everybody");
-        Expect(World.Create(6,"Маяк",120_000_000,"TN",Mode.Late).Studios[1].Cash!=w.Studios[1].Cash,"another world has other rivals");
-        // The texts for the first model are ready, and there are people enough to train it. The second one goes the whole way.
+        var x=World.Create(5,"Другая студия",2_000_000_000,"CA",Mode.Late);string All(World v)=>string.Join("",v.Studios.Skip(1).Select(o=>System.Text.Json.JsonSerializer.Serialize(o)));Expect(All(w)==All(x),"the same rivals for everybody");
+        Expect(World.Create(6,"Маяк",5_000_000_000,"TN",Mode.Late).Studios[1].Cash!=w.Studios[1].Cash,"another world has other rivals");
+        // The first model is ready on the first day: it only has to be released. Its price is in the books, and the next generation goes the whole way.
+        var first=s.Made.Single();Expect(first.Fresh&&first.Name=="Маяк"&&first.Kind==Origin.New&&first.Gen==1&&first.Scores.Max()>400&&first.Scores.Max()<others.Max(o=>o.Made.Where(m=>m.Out>=0).Max(m=>m.Scores.Max()))&&first.Book.Made>0&&first.Book.Took>5,$"a model to release: {first.Name} {first.Scores.Max():F0}, {first.Book.Made:F0}");
+        Expect(World.Create(5,cash:5_000_000_000,mode:Mode.Late).Me.Made.Single().Name!=World.NoName,"a studio without a name still names its model");
+        w.Charge(s,first,w.Prices(s,first,World.Usual(s,0)),true);Expect(w.Launch(s,first)&&w.Forecast(s)>0,"it is on sale from the first month");
+        // There are people enough for the second one.
         var d=Engineer.ForNiche(w,s,Design.Basic(),6,w.Reads(s,w.Target(s)),null,null,Engineer.Others,w.Target(s));var way=w.Stages(s,Origin.New,d,w.Guess(s));
-        Expect(way.All(t=>t.Kind!=Phase.Prepare)&&way.All(t=>t.Labour/t.Months<=s.Crew.Engineers+1)&&way.Sum(t=>t.Months)<14.5,$"the first model takes {way.Sum(t=>t.Months):F1} months: "+string.Join(" ",way.Select(t=>$"{t.Kind} {t.Labour/t.Months:F0}")));
+        Expect(way[0].Kind==Phase.Prepare&&way.All(t=>t.Labour/t.Months<=s.Crew.Engineers*1.35)&&way.Sum(t=>t.Months)<18,$"the second model takes {way.Sum(t=>t.Months):F1} months: "+string.Join(" ",way.Select(t=>$"{t.Kind} {t.Labour/t.Months:F0}")));
         for(int i=0;i<20;i++){Bot.Play(w,s);w.Step();}
-        Expect(w.Stages(s,Origin.New,d,w.Guess(s))[0].Kind==Phase.Prepare&&s.Made.Any(m=>m.Out>=0),"the second model needs texts of its own");
+        Expect(s.Made.Count(m=>m.Out>=0)>=2,"the second generation is out in less than two years");
         Expect(s.Crew.Researchers>=10,"researchers stay while there is money "+s.Crew.Researchers);
         Expect(!s.Closed&&s.Track["pf"].Count==20&&s.History(Measures.Find("pf"))[0].Month==Dates.At(2022,11),"the studio sells its first model and has a history of its own");
         var y=World.Decode(w.Encode());for(int i=0;i<4;i++){w.Step();y.Step();}Expect(w.Encode()==y.Encode(),"a loaded campaign goes the same way");

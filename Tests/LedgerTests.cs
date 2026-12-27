@@ -158,7 +158,9 @@ static partial class CampaignTests {
         var (w,s)=Rich(Dates.At(2025,1));s.Skilled=100;s.Policy.Aim=2.5;Expect(Math.Abs(w.Target(s)-250)<1e-6,"the player decides the size");
         s.Policy.Aim=0;double At(long cash,double bet){s.Cash=cash;s.Policy.Bet=bet;return w.Target(s);}
         double poor=At(1_000_000,.4),fair=At(60_000_000,.4),rich=At(3_000_000_000_000,.4);
-        Expect(Math.Abs(poor-160)<1&&poor<fair&&fair<rich&&rich<=500+1e-6,$"money decides the size, one step after another {poor:F0} {fair:F0} {rich:F0}");
+        Expect(Math.Abs(poor-160)<1&&poor<fair&&fair<=rich&&rich<400,$"money decides the size, one step after another {poor:F0} {fair:F0} {rich:F0}");
+        // Money alone does not train a model: its servers have to be there in time.
+        var few=s.Sites[^1].Racks[0];s.Sites[^1].Racks[0]=few with{Count=few.Count*8};double vast=At(3_000_000_000_000,.4);s.Sites[^1].Racks[0]=few;Expect(vast>1.3*rich&&vast<=500+1e-6,$"with more servers the same money makes a larger one {vast:F0}");
         // A part of the sales goes into it.
         var sums=new long[Studio.Kinds];sums[(int)Costs.Clients]=8_000_000;s.Pages.Add(new(w.Month-1,s.Cash,sums));double low=At(1_000_000,.1),high=At(1_000_000,.6);Expect(low<high,$"a bolder studio builds a larger model {low:F0} {high:F0}");s.Pages.Clear();
         // The pool that people want follows the size.

@@ -37,8 +37,8 @@ public sealed partial class World {
     double Hope(Studio s)=>s.Human?Math.Max(Math.Max(s.Sales(),s.Sales(1)),.5*s.Models.Where(m=>m is {Out:>=0,Came:null,Hoped:not null}).Sum(m=>m.Hoped![1])):s.Sales();
     public (double Researchers,double Engineers) Advice(Studio s){
         double team=Rules.Team(Math.Max(Closing(s)?.4*Tried(s):Target(s),s.Project?.Design.Size??0))*(s.Human?Both:1.25),mind=Math.Max(4,s.Crew.Part*Income()/(People.Wage(Month)*People.Senior));
-        // A studio that has not sold anything yet lives on its purse: three years of it count as sales.
-        double Income()=>s.Made.Any(m=>m.Out>=0)?s.Sales():s.Purse/36d;
+        // A studio lives on its sales or on its purse: three years of it count as sales. Science does not stop while there is money for it.
+        double Income()=>s.Human?Math.Max(s.Sales(),s.Purse/36d):s.Made.Any(m=>m.Out>=0)?s.Sales():s.Purse/36d;
         // A studio that loses money looks at how long it will last: first it stops hiring, then it lets people go.
         double left=Runway(s),free=(.9*Hope(s)+Math.Max(0,s.Cash-Tight*Running(s))/Calm-Running(s))/People.Wage(Month);
         // Before the first release the purse has to last until the model is ready and some months more. People who wait for hands only lose this time.

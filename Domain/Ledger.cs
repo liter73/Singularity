@@ -35,7 +35,7 @@ public sealed partial class Model {
     public int Trade {get;set;}=-1; // the test it got extra lessons for
     public double Glow {get;set;} // what the records of its studio add to its worth
     // The same model on paper: nothing that happens to it touches the real one.
-    public Model Copy(){var m=(Model)MemberwiseClone();m.Scores=(double[])Scores.Clone();m.Price=(double[])Price.Clone();m.Barred=Barred.ToList();m.Book=new();return m;}
+    public Model Copy(){var m=(Model)MemberwiseClone();m.Scores=(double[])Scores.Clone();m.Price=(double[])Price.Clone();m.Barred=Barred.ToList();m.Book=new();m.Came=null;return m;}
 }
 // All models of one number. The large one opens a generation, the others live on it.
 public sealed record Generation(string Family,int Gen,List<Model> Models){

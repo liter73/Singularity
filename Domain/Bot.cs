@@ -129,6 +129,13 @@ public sealed partial class World {
         var hall=new Site{Kind=Plot.Hall,State=home,MW=HallMost,Cooling=Power.Machines[best].Cooling,Since=Month};s.Sites.Add(hall);
         if(count>0){hall.Racks.Add(new(best,count,Month,price*count));Pay(s,-(long)count*price,Costs.Machines);}
     }
+    // The player who joins late has worked in silence as well, for longer: a model as large as those of the leaders is ready and waits for its release.
+    void Debut(Studio s){
+        double size=Studios.Where(x=>!x.Closed).Max(Tried);var d=Engineer.ForNiche(this,s,Design.Basic(),6,Reads(s,size),null,null,Engineer.Others,size);string name=s.Name!=NoName&&FamilyBlock(s.Name)==""?s.Name:"Атлас";
+        var p=new Project{Design=d,Family=name,Name=Free(s,Label(name,1,Tiers.Word(s.Name,Tier.Flagship))),Stages=Stages(s,Origin.New,d,Bends),Kind=Origin.New,Gift=(double[])s.Craft.Points.Clone()};
+        p.Started=Month-(int)Math.Ceiling(p.Stages.Sum(t=>t.Months));foreach(var t in p.Stages){t.Done=1;p.Book.Spent[Book.Power]+=Math.Round(t.Work*UnitCost(s));p.Book.Spent[Book.People]+=Math.Round(t.Labour*People.Wage(Month));}
+        Begin(s,p,false,Needs(s,d,Bends).Money);Finish(s,p);
+    }
     void Arrive(){
         // In an older campaign the player may already bear one of these names.
         foreach(var p in Bot.All.Where(p=>p.From==Month&&Studios.All(x=>!x.Name.Equals(p.Name,StringComparison.OrdinalIgnoreCase)))){

@@ -22,7 +22,7 @@ public static class Measures {
     static bool Leads(World w,Studio s,int niche)=>s.Clients(niche) is >0 and var mine&&w.Studios.All(x=>x==s||x.Clients(niche)<=mine);
     static IEnumerable<int> Fields(Studio s)=>s.Offers.Where(o=>o.Clients>0).Select(o=>o.Niche).Distinct();
     public static readonly Measure[] All=[
-        new("share","Деньги","Доля основателей","$","Сколько из стоимости студии принадлежит основателям.",(w,s)=>w.Valuation(s)*s.Owned),
+        new("share","Деньги","Доля основателей","$","Сколько из стоимости студии принадлежит основателям.",(w,s)=>w.Stake(s)),
         new("value","Деньги","Стоимость студии","$","Во сколько инвесторы оценивают всю студию.",(w,s)=>w.Valuation(s)),
         new("income","Деньги","Выручка за месяц","$","Все поступления от клиентов.",(w,s)=>s.Sales(1)){Book=p=>p.Income},
         new("running","Деньги","Расходы за месяц","$","Люди, электричество, залы и облако. Серверы и стройки считаются отдельно.",(w,s)=>s.Pages.Count>0?s.Pages[^1].Running:0){Book=p=>p.Running,Plain=true},

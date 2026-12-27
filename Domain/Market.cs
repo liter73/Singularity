@@ -151,7 +151,7 @@ public sealed partial class World {
     }
     // In the campaign of the device studio people trust their own devices more than somebody's cloud, every year more of them.
     double Crave(int month)=>Mode==Mode.Devices?1+(Dear-1)*Math.Clamp((month-Dates.At(2026,1))/60.0,0,1):1;
-    const double Dear=3.5;
+    const double Dear=5;
     // The market feeds eight studios. The ninth and the tenth bring buyers of their own, or there would be too little for everybody.
     static double Fill(int studios)=>Math.Pow(studios/8.0,.9);
     public double Floor(int niche,int month)=>Market.Niches[niche].Floor+Market.Niches[niche].Rise*Math.Max(0,month-Dawns[niche])/12;
