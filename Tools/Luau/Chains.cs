@@ -11,7 +11,7 @@ sealed partial class Body {
     // What the query is asked of, and its arguments, for both ways to write a call of an extension.
     static (ExpressionSyntax On,ExpressionSyntax[] Give) Apart(InvocationExpressionSyntax i,IMethodSymbol s){
         var all=i.ArgumentList.Arguments.Select(a=>a.Expression).ToArray();
-        return s.ReducedFrom!=null?(((MemberAccessExpressionSyntax)i.Expression).Expression,all):(all.FirstOrDefault(),all.Skip(1).ToArray());
+        return s.ReducedFrom!=null?((i.Expression as MemberAccessExpressionSyntax)?.Expression??i.Expression,all):(all.FirstOrDefault(),all.Skip(1).ToArray());
     }
     (ExpressionSyntax Root,List<Stage> Stages) Peel(ExpressionSyntax e){
         var stages=new List<Stage>();
@@ -144,10 +144,16 @@ sealed partial class Body {
             case "GroupBy" or "ToLookup":{var v=Seq(()=>List(on),()=>Value(f,s.Parameters[0].Type));return new($"R.group({v[0]},{v[1]})");}
             case "Distinct":return new($"R.distinct({List(on)}{(Alike(item)?",true":"")})");
             case "Take" or "Skip" or "TakeLast" or "Concat" or "Except" or "Zip" or "TakeWhile":{var v=Seq(()=>List(on),()=>s.Name is "Concat" or "Except" or "Zip"?List(f):Value(f,s.Parameters[0].Type));return new($"R.{char.ToLower(s.Name[0])+s.Name[1..]}({v[0]},{v[1]})",10,v[0].Busy||v[1].Busy);}
+            case "Reverse":return new($"R.turned({List(on)})");
+            case "AsEnumerable":return List(on);
+            case "ToHashSet":return new($"R.set({List(on)})");
+            case "Append" or "Prepend":{var v=Seq(()=>List(on),()=>Value(f));return new(s.Name=="Append"?$"R.concat({v[0]},{{{v[1]}}})":$"R.concat({{{v[1]}}},{v[0]})");}
+            case "SequenceEqual":{var v=Seq(()=>List(on),()=>List(f));return new($"R.same({v[0]},{v[1]})");}
             case "Repeat":{var v=Seq(()=>Value(i.ArgumentList.Arguments[0].Expression),()=>Value(i.ArgumentList.Arguments[1].Expression));return new($"table.create({v[1]},{v[0]})");}
             case "OrderDescending" or "Order":return new($"R.orderBy({List(on)},R.same_,{(s.Name=="Order"?"false":"true")})");
             case "OrderBy" or "OrderByDescending" or "ThenBy" or "ThenByDescending":{
                 var keys=new List<(ExpressionSyntax F,bool Down)>();ExpressionSyntax e=i;var q=s;
+                if(s.Name.StartsWith("ThenBy")&&Query(Bare(Apart(i,s).On))==null){var u=Seq(()=>Value(on),()=>Value(f,M(f).GetTypeInfo(f).ConvertedType));return new($"R.thenBy({u[0]},{u[1]},{(s.Name.EndsWith("Descending")?"true":"false")})");}
                 while(true){var (x,g)=Apart((InvocationExpressionSyntax)Bare(e),q);keys.Insert(0,(g[0],q.Name.EndsWith("Descending")));e=x;if(q.Name.StartsWith("OrderBy"))break;q=Query(Bare(e));}
                 var v=Seq([()=>List(e),..keys.Select(k=>(Func<Ex>)(()=>{var t=M(k.F).GetTypeInfo(k.F).ConvertedType as INamedTypeSymbol;if(t!.TypeArguments.Last() is INamedTypeSymbol {IsTupleType:true})w.Fault(k.F,"order by a tuple");return Value(k.F,t);}))]);
                 return new($"R.orderBy({v[0]},{string.Join(",",keys.Select((k,n)=>$"{v[n+1]},{(k.Down?"true":"false")}"))})");}

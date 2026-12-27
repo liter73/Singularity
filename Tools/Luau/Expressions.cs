@@ -12,6 +12,8 @@ sealed partial class Body {
 
     public Ex Value(ExpressionSyntax e,ITypeSymbol to=null){
         var m=M(e);
+        // list?.Where(...): the query is asked of what stands before the dot.
+        if(e is MemberBindingExpressionSyntax {Parent:InvocationExpressionSyntax} q&&m.GetSymbolInfo(q).Symbol is IMethodSymbol {ContainingType.Name:"Enumerable"})return holes.Peek();
         if(e is not (ParenthesizedExpressionSyntax or LiteralExpressionSyntax {RawKind:(int)SyntaxKind.NullLiteralExpression or (int)SyntaxKind.DefaultLiteralExpression})&&m.GetConstantValue(e) is {HasValue:true} k){string s=Literal(k.Value);return new(s,s[0]=='-'?Ex.Unary:10);}
         switch(e){
             case ParenthesizedExpressionSyntax p:return Value(p.Expression,to);
@@ -97,7 +99,10 @@ sealed partial class Body {
             }
         }
         var c=s.ContainingType;string v=on.S==null?"":on.At(10);
-        if(s is IFieldSymbol {ContainingType.IsTupleType:true} e){var all=c.TupleElements;int i=all.IndexOf(e);if(i<0)i=all.IndexOf(all.First(x=>x.Name==e.Name));return new($"{v}[{i+1}]");}
+        if(c.ContainingNamespace?.Name=="Godot"&&c.Name is "Vector2" or "Rect2" or "Color")return s.IsStatic?new($"R.{c.Name}_{s.Name}"):s.Name is "End"?new($"{v}:End()",10,true):new($"{v}.{s.Name}");
+        if(s is IFieldSymbol {ContainingType.IsTupleType:true} e){
+            var all=c.TupleElements;int i=all.IndexOf(e);if(i<0)i=all.IndexOf(all.FirstOrDefault(x=>x.Name==e.Name));
+            return new($"{v}[{(i>=0?(i+1).ToString():(e.CorrespondingTupleField??e).Name["Item".Length..])}]");}
         if(s is IFieldSymbol {Name:"MaxValue"} max)return Fail(at,"MaxValue");
         switch(c.Name+"."+s.Name){
             case "Array.Length" or "List.Count" or "IReadOnlyCollection.Count" or "ICollection.Count" or "IReadOnlyList.Count":return new("#"+v,Ex.Unary);
@@ -115,6 +120,8 @@ sealed partial class Body {
             case "Math.Abs":return new("math.abs");
             case "String.IsNullOrWhiteSpace":return new("R.blank");
             case "Char.IsWhiteSpace":return new("R.white");
+            case "HashSet.Count":return new($"#{v}.o",Ex.Unary);
+            case "IEnumerable.Contains" or "Enumerable.Contains":return new($"function(x) return R.find({v},x)>0 end",Ex.If);
         }
         return Fail(at,"no translation of "+s.ToDisplayString());
     }
@@ -123,12 +130,17 @@ sealed partial class Body {
         if(t is INamedTypeSymbol {Name:"Dictionary" or "SortedDictionary" or "IReadOnlyDictionary"})return new($"{on.At(10)}.m[{ready??Value(index)}]");
         if(t is INamedTypeSymbol {Name:"ILookup"})return new($"R.look({on},{ready??Value(index)})");
         if(Text(t)){
+            if(index is RangeExpressionSyntax {LeftOperand:PrefixUnaryExpressionSyntax} or RangeExpressionSyntax {RightOperand:PrefixUnaryExpressionSyntax {RawKind:(int)SyntaxKind.IndexExpression}}){
+                // Counted from the end of the text.
+                var both=(RangeExpressionSyntax)index;var h=Hold(on);string End(ExpressionSyntax x,string none)=>x==null?none:x is PrefixUnaryExpressionSyntax {RawKind:(int)SyntaxKind.IndexExpression} b?$"R.len({h})-{Value(b.Operand).At(Ex.Mul)}":Value(x).S;
+                return new($"R.sub({h},{End(both.LeftOperand,"0")},{End(both.RightOperand,"nil")})");
+            }
             if(index is RangeExpressionSyntax r)return new($"R.sub({on},{(r.LeftOperand==null?"0":Value(r.LeftOperand))},{(r.RightOperand==null?"nil":Value(r.RightOperand))})");
             return new($"R.char({on},{ready??Value(index)})");
         }
         if(index is PrefixUnaryExpressionSyntax {RawKind:(int)SyntaxKind.IndexExpression} back){var h=Hold(on);var n=Value(back.Operand);return new(n.S=="1"?$"{h}[#{h}]":$"{h}[#{h}+1-{n.At(Ex.Mul)}]");}
         if(index is RangeExpressionSyntax range){
-            string from=range.LeftOperand==null?"0":Value(range.LeftOperand).S;var h=Hold(on);
+            var h=Hold(on);string from=range.LeftOperand==null?"0":range.LeftOperand is PrefixUnaryExpressionSyntax {RawKind:(int)SyntaxKind.IndexExpression} a?$"#{h}-{Value(a.Operand).At(Ex.Mul)}":Value(range.LeftOperand).S;
             string end=range.RightOperand==null?"nil":range.RightOperand is PrefixUnaryExpressionSyntax {RawKind:(int)SyntaxKind.IndexExpression} b?$"#{h}-{Value(b.Operand).At(Ex.Mul)}":Value(range.RightOperand).S;return new($"R.slice({h},{from},{end})");
         }
         return new($"{on.At(10)}[{Shift(ready??Value(index),1)}]");
@@ -150,8 +162,10 @@ sealed partial class Body {
             var parts=new List<ExpressionSyntax>();void Flat(ExpressionSyntax e){if(e is BinaryExpressionSyntax {RawKind:(int)SyntaxKind.AddExpression} q&&Text(T(q))&&!M(q).GetConstantValue(q).HasValue){Flat(q.Left);Flat(q.Right);}else parts.Add(e);}Flat(b);
             var v=Seq(parts.Select(p=>(Func<Ex>)(()=>{var x=Value(p);return new Ex(Word(p,x),Ex.Add,x.Busy);})).ToArray());return new(string.Join("..",v),Ex.Join,v.Any(x=>x.Busy));
         }
+        // The only type that the screens ask about is the one who leads a match.
+        if(kind is SyntaxKind.IsExpression or SyntaxKind.AsExpression){if(r?.Name!="Host")return Fail(b,"a question about a type");var on=Value(b.Left);return kind==SyntaxKind.AsExpression?new($"R.host({on})"):new($"R.host({on})~=nil",Ex.Compare);}
         var both=Seq(()=>Value(b.Left),()=>Value(b.Right));var (p1,p2)=(both[0],both[1]);bool busy=p1.Busy||p2.Busy;
-        Ex Op(string s,int rank)=>new($"{p1.At(rank)}{s}{p2.At(rank+1)}",rank,busy);
+        Ex Op(string s,int rank)=>new($"{p1.At(rank)}{s}{(s=="-"&&p2.S.StartsWith('-')?"("+p2+")":p2.At(rank+1))}",rank,busy);
         switch(kind){
             case SyntaxKind.AddExpression:return wild&&Whole(t)?new($"R.wrap({p1.At(Ex.Add)}+{p2.At(Ex.Mul)})"):Lift(Op("+",Ex.Add));
             case SyntaxKind.SubtractExpression:return wild&&Whole(t)?new($"R.wrap({p1.At(Ex.Add)}-{p2.At(Ex.Mul)})"):Lift(Op("-",Ex.Add));
@@ -285,7 +299,13 @@ sealed partial class Body {
         }else switch(t.Name){
             case "List":made=args is {Count:1} a&&T(a[0].Expression) is {} from&&!Whole(from)?Copy(a[0].Expression):new("{}");break;
             case "Dictionary" or "SortedDictionary":made=new("R.dict()");break;
-            case "HashSet":made=Fail(n,"a set");break;
+            case "HashSet":made=args is {Count:1} h?new($"R.set({List(h[0].Expression)})",10,true):new("R.dict()");break;
+            case "Vector2" or "Vector2I":{var v=Seq(args.Value.Select(x=>(Func<Ex>)(()=>Value(x.Expression))).ToArray());made=new($"R.v2({string.Join(",",v)})",10,v.Any(x=>x.Busy));break;}
+            case "Rect2" or "Color":{
+                // A rectangle is made of four numbers, of two points or of a point and two numbers. A colour is made of numbers or of a colour and how much it covers.
+                var v=Seq(args.Value.Select(x=>(Func<Ex>)(()=>Value(x.Expression))).ToArray());string kinds=string.Concat(args.Value.Select(x=>T(x.Expression) is INamedTypeSymbol {TypeKind:TypeKind.Struct} q&&!Numeric(q)?"v":"n"));
+                string how=t.Name=="Color"?kinds switch{"vn"=>"R.veil",_ when kinds.All(k=>k=='n')&&kinds.Length>=3=>"R.color",_=>""}:kinds switch{"nnnn"=>"R.rect","vv"=>"R.rectOf","vnn"=>"R.rectAt","nnv"=>"R.rectTo",_=>""};
+                made=how==""?Fail(n,"new "+t.Name+" of "+kinds):new($"{how}({string.Join(",",v)})",10,v.Any(x=>x.Busy));break;}
             case "Random":made=new($"R.random({Value(args.Value[0].Expression)})",10,true);break;
             case "String":{var v=Seq(()=>Value(args.Value[0].Expression),()=>Value(args.Value[1].Expression));made=new($"string.rep(utf8.char({v[0]}),{v[1]})");break;}
             default:made=Fail(n,"new "+t);break;
@@ -321,19 +341,24 @@ sealed partial class Body {
         }
         if(s.MethodKind==MethodKind.LocalFunction)return new($"{Local(s.OriginalDefinition)}({Args(s,given)})",10,true);
         if(w.Ours(s)){
-            if(w.Skip(s.ReducedFrom??s)){
+            if(w.Skip(s.ReducedFrom??s)&&!w.Screens){
                 if(s.Name=="Copy")return new($"R.deep({self()})",10,true);
                 return Fail(i,"a member that Roblox does not have");
             }
+            if(s.Name=="Go"&&s.ContainingType.Name=="Main"||s.Name=="Firm"&&s.ContainingType.Name=="Main")return Order(i,s);
+            if(s.Name=="Copy"&&s.ContainingType.Name=="Rulebook"||w.Screens&&s is {Name:"Copy",ContainingType.Name:"Policy"}&&w.Skip(s))return new($"R.deep({self()})",10,true);
             if(s.ReducedFrom!=null){string rest="";var q=Seq(self,()=>{rest=Args(s,given);return new("");});return new($"{w.Global(s.ContainingType)}.{w.Name(s)}({q[0]}{(rest==""?"":","+rest)})",10,true);}
             if(s.IsStatic)return new($"{w.Global(s.ContainingType)}.{w.Name(s)}({Args(s,given)})",10,true);
             string args="";var on=Seq(self,()=>{args=Args(s,given);return new("");});return new($"{on[0].At(10)}:{w.Name(s)}({args})",10,true);
         }
         Ex[] V(params Func<Ex>[] first)=>Seq([..first,..given.Select(a=>(Func<Ex>)(()=>Value(a.Expression)))]);
         string owner=s.ContainingType.Name;string id=owner+"."+s.Name;
+        // The engine: points, rectangles and colours have the same methods in Luau, drawing is a method of the screen.
+        if(owner is "Vector2" or "Rect2" or "Color"&&!s.IsStatic){var v=V(self);return new($"{v[0].At(10)}:{s.Name}({string.Join(",",v.Skip(1))})",10,v.Any(x=>x.Busy));}
+        if(owner=="CanvasItem"&&s.Name.StartsWith("Draw"))return new($"self:{s.Name}({Args(s,given)})",10,true);
         if(owner=="Math"){
             var v=V();string all=string.Join(",",v);bool busy=v.Any(x=>x.Busy);
-            return s.Name switch{"Max"=>new($"math.max({all})",10,busy),"Min"=>new($"math.min({all})",10,busy),"Clamp"=>new($"math.clamp({all})",10,busy),"Abs"=>new($"math.abs({all})",10,busy),"Floor"=>new($"math.floor({all})",10,busy),
+            return s.Name switch{"Sign"=>new($"math.sign({all})",10,busy),"Cos"=>new($"math.cos({all})",10,busy),"Max"=>new($"math.max({all})",10,busy),"Min"=>new($"math.min({all})",10,busy),"Clamp"=>new($"math.clamp({all})",10,busy),"Abs"=>new($"math.abs({all})",10,busy),"Floor"=>new($"math.floor({all})",10,busy),
                 "Ceiling"=>new($"math.ceil({all})",10,busy),"Sqrt"=>new($"math.sqrt({all})",10,busy),"Exp"=>new($"math.exp({all})",10,busy),"Log"=>new($"math.log({all})",10,busy),"Log10"=>new($"math.log10({all})",10,busy),"Log2"=>new($"math.log({all},2)",10,busy),
                 "Pow"=>new($"math.pow({all})",10,busy),"Sin"=>new($"math.sin({all})",10,busy),"Round"=>new($"R.round({all})",10,busy),_=>Fail(i,"no translation of Math."+s.Name)};
         }
@@ -343,6 +368,38 @@ sealed partial class Body {
             case "Double.IsInfinity":return new($"math.abs({V()[0]})==math.huge",Ex.Compare);
             case "Double.IsNegativeInfinity":return new($"{V()[0].At(Ex.Join)}==-math.huge",Ex.Compare);
             case "Double.ToString":return given.Count==0?new($"R.text({self()})"):new($"R.format({self()},{Value(given[0].Expression)})");
+            case "Object.ReferenceEquals":{var v=V();return new($"rawequal({v[0]},{v[1]})");}
+            case "JsonSerializer.Serialize":return new($"R.mark({Value(given[0].Expression)})");
+            case "HashSet.Contains":{var v=V(self);return new($"{v[0].At(10)}.m[{v[1]}]~=nil",Ex.Compare);}
+            case "HashSet.Add":{var v=V(self);return new($"R.join({v[0]},{v[1]})",10,true);}
+            case "HashSet.Clear":return new($"R.wipe({self()})",10,true);
+            case "HashSet.RemoveWhere":{var v=V(self);return new($"R.dropWhere({v[0]},{v[1]})",10,true);}
+            case "IEnumerable.Contains":{var v=V(self);return new($"R.find({v[0]},{v[1]})>0",Ex.Compare);}
+            case "MemoryExtensions.IndexOf":{var v=access!=null&&s.ReducedFrom!=null?Seq(()=>Value(access.Expression),()=>Value(given[0].Expression)):V();return Shifted($"(table.find({v[0]},{v[1]}) or 0)");}
+            case "List.FindLastIndex" when given.Count==1:return Search(access?.Expression,given[0].Expression,2);
+            case "List.Reverse" when given.Count==0:return new($"R.turn({self()})",10,true);
+            case "List.GetRange":{var v=V(self);return new($"R.slice({v[0]},{v[1]},{v[1]}+{v[2]})");}
+            case "List.InsertRange":{var v=V(self);return new($"R.insert({v[0]},{v[1]},{v[2]})",10,true);}
+            case "Int32.Parse":return new($"tonumber({V()[0]})");
+            case "String.Replace":{var v=V(self);return Whole(T(given[0].Expression))?new($"R.replace({v[0]},utf8.char({v[1]}),utf8.char({v[2]}))"):new($"R.replace({v[0]},{v[1]},{v[2]})");}
+            case "String.TrimEnd":{var v=V(self);return new($"R.trimEnd({string.Join(",",v)})");}
+            case "String.TrimStart" when given.Count==0:return new($"R.trimStart({self()})");
+            case "String.IsNullOrEmpty":{var v=Hold(V()[0]);return new($"{v}==nil or {v}==\"\"",Ex.Or);}
+            case "String.IndexOf" when given.Count==1&&!Whole(T(given[0].Expression)):{var v=V(self);return new($"R.indexOf({v[0]},{v[1]})");}
+            case "Char.ToUpper":return new($"R.upperChar({V()[0]})");
+            case "Char.IsUpper":return new($"R.isUpper({V()[0]})");
+            case "Char.IsDigit":{var v=Hold(V()[0]);return new($"{v}>=48 and {v}<=57",Ex.And);}
+            case "Char.ToString":return new($"utf8.char({self()})");
+            case "Random.Next":{var v=V();return new($"math.random({v[0]},{Shift(v[1],-1)})",10,true);}
+            case "Regex.Replace":return new($"R.swapWord({Value(given[0].Expression)},{Value(((InvocationExpressionSyntax)given[1].Expression.DescendantNodes().OfType<InvocationExpressionSyntax>().First()).ArgumentList.Arguments[0].Expression)},{Value((ExpressionSyntax)((LambdaExpressionSyntax)given[2].Expression).Body)})");
+            case "DisplayServer.ClipboardSet":return new($"self:Clip({V()[0]})",10,true);
+            case "FileAccess.FileExists":return new("false"); // Roblox has no files from older versions
+            case "CultureInfo.GetCultureInfo":return new("\"ru\"");
+            case "Mathf.Sqrt" or "Mathf.Sin" or "Mathf.Cos":return new($"math.{s.Name.ToLower()}({V()[0]})");
+            case "MathF.Round":return new($"R.round({V()[0]})");
+            case "Mathf.PosMod":{var v=V();return new($"{v[0].At(Ex.Mul)}%{v[1].At(Ex.Unary)}",Ex.Mul);}
+            case "Geometry2D.IsPointInPolygon":{var v=V();return new($"R.within({v[0]},{v[1]})");}
+            case "Int32.ToString" or "Int64.ToString" when given.Count>0:return new($"R.format({self()},{Value(given[0].Expression)})");
             case "Int32.ToString" or "Int64.ToString":return new($"R.whole({self()})");
             case "Char.ToLower":return new($"R.lowerChar({V()[0]})");
             case "Char.IsLower":return new($"R.isLower({V()[0]})");
@@ -371,7 +428,7 @@ sealed partial class Body {
             case "List.Insert":{var v=V(self);return new($"table.insert({v[0]},{Shift(v[1],1)},{v[2]})",10,true);}
             case "List.Clear":return new($"table.clear({self()})",10,true);
             case "List.RemoveAt":{var v=V(self);return new($"table.remove({v[0]},{Shift(v[1],1)})",10,true);}
-            case "List.Remove":{var v=V(self);return new($"R.remove({v[0]},{v[1]})",10,true);}
+            case "List.Remove":{var v=V(self);return new($"R.remove{(Alike(s.ContainingType.TypeArguments[0])?"Same":"")}({v[0]},{v[1]})",10,true);}
             case "List.RemoveAll":{var v=V(self);return new($"R.removeAll({v[0]},{v[1]})",10,true);}
             case "List.RemoveRange":{var v=V(self);return new($"R.cut({v[0]},{v[1]},{v[2]})",10,true);}
             case "List.IndexOf":{var v=V(self);return Shifted(Alike(s.ContainingType.TypeArguments[0])?$"R.find({v[0]},{v[1]})":$"(table.find({v[0]},{v[1]}) or 0)");}
@@ -390,6 +447,16 @@ sealed partial class Body {
             case "CollectionExtensions.GetValueOrDefault":{var v=Seq([()=>Value(access?.Expression??given[0].Expression),..given.Skip(access!=null&&s.ReducedFrom!=null?0:1).Select(a=>(Func<Ex>)(()=>Value(a.Expression)))]);string zero=v.Length>2?v[2].At(Ex.And):w.Zero(s.TypeArguments[1]);return zero=="nil"?new($"{v[0].At(10)}.m[{v[1]}]"):new($"{v[0].At(10)}.m[{v[1]}] or {zero}",Ex.Or);}
         }
         return Fail(i,"no translation of "+s.ToDisplayString());
+    }
+    // Go(()=>g.Hire(Us,5)) sends the name of the rule and what it takes to the server.
+    Ex Order(InvocationExpressionSyntax i,IMethodSymbol s){
+        var args=i.ArgumentList.Arguments;var parts=new List<string>();
+        foreach(var a in args){
+            var e=a.Expression;if(e is ParenthesizedLambdaExpressionSyntax {Body:InvocationExpressionSyntax c}&&M(c).GetSymbolInfo(c).Symbol is IMethodSymbol {ContainingType.Name:"World"} m&&s.Parameters[parts.Count].Type.Name=="Expression")
+                parts.Add($"function() return \"{m.Name}\",{Args(m,c.ArgumentList.Arguments)} end");
+            else parts.Add(Value(e,s.Parameters[parts.Count].Type).S);
+        }
+        return new($"self:{s.Name}({string.Join(",",parts)})",10,true);
     }
     static Ex Shifted(string s)=>new(s+"-1",Ex.Add);
 }

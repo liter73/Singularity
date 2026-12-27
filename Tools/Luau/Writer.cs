@@ -6,14 +6,28 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Singularity.Luau;
 
 // Declarations: classes, records, enums, static fields in the order they need each other, and the shape of everything that is saved.
-sealed class Writer(CSharpCompilation all,List<SyntaxTree> trees){
+sealed class Writer(CSharpCompilation all,List<SyntaxTree> trees,bool screens=false){
     // Files, reflection and JSON belong to .NET. Roblox has its own versions of these members in Roblox/src/shared/Kernel.
     static readonly HashSet<string> Skipped=["Codes","Orders","Order","World.Encode","World.Decode","World.Widen","World.Bytes","World.Read","World.Print","World.Become","World.fields","World.Alive","World.Graft","World.Same",
         "Epilogue.Pack","Epilogue.Open","Epilogue.Sum","Epilogue.Encode","Epilogue.Read","Epilogue.Parse","Rulebook.Copy"];
+    // Screens: whole files and single members that touch the computer (windows, files, sockets, keys, drawing itself). Roblox has its own ones in Roblox/src/client.
+    static readonly HashSet<string> OwnFiles=["Audio","Router","Scenarios","Evening","Friends"];
+    static readonly HashSet<string> Own=[..("_Ready Preview _Notification _Process _Input _Draw hit t Main Hits hit "+
+        "Face sans bold mono f Seen Place nights Night styles Box Panel Shade R Dot Put Len Hair "+
+        "Blank blanks blankOrder Field TypeKey Fill named Link Drawn Press PressLast Slide ClickAt Sees SendSlide Slider slide slideKey slideNow slideNext slideRest SlidePause slideAt slideZoom "+
+        "Hex SettingsPath Shelves Widths Paces Windowed Themes Act Acts keys Is KeyName KeyOf OpenSettings KeepSettings ForgetSettings full WidthOf HeightOf ShowWindow Widen SettingsPane ScreenRows SoundRows KeyRows Bind NetRows DataRows Version "+
+        "router scout door gate shown outside doorDraft Full MatchFolder keyFile secret Secret Myself copies copiesRead Copies Seat OpenRoom Resume Join JoinTyped LeaveParty QuitParty TakeOver Code Findings StopScout RunParty Heir Follow Go "+
+        "LoadStudio SaveStudio StudioKey RunStudio NextMonth StepStudio shade DrawWindow StudioMenu Quit WelcomeKey DrawNav sheets Country DrawWelcome RoomKey "+
+        "PastPath SlotPath StudioPath brew ReadCards ReadPasts KeepPast KeepPasts StartCampaign Brew Enter ContinueCampaign Erase AskKey DrawNet DrawCalling DrawInvite codeKept codeAt previewRooms DrawReturning ShutBox MatchMenu").Split(' ')];
+    public bool Hand(ISymbol s)=>screens&&(s.ContainingType is {Name:"Main"} or {Name:"Hits"}?Own.Contains(s.Name):false);
+    bool Mine(SyntaxTree t)=>!OwnFiles.Contains(Path.GetFileNameWithoutExtension(t.FilePath));
     public readonly List<string> Faults=new();
     public readonly HashSet<string> Used=new();
     public CSharpCompilation All=>all;
-    public SemanticModel Of(SyntaxNode n)=>all.GetSemanticModel(n.SyntaxTree);
+    readonly Dictionary<SyntaxTree,SemanticModel> models=new();
+    public SemanticModel Of(SyntaxTree t)=>models.TryGetValue(t,out var m)?m:models[t]=all.GetSemanticModel(t);
+    public SemanticModel Of(SyntaxNode n)=>Of(n.SyntaxTree);
+    public bool Screens=>screens;
     public void Fault(SyntaxNode n,string what){var at=n.GetLocation().GetLineSpan();Faults.Add($"{Path.GetFileName(at.Path)}:{at.StartLinePosition.Line+1}: {what}: {(n.ToString().Length>90?n.ToString()[..90]:n)}");}
     public bool Ours(ISymbol s)=>s!=null&&SymbolEqualityComparer.Default.Equals(s.ContainingAssembly,all.Assembly);
     static readonly HashSet<string> Words=["and","break","do","else","elseif","end","false","for","function","if","in","local","nil","not","or","repeat","return","then","true","until","while","continue","type","export","self","math","table","string","utf8","R","D"];
@@ -37,19 +51,19 @@ sealed class Writer(CSharpCompilation all,List<SyntaxTree> trees){
     public static bool Auto(IPropertySymbol p)=>!p.IsIndexer&&(p.DeclaringSyntaxReferences.Length==0||p.DeclaringSyntaxReferences[0].GetSyntax() is ParameterSyntax||
         p.DeclaringSyntaxReferences[0].GetSyntax() is PropertyDeclarationSyntax {ExpressionBody:null} d&&d.AccessorList!.Accessors.All(a=>a.Body==null&&a.ExpressionBody==null));
     public string Zero(ITypeSymbol t)=>t.OriginalDefinition.SpecialType==SpecialType.System_Nullable_T||!t.IsValueType?"nil":t.SpecialType==SpecialType.System_Boolean?"false":
-        t is INamedTypeSymbol {IsTupleType:true} u?"{"+string.Join(",",u.TupleElements.Select(e=>Zero(e.Type)))+"}":"0";
+        t.ContainingNamespace?.Name=="Godot"?t.Name switch{"Vector2"=>"R.v2(0,0)","Rect2"=>"R.rect(0,0,0,0)",_=>"0"}:t is INamedTypeSymbol {IsTupleType:true} u?"{"+string.Join(",",u.TupleElements.Select(e=>Zero(e.Type)))+"}":"0";
 
     IEnumerable<INamedTypeSymbol> Types(){
-        foreach(var tree in trees){var m=all.GetSemanticModel(tree);foreach(var d in tree.GetRoot().DescendantNodes().OfType<BaseTypeDeclarationSyntax>())yield return (INamedTypeSymbol)m.GetDeclaredSymbol(d)!;}
+        foreach(var tree in trees.Where(Mine)){var m=Of(tree);foreach(var d in tree.GetRoot().DescendantNodes().OfType<BaseTypeDeclarationSyntax>())yield return (INamedTypeSymbol)m.GetDeclaredSymbol(d)!;}
     }
     // Static fields wait for those they are computed from, also through the methods they call.
     List<(ISymbol Symbol,ExpressionSyntax Value)> Statics(){
         var list=new List<(ISymbol Symbol,ExpressionSyntax Value)>();
-        foreach(var tree in trees){
-            var m=all.GetSemanticModel(tree);
+        foreach(var tree in trees.Where(Mine)){
+            var m=Of(tree);
             foreach(var n in tree.GetRoot().DescendantNodes()){
-                if(n is VariableDeclaratorSyntax {Parent.Parent:FieldDeclarationSyntax} v&&m.GetDeclaredSymbol(v) is IFieldSymbol {IsStatic:true} f&&!Skip(f))list.Add((f,v.Initializer?.Value));
-                if(n is PropertyDeclarationSyntax q&&m.GetDeclaredSymbol(q) is IPropertySymbol {IsStatic:true} p&&Auto(p)&&!Skip(p))list.Add((p,q.Initializer?.Value));
+                if(n is VariableDeclaratorSyntax {Parent.Parent:FieldDeclarationSyntax} v&&m.GetDeclaredSymbol(v) is IFieldSymbol {IsStatic:true} f&&!Skip(f)&&!Hand(f))list.Add((f,v.Initializer?.Value));
+                if(n is PropertyDeclarationSyntax q&&m.GetDeclaredSymbol(q) is IPropertySymbol {IsStatic:true} p&&Auto(p)&&!Skip(p)&&!Hand(p))list.Add((p,q.Initializer?.Value));
             }
         }
         var where=list.ToDictionary(x=>x.Symbol,x=>x,SymbolEqualityComparer.Default);var known=new Dictionary<ISymbol,HashSet<ISymbol>>(SymbolEqualityComparer.Default);
@@ -71,11 +85,11 @@ sealed class Writer(CSharpCompilation all,List<SyntaxTree> trees){
     }
 
     public IEnumerable<(string Name,string Text)> Files(){
-        const string head="--!native\n--!optimize 2\n--!nocheck\n--!nolint\n-- Made by Tools/Luau from Domain. Change the C# file, not this one.\n";
+        string head=(screens?"":"--!native\n")+"--!optimize 2\n--!nocheck\n--!nolint\n-- Made by Tools/Luau from "+(screens?"Game":"Domain")+". Change the C# file, not this one.\n";
         var modules=new List<string>();
-        foreach(var tree in trees){
-            string file=Path.GetFileNameWithoutExtension(tree.FilePath);var m=all.GetSemanticModel(tree);Used.Clear();var text=new StringBuilder();
-            foreach(var d in tree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>()){var t=(INamedTypeSymbol)m.GetDeclaredSymbol(d)!;if(!Skip(t))Declare(t,d,text);}
+        foreach(var tree in trees.Where(Mine)){
+            string file=Path.GetFileNameWithoutExtension(tree.FilePath);var m=Of(tree);Used.Clear();var text=new StringBuilder();
+            foreach(var d in tree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>()){var t=(INamedTypeSymbol)m.GetDeclaredSymbol(d)!;if(!Skip(t)&&!Hand(t))Declare(t,d,text);}
             if(text.Length==0)continue;modules.Add(file);
             yield return (file,head+"return function(D,R)\n"+Head()+text+"end\n");
         }
@@ -88,6 +102,7 @@ sealed class Writer(CSharpCompilation all,List<SyntaxTree> trees){
         }
         // A function may hold two hundred locals, so the values are split between several.
         yield return ("Values",head+"return function(D,R)\n"+Head()+fields+"end\n");
+        if(screens){yield return ("Index",Index(modules));yield break;}
         var shape=new StringBuilder("-- Made by Tools/Luau from Domain.\nlocal S={}\n");
         foreach(var t in Types().Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default).Where(t=>!t.IsStatic&&t.TypeKind!=TypeKind.Enum&&!Skip(t)))
             shape.Append($"S.{TypeName(t)}={{{string.Join(",",Saved(t).Select(p=>$"{{\"{p.Name}\",{Describe(p.Type)}}}"))}}}\n");
@@ -96,8 +111,9 @@ sealed class Writer(CSharpCompilation all,List<SyntaxTree> trees){
         shape.Append("}\n-- Names of enumerations.\nS.Enums={\n");
         foreach(var t in Types().Where(t=>t.TypeKind==TypeKind.Enum))shape.Append($"\t{TypeName(t)}={{{string.Join(",",t.GetMembers().OfType<IFieldSymbol>().Select(f=>$"{f.Name}={f.ConstantValue}"))}}},\n");
         yield return ("Shape",shape+"}\nreturn S\n");
-        yield return ("Index","-- Made by Tools/Luau from Domain.\nreturn {Classes={"+string.Join(",",Types().Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default).Where(t=>t.TypeKind!=TypeKind.Enum&&!Skip(t)).Select(t=>$"\"{TypeName(t)}\""))+"},Files={"+string.Join(",",modules.Select(x=>$"\"{x}\""))+"}}\n");
+        yield return ("Index",Index(modules));
     }
+    string Index(List<string> modules)=>"-- Made by Tools/Luau.\nreturn {Classes={"+string.Join(",",Types().Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default).Where(t=>t.TypeKind!=TypeKind.Enum&&!Skip(t)).Select(t=>$"\"{TypeName(t)}\""))+"},Files={"+string.Join(",",modules.Select(x=>$"\"{x}\""))+"}}\n";
     string Head()=>Used.Count==0?"":"local "+string.Join(",",Used.Order(StringComparer.Ordinal))+"="+string.Join(",",Used.Order(StringComparer.Ordinal).Select(n=>"D."+n))+"\n";
     static IEnumerable<IPropertySymbol> Saved(INamedTypeSymbol t)=>t.GetMembers().OfType<IPropertySymbol>().Where(p=>!p.IsStatic&&p.Name!="EqualityContract"&&Auto(p)&&!p.GetAttributes().Any(a=>a.AttributeClass!.Name=="JsonIgnoreAttribute"));
     // Types for the reader and writer of saves: a letter for a plain value, a table for a list, a dictionary or a tuple, a name for a class.
@@ -115,7 +131,7 @@ sealed class Writer(CSharpCompilation all,List<SyntaxTree> trees){
         return "\"-\"";
     }
     IEnumerable<(string,string[],bool[])> Commands(){
-        var tree=trees.First(t=>t.FilePath.EndsWith("Orders.cs"));var m=all.GetSemanticModel(tree);
+        var tree=trees.First(t=>t.FilePath.EndsWith("Orders.cs"));var m=Of(tree);
         var field=tree.GetRoot().DescendantNodes().OfType<VariableDeclaratorSyntax>().First(v=>v.Identifier.Text=="names");
         foreach(var n in field.DescendantNodes().OfType<InvocationExpressionSyntax>()){
             string name=((MemberAccessExpressionSyntax)n.ArgumentList.Arguments[0].Expression).Name.Identifier.Text;
@@ -131,7 +147,7 @@ sealed class Writer(CSharpCompilation all,List<SyntaxTree> trees){
         bool first=SymbolEqualityComparer.Default.Equals(t,t)&&t.DeclaringSyntaxReferences[0].GetSyntax()==d;
         if(first&&!t.IsStatic)Construct(t,name,text);
         foreach(var x in d.Members){
-            var s=m.GetDeclaredSymbol(x);if(s!=null&&Skip(s))continue;
+            var s=m.GetDeclaredSymbol(x);if(s!=null&&(Skip(s)||Hand(s)))continue;
             if(x is MethodDeclarationSyntax f){
                 var symbol=(IMethodSymbol)s!;var b=new Body(this);
                 text.Append(b.Function($"function {name}{(symbol.IsStatic?".":":")}{Name(symbol)}",symbol,f.Body,f.ExpressionBody?.Expression,Hot(symbol,f)));
@@ -153,7 +169,7 @@ sealed class Writer(CSharpCompilation all,List<SyntaxTree> trees){
         var parts=new List<string>();
         if(lead!=null&&t.IsRecord)foreach(var p in lead.Parameters)parts.Add($"{Safe(p.Name)}={b.Local(p)}");
         foreach(var p in t.GetMembers()){
-            if(p.IsStatic||p.IsImplicitlyDeclared)continue;var type=p is IPropertySymbol q&&Auto(q)?q.Type:p is IFieldSymbol f?f.Type:null;if(type==null)continue;
+            if(p.IsStatic||p.IsImplicitlyDeclared||Hand(p)||!Mine(p.DeclaringSyntaxReferences[0].SyntaxTree))continue;var type=p is IPropertySymbol q&&Auto(q)?q.Type:p is IFieldSymbol f?f.Type:null;if(type==null)continue;
             var syntax=p.DeclaringSyntaxReferences[0].GetSyntax();if(syntax is ParameterSyntax)continue;
             var value=syntax is PropertyDeclarationSyntax a?a.Initializer?.Value:(syntax as VariableDeclaratorSyntax)?.Initializer?.Value;
             string e=value==null?Zero(type):b.Take(value,type);if(e!="nil")parts.Add($"{Safe(p.Name)}={e}");

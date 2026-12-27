@@ -23,6 +23,7 @@ sealed partial class Body(Writer w){
     readonly List<string> hoisted=new();
     readonly Stack<Ex> holes=new(); // what stands before the dot in a?.b
     int assigned;
+    string back; // the only ref parameter of the member: its last value is what the member returns
     SemanticModel M(SyntaxNode n)=>w.Of(n);
     ITypeSymbol T(ExpressionSyntax e){var i=M(e).GetTypeInfo(e);return i.Type??i.ConvertedType;}
     Ex Fail(SyntaxNode n,string what){w.Fault(n,what);return new("nil");}
@@ -50,9 +51,9 @@ sealed partial class Body(Writer w){
     }
     public string Function(string head,IMethodSymbol s,BlockSyntax block,ExpressionSyntax arrow,bool hot){
         var args=s.Parameters.Select(p=>Local(p)).ToArray();
-        foreach(var p in s.Parameters)if(p.RefKind!=RefKind.None)w.Fault(s.DeclaringSyntaxReferences[0].GetSyntax(),"ref and out parameters");
+        foreach(var p in s.Parameters)if(p.RefKind==RefKind.Ref&&s.ReturnsVoid&&back==null)back=Local(p);else if(p.RefKind!=RefKind.None)w.Fault(s.DeclaringSyntaxReferences[0].GetSyntax(),"ref and out parameters");
         Defaults(s);if(hot)o.Add("if R.tick then R.tick() end");
-        Run(block,arrow,!s.ReturnsVoid);
+        Run(block,arrow,!s.ReturnsVoid);if(back!=null)o.Add("return "+back);
         return head+"("+string.Join(",",args)+")\n"+Text(1,null)+"end\n";
     }
     public void Run(BlockSyntax block,ExpressionSyntax arrow,bool gives){
@@ -87,7 +88,7 @@ sealed partial class Body(Writer w){
             case ExpressionStatementSyntax e:Effect(e.Expression);break;
             case LocalDeclarationStatementSyntax d:if(d.UsingKeyword!=default)w.Fault(s,"using");Declare(d.Declaration);break;
             case ReturnStatementSyntax r:{
-                if(r.Expression==null){o.Add("do return end");break;}
+                if(r.Expression==null){o.Add(back!=null?$"do return {back} end":"do return end");break;}
                 var e=Value(r.Expression,M(r.Expression).GetTypeInfo(r.Expression).ConvertedType);bool last=r.Parent is BlockSyntax p?p.Statements[^1]==r:true;o.Add(last?"return "+e:$"do return {e} end");break;}
             case BreakStatementSyntax:o.Add(s.Parent is BlockSyntax or SwitchSectionSyntax&&!Last(s)?"do break end":"break");break;
             case ContinueStatementSyntax:o.Add("continue");break;
@@ -233,6 +234,7 @@ sealed partial class Body(Writer w){
             case ParenthesizedExpressionSyntax p:Effect(p.Expression);break;
             case ConditionalAccessExpressionSyntax c:{
                 var t=Hold(Value(c.Expression));o.Add($"if {t}~=nil then");holes.Push(t);Nest(()=>Effect(c.WhenNotNull));holes.Pop();o.Add("end");break;}
+            case InvocationExpressionSyntax i when i.ArgumentList.Arguments.FirstOrDefault(a=>a.RefKindKeyword.IsKind(SyntaxKind.RefKeyword)) is {} last:{var v=Value(e);o.Add($"{Place(last.Expression)}={v}");break;}
             default:{
                 var v=Value(e);if(v.S.EndsWith(')')&&v.Rank==10&&!v.S.StartsWith('(')&&!v.S.StartsWith("if "))o.Add(v.S);else if(v.Busy)o.Add($"local _={v}");break;}
         }
@@ -305,7 +307,7 @@ sealed partial class Body(Writer w){
         if(Text(t))return e is ConditionalAccessExpressionSyntax?$"R.text({v})":v.At(Ex.Add);
         if(t?.SpecialType==SpecialType.System_Char)return $"utf8.char({v})";
         if(Bare(t)?.SpecialType is SpecialType.System_Boolean)return $"R.text({v})";
-        if(Bare(t)?.TypeKind==TypeKind.Enum){Fail(e,"name of an enumeration in a text");}
+        if(Bare(t)?.TypeKind==TypeKind.Enum&&!w.Screens){Fail(e,"name of an enumeration in a text");}
         return Whole(t)&&!Maybe(t)?$"R.whole({v})":$"R.text({v})";
     }
 }
