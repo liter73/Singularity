@@ -46,8 +46,13 @@ public partial class Main {
             Settled(()=>party.Room.Chairs[^1].Ready);foreach(var a in args)if(a.StartsWith("rules"))ruleShelf=a[5]-'0';return;
         }
         MatchWith(people,rules,month,guest);
-        var one=friends[0].World;var s=one.Studios[friends[0].Mine];
-        if(args.Contains("offer")){friends[0].Do(Orders.From(one,()=>one.Offer(s,one.Studios[g.Seat],new Terms(0,0,0,s.Reached.Where(r=>r.Value>=1).Select(r=>r.Key).Take(1).ToArray()),new Terms(s.Cash/40),6,true)));Settled(()=>Incoming().Length>0);}
+        var one=friends[0].World;
+        if(args.Contains("offer")){
+            // The friend with the most free power lets some of it at a fair price.
+            var from=friends.MaxBy(f=>one.Lendable(one.Studios[f.Mine]));var a=from.World.Studios[from.Mine];var me=from.World.Studios[g.Seat];
+            var give=new Terms(PF:Math.Floor(Math.Min(from.World.Lendable(a),me.Cash*.15/(from.World.RentPrice()*6))));
+            from.Do(Orders.From(from.World,()=>from.World.Offer(a,me,give,new Terms((long)from.World.Price(a,me,give,6)/100_000*100_000),6,true)));Settled(()=>Incoming().Length>0);
+        }
         if(args.Contains("said")){friends[^1].Say("Кто строит в Техасе? Там осталось мало сети.");Settled(()=>party.Talk.Count(x=>x.From>=0)>0);party.Say("Я. Могу сдать вам мощность до лета.");}
         if(args.Contains("halt")){friends[^1].Halt(true);Settled(()=>party.Halted>=0);}
         if(args.Contains("over")){foreach(var f in friends)f.SetReady(true);party.SetReady(true);Settled(()=>g.Over);}

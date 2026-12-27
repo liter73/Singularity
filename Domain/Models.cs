@@ -112,7 +112,7 @@ public sealed partial class World {
         }
         Add(gift,"Открытия исследователей");Add(lift,kind switch{Origin.Student=>"Уроки большой модели",Origin.Update=>"Свежие тексты",_=>"Дообучение"});
         if(scars>0)Add(Enumerable.Repeat(-(double)Scar*scars,t.Length).ToArray(),"След от срыва");
-        Add(fixes,"Правки после выпуска");
+        if(fixes!=null){Add(fixes.Select(v=>Math.Max(0,v)).ToArray(),"Правки после выпуска");Add(fixes.Select(v=>Math.Min(0,v)).ToArray(),"Не хватило закрытых текстов и оценщиков");}
         return t;
     }
     public const int Scar=18;

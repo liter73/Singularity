@@ -505,6 +505,10 @@ static partial class CampaignTests {
             while(!w.Over){Bot.Play(w,w.Me);w.Step();if(w.Month%24==0)sales.Add(w.Me.Sales());
                 foreach(var s in w.Studios)Expect(s.Train+s.Serve<=1+1e-9&&s.PF()>=0&&double.IsFinite(s.PF())&&s.Offers.All(o=>double.IsFinite(o.Clients)&&o.Clients>=0)&&s.Sites.All(x=>x.Draw()<=x.MW+1e-6),"numbers stay sound");}
             foreach(var t in States.All)Expect(w.Studios.Where(s=>!s.Closed).Sum(s=>s.Sites.Where(x=>x.State==t.Code).Sum(x=>x.Claim()))<=States.Grid(t,w.Month)+1e-6,"the grid of "+t.Name);
+            // What strangers give away does not outrun the flagships of the studios.
+            foreach(var gift in w.Commons.Where(m=>m.Home==0)){
+                double second=w.Studios.Select(s=>s.Made.Where(m=>m.Out>=0&&m.Out<=gift.Made&&m.Home==0).Select(World.Mark).DefaultIfEmpty(0).Max()).OrderDescending().ElementAt(1);
+                Expect(World.Mark(gift)<=second+3,$"{gift.Name} is no stronger than the second studio: {World.Mark(gift):F0} and {second:F0}");}
             double grown=sales.Zip(sales.Skip(1)).Count(p=>p.Second>p.First)/(sales.Count-1d);
             var alive=w.Studios.Where(s=>!s.Closed).ToArray();return (Mine:!w.Me.Closed,Grown:grown,Rivals:alive.Count(s=>s!=w.Me),Large:alive.Average(s=>s.Made.Count(m=>m.Kind==Origin.New)/((w.Month-(Bot.Of(s)?.From??0))/12d)),States:w.Studios.SelectMany(s=>s.Sites.Where(x=>x.Kind==Plot.Own).Select(x=>x.State)).Distinct().Count(),Place:w.Place(w.Me),Lost:alive.Count(s=>s.Project!=null));
         }).ToArray();

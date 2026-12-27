@@ -163,10 +163,18 @@ public sealed partial class World {
         var d=Singularity.Commons.Plan(g);var n=Rules.Needs(d,Bends);
         // The authors know everything that is published.
         var craft=new Craft(Papers.ContainsKey);
-        var minds=Sum(d,Bends,1,craft.Points,null,Origin.New,0,null,null);
-        Commons.Add(new(){Name=g.Name,Family=g.Name,Owner=g.Author,Minds=minds,Design=d,Made=g.From,Open=g.Licence,Opened=g.From,Out=g.From,Gift=craft.Points,Scores=Rules.Tests(d,minds),Load=n.Load*craft.Load,Speed=Rules.SpeedOf(d,n,g.From)});
+        var minds=Sum(d,Bends,1,craft.Points,null,Origin.New,0,null,null);double lag=Trails(d,minds);double[] fixes=lag>0?Enumerable.Repeat(-lag,Traits.Count).ToArray():null;if(lag>0)minds=minds.Select(v=>v-lag).ToArray();
+        Commons.Add(new(){Name=g.Name,Family=g.Name,Owner=g.Author,Minds=minds,Fixes=fixes,Design=d,Made=g.From,Open=g.Licence,Opened=g.From,Out=g.From,Gift=craft.Points,Scores=Rules.Tests(d,minds),Load=n.Load*craft.Load,Speed=Rules.SpeedOf(d,n,g.From)});
         frees=null;
         Notes.Add(new(Month,"",$"{g.Author} открывает модель «{g.Name}». {g.Real}",g.Licence==Licence.Study,Topic.Release));
+    }
+    // Strangers have no closed texts and no paid raters. However large their model is, it is not stronger than the one of the second studio in the world.
+    double Trails(Design d,double[] minds){
+        double At(double less)=>Rules.Tests(d,minds.Select(v=>v-less).ToArray()).Take(Skills.Written).Average();
+        double second=Studios.Select(s=>s.Made.Where(m=>m.Out>=0&&m.Home==d.Set[Knobs.Home]).Select(m=>Mark(m)).DefaultIfEmpty(0).Max()).OrderDescending().ElementAtOrDefault(1);
+        if(second<=0||At(0)<=second)return 0;
+        double low=0,high=1000;while(high-low>.5){double mid=(low+high)/2;if(At(mid)>second)low=mid;else high=mid;}
+        return Math.Ceiling(high);
     }
     // Changes made after the release stay in the reasons of the marks.
     static void Mend(Model m,int skill,double points){

@@ -8,23 +8,27 @@ using System.Collections.Generic;
 // Open models of the world and the choice to open one's own.
 public partial class Main {
     int openAt,licence=3;
+    bool openStrong,openInside; // the strongest ones first, not the latest; how a model with many tests is made
     static readonly string[] Allowed={"","изучать","продавать с условиями","всё"};
     void StudioOpen(){
-        List("Открытые модели");var all=Memo("library",g.Seed+"|"+g.Month+"|"+Us.Models.Count+"|"+Us.Made.Count(m=>m.Open!=Licence.Closed),()=>g.Library().OrderByDescending(x=>x.Model.Opened).ThenBy(x=>x.Model.Name).ToArray());
+        List("Открытые модели");var all=Memo("library",openStrong+"|"+g.Seed+"|"+g.Month+"|"+Us.Models.Count+"|"+Us.Made.Count(m=>m.Open!=Licence.Closed),()=>(openStrong?g.Library().OrderBy(x=>x.Model.Home).ThenByDescending(x=>World.Mark(x.Model)):g.Library().OrderByDescending(x=>x.Model.Opened).ThenBy(x=>x.Model.Name)).ToArray());
         if(all.Length==0){
             Para("Первую открытую модель мир увидит в "+In(Commons.Gifts.Min(q=>q.From))+".",ListX+18,listY+20,ListW-36,15,dim);
             Mid("Открытых моделей пока нет","Открытую модель может скачать каждый. На ней строят свои модели, по ней учат маленькие, а часть покупателей обходится ею вместо платных.");
             Live("Открыть свою");Say("Можно открыть и свою модель. Её покупателей станет меньше, зато появятся разработчики, доверие и чужие улучшения.");LiveLink("Мои модели  ›",()=>OpenHall(2));return;
         }
-        int from=Turn(all.Length,10,ListX+16,Top+High-50);openAt=Math.Clamp(openAt,0,all.Length-1);
-        foreach(int i in Enumerable.Range(0,all.Length).Skip(from).Take(10)){int k=i;var z=all[i];Slim(z.Model.Name,Dates.Short(Math.Round(z.Model.Fans)),i==openAt,()=>openAt=k,z.Studio==Us?glow:cyan,Called(z.Author)+". Разработчиков: "+Dates.Short(Math.Round(z.Model.Fans)));}
+        int half=(ListW-34)/2;for(int i=0;i<2;i++){bool strong=i==1;Button(strong?"Сильные":"Новые",ListX+14+i*(half+6),listY,half,30,()=>{openStrong=strong;openAt=scroll=0;},openStrong==strong);}listY+=40;
+        int from=Turn(all.Length,9,ListX+16,Top+High-50);openAt=Math.Clamp(openAt,0,all.Length-1);
+        foreach(int i in Enumerable.Range(0,all.Length).Skip(from).Take(9)){int k=i;var z=all[i];Slim(z.Model.Name,openStrong?World.Mark(z.Model).ToString("0"):Dates.Short(Math.Round(z.Model.Fans)),i==openAt,()=>openAt=k,z.Studio==Us?glow:openStrong?null:cyan,Called(z.Author)+". Средняя оценка в тестах "+World.Mark(z.Model).ToString("0")+", разработчиков "+Dates.Short(Math.Round(z.Model.Fans))+".");}
         var x=all[openAt];var m=x.Model;var deal=Commons.Deals[(int)m.Open];
-        Mid(m.Name,$"{(x.Studio==Us?"Ваша модель":"Автор "+Called(x.Author))}, открыта в {In(m.Opened)}. {Params(m.Design.Size)} параметров, работает {Market.Where[m.Home]}.");
-        int y=Top+118;Put(bold,"Оценки в тестах",midX,y,17,ink);Put(sans,"черта отмечает лучшую модель в мире",midX+160,y,14,dim);y+=38;
-        int many=m.Scores.Count(v=>v>0),each=many>8?20:many>5?25:30;ScoreBars(m.Scores,y,each);Inside(m.Design,y+many*each+12);
+        int under=Mid(m.Name,$"{(x.Studio==Us?"Ваша модель":"Автор "+Called(x.Author))}, открыта в {In(m.Opened)}. {Params(m.Design.Size)} параметров, работает {Market.Where[m.Home]}.");
+        // Eight tests and the recipe do not fit on one page, so such a model has two.
+        int y=Math.Max(Top+118,under+22),many=m.Scores.Count(v=>v>0),each=many>7?28:many>5?25:30;bool two=many>7;float aside=midX+Len(bold,"Оценки в тестах",17)+18;
+        if(two){Button("Оценки",midX,y-21,130,30,()=>openInside=false,!openInside);Button("Как сделана",midX+136,y-21,150,30,()=>openInside=true,openInside);aside=midX+304;}else Put(bold,"Оценки в тестах",midX,y,17,ink);
+        if(two&&openInside)Inside(m.Design,y+44);else{Put(sans,"черта отмечает лучшую модель в мире",aside,y,14,dim);ScoreBars(m.Scores,y+38,each);if(!two)Inside(m.Design,y+38+many*each+12);}
         double fee=x.Studio==Us?g.Royalties(Us).GetValueOrDefault(m):0;Live("Что с ней можно делать");Rows("",[("Лицензия",deal.Name,m.Open==Licence.Free?mint:m.Open==Licence.Study?peach:null),("Разработчиков",Dates.Short(Math.Round(m.Fans)),null),("Чужих улучшений",m.Finds+" из "+Commons.Finds,null),..fee>0?new (string,string,Color?)[]{(OpenLab?"Платят за помощь":"Платят по лицензии",Usd(fee),mint)}:[]]);
         Say(deal.About,ink);liveY+=8;
-        var free=Enumerable.Range(0,Market.Niches.Length).Where(i=>g.FreeAt(i).Who?.Model==m&&g.Free(i)>.005).OrderByDescending(i=>g.Free(i)*g.Size(i,g.Month)).Take(4).ToArray();
+        var free=Enumerable.Range(0,Market.Niches.Length).Where(i=>g.FreeAt(i).Who?.Model==m&&g.Free(i)>.005).OrderByDescending(i=>g.Free(i)*g.Size(i,g.Month)).Take(large?3:4).ToArray();
         if(free.Length>0)Rows("Обходятся ею без студий",free.Select(i=>(Market.Niches[i].Name,Pct(g.Free(i)),(Color?)null)).ToArray());
         string block=g.TakeBlock(Us,x);bool own=x.Studio==Us;
         if(!own&&block=="")Say("Взятая модель сразу готова к продаже, но покупатели ценят её на "+Pct(1-World.Borrowed(new(){Owner="x"}))+" ниже, потому что она есть у всех. Каждое дообучение сокращает разницу."+(m.Open==Licence.Terms?$" Если клиентов в нише станет больше {Dates.Short(Commons.Quiet)}, автор возьмёт {Pct(Commons.Fee)} её дохода.":""));

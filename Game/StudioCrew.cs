@@ -17,7 +17,7 @@ public partial class Main {
         listY=Para("Продавцы, поддержка и люди на площадках приходят сами вместе с выручкой и серверами.",ListX+18,listY+18,ListW-36,14,dim);
         Facts("Расходы на людей",("Инженеры",Usd(c.Engineers*wage)),("Исследователи",Usd(c.Researchers*wage*People.Senior)),("Остальные",Usd(g.Payroll(Us)-World.Wages(Us,g.Month))),("Всего в месяц",Usd(g.Payroll(Us))));
 
-        double size=Math.Max(g.Tried(Us)*Us.Policy.Aim,Us.Project?.Design.Size??0);var d=Design.Basic(Knobs.StepOf(size));
+        double size=Math.Max(g.Target(Us),Us.Project?.Design.Size??0);var d=Design.Basic(Knobs.StepOf(size));
         int y=Mid("Команда","Инженеры готовят данные, ведут обучение и доводку. Исследователи изучают новое и ставят опыты. Новичков можно брать не больше десятой части в месяц: их нужно учить.");
         y+=20;Put(bold,$"Сколько месяцев займёт модель на {Params(d.Size)} параметров",midX,y,16,ink);
         double need=Math.Ceiling(Rules.Team(d.Size)),power=Math.Max(g.Force(Us),1e-6);var stages=g.Stages(Us,Origin.New,d,g.Guess(Us));

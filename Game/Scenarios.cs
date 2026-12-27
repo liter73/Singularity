@@ -68,7 +68,7 @@ public partial class Main {
         preview=false;SaveStudio();preview=true;string kept=g.Encode();Expect(LoadStudio()&&g.Encode()==kept,"save and load");
         // Tools and open models, in a later year.
         StudioPreview(["month75"]);
-        await Press("Модели");await Press("Открытые модели");await Press("Qwen3");int had=Us.Models.Count;await Press("Взять за основу");Expect(Us.Models.Count==had+1&&Us.Models[^1].Owner=="Alibaba","a base");
+        await Press("Модели");await Press("Открытые модели");await Press("Сильные");Expect(openStrong&&openAt==0,"the strongest open models");await Press("Новые");await Press("Qwen3");int had=Us.Models.Count;await Press("Взять за основу");Expect(Us.Models.Count==had+1&&Us.Models[^1].Owner=="Alibaba","a base");
         var mine=Us.Models[had-1];await Press(mine.Name);await Press("Открыть миру");await Press("С условиями");await Press("Открыть модель");await Press("Подтвердить");Expect(mine.Open==Licence.Terms&&kin==0,"an open model");
         await Press("Месяц  ›");Expect(mine.Fans>0,"developers");
         GD.Print("Release by steps, sale, windows, speeds, charts, pool, servers, cloud, investors, building and save: "+ok);GetTree().Quit(ok?0:1);
@@ -175,13 +175,13 @@ public partial class Main {
     }
     // Screens for a look at a later year, played by the same careful player as in the tests.
     void StudioPreview(string[] args){
-        var start=(Mode)args.Where(a=>a.StartsWith("mode")).Select(a=>a[4]-'0').FirstOrDefault();BeginStudio(World.Create(73,World.NoName,Starts.Of(start).Purses[1],"CA",start));large=args.Contains("large");
+        var start=(Mode)args.Where(a=>a.Length==5&&a.StartsWith("mode")).Select(a=>a[4]-'0').FirstOrDefault();BeginStudio(World.Create(73,World.NoName,Starts.Of(start).Purses[1],"CA",start));large=args.Contains("large");
         int until=args.Where(a=>a.StartsWith("month")).Select(a=>int.Parse(a[5..])).DefaultIfEmpty(0).First();
         while(g.Month<until&&!g.Over){
             Bot.Play(g,Us);g.Step();
         }
         foreach(var a in args){if(a.StartsWith("hall"))OpenHall(a[4]-'0',a.Length>5?a[5]-'0':0);}
-        if(args.Contains("free"))Us.Project=null;foreach(var a in args){if(a.StartsWith("land"))ShowLand(a[4..]);if(a.StartsWith("layer"))layer=a[5]-'0';if(a.StartsWith("job"))job=a[3]-'0';if(a.StartsWith("page"))modelView=a[4]-'0';}if(args.Contains("minds"))byMind=true;if(args.Contains("pins")){Pin(Pinned.Niche,5);Pin(Pinned.Model,1,g.Studios[1].Models.Count-1);}if(args.Contains("pin3"))Pin(Pinned.Studio,2);if(args.Contains("unfold"))unfold=true;if(args.Contains("menu"))menu=true;if(args.Contains("help"))guide=true;if(args.Contains("settings"))settings=true;MenuPreview(args);if(args.Contains("pair")){pinnedKey=Us.Models[^1];chosenKey=g.Studios[1].Models[^1];}foreach(var a in args)if(a.StartsWith("view"))traitView=new[]{"Обзор","Устройство","Умения","Тексты","Чувства","Работа","Рынок"}[a[4]-'0'];
+        if(args.Contains("free"))Us.Project=null;foreach(var a in args){if(a.StartsWith("land"))ShowLand(a[4..]);if(a.StartsWith("layer"))layer=a[5]-'0';if(a.StartsWith("job"))job=a[3]-'0';if(a.StartsWith("page"))modelView=a[4]-'0';}openStrong=args.Contains("strong");openInside=args.Contains("inside");if(args.Contains("minds"))byMind=true;if(args.Contains("pins")){Pin(Pinned.Niche,5);Pin(Pinned.Model,1,g.Studios[1].Models.Count-1);}if(args.Contains("pin3"))Pin(Pinned.Studio,2);if(args.Contains("unfold"))unfold=true;if(args.Contains("menu"))menu=true;if(args.Contains("help"))guide=true;if(args.Contains("settings"))settings=true;MenuPreview(args);if(args.Contains("pair")){pinnedKey=Us.Models[^1];chosenKey=g.Studios[1].Models[^1];}foreach(var a in args)if(a.StartsWith("view"))traitView=new[]{"Обзор","Устройство","Умения","Тексты","Чувства","Работа","Рынок"}[a[4]-'0'];
         nicheAt=hall==1?Us.Offers.Select(o=>o.Niche).Where(i=>GroupOf(i)==shelf).DefaultIfEmpty(Enumerable.Range(0,Market.Niches.Length).First(i=>GroupOf(i)==shelf)).Last():0;PreviewPlan(args);modelAt=Math.Max(0,Us.Models.Count-1);foreach(var a in args)if(a.StartsWith("model"))modelAt=Math.Max(0,Us.Models.Count-1-int.Parse(a[5..]));
         foreach(var a in args){if(a.StartsWith("branch")){branch=a[6]-'0';study=OfBranch(branch)[int.Parse(a[7..])].Code;}if(a.StartsWith("kin"))PlanKin(a[3]-'0',Us.Models[modelAt]);}
         if(args.Contains("poor"))Us.Cash=(long)(4.4*Math.Max(50_000,Us.Cash-g.Forecast(Us)));if(args.Contains("debt")){Us.Cash=-180_000;Us.Owes=g.Month-2;Us.Limit=g.Credit(Us);}

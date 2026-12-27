@@ -109,7 +109,7 @@ public partial class Main {
     // The race: a line for every studio, a bar for every generation from its flagship to the next one.
     void StudioRace(){
         var rows=g.Studios.Select((s,i)=>(Studio:s,Id:i,Gens:Gens(s).Where(x=>x.Gen.Models.Any(m=>m.Kind==Origin.New)).ToArray())).Where(r=>r.Gens.Length>0).ToArray();
-        Mid("Гонка поколений","Полоса начинается с выхода флагмана и тянется до следующего. Чем темнее цвет, тем удачнее вышло поколение: число рядом с именем это оценка из 100. Точки снизу это остальные модели.",true);
+        Mid("Гонка поколений","Полоса тянется от выхода флагмана до следующего. Чем темнее цвет, тем выше оценка. Точки снизу это остальные модели.",true);
         if(rows.Length==0){Para("Ни одна студия ещё не выпустила флагман.",midX,Top+150,midW,16,dim);Live("Пока пусто");Say("Первая полоса появится с первым выпуском.");return;}
         string Key(int id,Generation x)=>$"{id}|{x.Family}|{x.Gen}";var every=rows.SelectMany(r=>r.Gens.Select(x=>(r.Id,r.Studio,x.Gen,x.Grade))).ToArray();if(every.All(x=>Key(x.Id,x.Gen)!=raceAt)){var own=every.Where(x=>x.Id==g.Seat).ToArray();var one=own.Length>0?own[^1]:every.MaxBy(x=>x.Gen.From);raceAt=Key(one.Id,one.Gen);}
         const int side=112;int first=every.Min(x=>Born(x.Gen))/12*12,last=Math.Max(first+12,g.Month+1),y=Top+130,h=Math.Min(56,(Top+High-52-y)/rows.Length);float left=midX+side,width=midW-side;float X(double m)=>left+(float)(width*(m-first)/(last-first));
