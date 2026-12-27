@@ -184,6 +184,8 @@ static class NetTests {
         Expect(!g.Do(Orders.From(g.World,()=>g.World.Lab(g.World.Me,true,true))),"no orders without a connection");cable.Cut(false);
         Expect(Until(()=>g.Stand==Stand.Playing,.2,all)&&!h.World.Studios[g.Mine].Away&&g.World.Me==mine,"back in the own studio");Until(()=>{foreach(var r in bots)r.Move();return h.World.Month>=before+10;},.2,all);
         Expect(Until(()=>Same(all),0,all),"and in the same world");
+        // A quiet month: an order still on its way would make the guest count the month anew and heal the world by itself.
+        Until(()=>h.World.Month>=before+11,.2,all);Until(()=>Same(all),0,all);
         // The world of a guest is spoiled: the next month notices it and puts it right.
         g.World.Studios[0].Cash+=77_000_000;g.World.Me.Trust=.9;int now=h.World.Month;Until(()=>h.World.Month>=now+2,.5,all);Expect(Until(()=>Same(all),0,all)&&g.Slips>=1,"a different world is replaced");
         // The same person from another computer or after a crash.
