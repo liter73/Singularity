@@ -45,14 +45,17 @@ for mode=0,4 do
     C.command(w,1,"Fill",0)
     assert(s.cash==cash and s.rent==0)
     train(w,1)
-    while s.project.left>0 do C.step(w) end
+    while not w.over and s.project.left>0 do C.step(w) end
     C.command(w,1,"Launch",false)
     assert(#s.models==1 and (mode~=1 or s.models[1].open) and (mode~=2 or s.models[1].home>0))
     if mode==3 then C.command(w,1,"Raise",12) assert(s.owned==1) end
     C.step(w)
     assert(s.clients>0,"No clients for mode "..mode)
     C.command(w,1,"Direct",true)
-    while not w.over do C.step(w) end
+    while not w.over do
+        C.step(w)
+        if w.month%24==0 then print("year",w.month,s.cash,s.income,s.expense,s.pf,s.rent,s.clients) end
+    end
     print("campaign",mode,w.month,s.projects,s.cash)
     assert(w.month<=c.Last and s.cash==s.cash)
 end

@@ -3,11 +3,6 @@ return function(c,settings,studies,model,market)
 local C={}
 local min,max,floor=math.min,math.max,math.floor
 local function int(n,a,b) return type(n)=="number" and n>=a and n<=b and n%1==0 end
-local function sum(t)
-    local x=0
-    for _,v in ipairs(t) do x=x+v end
-    return x
-end
 local function average(t,last)
     local v=0
     for i=max(1,#t-last+1),#t do v=v+t[i] end
@@ -43,11 +38,15 @@ function C.suggest(w,s,target)
     local aim=c.Niches[target] or c.Niches[1]
     local power=s.pf+s.rent+s.lease
     a[1]=math.clamp(40+floor(13*math.log(max(1,power))),0,c.SizeSteps)
-    a[2]=min(8,5+floor((a[1]-40)/25))
+    a[2]=min(8,6+floor((a[1]-40)/25))
+    a[6]=min(6,2+floor((a[1]-40)/45))
+    a[12],a[18],a[28]=6,6,5
+    a[13],a[14],a[15],a[16],a[17]=8,9,5,4,8
     if aim.Needs[4]>0 then a[16],a[15]=10,2 end
     if aim.Needs[3]>0 then a[15]=9 end
     local function try(i,v) if C.allowed(s,i,v) then a[i]=v end end
-    try(21,1) try(22,2) try(24,5) try(26,5) try(27,4) try(29,2)
+    try(21,1) try(22,2) try(29,2)
+    if s.cash>8000000 then try(24,4) try(26,5) try(27,4) end
     if aim.Needs[8]>0 then try(7,3) elseif aim.Needs[7]>0 then try(7,2) elseif aim.Needs[6]>0 then try(7,1) end
     if aim.Needs[9]>0 then try(8,1) end
     if aim.Needs[10]>0 then try(9,1) end
@@ -86,8 +85,8 @@ function C.preview(w,s,a)
     return preview(w,s,clean)
 end
 local function prices(pay,open)
-    local x=pay/100*(open and .42 or 1)
-    return {12*x,5*x,min(.9,.35*x),5*x}
+    local x=pay/100*(open and .7 or 1)
+    return {12*x,8*x,min(.9,.58*x),5*x}
 end
 local function launch(w,s,loud)
     local p=s.project
@@ -173,6 +172,18 @@ function C.command(w,id,op,x,y)
     return "Выполнено"
 end
 local function automate(w,s)
+    -- Invest a fraction of actual cash flow. Idle capacity is expensive, use short leases first.
+    local surplus=max(0,s.cash-6*max(0,s.expense-s.income))
+    local room=floor(min(.15*s.income,.04*surplus)/max(1,w.quote))
+    s.rent=min(10000,room,max(0,math.ceil(s.busy*1.3-s.pf)+floor(room*.35)))
+    if s.income>0 then
+        local desired=floor(s.income*.09/c.Months[w.month+1].Wage)
+        s.engineers=math.clamp(desired,5,5000)
+    end
+    if w.mode~=3 and #s.models>0 and s.cash<8*max(0,s.expense-s.income)
+        and s.owned>=.2 and w.month-s.round>=9 then
+        s.cash,s.owned,s.round=s.cash+floor(value(s)*.12/.88),s.owned*.88,w.month
+    end
     if s.project and s.project.left<=0 then launch(w,s,false) end
     if not s.project then
         local target=1
@@ -195,11 +206,11 @@ local function automate(w,s)
             s.cash,s.project=s.cash-p.cost,p
         end
     end
-    if s.cash>1500000 and s.busy>s.pf*.5 then
+    if surplus>1500000 and (s.busy>s.pf*.5 or s.rent>s.pf) then
         if s.capacity<s.kw+15 and not s.build then s.build=w.month+6 s.cash=s.cash-120000 end
         for i=#c.Machines,1,-1 do
             local m=c.Machines[i]
-            if m.From<=w.month and m.Cooling<s.cooling then buy(w,s,i) break end
+            if m.From<=w.month and m.Cooling<s.cooling and c.Months[w.month+1].Prices[i]<surplus*.2 then buy(w,s,i) break end
         end
     end
 end

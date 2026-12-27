@@ -146,7 +146,7 @@ local function models(s)
         line(m.name.."   ·   "..date(m.out).."   /   "..(m.off and "снята с продажи" or m.open and "открытая" or c.Where[m.home+1]))
         line("Клиенты   "..number(m.clients).."     /     В месяц   "..cash(m.income).."\nВсего продаж   "..cash(m.total),"muted")
         if not m.off then
-            local pct=math.floor(m.prices[1]/(m.open and 5.04 or 12)*100+.5)
+            local pct=math.floor(m.prices[1]/(m.open and 8.4 or 12)*100+.5)
             adjust("Уровень цен",pct.." %",function(d) send("Charge",i,math.clamp(pct+10*d,10,500)) end)
             if not m.open then button("Открыть веса   /   поддержка и лицензии",function() send("Release",i) end) end
             button("Снять с продажи",function() send("Withdraw",i) end)

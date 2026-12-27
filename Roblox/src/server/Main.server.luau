@@ -1,4 +1,6 @@
 local players=game:GetService("Players")
+-- This place has a full-screen interface and no playable avatar.
+players.CharacterAutoLoads=false
 local shared=game:GetService("ReplicatedStorage"):WaitForChild("Singularity")
 local config=require(script.Parent.Config)
 local c=require(shared.Data.Catalog)
