@@ -54,7 +54,7 @@ public partial class Main {
     }
     static int Lines(string text,int width,int size){
         int lines=1;string line="";
-        foreach(var word in text.Split(' ')){string longer=line==""?word:line+" "+word;if(line!=""&&Wide(longer,size)>width){lines++;line=word;}else line=longer;}
+        foreach(var word in Speak(text).Split(' ')){string longer=line==""?word:line+" "+word;if(line!=""&&Wide(longer,size)>width){lines++;line=word;}else line=longer;}
         return lines;
     }
 }

@@ -43,7 +43,7 @@ public partial class Main {
     // Draws wrapped text and returns the baseline for the line below it.
     int Para(string text,int x,int y,int width,int size,Color color){
         string line="";
-        foreach(var word in text.Split(' ')){
+        foreach(var word in Speak(text).Split(' ')){
             string longer=line==""?word:line+" "+word;
             if(line!=""&&Wide(longer,size)>width){T(line,x,y,size,color);y+=size*3/2;line=word;}
             else line=longer;

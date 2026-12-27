@@ -14,6 +14,14 @@ local player=Players.LocalPlayer
 local playerGui=player:WaitForChild("PlayerGui")
 local Settings=require(Shared:WaitForChild("Settings"))
 
+-- The table of languages is read later, so the very first words are here.
+local locale=player.LocaleId
+pcall(function() locale=game:GetService("LocalizationService").RobloxLocaleId end)
+local opening=({
+	ru={"Открываем студию…","Прежний сервер ещё записывает ваши партии. Обычно это занимает меньше минуты…"},
+	es={"Abriendo el estudio…","El servidor anterior aún guarda tus partidas. Suele tardar menos de un minuto…"},
+})[string.sub(string.lower(locale or "en"),1,2)] or {"Opening the studio…","The previous server is still writing your games. This usually takes less than a minute…"}
+
 -- ---- the screen. The first words stand there before the game itself has been read.
 local gui=Instance.new("ScreenGui")
 gui.Name="Singularity" gui.ResetOnSpawn=false gui.AutoLocalize=false gui.ScreenInsets=Enum.ScreenInsets.None gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
@@ -29,7 +37,7 @@ local function label(size,y,color,face,text)
 end
 local roboto="rbxasset://fonts/families/Roboto.json"
 local title=label(44,-70,Color3.fromRGB(208,138,92),Font.new(roboto,Enum.FontWeight.Bold),"Singularity")
-local wait_=label(18,10,Color3.fromRGB(170,184,196),Font.new(roboto,Enum.FontWeight.Regular),"Открываем студию…")
+local wait_=label(18,10,Color3.fromRGB(170,184,196),Font.new(roboto,Enum.FontWeight.Regular),opening[1])
 gui.Parent=playerGui
 pcall(function() playerGui.ScreenOrientation=Enum.ScreenOrientation.LandscapeSensor end)
 pcall(function() GuiService.TouchControlsEnabled=false end)
@@ -66,7 +74,7 @@ for i,x in tunes do x.Ended:Connect(function() task.wait(6) tunes[i%#tunes+1]:Pl
 -- ---- the server
 local Ask,Wish,News=Shared:WaitForChild("Ask"),Shared:WaitForChild("Wish"),Shared:WaitForChild("News")
 local listeners={}
-local link={Music=#tunes>0}
+local link={Music=#tunes>0,Locale=locale}
 function link.Ask(kind,...)
 	local got=table.pack(pcall(Ask.InvokeServer,Ask,kind,...))
 	if not got[1] then return nil end
@@ -244,5 +252,5 @@ News.OnClientEvent:Connect(function(kind,...)
 	for _,f in listeners do f(kind,...) end
 end)
 link.Fire("hello")
-task.delay(8,function() if not begun then wait_.Text="Прежний сервер ещё записывает ваши партии. Обычно это занимает меньше минуты…" end end)
+task.delay(8,function() if not begun then wait_.Text=opening[2] end end)
 game:GetService("RunService").RenderStepped:Connect(function(dt) main:Tick(math.min(dt,.25)) end)

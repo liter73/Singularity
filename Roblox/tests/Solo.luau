@@ -1,13 +1,13 @@
 --!nocheck
 -- The whole client with a server of a few lines in the same process: commands and months are carried out at once. For tests of screens.
 local M=require("./Mock")
-return function(W,H,mode,months,hurry)
+return function(W,H,mode,months,hurry,locale)
 local Shared,Client=M.game:GetService("ReplicatedStorage").Singularity,M.game:GetService("StarterPlayer").Singularity
 local Kernel,Codec=M.require(Shared.Kernel),M.require(Shared.Codec)
 local T={M=M}
 local game_,mirror,seq,orders
 local hear
-local link={Levels=function() end,Sound=function() end,Prices=function() end,Buy=function() end,Invite=function() end,Say=function() end,Heard=function(f) hear=f end,Fire=function() end}
+local link={Locale=locale,Levels=function() end,Sound=function() end,Prices=function() end,Buy=function() end,Invite=function() end,Say=function() end,Heard=function(f) hear=f end,Fire=function() end}
 local D,R,Paint,Names=M.require(Client.Open)(link)
 local S=M.require(Shared.Rules.Shape)
 orders=M.require(Shared.Orders)(D,S,R)

@@ -4,6 +4,7 @@
 return function(D,R,Paint,tools)
 local Main=D.Main
 local Codec,S,Orders,Names,link,Party=tools.Codec,tools.S,tools.Orders,tools.Names,tools.link,tools.Party
+local Tongue=tools.Tongue
 local TRY="Сервер не ответил. Попробуйте ещё раз."
 
 function Main:Start(version)
@@ -223,6 +224,19 @@ function Main:Erase(at)
 end
 
 -- ---- settings live in the profile of the player
+-- The language belongs to the player, the first time it is the one of Roblox.
+Main.Tongues={"Русский","English","Español"}
+local codes={"ru","en","es"}
+local spoken={}
+local function home() local l=string.sub(string.lower(link.Locale or "ru"),1,2) return if l=="es" then 2 elseif l=="ru" or l=="be" or l=="uk" or l=="kk" then 0 else 1 end
+Main.tongue=0
+function Main.Raw(text) return Tongue.Mark..text end
+function Main.Speak(text)
+	if Main.tongue==0 then return Tongue.Bare(text) end
+	local t=spoken[Main.tongue]
+	if not t then t=Tongue.new(codes[Main.tongue+1],tools.Table()) spoken[Main.tongue]=t end
+	return t:Say(text)
+end
 local flags={"twice","patient","calm","ticks","bells","halts"}
 local numbers={theme={0,1},slot={0,7},firstGear={1,5},masterLevel={0,100},musicLevel={0,100},signalLevel={0,100},near={.62,1.7}}
 function Main:KeepSettings()
@@ -230,13 +244,14 @@ function Main:KeepSettings()
 	local mark=self.settingsMark
 	task.delay(1.5,function()
 		if self.settingsMark~=mark then return end
-		local s={large=Main.large,accent=Main.accent or 0,keys=table.clone(self.keys),stops=table.clone(self.stops),studio=self.studioDraft,home=self.homeDraft,rules=R.bare(self.charter)}
+		local s={tongue=Main.tongue,large=Main.large,accent=Main.accent or 0,keys=table.clone(self.keys),stops=table.clone(self.stops),studio=self.studioDraft,home=self.homeDraft,rules=R.bare(self.charter)}
 		for _,k in flags do s[k]=self[k]==true end
 		for k in numbers do s[k]=self[k] end
 		link.Fire("settings",s)
 	end)
 end
 function Main:OpenSettings(s)
+	Main.tongue=if type(s)=="table" and (s.tongue==0 or s.tongue==1 or s.tongue==2) then s.tongue else home()
 	if type(s)~="table" then Main.large=self.phoneLarge self:UseTheme(false) self:Levels() return end
 	for _,k in flags do if type(s[k])=="boolean" then self[k]=s[k] end end
 	for k,l in numbers do if type(s[k])=="number" then self[k]=math.clamp(s[k],l[1],l[2]) end end
@@ -381,7 +396,8 @@ local Words={
 	["Esc"]="Q",["закрыть окно или вернуться на Главную"]="закрыть окно",
 }
 local FAILED="Не получилось создать мир. Попробуйте другой код."
-local function word(text) if text==FAILED and Main.trouble then return Main.trouble end return Names.Show(Words[text] or text) end
+local function word(text) if text==FAILED and Main.trouble then text=Main.trouble end return Names.Show(Main.Speak(Words[text] or text)) end
+Main.Shown=word
 local put,len,para,cut,fit,wrap,button,bubble=Main.Put,Main.Len,Main.Para,Main.Cut,Main.Fit,Main.Wrap,Main.Button,Main.Bubble
 function Main:Put(face,text,...) return put(self,face,word(text),...) end
 function Main.Len(face,text,size) return len(face,word(text),size) end

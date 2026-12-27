@@ -2239,7 +2239,6 @@ Anthropic, 2025 год.	Anthropic, 2025.	Anthropic, 2025.
 Модель тайно учится на ответах чужой. Если заметят, будет штраф.	A model secretly learns from another's answers. If noticed, there is a fine.	El modelo aprende en secreto de respuestas ajenas. Si se descubre, hay multa.
 Полгода рекламы и скидок, чтобы отобрать покупателей.	Half a year of advertising and discounts to win buyers over.	Medio año de publicidad y descuentos para quitar compradores.
 Большинство может придержать того, кто ушёл далеко вперёд.	A majority can hold back whoever is far ahead.	La mayoría puede frenar a quien se ha adelantado mucho.
-{0} ч{1}	{0} h{1}	{0} h{1}
  {0} мин	 {0} min	 {0} min
 особое	special	especial
 без {0}	without {0}	sin {0}
@@ -3855,3 +3854,138 @@ Roblox сейчас не может проверить название. Поп�
 Новая видеокарта	A new graphics card	Una tarjeta gráfica nueva
 Стойка серверов	A rack of servers	Un armario de servidores
 Целый датацентр	A whole data centre	Un centro de datos entero
+# партия	games	partidas
+# модель	models	modelos
+# месяц	months	meses
+# площадка	sites	emplazamientos
+# работа	works	trabajos
+# показатель	figures	datos
+# запись	entries	entradas
+# умение	skills	habilidades
+# сделка	deals	tratos
+# слой	layers	capas
+сделка	deal	trato
+сделки	deals	tratos
+сделок	deals	tratos
+млн	M	M
+млрд	B	mil M
+трлн	T	bill.
+тыс.	K	mil
+ГБ	GB	GB
+кВт	kW	kW
+кВт·ч	kWh	kWh
+ ч	 h	 h
+ мин	 min	 min
+ с	 s	 s
+Студия {0}	Studio {0}	Estudio {0}
+Хозяин {0}	Host {0}	Anfitrión {0}
+{0}-е место из {1}. 	#{0} of {1}. 	{0}.º puesto de {1}. 
+Партия {0}, 	Game {0}, 	Partida {0}, 
+Имена студий и игроков остаются такими, как их написали.	Names of studios and players stay as they were written.	Los nombres de estudios y jugadores se quedan como se escribieron.
+Язык игры	Language	Idioma
+ч	h	h
+мин	min	min
+Имя игрока	Player name	Nombre del jugador
+Название партии	Game name	Nombre de la partida
+Пароль партии	Game password	Contraseña de la partida
+Код приглашения	Invitation code	Código de invitación
+Войти	Join	Entrar
+Продолжить партию	Continue a game	Continuar partida
+Открыть: {0}	Open: {0}	Abrir: {0}
+Вернуться: {0}	Return: {0}	Volver: {0}
+Точно выйти?	Really leave?	¿Salir de verdad?
+Моя студия	My studio	Mi estudio
+Старт: {0}	Start: {0}	Inicio: {0}
+Денег мало, ошибки обходятся дорого.	Money is short, mistakes are costly.	Hay poco dinero, los errores salen caros.
+Хватит на спокойное начало.	Enough for a calm start.	Basta para empezar con calma.
+Можно пробовать разные идеи и не бояться первых неудач.	You can try different ideas and not fear early failures.	Puedes probar ideas distintas sin temer los primeros fracasos.
+Другая версия	Another version	Otra versión
+Линии	Lines	Líneas
+Слои	Layers	Capas
+Столбцы	Columns	Columnas
+Круг	Pie	Círculo
+Места	Places	Puestos
+Открыть модель	Open the model	Abrir el modelo
+Модель: {0}	Model: {0}	Modelo: {0}
+Сравнить с другой	Compare with another	Comparar con otro
+Убрать сравнение	Stop comparing	Quitar comparación
+Ниша	Niche	Nicho
+Финансы	Finance	Finanzas
+Статистика	Statistics	Datos
+Релиз	Release	Salida
+Серверы	Servers	Servidores
+Итог	Result	Resultado
+Что улучшить	What to improve	Qué mejorar
+Покупатели	Buyers	Compradores
+Задачи	Tasks	Tareas
+Способности	Abilities	Capacidades
+По месяцам	By month	Por meses
+С начала	From the start	Desde el inicio
+Сдать своё	Rent out yours	Ceder lo propio
+Подписать	Sign	Firmar
+Не продавать свободное	Do not sell free hours	No vender lo libre
+Продавать свободное	Sell free hours	Vender lo libre
+Вы сами	You	Tú
+Мягче	Gentler	Más suave
+Что добавить	What to add	Qué añadir
+Выпускать	Release	Lanzar
+Ждать меня	Wait for me	Esperarme
+Открыть поколение	Open the generation	Abrir la generación
+Дообучить	Fine-tune	Especializar
+Сменить форму	Change the form	Cambiar la forma
+Громкий релиз	Loud release	Salida a lo grande
+Показать: {0}	Show: {0}	Mostrar: {0}
+Изменить цены	Change prices	Cambiar precios
+Позже	Later	Más tarde
+Выпустить громко	Release loudly	Lanzar a lo grande
+Только флагман	Flagship only	Solo buque insignia
+Цена ответа	Price of an answer	Precio de respuesta
+Закрепить	Lock	Fijar
+Собрать всё за меня	Build it all for me	Montar todo por mí
+Подобрать этап	Choose this stage	Elegir esta etapa
+Инженеры релиза	Release engineers	Ingenieros
+Новое семейство	New family	Nueva familia
+Изменить линейку	Change the lineup	Cambiar la gama
+Откроется с наукой	Opens with science	Se abrirá con la ciencia
+Пробный запуск	Trial run	Prueba
+Запомнить вариант	Remember this option	Recordar la opción
+Климат	Climate	Clima
+Отменить работы	Cancel the work	Cancelar obras
+Расширить	Expand	Ampliar
+Зал в аренду	Rented hall	Sala alquilada
+Разрешить автоматике	Allow automation	Permitir automático
+Запретить автоматике	Forbid automation	Prohibir automático
+Снять зал	Rent a hall	Alquilar sala
+Начать стройку	Start construction	Empezar la obra
+Дешёвый ток	Cheap electricity	Luz barata
+Брать облако	Use the cloud	Usar la nube
+Автоматика	Automatic	Automático
+Сильные	Strong	Fuertes
+Новые	New	Nuevos
+Взять за основу	Take as a base	Tomar como base
+Ниши	Niches	Nichos
+Инженер	Engineer	Ingeniero
+Выпустить	Release	Lanzar
+Вернуть в продажу	Put back on sale	Volver a vender
+Снять с продажи	Take off sale	Retirar de la venta
+Изучать сейчас	Study now	Estudiar ahora
+Публиковать	Publish	Publicar
+Скрывать	Keep secret	Ocultar
+Все числа	All numbers	Todos los números
+Открыть в «Науке»	Open in “Science”	Abrir en «Ciencia»
+Рынок и техника	Market and technology	Mercado y técnica
+Вернуть долг банку	Repay the bank	Pagar al banco
+Релиз для этой ниши	Release for this niche	Salida para este nicho
+Цены и продажа	Prices and sales	Precios y venta
+Сделать потомка	Make a descendant	Hacer descendiente
+Открыть миру	Open to the world	Abrir al mundo
+Проверить команду	Check the team	Revisar el equipo
+По годам	By year	Por años
+Все задачи	All tasks	Todas las tareas
+Лучшие модели	Best models	Mejores modelos
+Готов?	Ready?	¿Listo?
+Продолжить как хозяин	Continue as host	Seguir como anfitrión
+{0} «{1}»	{0} “{1}”	{0} «{1}»
+мало мощности: сегодня {0} от нужной	not enough compute: today {0} of the needed	poca potencia: hoy {0} de lo necesario
+мало мощности: {0} от нужной	not enough compute: {0} of the needed	poca potencia: {0} de lo necesario
+самая маленькая	the smallest	el más pequeño

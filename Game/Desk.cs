@@ -70,12 +70,12 @@ public partial class Main {
     static bool large;
     static int Sized(int size)=>large&&size<18?size+2:size;
     void Put(Font face,string text,float x,float y,int size,Color color){
-        if(Night(x+2,y-3))color=Evening(color);
+        text=Speak(text);if(Night(x+2,y-3))color=Evening(color);
         if(zoom==1){DrawString(face,new(x,y),text,HorizontalAlignment.Left,-1,Sized(size),color);return;}
         // Scaled letters would be blurred, so a smaller size is drawn in place.
         DrawSetTransform(Vector2.Zero);DrawString(face,new Vector2(x,y)*zoom+shift,text,HorizontalAlignment.Left,-1,Math.Max(9,(int)Math.Round(Sized(size)*zoom)),color);DrawSetTransform(shift,0,new(zoom,zoom));
     }
-    static float Len(Font face,string text,int size)=>face.GetStringSize(text,HorizontalAlignment.Left,-1,Sized(size)).X;
+    static float Len(Font face,string text,int size)=>face.GetStringSize(Speak(text),HorizontalAlignment.Left,-1,Sized(size)).X;
     void Tip(int x,int y,int width,int h,string text){if(new Rect2(x,y,width,h).HasPoint(pointer))hint=text;}
     void Button(string s,int x,int y,int w,int h,Action a,bool on=false,bool enabled=true,string name=null){
         Rect2 box=new(x,y,w,h);
