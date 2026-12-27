@@ -101,6 +101,7 @@ local function dashboard(s)
             button("Выпустить тихо",function() send("Launch",false) end,true)
             button("Показ   ·   "..cash(25000*math.exp(.3*state.month/12)+s.income*.5),function() send("Launch",true) end)
         end
+        if s.side then button("Вторая команда   /   осталось "..s.side.left.." мес.",function() go(9) end) end
         line("Клиенты    "..number(s.clients).."     /     Выручка    "..cash(s.income).."\nРасходы    "..cash(s.expense).."     /     Прибыль    "..cash(s.income-s.expense))
         if s.late>0 then line("Долг. До закрытия осталось "..(6-s.late).." мес.","warn") end
         meter("Загрузка   ·   "..number(s.busy or 0).." из "..number(s.serve or s.pf).." ПФ",(s.busy or 0)/math.max(.01,s.serve or s.pf))
@@ -153,7 +154,7 @@ local function models(s)
         if m.off then button("Вернуть в продажу",function() send("Withdraw",i,false) end) else
             local pct=math.floor(m.prices[1]/(m.open and 8.4 or 12)*100+.5)
             adjust("Уровень цен",pct.." %",function(d) send("Charge",i,math.clamp(pct+10*d,10,500)) end)
-            if not m.open then button("Открыть веса   /   поддержка и лицензии",function() send("Release",i) end) end
+            if not m.open and not m.owner then button("Открыть веса   /   поддержка и лицензии",function() send("Release",i) end) end
             button("Снять с продажи",function() send("Withdraw",i) end)
         end
     end
@@ -226,8 +227,9 @@ local function finance(s)
         meter(date(state.month-#s.sales+j-1).."    "..cash(s.sales[j]),s.sales[j]/peak)
     end
 end
-local tabs={"Обзор","Релиз","Модели","Рынок","Наука","Мощность","Финансы","Настройки"}
-local pages={dashboard,maker,models,markets,lab,machines,finance,style}
+local workshop,experiments=require(script.Parent:WaitForChild("WorkshopView"))(ui,c,settings,studies,send,function() draw() end,cash)
+local tabs={"Обзор","Релиз","Модели","Рынок","Наука","Мощность","Финансы","Настройки","Мастерская","Лаборатория"}
+local pages={dashboard,maker,models,markets,lab,machines,finance,style,workshop,experiments}
 draw=function(reset)
     ui.begin(dark,gold and player:GetAttribute("SingularityGold"),reset)
     if not state then line("Singularity   /   Подключение…","title") return end
@@ -248,7 +250,7 @@ draw=function(reset)
         line(state.multi and "Матч без облачного сохранения" or state.status,"muted")
         button("Вернуться в меню",function() send("Menu") end)
     end
-    pages[page](s)
+    pages[page](s,state)
 end
 remote.OnClientEvent:Connect(function(msg)
     if msg.design then plan=msg.design notice="Инженер обновил настройки" draw() return end

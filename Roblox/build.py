@@ -43,7 +43,7 @@ if __name__ == "__main__":
             return (root / "src" / (p + ".luau")).read_text(encoding="utf-8")
         modules = "\n".join(
             f"script.Parent.{p.split('/')[-1]}=(function()\n{source(p)}\nend)()"
-            for p in ["server/Config","server/Workshop","server/Campaign","server/Supporter","server/Saves","client/View"]
+            for p in ["server/Config","server/Workshop","server/Campaign","server/Supporter","server/Saves","client/View","client/WorkshopView"]
         )
         script = template.replace("-- MODULES",modules).replace("-- SERVER",source("server/Main.server")).replace("-- CLIENT",source("client/Main.client"))
         with tempfile.NamedTemporaryFile(dir=root / "tests",suffix=".luau",delete=False) as t:

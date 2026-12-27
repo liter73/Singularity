@@ -23,6 +23,7 @@ for _,row in ipairs(reference.markets) do
 end
 print("Domain vs Luau:",count,"checks,",#reference.cases,"designs,",#reference.markets,"segments,",#studies,"studies")
 
+math.randomseed(73)
 local C=require("../src/server/Campaign")(c,settings,studies,model,market)
 local function train(w,id)
     local s=w.firms[id]

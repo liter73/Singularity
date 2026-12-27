@@ -104,7 +104,7 @@ local function launch(w,s,loud,side)
     if spend>0 and s.cash<spend then return "Недостаточно денег на показ" end
     s.cash=s.cash-spend
     p.buzz=loud and 1 or 0
-    p.licence=if w.mode==1 and not s.bot and not p.owner then 3 else p.licence or 0
+    p.licence=if w.mode==1 and not s.bot and not p.owner then (p.licence==2 and 2 or 3) else p.licence or 0
     p.open=p.licence>0
     p.prices=p.prices or prices(s.bot and c.Rivals[s.bot].Price*100 or 100,p.open)
     p.shares,p.total,p.clients,p.income,p.out={},0,0,0,w.month
@@ -195,7 +195,8 @@ function C.command(w,id,op,x,y,z,h)
     elseif op=="Release" and int(x,1,#s.models) then
         local m=s.models[x]
         if m.owner then return "Права на модель принадлежат автору" end
-        local licence=int(y,1,3) and y or 3
+        if y~=nil and not int(y,1,3) then return "Выберите открытую лицензию" end
+        local licence=y or 3
         if licence<=(m.licence or 0) then return "Лицензию нельзя отозвать" end
         m.licence=licence m.open=true m.prices=prices(100,true)
     elseif op=="Offer" and w.people>1 and int(x,1,w.people) and x~=id and not s.offer then
@@ -230,6 +231,15 @@ local function automate(w,s)
         local desired=floor(s.income*.09/c.Months[w.month+1].Wage)
         s.engineers=math.clamp(desired,5,5000)
     end
+    if not s.bot and #s.models>0 then
+        local lean=s.cash<12*max(0,s.expense-s.income) or s.cash<1150000
+        if lean then
+            local supported=math.floor((s.income+.025*max(0,s.cash))/c.Months[w.month+1].Wage*.65)
+            s.engineers=math.clamp(supported-2,1,5)
+            if (s.fund or 0)==0 then s.researchers=1 end
+            if s.busy<s.pf then s.rent=0 end
+        elseif (s.fund or 0)==0 then s.researchers=max(4,s.researchers) end
+    end
     if w.mode~=3 and #s.models>0 and s.cash<8*max(0,s.expense-s.income)
         and s.owned>=.2 and w.month-s.round>=9 then
         s.cash,s.owned,s.round=s.cash+floor(value(s)*.12/.88),s.owned*.88,w.month
@@ -252,7 +262,7 @@ local function automate(w,s)
         end
         local a=C.suggest(w,s,target)
         local p=preview(w,s,a)
-        if p.cost<s.cash and p.memory<=s.tb+.12*(s.rent+s.lease) and p.months+w.month<c.Last then
+        if p.cost<(s.bot and s.cash or surplus) and p.memory<=s.tb+.12*(s.rent+s.lease) and p.months+w.month<c.Last then
             s.cash,s.project=s.cash-p.cost,p
         end
     end
